@@ -484,7 +484,12 @@ class ConversationService:
         """Read persisted conversation and progress; safe to reopen after a normal restart."""
         directory = self._directory(conversation_id)
         metadata = json.loads((directory / "conversation.json").read_text("utf-8"))
-        turns = [_read_json(path) for path in (directory / "turns").glob("*/turn.json")]
+        # Snapshot ownership while listing the turns. A worker can finish and
+        # release ownership while we read its saved state or hydrate prior answers.
+        with self._mutex:
+            active = self._active
+            turn_paths = list((directory / "turns").glob("*/turn.json"))
+        turns = [_read_json(path) for path in turn_paths]
         turns.sort(key=lambda item: (item["created_at"], item["id"]))
         for turn in turns:
             turn_directory = directory / "turns" / _identifier(turn["id"])
@@ -502,7 +507,7 @@ class ConversationService:
                     self._activity_cache[turn_directory] = cached
                 turn["progress"] = cached[1]
             if turn["status"] in {"queued", "preparing", "running"} and (
-                self._active is None or self._active[:2] != (conversation_id, turn["id"])
+                active is None or active[:2] != (conversation_id, turn["id"])
             ):
                 # A different worker is never silently adopted or killed. The
                 # persisted lock must be inspected after an abnormal shutdown.

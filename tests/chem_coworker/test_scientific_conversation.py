@@ -636,6 +636,39 @@ def test_interrupted_worker_is_visible_without_removing_its_lock(service: Conver
     assert lock.exists()
 
 
+def test_worker_finishing_during_status_read_is_not_reported_interrupted(service: ConversationService, monkeypatch) -> None:
+    from chem_coworker.scientific_workspace.runtime import conversation
+
+    running, finish_worker = Event(), Event()
+
+    def run(**kwargs):
+        running.set()
+        assert finish_worker.wait(10)
+        raise ValueError("Recorded worker failure")
+
+    monkeypatch.setattr(service.runtime, "run", run)
+    identity = service.submit("Run once", mode="pure_agent")["conversation_id"]
+    try:
+        assert running.wait(10)
+        original_read = conversation._read_json
+
+        def read_then_finish(path):
+            snapshot = original_read(path)
+            if path.name == "turn.json" and snapshot["status"] == "running":
+                finish_worker.set()
+                # The single worker persists its terminal status and releases
+                # ownership before this queued sentinel completes.
+                service._pool.submit(lambda: None).result(timeout=10)
+            return snapshot
+
+        monkeypatch.setattr(conversation, "_read_json", read_then_finish)
+        assert service.get(identity)["turns"][-1]["status"] in {"running", "failed"}
+        final = service.get(identity)["turns"][-1]
+        assert final["status"] == "failed" and final["error"]["message"] == "Recorded worker failure"
+    finally:
+        finish_worker.set()
+
+
 def test_atomic_json_retries_reader_sharing_violation(tmp_path: Path, monkeypatch) -> None:
     from chem_coworker.scientific_workspace.core import store
 
