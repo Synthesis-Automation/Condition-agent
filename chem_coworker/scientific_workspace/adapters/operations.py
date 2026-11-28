@@ -121,7 +121,7 @@ class ScientificOperations:
                             usage_policy="Assess concrete realizations; ordinal evidence is not success probability. "
                             "Use a saved bounded forward check only for consequential uncertainties."),
         OperationDefinition(
-            "disconnect_composite", required_artifacts=("composite_library", "composite_catalog"),
+            "disconnect_composite", contract_version="2", required_artifacts=("composite_library", "composite_catalog"),
             usage_policy=(
                 "Return bounded composite actions, each retaining two physical reactions. "
                 "The agent owns route expansion and stopping decisions. Count two physical "

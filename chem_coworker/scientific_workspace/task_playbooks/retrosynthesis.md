@@ -1,4 +1,4 @@
-# Retrosynthesis investigation adviser v14
+# Retrosynthesis investigation adviser v15
 
 This is an optional menu. Choose the questions that matter to the user's decision;
 skip, reorder, repeat or replace suggestions. Shared scientific contracts still apply.
@@ -15,9 +15,10 @@ a terminal material acceptable; a vendor listing does not confirm stock.
 Compare routes from equally justified starting materials. Read the target bonds
 assembled in each route, its required starting fragments and its weakest steps in
 `compare_route_proposals`. A shared construction can occur at different depths
-or use a different donor. Trace the availability of an advanced fragment that
-already contains the difficult bond. Unresolved atom correspondence leaves an
-open comparison.
+or use a different donor. With partial coverage, report the lower bound and name
+any steps where the bond was traced by its local environment. With indeterminate
+coverage, leave the extent of overlap open. Trace the availability of an advanced
+fragment that already contains the difficult bond.
 
 Read each `step_review` for the scope of the compatibility screen, the closest
 precedent, differences on the reacting partners, and any source yield. A supplied
