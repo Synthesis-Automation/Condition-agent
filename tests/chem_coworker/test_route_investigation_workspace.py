@@ -159,6 +159,7 @@ def test_branch_revision_rechecks_preserved_downstream_step_and_replays_after_re
         {"source_ref": revision.artifact_ref, "step_id": "step-2"},
     ]
     shared_bonds = table["shared_constructions"]
+    assert table["shared_construction_coverage"] == "complete"
     assert len(shared_bonds) == 2
     assert {
         tuple((item["source_ref"], item["step_id"]) for item in bond["occurrences"])
@@ -218,6 +219,7 @@ def test_exact_step_comparison_uses_directed_graph_pairs_across_distinct_routes(
     assert other["uncomparable_step_ids"] == ["same-id"]
     assert left["status"] == right["status"] == "invalid"
     assert result["shared_constructions"] == []
+    assert result["shared_construction_coverage"] == "indeterminate"
 
 
 def test_unsupported_revision_remains_inspectable_and_noop_is_an_error(workspace) -> None:

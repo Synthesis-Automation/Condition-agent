@@ -2,6 +2,22 @@
 
 Status: local development implementation; independent chemistry review remains pending.
 
+### Reviewing competing retrosynthesis routes
+
+Use `compare_route_proposals` to see which proposed steps form the same bond in
+the target, even when their intermediates differ. Each shared bond identifies
+its steps. A mapped path follows validated atom correspondences. A local match
+identifies steps where a unique bond environment bridges a gap in mapping.
+With partial coverage the shared-bond count is a lower bound. With indeterminate
+coverage the available evidence cannot establish how much the routes share.
+
+In a step assessment, the selectivity check flags arylation of neutral
+2-pyridone or 2-hydroxypyridine when the submitted tautomer leaves the other
+N/O attachment unscreened. The check gives the alternate atom and leaves the
+product ratio open. In a route answer, use the optional `analogue` field on a
+step's source to keep the literature substrate, conditions and outcome together.
+Include adverse results when a source reports sensitivity relevant to the step.
+
 2026-10-16: optional scoped scientific questions and saved step dossiers now reuse
 the existing event store. They track evidence, contradictions and agent-assessed
 resolutions without changing chemistry admission, retrieval or ranking. See

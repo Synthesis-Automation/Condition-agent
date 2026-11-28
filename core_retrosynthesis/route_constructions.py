@@ -2,16 +2,30 @@
 
 from __future__ import annotations
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 from functools import lru_cache
-from typing import Any, Mapping
+from typing import Any, Mapping, Sequence
 
 from rdkit import Chem
 
 from reactive_taxonomy.chemistry.reaction_smiles import split_reaction_fields
 
 from .chemistry import canonical_smiles, digest
+
+
+CONSTRUCTION_REVIEW_VERSION = "2"
+
+
+def shared_construction_coverage(inventories: Sequence[Mapping[str, Any]], shared_bonds: Sequence[Any]) -> str:
+    """Qualify overlap in assessed routes, including older saved inventories."""
+    if len(inventories) >= 2 and all(
+        item.get("construction_coverage") == "complete" or (
+            "construction_coverage" not in item and item.get("unresolved_construction_step_ids") == []
+        ) for item in inventories
+    ):
+        return "complete"
+    return "partial" if shared_bonds else "indeterminate"
 
 
 def _marked_bonds(molecule: Chem.Mol) -> dict[int, str]:
@@ -44,6 +58,7 @@ class _StepBonds:
     formed: set[str]
     # For each bond on a precursor, a product bond label or None if its atoms separate.
     retained: dict[tuple[str, str], set[str | None]]
+    local_only: bool = False
 
 
 def _assessed_bonds(assessment: Mapping[str, Any]) -> _StepBonds | None:
@@ -88,19 +103,77 @@ def _assessed_bonds(assessment: Mapping[str, Any]) -> _StepBonds | None:
     return _StepBonds(product, formed, dict(retained))
 
 
+def _local_bonds(smiles: str) -> list[tuple[str, str, str]]:
+    """Index local bond graphs by canonical component and whole-component bond label.
+
+    Include both endpoint neighborhoods and every perceived ring containing an
+    endpoint. Explicit hydrogens, isotopes, charge and bond orders participate
+    in equality. Abstain at stereo-marked sites because fragment truncation can
+    discard a defining ligand. Each physical bond contributes one occurrence.
+    """
+    graph = Chem.MolFromSmiles(smiles)
+    labels = _marked_bonds(graph)
+    rings = graph.GetRingInfo().AtomRings()
+    rows = []
+    for bond in graph.GetBonds():
+        ends = (bond.GetBeginAtom(), bond.GetEndAtom())
+        center = {atom.GetIdx() for atom in ends}
+        nodes = center | {neighbor.GetIdx() for atom in ends for neighbor in atom.GetNeighbors()}
+        for ring in rings:
+            if center.intersection(ring):
+                nodes.update(ring)
+        if any(graph.GetAtomWithIdx(i).GetChiralTag() != Chem.ChiralType.CHI_UNSPECIFIED or
+               any(b.GetStereo() != Chem.BondStereo.STEREONONE for b in graph.GetAtomWithIdx(i).GetBonds())
+               for i in nodes):
+            continue
+        for atom in ends:
+            atom.SetAtomMapNum(1)
+        local = Chem.MolFragmentToSmiles(graph, atomsToUse=sorted(nodes), allHsExplicit=True, isomericSmiles=True)
+        for atom in ends:
+            atom.SetAtomMapNum(0)
+        rows.append((smiles, labels[bond.GetIdx()], local))
+    return rows
+
+
+def _local_retention(assessment: Mapping[str, Any]) -> _StepBonds | None:
+    """Record unique unchanged neighborhoods across an explicitly unmapped step.
+
+    These are local structural matches in the proposed graphs. They identify
+    neither a new formation nor experimental atom lineage. Conflicting, failed
+    and missing legacy assessments cannot supply this evidence.
+    """
+    gates = {g["gate_id"]: g["status"] for g in assessment.get("gates", ())}
+    if (gates.get("input_structure") != "pass" or gates.get("reaction_side_consistency") != "pass"
+            or gates.get("atom_correspondence") != "unresolved" or assessment.get("normalized_mapped_reaction_smiles")
+            or assessment.get("reaction_signature") or "ATOM_CORRESPONDENCE_UNRESOLVED" not in assessment.get("warnings", ())):
+        return None
+    precursors, product = assessment["canonical_precursor_smiles"], assessment["canonical_target_smiles"]
+    before = [row for component in precursors.split(".") for row in _local_bonds(component)]
+    after = _local_bonds(product)
+    before_counts = Counter(local for _, _, local in before)
+    after_counts = Counter(local for _, _, local in after)
+    destinations = {local: label for _, label, local in after if after_counts[local] == 1}
+    retained = {(smiles, label): {destinations[local]} for smiles, label, local in before
+                if before_counts[local] == 1 and local in destinations}
+    return _StepBonds(product, set(), retained, local_only=True)
+
+
 def construction_inventory(assessment: Mapping[str, Any]) -> dict[str, Any]:
     """List the proposed formed bonds that persist in the canonical target.
 
     Follow validated step mappings through all indistinguishable intermediate
     sites. Keep an unresolved step if the possibilities reach different target
-    sites, include a lost bond, or encounter a gap in the recorded mapping.
+    sites, include a lost bond, or encounter an unresolved gap. Across a step
+    explicitly lacking a map, label unique unchanged local graphs separately.
     Indices are zero-based in the canonical target SMILES. Equal bond IDs
     identify one target site up to stereochemistry-preserving graph symmetry.
     """
     steps = assessment.get("step_assessments", ())
     step_ids = {item["external_step_id"] for item in steps}
     inventory = {
+        "definition_version": CONSTRUCTION_REVIEW_VERSION,
         "key_constructions": [], "unresolved_construction_step_ids": sorted(step_ids),
+        "construction_coverage": "indeterminate",
         "leaf_smiles": list(assessment.get("leaf_smiles", ())),
     }
     topology = {g["gate_id"] for g in assessment.get("topology_gates", ()) if g["status"] == "pass"}
@@ -119,20 +192,21 @@ def construction_inventory(assessment: Mapping[str, Any]) -> dict[str, Any]:
     parents = defaultdict(list)
     for item in steps:
         step = item["assessment"]
-        mapped = _assessed_bonds(step)
+        mapped = _assessed_bonds(step) or _local_retention(step)
         by_step[item["external_step_id"]] = mapped
         for precursor in set((step.get("canonical_precursor_smiles") or "").split(".")):
-            parents[precursor].append(mapped)
+            parents[precursor].append((item["external_step_id"], mapped))
 
     # None denotes a known lost bond. An unknown correspondence stays distinct.
     unknown = "unresolved"
 
     @lru_cache(maxsize=None)
-    def trace(product: str, bond: str) -> frozenset[str | None]:
+    def trace(product: str, bond: str) -> tuple[frozenset[str | None], frozenset[str]]:
         if product == target:
-            return frozenset((bond if bond in sites else unknown,))
+            return frozenset((bond if bond in sites else unknown,)), frozenset()
         possibilities = set()
-        for parent in parents[product]:
+        local_steps = set()
+        for parent_id, parent in parents[product]:
             if parent is None or (product, bond) not in parent.retained:
                 possibilities.add(unknown)
                 continue
@@ -140,23 +214,28 @@ def construction_inventory(assessment: Mapping[str, Any]) -> dict[str, Any]:
                 if downstream is None:
                     possibilities.add(None)
                 else:
-                    possibilities.update(trace(parent.product, downstream))
-        return frozenset(possibilities or {unknown})
+                    destinations, gaps = trace(parent.product, downstream)
+                    possibilities.update(destinations)
+                    local_steps.update(gaps)
+                    if parent.local_only:
+                        local_steps.add(parent_id)
+        return frozenset(possibilities or {unknown}), frozenset(local_steps)
 
     unresolved = set()
     for step_id, step in sorted(by_step.items()):
-        if step is None:
+        if step is None or step.local_only:
             unresolved.add(step_id)
             continue
-        projected = set()
+        projected = defaultdict(set)
         for bond in step.formed:
-            destinations = trace(step.product, bond)
+            destinations, local_steps = trace(step.product, bond)
             if destinations == {None}:
                 continue
             if len(destinations) != 1 or unknown in destinations:
                 unresolved.add(step_id)
                 continue
-            projected.update(destinations)
+            for label in destinations:
+                projected[label].update(local_steps)
         for label in sorted(projected):
             pairs = sorted(sites[label])
             i, j = pairs[0]
@@ -165,6 +244,12 @@ def construction_inventory(assessment: Mapping[str, Any]) -> dict[str, Any]:
                 "target_atom_indices": [i, j], "equivalent_target_atom_pairs": pairs,
                 "elements": [molecule.GetAtomWithIdx(n).GetSymbol() for n in (i, j)],
                 "bond_type": str(molecule.GetBondBetweenAtoms(i, j).GetBondType()),
+                "projection_basis": "unique_local_environment" if projected[label] else "mapped_path",
+                "locally_matched_step_ids": sorted(projected[label]),
             })
     inventory["unresolved_construction_step_ids"] = sorted(unresolved)
+    if not unresolved:
+        inventory["construction_coverage"] = "complete"
+    elif inventory["key_constructions"]:
+        inventory["construction_coverage"] = "partial"
     return inventory

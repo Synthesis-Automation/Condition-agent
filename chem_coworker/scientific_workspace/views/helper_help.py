@@ -48,6 +48,7 @@ def nested_input_help(name: str) -> dict[str, Any]:
 
         return {"input_schema": RouteAnswerInput.model_json_schema(), "input_notes": [
             "Supply reactants>>products and inspected support as ref/locator; conditions, titles and notes are optional.",
+            "For analogue evidence, add analogue={substrate, outcome, conditions (optional)} to each support item. Keep adverse and favorable outcomes under their own conditions.",
             "Steps and conditions default to proposed. Reported labels require support; missing conditions stay missing.",
             "after_steps optionally names earlier steps by one-based route-local position; otherwise unique exact intermediate links are assembled.",
             "No science or source drawings run. finalize_answer still checks citations and required exact-step inspections.",

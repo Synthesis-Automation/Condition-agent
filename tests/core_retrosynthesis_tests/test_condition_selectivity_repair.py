@@ -100,6 +100,20 @@ def test_competing_endpoint_precedents_are_explicitly_non_actionable() -> None:
     assert assessment.ranked_outcomes[0]["element"] == "S"
 
 
+def test_repair_cannot_resolve_an_endpoint_absent_from_the_choice_set() -> None:
+    reaction = "O=c1cccc[nH]1.Brc1ccccc1>>O=c1ccccn1-c1ccccc1"
+    step = _step((_recommendation((reaction, reaction)),))
+    step.candidate = SimpleNamespace(
+        selectivity_warnings=(detect_functional_group_competition(reaction),),
+        condition_query_reaction_smiles=reaction,
+        proposed_reaction_smiles=reaction,
+    )
+    assessment, = assess_condition_selectivity_repairs(step)
+    assert assessment.status == "unsupported_topology"
+    assert not assessment.actionable and assessment.desired_probability is None
+    assert "N/O selectivity unresolved" in assessment.reason
+
+
 def test_mixed_endpoint_precedents_remain_ambiguous() -> None:
     assessment = assess_condition_selectivity_repairs(
         _step(

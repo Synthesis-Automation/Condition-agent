@@ -63,6 +63,10 @@ steps and use graph identity to check names, linkers and protection states. In a
 source with multiple examples of the same bond edits, compare the reacting
 substrates and products with `compare_molecules`. Prefer the example that preserves
 the adjacent ring junctions and functional groups, and record the differences.
+If a closer analogue decomposed or performed poorly, capture that passage alongside
+the successful examples. Where changing conditions rescued the same substrate,
+capture that experiment too. Cite both locators in the affected step and explain
+which group on the proposed substrate still lacks experimental coverage.
 If the source reports multiple products, give the competing structures or sites,
 ratio, and isolation status in the cited step's support note.
 Compare routes from equally justified starting materials, including preparation

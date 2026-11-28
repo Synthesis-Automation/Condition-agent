@@ -144,6 +144,30 @@ def test_same_enumerator_handles_n_o_competition() -> None:
     assert {candidate.element for candidate in choice_set.candidates} == {"N", "O"}
 
 
+@pytest.mark.parametrize("reaction", (
+    "NC(C)=O.Brc1ccccc1>>CC(=O)Nc1ccccc1",  # acyclic amide
+    "Oc1cccnc1.Brc1ccccc1>>c1ccc(Oc2cccnc2)cc1",  # 3-hydroxypyridine
+    "Cn1cccc(O)c1=O.Brc1ccccc1>>Cn1cccc(Oc2ccccc2)c1=O",  # N-substituted pyridone
+    "[O:1]=[c:2]1[cH:3][cH:4][cH:5][cH:6][nH:7]1.[CH3:8][Br:9]>>"
+    "[O:1]=[c:2]1[cH:3][cH:4][cH:5][cH:6][n:7]1[CH3:8]",  # alkylation
+))
+def test_pyridone_arylation_warning_is_scoped_to_the_reacting_graph(reaction):
+    assert assess_functional_group_selectivity(reaction).status == "pass"
+
+
+@pytest.mark.parametrize(("product", "status", "other"), (
+    ("Oc1cccc(Nc2ccccc2)n1", "warn", "O"),  # remote amine selected
+    ("Nc1cccc(Oc2ccccc2)n1", "unresolved", "N"),  # hydroxypyridine oxygen selected
+))
+def test_hydroxypyridine_preserves_validated_competitor_products(product, status, other):
+    reaction = f"Brc1ccccc1.Oc1cccc(N)n1>>{product}"
+    screen = assess_functional_group_selectivity(reaction)
+    assert screen.status == status
+    assert screen.warning is detect_functional_group_competition(reaction)
+    assert [candidate.element for candidate in screen.warning.competing_outcomes] == [other]
+    assert ("N/O selectivity unresolved" in screen.summary) == (status == "unresolved")
+
+
 def test_n_heteroaryl_coupling_excludes_aromatic_ch_cross_mode_outcomes() -> None:
     choice_set = build_reaction_choice_set(N_HETEROARYL_COUPLING, {})
     warning = detect_functional_group_competition(N_HETEROARYL_COUPLING)
@@ -157,7 +181,7 @@ def test_n_heteroaryl_coupling_excludes_aromatic_ch_cross_mode_outcomes() -> Non
         for candidate in choice_set.candidates
     } == {(0, 6), (1, 6)}
     assert warning is not None
-    assert warning.audit_id == "structural_endpoint_competition_audit.v2"
+    assert warning.audit_id == "structural_endpoint_competition_audit.v3"
     assert warning.selected_outcome.component_index == 1
     assert {
         (outcome.component_index, outcome.atom_index, outcome.element)

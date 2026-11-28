@@ -951,12 +951,11 @@ def assess_external_retrosynthesis_proposal(
         and gates["forward_reproduction"].status == "pass"
     ):
         strongest_tier = "forward_reproduced"
-    cautions = any(
+    cautions = selectivity.warning is not None or any(
         gates[gate_id].status == "warn"
         for gate_id in (
             "precursor_compatibility",
             "reaction_compatibility",
-            "functional_group_selectivity",
             "forward_competition",
         )
     )

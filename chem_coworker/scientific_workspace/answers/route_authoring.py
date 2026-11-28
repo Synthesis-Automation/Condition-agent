@@ -16,12 +16,31 @@ from .answer_finalization import _complete_empty_fields
 from .step_precedents import _saved_support, _structure_key
 
 
+class AnalogueObservation(AnswerObject):
+    """One inspected outcome on a different substrate, with conditions when reported."""
+
+    substrate: str = Field(min_length=1, max_length=1000, pattern=r"\S")
+    conditions: str = Field(default="", max_length=2000)
+    outcome: str = Field(min_length=1, max_length=2000, pattern=r"\S")
+
+
 class RouteSupport(AnswerObject):
     """An inspected saved source; URLs and titles come from the evidence store."""
 
     ref: str = Field(pattern=r"^sha256:[0-9a-f]{64}$")
     locator: str = Field(min_length=1, max_length=1000)
     note: str = Field(default="", max_length=2000)
+    analogue: AnalogueObservation | None = None
+
+    def step_note(self, source_title: str) -> str:
+        """Keep the substrate, conditions and outcome together in the published step."""
+        if self.analogue is None:
+            return f"{self.locator}: {self.note}" if self.note else ""
+        experiment = self.analogue.substrate
+        if self.analogue.conditions:
+            experiment += f" ({self.analogue.conditions})"
+        location = self.locator if source_title == self.locator else f"{source_title}, {self.locator}"
+        return f"Source analogue · {experiment} — {self.analogue.outcome} [{location}] {self.note}".rstrip()
 
 
 class RouteStepInput(AnswerObject):
@@ -90,7 +109,7 @@ def route_answer(store: InvestigationStore, proposal: Mapping[str, Any]) -> dict
                                        "smiles": smiles, "basis": "input" if target else "proposed"})
         return molecule_ids[smiles]
 
-    def source(support: RouteSupport) -> tuple[str, str | None]:
+    def source(support: RouteSupport) -> tuple[str, str | None, str]:
         key = (support.ref, support.locator)
         operation = None
         kind = kinds.get(support.ref)
@@ -111,7 +130,7 @@ def route_answer(store: InvestigationStore, proposal: Mapping[str, Any]) -> dict
             source_ids[key] = identity
             draft["sources"].append({"id": identity, **citation, "artifact_ref": support.ref,
                                      "locator": support.locator})
-        return source_ids[key], operation
+        return source_ids[key], operation, citation["title"]
 
     draft["target_molecule_ids"] = [molecule(part, target=True) for part in _components(request.target_smiles)]
     for route_number, route in enumerate(request.routes, 1):
@@ -135,6 +154,7 @@ def route_answer(store: InvestigationStore, proposal: Mapping[str, Any]) -> dict
                     raise ValueError("after_steps must name distinct earlier one-based steps in this route")
             identity = f"{route_id}_s{step_number}"
             citations, notes = [], list(step.limitations)
+            direct_sources = []
             links: dict[str, list[str]] = {key: [] for key in (
                 "precedent_refs", "condition_precedent_refs", "recipe_assessment_refs",
             )}
@@ -142,16 +162,18 @@ def route_answer(store: InvestigationStore, proposal: Mapping[str, Any]) -> dict
                            "inspect_condition_precedents": "condition_precedent_refs",
                            "assess_proposed_recipe": "recipe_assessment_refs"}
             for support in step.support:
-                citation_id, operation = source(support)
+                citation_id, operation, source_title = source(support)
                 if citation_id not in citations:
                     citations.append(citation_id)
-                if support.note:
-                    notes.append(f"{support.locator}: {support.note}")
+                if support.analogue is None and citation_id not in direct_sources:
+                    direct_sources.append(citation_id)
+                if note := support.step_note(source_title):
+                    notes.append(note)
                 field = link_fields.get(operation)
                 if field and support.ref not in links[field]:
                     links[field].append(support.ref)
-            condition_sources = list(citations)
-            if step.basis == "reported" and not citations:
+            condition_sources = direct_sources if step.conditions_basis == "reported" else list(citations)
+            if step.basis == "reported" and not direct_sources:
                 raise ValueError("Reported steps require explicitly supplied source evidence")
             if not links["precedent_refs"]:
                 # Reuse an already recorded inspection, never an uninspected match
@@ -161,7 +183,7 @@ def route_answer(store: InvestigationStore, proposal: Mapping[str, Any]) -> dict
                 ) if item["inspection"] and item["inspection"].get("precedents")), None)
                 if existing is not None:
                     reference = existing["source_ref"]
-                    citation_id, _ = source(RouteSupport(ref=reference, locator="Saved step precedent inspection"))
+                    citation_id, _, _ = source(RouteSupport(ref=reference, locator="Saved step precedent inspection"))
                     if citation_id not in citations:
                         citations.append(citation_id)
                     links["precedent_refs"].append(reference)

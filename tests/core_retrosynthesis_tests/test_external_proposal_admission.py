@@ -251,6 +251,36 @@ def test_unsupported_selectivity_preserves_admission_and_explains_coverage():
     assert assessment.compatibility_evidence.functional_group_competition is None
 
 
+@pytest.mark.parametrize(("donor", "linked", "selected", "other"), (
+    ("(=[O:10])[nH:11]", "(=[O:10])[n:11](-{aryl})", "N", "O"),
+    ("([OH:10])[n:11]", "([O:10]-{aryl})[n:11]", "O", "N"),
+))
+def test_a5_tautomeric_endpoints_keep_structural_evidence_and_flag_uncertainty(
+    operator_library, donor, linked, selected, other,
+):
+    # Same atom identities as the workspace A5 proposal and its O-linked isomer.
+    start = "[CH3:1][N:2]([CH3:3])[c:4]1[n:5][cH:6][n:7][c:8]2[c:9]"
+    end = "[cH:19][cH:20][c:21]12"
+    bromide = "[c:12]1([Br:900])[n:13][cH:14][cH:15][cH:16][c:17]1[F:18]"
+    aryl = "[c:12]3[n:13][cH:14][cH:15][cH:16][c:17]3[F:18]"
+    precursor = start + donor + end + "." + bromide
+    product = start + linked.format(aryl=aryl) + end
+    reaction = precursor + ">>" + product
+    assessment = assess_external_retrosynthesis_proposal(
+        ExternalRetrosynthesisProposal(
+            target_smiles=product, precursor_smiles=precursor, mapped_reaction_smiles=reaction,
+        ),
+        operator_library,
+    )
+    assert assessment.status == assessment.strongest_evidence_tier == "structurally_verified"
+    gate = next(g for g in assessment.gates if g.gate_id == "functional_group_selectivity")
+    assert gate.status == "unresolved" and "N/O selectivity unresolved" in gate.summary
+    assert f"alternate {other} endpoint" in gate.summary
+    assert gate.warnings == ("TAUTOMERIC_N_O_SELECTIVITY_UNRESOLVED",)
+    warning = assessment.compatibility_evidence.functional_group_competition
+    assert warning.selected_outcome.element == selected and not warning.competing_outcomes
+
+
 def test_source_wording_and_external_id_do_not_change_chemical_identity(
     operator_library,
 ) -> None:

@@ -15,6 +15,13 @@ ETHYLATION = "[CH3:1][CH2:2]Br.[OH:3][CH3:4]>>[CH3:1][CH2:2][O:3][CH3:4]"
 ETHANOL = "[CH3:8][CH2:5]Cl.[OH2:7]>>[CH3:8][CH2:5][OH:7]"
 PROPANE = "[CH3:8][CH2:3]Br.[CH3:7]I>>[CH3:8][CH2:3][CH3:7]"
 PROPANOL = "[CH3:1][CH2:2][CH3:3].[OH2:4]>>[CH3:1][CH2:2][CH2:3][OH:4]"
+HETEROARYL_AMINATION = (
+    "[CH3:1][CH2:2][O:3][C:4](=[O:5])[c:6]1[n:7][cH:8][n:9][c:10](Cl)[c:11]1[Br:12]."
+    "[CH3:13][NH:14][CH3:15]>>"
+    "[CH3:1][CH2:2][O:3][C:4](=[O:5])[c:6]1[n:7][cH:8][n:9][c:10]([N:14]([CH3:13])[CH3:15])[c:11]1[Br:12]"
+)
+AMINO_ESTER = "CCOC(=O)c1ncnc(N(C)C)c1Br"
+AMINO_ACID = "CN(C)c1ncnc(C(=O)O)c1Br"
 
 
 @pytest.fixture(scope="module")
@@ -22,13 +29,13 @@ def library():
     return build_generic_library(())
 
 
-def _record(library, *reactions):
+def _record(library, *reactions, unmapped=()):
     steps = []
     for step_id, rxn in reactions:
         left, right = rxn.split(">>")
         steps.append({
             "external_step_id": step_id, "precursor_smiles": canonical_smiles(left),
-            "target_smiles": canonical_smiles(right), "mapped_reaction_smiles": rxn,
+            "target_smiles": canonical_smiles(right), "mapped_reaction_smiles": None if step_id in unmapped else rxn,
         })
     route = ExternalRouteProposal.from_dict({"target_smiles": steps[-1]["target_smiles"], "steps": steps})
     return assess_external_route_proposal(route, library).to_dict()
@@ -77,3 +84,31 @@ def test_missing_legacy_maps_and_contradictory_saved_sides_remain_unresolved(lib
         result = construction_inventory(value)
         assert result["key_constructions"] == []
         assert result["unresolved_construction_step_ids"] == ["ethyl", "methyl"]
+
+
+def test_conserved_heteroaryl_bond_across_unmapped_hydrolysis(library):
+    route = _record(library, ("B2", HETEROARYL_AMINATION), ("B3", f"{AMINO_ESTER}.O>>{AMINO_ACID}"),
+                    unmapped={"B3"})
+    result = construction_inventory(route)
+    assert result["construction_coverage"] == "partial"
+    assert result["unresolved_construction_step_ids"] == ["B3"]
+    bond, = result["key_constructions"]
+    assert (bond["step_id"], bond["elements"], bond["target_atom_indices"]) == ("B2", ["N", "C"], [1, 3])
+    assert bond["projection_basis"] == "unique_local_environment"
+    assert bond["locally_matched_step_ids"] == ["B3"]
+
+
+@pytest.mark.parametrize("precursors,product", [
+    (f"{AMINO_ESTER}.CCC(=O)c1ncnc(N(C)C)c1Br.O", AMINO_ACID),
+    (AMINO_ESTER, "O=C(OC(=O)c1ncnc(N(C)C)c1Br)c1ncnc(N(C)C)c1Br"),
+    (AMINO_ESTER, "CN(C)c1cnnc(C(=O)O)c1Br"),
+    (AMINO_ESTER, "C[15N](C)c1ncnc(C(=O)O)c1Br"),
+])
+def test_local_projection_abstains_on_competing_sites_or_changed_ring_and_isotope(library, precursors, product):
+    route = _record(library, ("amine", HETEROARYL_AMINATION), ("unmapped", f"{precursors}>>{product}"),
+                    unmapped={"unmapped"})
+    assert "ATOM_CORRESPONDENCE_UNRESOLVED" in route["step_assessments"][-1]["assessment"]["warnings"]
+    result = construction_inventory(route)
+    assert result["key_constructions"] == []
+    assert result["construction_coverage"] == "indeterminate"
+    assert result["unresolved_construction_step_ids"] == ["amine", "unmapped"]

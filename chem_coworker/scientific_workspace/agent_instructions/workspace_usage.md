@@ -114,10 +114,12 @@ For route-finding tasks, apply these decision checks without needing to load a g
   admission. No automatic similarity threshold establishes a close analogue.
   For a decisive step with a published substrate series, compare examples sharing
   the bond edits. Use compare_molecules on the reacting substrates and products to
-  find the example that preserves the nearby groups and ring junctions. Put its
-  locator, reported outcome and remaining substrate differences in the step's
-  support note. For mixtures, include the competing site, observed ratio, and
-  whether the desired isomer was isolated on that substrate.
+  identify substrates with similar nearby groups and ring junctions. Inspect poor
+  outcomes on those substrates alongside successes on simpler ones. If changing
+  conditions changes the outcome, retain both experiments. Add each to the step's
+  support with its locator, analogue substrate, reported conditions and outcome.
+  Explain remaining substrate differences in the note. For mixtures, include
+  the competing site, observed ratio and isolation status.
 - A recipe's no_known_conflict only means the covered rules found no conflict.
   Inspect compatibility.coverage and missing procedures/operating fields; do not
   turn not_covered into a positive feasibility judgment. Reconcile formula, chemical

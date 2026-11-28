@@ -23,6 +23,7 @@ from typing import Any, Dict, Iterable, Literal, Mapping, Sequence, Tuple
 
 from condition_registry import CONDITION_RECIPE_COMPONENT_BUCKETS
 from reactive_taxonomy.chemistry.reaction_smiles import split_reaction_fields
+from reactive_taxonomy.chemistry.smarts_cache import compile_smarts
 from reactive_taxonomy import analyze_molecule, featurize_reaction
 from reactive_taxonomy.reaction_graph_editing import bond_type, set_total_hydrogens
 
@@ -30,8 +31,14 @@ from reactive_taxonomy.reaction_graph_editing import bond_type, set_total_hydrog
 SELECTIVITY_POC_SCHEMA_VERSION = "1.0"
 SELECTIVITY_POC_MODEL_ID = "conditional_edit_choice_poc.v2"
 FUNCTIONAL_GROUP_COMPETITION_AUDIT_ID = (
-    "structural_endpoint_competition_audit.v2"
+    "structural_endpoint_competition_audit.v3"
 )
+TAUTOMERIC_N_O_SELECTIVITY_UNRESOLVED = "TAUTOMERIC_N_O_SELECTIVITY_UNRESOLVED"
+# Query atoms 0 and 2 are the selected and alternate endpoints, respectively.
+_PYRIDONE_ARYLATION_FORMS = {
+    "N": "[nH;D2;+0]1[c](=[O;D1;+0])cccc1",
+    "O": "[O;H1;D1;+0]-[c]1[n;D2;H0;+0]cccc1",
+}
 ENDPOINT_COMPETITION_POLICY_ID = "endpoint_competition_modes.v1"
 ENDPOINT_COMPETITION_MODES_PATH = (
     Path(__file__).with_name("definitions")
@@ -166,7 +173,7 @@ class FunctionalGroupCompetitionOutcome:
 
 @dataclass(frozen=True)
 class FunctionalGroupCompetitionWarning:
-    """Non-ranking warning that the intended edit has alternative endpoints."""
+    """Advisory for validated alternative products or incomplete endpoint coverage."""
 
     code: str
     message: str
@@ -770,6 +777,32 @@ def _competition_outcome(
     )
 
 
+def _unscreened_pyridone_endpoint(choice_set: ReactionChoiceSet) -> int | None:
+    """Locate the opposite tautomeric endpoint of a neutral 2-pyridone arylation."""
+
+    from rdkit import Chem
+
+    selected = choice_set.selected_candidate
+    smarts = _PYRIDONE_ARYLATION_FORMS.get(selected.element)
+    if smarts is None:
+        return None
+    components = choice_set.precursor_smiles.split(".")
+    electrophile = Chem.MolFromSmiles(components[choice_set.electrophile_component_index])
+    aryl_atom = electrophile.GetAtomWithIdx(choice_set.electrophile_atom_index)
+    if aryl_atom.GetAtomicNum() != 6 or not aryl_atom.GetIsAromatic():
+        return None
+    donor = Chem.MolFromSmiles(components[selected.component_index])
+    screened = {
+        candidate.atom_index for candidate in choice_set.candidates
+        if candidate.component_index == selected.component_index
+    }
+    pattern = compile_smarts(smarts, validate=True)
+    for endpoint, _, alternate, *_ in donor.GetSubstructMatches(pattern):
+        if endpoint == selected.atom_index and alternate not in screened:
+            return alternate
+    return None
+
+
 @lru_cache(maxsize=20_000)
 def assess_functional_group_selectivity(
     reaction_smiles: str,
@@ -789,38 +822,54 @@ def assess_functional_group_selectivity(
         if not candidate.is_selected
         and candidate.product_smiles != selected.product_smiles
     )
-    if not competitors:
+    alternate = _unscreened_pyridone_endpoint(choice_set)
+    if not competitors and alternate is None:
         return FunctionalGroupSelectivityScreen(
             "pass", "No distinct alternative product was found among the screened endpoints."
         )
-    competitor_elements = ", ".join(
-        sorted({candidate.element for candidate in competitors})
-    )
     count = len(competitors)
-    message = (
-        "Possible functional-group competition: the selected "
-        f"{selected.element} endpoint has {count} structurally valid "
-        f"alternative endpoint{'s' if count != 1 else ''} "
-        f"({competitor_elements}) in the same connection mode across the "
-        "supplied reactants. "
-        "This is a screening warning only; reaction conditions and relative "
-        "outcome probabilities have not been evaluated."
-    )
+    code = "POSSIBLE_FUNCTIONAL_GROUP_COMPETITION"
+    status: Literal["warn", "unresolved"] = "warn"
+    messages = []
+    if alternate is not None:
+        code = TAUTOMERIC_N_O_SELECTIVITY_UNRESOLVED
+        status = "unresolved"
+        other_element = "O" if selected.element == "N" else "N"
+        messages.append(
+            "N/O selectivity unresolved. The supplied 2-pyridone/hydroxypyridine "
+            f"tautomer was screened for {selected.element}-arylation. The alternate "
+            f"{other_element} endpoint (reactant component {selected.component_index}, "
+            f"atom {alternate}, zero-based) was not evaluated."
+        )
+    if competitors:
+        competitor_elements = ", ".join(
+            sorted({candidate.element for candidate in competitors})
+        )
+        messages.append(
+            "Possible functional-group competition: the selected "
+            f"{selected.element} endpoint has {count} structurally valid "
+            f"alternative endpoint{'s' if count != 1 else ''} "
+            f"({competitor_elements}) in the same connection mode across the "
+            "supplied reactants. "
+            "This is a screening warning only; reaction conditions and relative "
+            "outcome probabilities have not been evaluated."
+        )
+    message = " ".join(messages)
     warning = FunctionalGroupCompetitionWarning(
-        code="POSSIBLE_FUNCTIONAL_GROUP_COMPETITION",
+        code=code,
         message=message,
         selected_outcome=_competition_outcome(selected),
         competing_outcomes=tuple(
             _competition_outcome(candidate) for candidate in competitors
         ),
     )
-    return FunctionalGroupSelectivityScreen("warn", message, warning)
+    return FunctionalGroupSelectivityScreen(status, message, warning)
 
 
 def detect_functional_group_competition(
     reaction_smiles: str,
 ) -> FunctionalGroupCompetitionWarning | None:
-    """Return the advisory warning for callers that only display detected alternatives."""
+    """Return chemistry advisories for callers that display endpoint warnings."""
 
     return assess_functional_group_selectivity(reaction_smiles).warning
 

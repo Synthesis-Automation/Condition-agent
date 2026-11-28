@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any, Literal, Mapping, Sequence
 
 from .selectivity_poc import (
+    TAUTOMERIC_N_O_SELECTIVITY_UNRESOLVED,
     ConditionalEditChoiceModel,
     ReactionChoiceSet,
     SelectivityAssessment,
@@ -262,6 +263,16 @@ def assess_condition_selectivity_repairs(
         return ()
     evidence = getattr(step, "condition_evidence", None)
     condition_status = str(getattr(evidence, "status", "unavailable"))
+    for warning in step.candidate.selectivity_warnings:
+        if warning.code == TAUTOMERIC_N_O_SELECTIVITY_UNRESOLVED:
+            return (
+                _empty_assessment(
+                    step,
+                    status="unsupported_topology",
+                    reason=warning.message,
+                    condition_status=condition_status,
+                ),
+            )
     recommendations = tuple(
         value
         for value in (getattr(evidence, "recommendations", ()) or ())

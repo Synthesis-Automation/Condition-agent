@@ -96,6 +96,25 @@ def test_compact_route_comparison_preserves_equivalent_target_bond_locations():
         assert shown["equivalent_target_atom_pairs"] == [[0, 1], [1, 2]]
 
 
+@pytest.mark.parametrize("shared,unresolved,coverage", [
+    ([], [], "complete"), ([], ["unknown"], "indeterminate"),
+    ([{"bond_id": "overlap"}], ["unknown"], "partial"),
+])
+def test_historical_comparison_counts_preserve_coverage(shared, unresolved, coverage):
+    call = _call("compare_route_proposals", {
+        "shared_constructions": shared,
+        "alternatives": [{"unresolved_construction_step_ids": []}, {"unresolved_construction_step_ids": unresolved}],
+    })
+    brief = summarize_call_brief(call)["result_summary"]
+    assert brief["shared_construction_coverage"] == summarize_call(call)["result_summary"]["shared_construction_coverage"] == coverage
+    if coverage == "complete":
+        assert brief["shared_construction_count"] == 0
+    else:
+        assert "shared_construction_count" not in brief
+    if coverage == "partial":
+        assert brief["shared_construction_lower_bound"] == 1
+
+
 def test_recipe_summary_exposes_coverage_without_reading_complete_artifact() -> None:
     assessment = asdict(assess_reaction_recipe("CCBr.N>>CCN", {
         "solvents": [{"identity_status": "resolved", "substance_id": "cas:64-17-5"}],

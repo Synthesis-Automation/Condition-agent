@@ -7,6 +7,8 @@ from itertools import islice
 import json
 from typing import Any
 
+from core_retrosynthesis.route_constructions import shared_construction_coverage
+
 from .projection import _MIGRATION_GEOMETRY, validity_migration_geometry
 
 
@@ -462,7 +464,12 @@ def summarize_call_brief(payload: Mapping[str, Any]) -> dict[str, Any]:
             ]
         if "shared_constructions" in source:
             bonds = source["shared_constructions"]
-            overview["shared_construction_count"] = len(bonds)
+            coverage = source.get("shared_construction_coverage") or shared_construction_coverage(alternatives, bonds)
+            overview["shared_construction_coverage"] = coverage
+            if coverage == "complete":
+                overview["shared_construction_count"] = len(bonds)
+            elif coverage == "partial":
+                overview["shared_construction_lower_bound"] = len(bonds)
             overview["shared_constructions"] = [_brief_bond(bond) for bond in bonds[:3]]
     elif operation == "propose_condition_adaptation":
         overview.update(_brief_fields(source, ("transfer_status", "assumptions", "risks")))
@@ -677,7 +684,7 @@ def _brief_fields(
     return selected
 
 def _brief_constructions(inventory: Mapping[str, Any]) -> dict[str, Any]:
-    result = _brief_fields(inventory, ("leaf_smiles", "unresolved_construction_step_ids"))
+    result = _brief_fields(inventory, ("construction_coverage", "leaf_smiles", "unresolved_construction_step_ids"))
     if "key_constructions" in inventory:
         bonds = inventory["key_constructions"]
         result["key_construction_count"] = len(bonds)
@@ -686,7 +693,10 @@ def _brief_constructions(inventory: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _brief_bond(bond: Mapping[str, Any]) -> dict[str, Any]:
-    result = _brief_fields(bond, ("step_id", "bond_id", "elements", "bond_type", "target_atom_indices", "occurrences"))
+    result = _brief_fields(bond, (
+        "step_id", "bond_id", "elements", "bond_type", "target_atom_indices", "projection_basis",
+        "locally_matched_step_ids", "occurrences",
+    ))
     if "equivalent_target_atom_pairs" in bond:
         pairs = bond["equivalent_target_atom_pairs"]
         result["equivalent_target_atom_pairs"] = pairs[:3]

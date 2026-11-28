@@ -76,6 +76,63 @@ def test_literature_metadata_and_cautions_are_reused_without_source_drawings(wor
     assert [event.kind for event in w.store.events()] == ["literature_source"]
 
 
+def test_published_a4_keeps_condition_dependent_analogue_outcomes_on_the_source_substrates(workspace):
+    w, path = workspace
+    # Condensed fixture for Soni et al., pp. 1853 and 1855, on the published A4 transformation.
+    source = w.capture_source(
+        "KI/phosphoric acid at 110 °C gave quantitative 2-pyridone from 2-methoxypyridine. "
+        "Compound A gave 40–50% B with some decomposition under NaI/acetic acid or "
+        "KI/phosphoric acid at 110 °C. A gave 97% B with LiCl/pTSA in DMF at 120 °C.",
+        url="https://doi.org/10.1080/00397911.2010.493262", title="Soni et al.", locator="pp. 1853–1855",
+    )
+    target = "CN(C)c1ncnc2c(=O)n(-c3ncccc3F)ccc12"
+    lactam = "CN(C)c1ncnc2c(=O)[nH]ccc12"
+    support = [
+        {"ref": source.artifact_ref, "locator": "p. 1853", "analogue": {
+            "substrate": "2-methoxypyridine", "conditions": "KI/phosphoric acid, 110 °C",
+            "outcome": "Quantitative yield of 2-pyridone"}},
+        {"ref": source.artifact_ref, "locator": "p. 1853", "analogue": {
+            "substrate": "Compound A", "conditions": "NaI/acetic acid or KI/phosphoric acid, 110 °C",
+            "outcome": "40–50% yield of B with some decomposition"}},
+        {"ref": source.artifact_ref, "locator": "p. 1855", "analogue": {
+            "substrate": "Compound A", "conditions": "LiCl/pTSA, DMF, 120 °C", "outcome": "97% yield of B"},
+         "note": "Retention of the proposed substrate's C4 dimethylamino group remains untested."},
+    ]
+    request = {"target_smiles": target, "routes": [{"steps": [
+        {"reaction_smiles": f"COc1nccc2c(N(C)C)ncnc12>>{lactam}", "support": support},
+        {"reaction_smiles": f"{lactam}.Fc1cccnc1Br>>{target}"},
+    ]}]}
+    w.finalize_answer(path, w.route_answer(request))
+    saved = json.loads(path.read_text("utf-8"))
+    view = present_conversation({"id": "a" * 32, "turns": [{"question": "Q", "answer": saved}]})
+    first, second = view["turns"][0]["structured_presentation"]["steps"]
+    assert first["basis"] == "proposed" and not first["conditions"] and first["yield_info"] is None
+    assert first["source_ids"] == ["source1", "source2"]
+    assert [(s["artifact_ref"], s["locator"]) for s in saved["sources"]] == [
+        (source.artifact_ref, "p. 1853"), (source.artifact_ref, "p. 1855"),
+    ]
+    assert len(first["limitations"]) == 3
+    for note, item in zip(first["limitations"], support):
+        assert all(value in note for value in item["analogue"].values())
+        assert f"Soni et al., {item['locator']}" in note
+    assert support[-1]["note"] in first["limitations"][-1]
+    assert not second["limitations"] and not second["source_ids"]
+
+
+@pytest.mark.parametrize("fields", [{"basis": "reported"}, {"conditions": "As published", "conditions_basis": "reported"}])
+def test_analogue_alone_cannot_report_target_experiment(workspace, fields):
+    w, _ = workspace
+    source = w.capture_source("A different alcohol gave aldehyde.", url="https://example.org/analogue",
+                              title="Alcohol oxidation", locator="Experiment 2")
+    support = {"ref": source.artifact_ref, "locator": "Experiment 2",
+               "analogue": {"substrate": "A different alcohol", "outcome": "Aldehyde observed"}}
+    request = proposal()
+    step = request["routes"][0]["steps"][0]
+    step.update(support=[support], **fields)
+    with pytest.raises(ValueError, match="require"):
+        w.route_answer(request)
+
+
 def test_route_local_branches_and_explicit_ambiguous_dependencies(workspace):
     w, _ = workspace
     request = {"target_smiles": "CCN", "routes": [{"steps": [

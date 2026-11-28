@@ -6,6 +6,8 @@ from collections.abc import Mapping
 from itertools import islice
 from typing import Any
 
+from core_retrosynthesis.route_constructions import shared_construction_coverage
+
 from .projection import (
     _COMMON,
     _COMPATIBILITY,
@@ -309,6 +311,9 @@ def _result_summary(operation: str, value: Mapping[str, Any], view: _Projection)
             "removed_step_ids", "added_step_ids", "replaced_step_ids", "preserved_step_ids",
         ), path)
     elif operation == "compare_route_proposals":
+        summary["shared_construction_coverage"] = value.get("shared_construction_coverage") or shared_construction_coverage(
+            value.get("alternatives", []), value.get("shared_constructions", []),
+        )
         view.add_list(summary, value, "shared_constructions", (
             "bond_id", "target_atom_indices", "elements", "bond_type", "equivalent_target_atom_pairs", "occurrences",
         ), path)
@@ -316,7 +321,7 @@ def _result_summary(operation: str, value: Mapping[str, Any], view: _Projection)
         def alternative(item: Any, child: str) -> Any:
             result = view.pick(item, ("status", "source_ref", "route_id", "step_count", "unresolved_step_ids",
                                       "route_specific_step_ids", "uncomparable_step_ids", "leaf_smiles",
-                                      "key_constructions", "unresolved_construction_step_ids", "weakest_steps",
+                                      "construction_coverage", "key_constructions", "unresolved_construction_step_ids", "weakest_steps",
                                       "limitations"), child)
             if isinstance(item, Mapping):
                 view.add_nested(result, item, "material_constraints", ("status", "stock_availability", "blocked_leaf_smiles"), child)

@@ -21,7 +21,9 @@ from core_retrosynthesis.external_route_admission import (
     ExternalRouteStepProposal,
     assess_external_route_proposal,
 )
-from core_retrosynthesis.route_constructions import construction_inventory
+from core_retrosynthesis.route_constructions import (
+    CONSTRUCTION_REVIEW_VERSION, construction_inventory, shared_construction_coverage,
+)
 from core_retrosynthesis.route_proposal_revision import (
     assess_declared_route_materials,
     external_route_step_neighbors,
@@ -436,9 +438,7 @@ def _exact_step_overlap(
 
 
 def compare_routes(operations: ScientificOperations, source_refs: list[str]) -> dict[str, Any]:
-    """Compare concrete steps and the bonds their assessed mappings build on the target."""
-    from core_retrosynthesis.route_constructions import construction_inventory
-
+    """Compare exact steps and supported target-bond constructions, with coverage."""
     refs = _strings(source_refs, "source_refs")
     if not 2 <= len(refs) <= 5 or len(set(refs)) != len(refs):
         raise ValueError("Compare two to five distinct recorded route alternatives")
@@ -456,22 +456,25 @@ def compare_routes(operations: ScientificOperations, source_refs: list[str]) -> 
     inventories = {}
     for ref, record in zip(refs, records):
         inventory = record.get("construction_review")
-        if inventory is None:
+        if not inventory or inventory.get("definition_version") != CONSTRUCTION_REVIEW_VERSION:
             inventory = construction_inventory(record["assessment"])
         inventories[ref] = inventory
         for construction in inventory["key_constructions"]:
             step_id = construction["step_id"]
             bond = bonds.setdefault(construction["bond_id"], {
-                **{k: v for k, v in construction.items() if k != "step_id"}, "occurrences": [],
+                **{k: construction[k] for k in ("bond_id", "target_atom_indices", "equivalent_target_atom_pairs",
+                                                "elements", "bond_type")}, "occurrences": [],
             })
-            bond["occurrences"].append({"source_ref": ref, "step_id": step_id})
+            bond["occurrences"].append({"source_ref": ref, "step_id": step_id,
+                                        "projection_basis": construction["projection_basis"],
+                                        "locally_matched_step_ids": construction["locally_matched_step_ids"]})
+    shared_bonds = [bond for bond in bonds.values() if len({v["source_ref"] for v in bond["occurrences"]}) > 1]
+    coverage = shared_construction_coverage(list(inventories.values()), shared_bonds)
     return {
-        "schema_version": "route_comparison.v1", "target_smiles": next(iter(targets)),
+        "schema_version": "route_comparison.v2", "target_smiles": next(iter(targets)),
         "source_refs": refs, "ranking": "not_performed", "experimental_feasibility": "not_established",
         "shared_exact_steps": shared,
-        "shared_constructions": [
-            bond for bond in bonds.values() if len({v["source_ref"] for v in bond["occurrences"]}) > 1
-        ],
+        "shared_constructions": shared_bonds, "shared_construction_coverage": coverage,
         "alternatives": [{
             "source_ref": ref, "route_id": record["assessment"]["route_id"],
             **by_route[ref], **inventories[ref],

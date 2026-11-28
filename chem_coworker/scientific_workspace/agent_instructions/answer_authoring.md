@@ -33,7 +33,13 @@ experimental and stereochemical gaps; do not invent a mapping to clear a warning
 Support refs must be saved captured literature/excerpts or completed scientific
 calls. Capture exact inspected passages with w.capture_source or
 w.capture_source_file; a bare URL is insufficient. Titles and URLs come from the
-saved source. A support note is optional. Previously recorded nonempty inspections
+saved source. A support note can explain a substrate difference. For an inspected
+analogue, add `'analogue': {'substrate': ..., 'conditions': ..., 'outcome': ...}`
+to the support item. Use one item per experiment, reusing the reference as needed.
+Include decomposition, low conversion or competing products on relevant analogues
+alongside favorable examples. Keep each outcome with its source substrate and
+condition set. Omit unknown conditions and quote yields only when reported.
+Previously recorded nonempty inspections
 attach to proposed steps with exactly matching structures including stereo. Explicit
 support refs remain authoritative; recipe checks attach only when supplied. If local support
 exists, publication still requires a matching
