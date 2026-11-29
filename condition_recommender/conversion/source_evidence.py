@@ -9,6 +9,7 @@ from typing import Any
 
 from condition_registry.models import ConditionComponentInput
 from condition_registry.paired_identifiers import paired_identifier_evidence
+from reactive_taxonomy.chemistry.mapping_agreement import assess_mapping_agreement
 from reactive_taxonomy.chemistry.source_mapping import (
     SourceMappingEvidence, assess_source_mapping, source_mapping_conflicts, source_material_graphs,
 )
@@ -26,8 +27,10 @@ def structural_search_exclusions(record: Mapping[str, Any]) -> tuple[str, ...]:
     source_value = record.get("source")
     source = source_value if isinstance(source_value, Mapping) else {}
     assessment = source.get("source_transfer_assessment")
+    deposited = assess_mapping_agreement(str(record.get("reaction_smiles") or ""))
+    center_conflict = deposited is not None and deposited.reason == "supplied_assignment_changes_conserved_skeleton"
     if assessment is None and "cbyd" not in (record.get("source_dataset"), source.get("source_dataset")):
-        return ()
+        return ("source_supplied_map_center_conflict",) if center_conflict else ()
     mapping = assessment.get("mapping") if isinstance(assessment, Mapping) else None
     issues = mapping.get("issues") if isinstance(mapping, Mapping) else None
     if not isinstance(issues, (tuple, list)) or not all(isinstance(issue, str) for issue in issues):
@@ -35,6 +38,11 @@ def structural_search_exclusions(record: Mapping[str, Any]) -> tuple[str, ...]:
     admitted = record.get("admission_reasons")
     flattened = admitted if isinstance(admitted, (list, tuple)) else ()
     conflicts = source_mapping_conflicts((*issues, *flattened))
+    original = (source.get("raw_fields") or {}).get("source_observation") or {}
+    labels = (original.get("reaction") or {}).get("source_labels") or {}
+    supplied = assess_mapping_agreement(str(labels.get("source_reaction_smiles") or ""))
+    if center_conflict or (supplied is not None and supplied.reason == "supplied_assignment_changes_conserved_skeleton"):
+        conflicts = tuple(sorted({*conflicts, "source_supplied_map_center_conflict"}))
     if conflicts:
         return conflicts
     return () if record.get("reaction_signature") else ("source_reaction_signature_unavailable",)

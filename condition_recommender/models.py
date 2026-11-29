@@ -8,12 +8,13 @@ from typing import Any, Dict, Literal, Optional, Tuple
 
 
 RECOMMENDATION_RECORD_SCHEMA_VERSION = "10.3"
-GENERIC_CONVERTER_DEFINITION_VERSION = "generic_conversion.v10.5"
+GENERIC_CONVERTER_DEFINITION_VERSION = "generic_conversion.v10.6"
 COMPATIBLE_RECOMMENDATION_RECORD_SCHEMA_VERSIONS = frozenset({"10.0", "10.1", "10.2", "10.3"})
-COMPATIBLE_GENERIC_CONVERTER_DEFINITION_VERSIONS = frozenset(
+LEGACY_SCALAR_YIELD_CONVERTERS = frozenset(
     {"generic_conversion.v10.0", "generic_conversion.v10.1", "generic_conversion.v10.2",
-     "generic_conversion.v10.3", "generic_conversion.v10.4", GENERIC_CONVERTER_DEFINITION_VERSION}
+     "generic_conversion.v10.3", "generic_conversion.v10.4", "generic_conversion.v10.5"}
 )
+COMPATIBLE_GENERIC_CONVERTER_DEFINITION_VERSIONS = LEGACY_SCALAR_YIELD_CONVERTERS | {GENERIC_CONVERTER_DEFINITION_VERSION}
 CORE_ELIGIBILITY_DEFINITION_VERSION = "core_eligibility.v1@1.0"
 CHEMIST_RANKING_PREFERENCES_SCHEMA_VERSION = "1.0"
 GENERIC_RECOMMENDATION_RESULT_SCHEMA_VERSION = "4.2"
@@ -55,6 +56,7 @@ class ConditionStageStatus(str, Enum):
 
 
 class OutcomeStatus(str, Enum):
+    TRACE = "reported_trace"
     UNCLASSIFIED = "unclassified"
     USABLE = "usable"
     MISSING = "missing"

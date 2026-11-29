@@ -17,9 +17,11 @@ def main() -> None:
     parser.add_argument("--max-cases", type=int, default=300)
     parser.add_argument("--seed", type=int, default=17)
     parser.add_argument("--top-k", type=int, default=3)
-    parser.add_argument("--minimum-pool-size", type=int, default=1)
-    parser.add_argument("--experimental-shared-core", action="store_true",
-                        help="Build projections from training observations only and review shared retrieval")
+    parser.add_argument("--minimum-pool-size", type=int)
+    engines = parser.add_mutually_exclusive_group()
+    engines.add_argument("--experimental-shared-core", action="store_true", default=True)
+    engines.add_argument("--baseline", action="store_false", dest="experimental_shared_core")
+    parser.add_argument("--purpose", choices=("development", "release_review"), default="development")
     args = parser.parse_args()
     report = generate_chemist_review_packet(
         args.index_path,
@@ -29,6 +31,7 @@ def main() -> None:
         top_k=args.top_k,
         minimum_pool_size=args.minimum_pool_size,
         experimental_shared_core=args.experimental_shared_core,
+        purpose=args.purpose,
     )
     print(json.dumps(report, indent=2, ensure_ascii=False))
 

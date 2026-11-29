@@ -18,6 +18,7 @@ from condition_recommender.conversion.source_evidence import structural_search_e
 from reactive_taxonomy import featurize_reaction
 from reactive_taxonomy.chemistry.reaction_smiles import split_reaction_fields
 from reactive_taxonomy.reaction_operators import SOURCE_STEREO_MATCH_VERSION, operator_stereo_match
+from reactive_taxonomy.chemistry.mapping_agreement import supplied_mapping_conflict
 from reactive_taxonomy.reaction_identity_graphs import (
     product_edit_site_graph,
     retained_precursor_graph,
@@ -631,6 +632,8 @@ def _legacy_source_reproduced(smarts: str, product: str, precursors: str) -> boo
 
 def template_source_verified(template: GenericCoreTemplate, library: GenericTemplateLibrary) -> bool:
     """Recheck retained witnesses before older relaxed or mixed templates can supply evidence."""
+    if any(supplied_mapping_conflict(p.mapped_reaction_smiles) for p in template.precedents):
+        return False
     if library.definition.get("source_stereo_match_version") == SOURCE_STEREO_MATCH_VERSION:
         return True
     if template.stereo_policy == "exact" and template.observation_support == 1:
@@ -705,6 +708,8 @@ def compile_generic_templates(
     }
     if not source_reaction:
         return _rejection("missing_source_reaction", diagnostics)
+    if supplied_mapping_conflict(source_reaction):
+        return _rejection("source_mapping_conflict", {**diagnostics, "source_exclusions": ["SUPPLIED_MAP_CENTER_CONFLICT"]})
     prepared = _materialized_analysis(source_reaction)
     if prepared is None:
         return _rejection("atom_mapping_unavailable", diagnostics)

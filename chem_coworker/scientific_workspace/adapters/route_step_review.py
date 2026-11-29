@@ -8,6 +8,8 @@ from dataclasses import asdict
 from sqlite3 import DatabaseError
 from typing import TYPE_CHECKING, Any
 
+from reactive_taxonomy.chemistry.mapping_agreement import assess_mapping_agreement
+
 if TYPE_CHECKING:
     from condition_recommender.recipe_assessment import ReactionRecipeAssessment
     from core_retrosynthesis.external_proposal_assessment import ExternalRetrosynthesisAssessment, ExternalRetrosynthesisProposal
@@ -19,7 +21,10 @@ def compact_precedent(match: Mapping[str, Any]) -> dict[str, Any]:
     row, context = match["precedent"], match["context"]
     result = {key: row[key] for key in ("reference_id", "reaction_id", "observation_id", "reaction_smiles", "level")}
     result.update(source_yield_pct=row["yield_pct"], outcome=match["outcome"],
+                  yield_measurement_bases=row.get("yield_measurement_bases", ()),
+                  yield_attribution=row.get("yield_attribution", ""),
                   contributes_to_support=match["contributes_to_support"],
+                  missing_source_fields=match.get("missing_source_fields", ()),
                   differences=row["differences"][:3], difference_count=len(row["differences"]))
     result["context"] = {key: context[key] for key in ("status", "reverse_status", "minimum_partner_similarity")}
     for key in ("missing", "unresolved", "source_only", "source_unresolved"):
@@ -57,6 +62,10 @@ def _precedent(engine: Any, reaction: str) -> dict[str, Any]:
         "support_counts": asdict(evidence.support_counts), "warnings": list(evidence.warnings),
         "definition_id": evidence.policy.definition_id, "definition_version": evidence.policy.definition_version,
         "closest_match": compact_precedent(asdict(evidence.closest_match)) if evidence.closest_match else None,
+        "closest_adverse_match": compact_precedent(asdict(evidence.closest_adverse_match))
+        if evidence.closest_adverse_match else None,
+        "query_evidence_quality": evidence.query_evidence_quality,
+        "mapping_agreement": asdict(evidence.mapping_agreement) if evidence.mapping_agreement else None,
     }
 
 
@@ -79,6 +88,10 @@ def review_steps(
             precedent = {"status": "assessed_by_stage", "reason": workup.summary}
         elif missing or not mapped:
             precedent = {"status": "unresolved_structure", "unverified_gates": missing}
+            if proposal.mapped_reaction_smiles:
+                agreement = assess_mapping_agreement(proposal.mapped_reaction_smiles)
+                if agreement:
+                    precedent["mapping_agreement"] = asdict(agreement)
         else:
             # Use the same chemistry input as an explicit saved-step plausibility call.
             # Generated maps can omit departing atoms and change the observed-core comparison.

@@ -9,7 +9,9 @@ from statistics import mean
 from typing import Any, Dict, Mapping, Tuple
 
 from .evaluation import evaluate_generic_index
-from .generic_retrieval import load_generic_retrieval_rules
+from .evaluation_panel import leakage_tokens
+from .generic_indexing import load_generic_index
+from .shared_core_retrieval import load_shared_retrieval_rules
 from .recipe_ranking import load_generic_ranking_rules
 
 _RULES_PATH = Path(__file__).with_name("definitions") / "generic_calibration.v1.json"
@@ -192,11 +194,8 @@ def calibrate_generic_ranking(
     promotion_reasons = []
     if selected is not None:
         selected_id = str(selected["candidate_id"])
-        current = next(
-            candidate
-            for candidate in rules["candidates"]
-            if candidate["candidate_id"] == "current_min3"
-        )
+        current = {"minimum_pool_size": load_shared_retrieval_rules()["minimum_independent_support"],
+                   "weights": load_generic_ranking_rules()["weights"]}
         for label, candidate in (("selected", selected), ("current", current)):
             validation_reports[label] = evaluate_generic_index(
                 validation_index_path,
@@ -211,6 +210,16 @@ def calibrate_generic_ranking(
             )
         selected_metrics = validation_reports["selected"]["metrics"]
         current_metrics = validation_reports["current"]["metrics"]
+        if not selected_metrics["covered_query_count"] or not current_metrics["covered_query_count"]:
+            promotion_reasons.append("validation_recommendations_unmeasured")
+        if (validation_reports["selected"]["evaluation_identity"]["index_identity"]
+                == development_reports[selected_id][0]["evaluation_identity"]["index_identity"]):
+            promotion_reasons.append("development_validation_index_overlap")
+        else:
+            development_groups = {token for row in load_generic_index(development_index_path).rows
+                                  for token in leakage_tokens(row)}
+            if any(development_groups & leakage_tokens(row) for row in load_generic_index(validation_index_path).rows):
+                promotion_reasons.append("development_validation_evidence_overlap")
         if int(selected_metrics["hard_incompatible_recommendation_count"]):
             promotion_reasons.append("validation_hard_incompatibility")
         if int(selected_metrics["seen_recipe_query_count"]) < int(
@@ -243,6 +252,8 @@ def calibrate_generic_ranking(
         "validation_metrics": {
             label: value["metrics"] for label, value in validation_reports.items()
         },
+        "evaluation_identity": validation_reports.get("selected", {}).get("evaluation_identity"),
+        "development_identity": development_reports[selected_id][0]["evaluation_identity"] if selected_id else None,
         "promoted": promoted,
         "promotion_reasons": promotion_reasons,
     }
@@ -261,8 +272,8 @@ def calibrate_generic_ranking(
             json.dumps(ranking, ensure_ascii=False, indent=2) + "\n",
             encoding="utf-8",
         )
-        retrieval = dict(load_generic_retrieval_rules())
-        retrieval["minimum_pool_size"] = int(selected["minimum_pool_size"])
+        retrieval = dict(load_shared_retrieval_rules())
+        retrieval["minimum_independent_support"] = int(selected["minimum_pool_size"])
         retrieval["calibration_status"] = "calibrated_sample_v1"
         retrieval["calibration_provenance"] = {
             "definition_id": rules["definition_id"],

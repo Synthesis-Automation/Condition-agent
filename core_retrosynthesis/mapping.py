@@ -8,6 +8,7 @@ from typing import Optional
 
 from rdkit import Chem
 
+from reactive_taxonomy.chemistry.mapping_agreement import supplied_mapping_conflict
 from reactive_taxonomy.chemistry.reaction_smiles import split_reaction_fields
 from reactive_taxonomy.reaction_edits import resolve_structural_evidence
 from reactive_taxonomy.reaction_parser import parse_reaction_smiles
@@ -65,6 +66,8 @@ def materialize_atom_mapping(reaction_smiles: str) -> Optional[MaterializedMappi
     """Return a two-sided mapped reaction for deterministic correspondence."""
 
     if _ATOM_MAP.search(reaction_smiles):
+        if supplied_mapping_conflict(reaction_smiles):
+            return None
         return MaterializedMapping(
             reaction_smiles=_without_reagent_field(reaction_smiles),
             evidence="supplied_atom_mapping",

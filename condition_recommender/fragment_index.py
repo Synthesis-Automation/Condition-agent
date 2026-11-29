@@ -206,7 +206,10 @@ def build_fragment_index(
             identity = record.get("observation_id")
             if not isinstance(identity, str) or not identity:
                 raise ValueError("Canonical observation_id is required; reconvert this source")
-            if structural_search_exclusions(record):
+            # A disputed atom center still supports lookup of the reported structures.
+            # project_fragment_evidence withholds claims about their transferred atoms.
+            exclusions = set(structural_search_exclusions(record))
+            if exclusions - {"source_supplied_map_center_conflict"}:
                 counts["source_screen_excluded"] += 1
                 continue
             raw = str(record.get("reaction_smiles") or "")
@@ -218,6 +221,8 @@ def build_fragment_index(
             projection_inputs = {key: observation.get(key) for key in (
                 "valid", "input_reaction_smiles", "evidence_quality", "warnings",
             )}
+            if exclusions:
+                projection_inputs["warnings"] = [*(projection_inputs["warnings"] or ()), "SUPPLIED_MAP_CENTER_CONFLICT"]
             projection_inputs["edit_hypotheses"] = bool(observation.get("edit_hypotheses") or record.get("reaction_edit_hypotheses"))
             projection_inputs["evidence_candidates"] = [
                 {"status": c.get("status")} for c in

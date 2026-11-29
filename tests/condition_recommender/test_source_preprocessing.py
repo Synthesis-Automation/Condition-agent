@@ -455,14 +455,60 @@ def test_generic_converter_consumes_structure_backed_intermediate_file(
     raw_record = next(iter_conversion_records(preprocessing["output_path"]))
     converted = convert_record(raw_record)
 
-    assert raw_record.primary_outcome_type == "reported_yield_pct"
+    assert raw_record.primary_outcome_type == "reported_product_yield_pct"
     assert len(raw_record.condition_component_inputs) == 3
     assert converted.reaction_signature is not None
     assert converted.resolved_recipe_id.startswith("RCR2:")
     assert converted.source["input_schema_version"] == (
         INTERMEDIATE_OBSERVATION_SCHEMA_VERSION
     )
-    assert converted.source["primary_outcome_type"] == "reported_yield_pct"
+    assert converted.source["primary_outcome_type"] == "reported_product_yield_pct"
+
+
+def test_assay_order_cannot_move_a_byproduct_yield_onto_the_target(tmp_path: Path) -> None:
+    from condition_recommender.conversion.intermediate import raw_record_from_intermediate
+    from condition_recommender.conversion.refresh import raw_record_from_canonical
+    from condition_recommender.generic_indexing import build_generic_index
+    from condition_recommender.support import supports_condition_recipe
+
+    source = tmp_path / "literature.csv"
+    _write_csv(source, [_literature_row()])
+    path = preprocess_file(source, tmp_path / "intermediate")["output_path"]
+    original, = _read_records(path)
+    target = dict(original["outcomes"][1], raw_value="0", value=0)
+    other = dict(target, raw_value="80", value=80, metadata={"product_smiles": "CCO"})
+    identities = set()
+    for assays in ([target, other], [other, target]):
+        raw = raw_record_from_intermediate({**original, "outcomes": assays})
+        canonical = convert_record(raw).to_dict()
+        indexed, = build_generic_index([canonical]).rows
+        assert indexed.yield_pct == 0 and not supports_condition_recipe(indexed)
+        assert canonical["source"]["target_yield"]["warnings"] == ("NONMATCHING_MEASUREMENT_PRODUCT",)
+        assert canonical["source"]["raw_fields"]["source_observation"]["outcomes"] == assays
+        identities.add((canonical["observation_id"], canonical["canonical_reaction_id"], indexed.recipe_id))
+        legacy = {**canonical, "converter_definition_version": "generic_conversion.v10.5", "yield_pct": 80}
+        assert raw_record_from_canonical(legacy).yield_pct == 0
+    assert len(identities) == 1
+    with pytest.raises(ValueError, match="original source assays"):
+        raw_record_from_canonical({**legacy, "source": {}})
+
+
+def test_labeled_target_assays_preserve_basis_and_reject_conflicting_or_non_yield_fields() -> None:
+    from condition_recommender.conversion.outcomes import project_target_yield
+
+    def project(*assays):
+        return project_target_yield("CCO>>CC=O", assays)
+
+    isolated = {"outcome_type": "reported_product_yield_pct", "unit": "percent", "value": 73,
+                "raw_value": "isolated yield: 73%", "metadata": {"product_smiles": "CC=O"}}
+    nmr = dict(isolated, raw_value="73% (NMR)")
+    result = project(isolated, nmr)
+    assert result.value_pct == 73 and result.measurement_bases == ("isolated", "nmr")
+    assert project(isolated, dict(nmr, raw_value="81% (NMR)", value=81)).status == "unusable"
+    for wrong_text in (0, "0%", "73% ee"):
+        assert project(dict(isolated, raw_value=wrong_text)).status == "unusable"
+    assert project(dict(isolated, outcome_type="source_z_score", value=73)).status == "unreported"
+    assert project(dict(isolated, metadata={"measurement_basis": "NMR"})).status == "unusable"
 
 
 def test_generic_converter_retains_but_never_indexes_label_only_observation(

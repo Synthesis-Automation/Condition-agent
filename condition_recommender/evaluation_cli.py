@@ -22,7 +22,10 @@ def main() -> None:
     parser.add_argument("--minimum-pool-size", type=int)
     parser.add_argument("--max-queries", type=int)
     parser.add_argument("--projection-workers", type=int, default=1)
-    parser.add_argument("--experimental-shared-core", action="store_true")
+    engines = parser.add_mutually_exclusive_group()
+    engines.add_argument("--experimental-shared-core", action="store_true", default=None)
+    engines.add_argument("--baseline", action="store_false", dest="experimental_shared_core", default=None)
+    parser.add_argument("--frozen-panel-manifest")
     parser.add_argument(
         "--split-mode",
         choices=(
@@ -55,6 +58,7 @@ def main() -> None:
         split_mode=args.split_mode,
         retrieval_strategy=args.retrieval_strategy,
         experimental_shared_core=args.experimental_shared_core,
+        frozen_panel_manifest=args.frozen_panel_manifest,
         max_queries=args.max_queries,
         projection_workers=args.projection_workers,
     )

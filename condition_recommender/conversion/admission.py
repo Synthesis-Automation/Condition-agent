@@ -80,6 +80,9 @@ def decide_admission(
     if not analysis.valid or canonical_identity is None:
         chemistry_status = ChemistryStatus.REJECTED
         chemistry_reasons.append("invalid_reaction_or_product")
+    elif "SUPPLIED_MAP_CENTER_CONFLICT" in analysis.warnings:
+        chemistry_status = ChemistryStatus.REVIEW
+        chemistry_reasons.append("conflicting_edit_evidence")
     elif completeness is not None and completeness.status == "incomplete":
         if source_supported_partial:
             chemistry_status = ChemistryStatus.REVIEW
@@ -162,7 +165,13 @@ def decide_admission(
         if chemistry_status == ChemistryStatus.VERIFIED:
             chemistry_status = ChemistryStatus.REVIEW
 
-    if record.yield_pct is None:
+    if record.target_yield and record.target_yield.status == "unusable":
+        outcome_status = OutcomeStatus.INVALID
+        outcome_reasons = ["invalid_yield"]
+    elif record.target_yield and record.target_yield.status == "trace":
+        outcome_status = OutcomeStatus.TRACE
+        outcome_reasons = ["reported_trace_yield"]
+    elif record.yield_pct is None:
         outcome_status = OutcomeStatus.MISSING
         outcome_reasons = ["missing_yield"]
     elif minimum_yield <= record.yield_pct <= maximum_yield:

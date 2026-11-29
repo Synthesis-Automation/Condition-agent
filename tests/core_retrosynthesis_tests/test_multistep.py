@@ -10,6 +10,7 @@ from core_retrosynthesis import (
     RetrosynthesisConditionEvidence,
     plan_multistep_routes,
     route_tree_distance,
+    verify_planned_route,
 )
 from cas_tools import (
     CanonicalMoleculeIndex,
@@ -239,6 +240,37 @@ def test_supplier_stock_match_is_a_strong_terminal() -> None:
     )
     assert matched.terminal_reasons == ("supplier_stock_match",)
     assert matched.terminal_evidence == "supplier_stock_portfolio"
+
+
+def test_route_verification_distinguishes_partial_conditions_and_leaf_access() -> None:
+    from core_retrosynthesis.multistep import _route_evidence_summary
+
+    expansions = {"CCCCCCCC": (_candidate("CCCCCCCC", "C.CCCCCC"),),
+                  "CCCCCC": (_candidate("CCCCCC", "CCN.CCO"),)}
+    for available, access in (((), "warn"), (("C", "CCN", "CCO"), "pass")):
+        route, = plan_multistep_routes("CCCCCCCC", object(), _StockIndex(available), max_depth=2,
+            molecular_weight_threshold=50, expander=_expander(expansions)).routes
+        assert len(route.steps) == 2
+        step = route.steps[0]
+        bad_map = "[CH3:1][CH2:2][CH2:3][OH:4]>>[CH3:3][CH2:2][CH:1]=[O:4]"
+        stale = replace(step, candidate=replace(step.candidate, condition_query_reaction_smiles=bad_map))
+        bad_report = verify_planned_route(replace(route, steps=(stale, *route.steps[1:])))
+        graph_gate = next(gate for gate in bad_report.gates if gate.gate == "step_graph_consistency")
+        assert graph_gate.status == "fail" and f"{step.step_id}:supplied_map_center_conflict" in graph_gate.details
+        for count in (0, 1, 2):
+            steps = tuple(replace(step, condition_evidence=_condition_evidence(
+                step.candidate.proposed_reaction_smiles, "recommended_direct"))
+                if i < count else step for i, step in enumerate(route.steps))
+            report = verify_planned_route(replace(route, steps=steps))
+            gates = {gate.gate: gate for gate in report.gates}
+            assert gates["terminal_completion"].status == "pass"
+            assert gates["starting_material_access"].status == access
+            conditions = gates["condition_evidence"]
+            assert conditions.status == ("pass" if count == 2 else "warn")
+            assert conditions.details == tuple(f"{s.step_id}: not_assessed" for s in steps[count:])
+            assert f"{count} of 2" in conditions.message
+            assert _route_evidence_summary(steps).condition_coverage_fraction == (count / 2 if count else None)
+            assert (report.status == "verified") == (count == 2 and bool(available))
 
 
 def test_role_provenance_round_trips_through_canonical_index(tmp_path) -> None:

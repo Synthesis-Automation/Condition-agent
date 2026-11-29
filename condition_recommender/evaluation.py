@@ -12,6 +12,7 @@ from typing import Any, Callable, Dict, Iterable, Literal, Mapping, Optional, Tu
 
 from .compatibility import assess_recipe_compatibility, load_compatibility_rules
 from .generic_api import recommend_indexed_signature
+from .evaluation_identity import evaluation_identity
 from .generic_indexing import (
     GenericIndexedReaction,
     build_generic_index_from_rows,
@@ -400,7 +401,8 @@ def evaluate_generic_index(
     ] = "grouped_random",
     retrieval_strategy: RetrievalStrategy = "hybrid",
     ranking_weights: Mapping[str, float] | None = None,
-    experimental_shared_core: bool = False,
+    experimental_shared_core: bool | None = None,
+    frozen_panel_manifest: str | Path | None = None,
     max_queries: int | None = None,
     projection_workers: int = 1,
     progress_callback: Callable[[int, int], None] | None = None,
@@ -412,6 +414,10 @@ def evaluate_generic_index(
         raise ValueError("max_queries must be positive")
     if projection_workers < 1:
         raise ValueError("projection_workers must be positive")
+    if experimental_shared_core is None:
+        experimental_shared_core = retrieval_strategy == "hybrid"
+    if experimental_shared_core and retrieval_strategy != "hybrid":
+        raise ValueError("Shared-core evaluation uses hybrid retrieval; use baseline for alternate strategies")
     full_index = load_generic_index(records_path)
     split = grouped_holdout_split(
         full_index.rows,
@@ -422,6 +428,16 @@ def evaluate_generic_index(
     # Cap scoring work only after assigning every evidence group. Unscored test
     # rows remain held out, and both engines select the same queries.
     query_rows = select_evaluation_queries(split.test_rows, seed=seed, max_queries=max_queries)
+    identity = evaluation_identity(full_index, shared=experimental_shared_core, strategy=retrieval_strategy,
+                                   minimum_pool_size=minimum_pool_size, ranking_weights=ranking_weights)
+    frozen = None
+    if frozen_panel_manifest is not None:
+        from .evaluation_panel import verified_panel
+
+        frozen = verified_panel(frozen_panel_manifest, records_path, split_mode=split_mode,
+                                train_ids=[row.observation_id for row in split.train_rows],
+                                test_ids=[row.observation_id for row in split.test_rows],
+                                query_ids=[row.observation_id for row in query_rows], identity=identity, top_k=top_k)
     train_index = build_generic_index_from_rows(split.train_rows)
     shared_index = None
     shared_manifest = None
@@ -592,8 +608,10 @@ def evaluate_generic_index(
     train_groups = set(split.train_group_ids)
     test_groups = set(split.test_group_ids)
     report: Dict[str, Any] = {
-        "schema_version": "1.6",
-        "evaluator_version": "generic_leakage_safe.v1.6",
+        "schema_version": "1.7",
+        "evaluator_version": "generic_leakage_safe.v1.7",
+        "evaluation_identity": identity,
+        "frozen_panel": frozen,
         "records_path": str(Path(records_path)),
         "definition_versions": {
             "compatibility": str(load_compatibility_rules()["schema_version"]),
@@ -762,6 +780,7 @@ def compare_generic_baselines(
             minimum_pool_size=minimum_pool_size,
             split_mode=split_mode,
             retrieval_strategy=strategy,
+            experimental_shared_core=False,
         )
     metric_names = (
         "coverage_rate",

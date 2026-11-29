@@ -155,6 +155,7 @@ export interface SynthesisProtocolDraft {
 }
 
 export interface ResolvedRecipe {
+  stages?: { stage_index: number; temperature_c?: number | null; time_h?: number | null; atmosphere?: string | null }[]
   recipe_id?: string
   recipe_core_id?: string
   catalysts?: RecipeComponent[]
@@ -1261,6 +1262,51 @@ export interface MultistepRetrosynthesisResult {
   diagnostics: MultistepSearchDiagnostics
   warnings: string[]
 }
+export interface StepExperiment {
+  precedent: {
+    observation_id?: string
+    reaction_id: string
+    reference_id: string
+    reaction_smiles: string
+    level: string
+    yield_pct: number | null
+    resolved_recipe: ResolvedRecipe | null
+    differences: string[]
+    yield_measurement_bases?: string[]
+  }
+  outcome: string
+  structurally_comparable: boolean
+  missing_source_fields: string[]
+}
+
+export interface StepEvidenceResult {
+  query_evidence_quality: string
+  mapping_agreement: { status: string; reason?: string } | null
+  mapping_recovery?: { status: string; mapped_reaction_smiles?: string | null } | null
+  grade: string
+  candidate_count: number
+  candidate_truncated: boolean
+  support_counts: {
+    comparable_observation_count: number
+    supporting_source_group_count: number
+    at_or_above_threshold_yield_count: number
+    unknown_yield_count: number
+  }
+  closest_match: StepExperiment | null
+  closest_adverse_match: StepExperiment | null
+  references: Record<string, ReferenceRecord>
+  procedures_by_observation: Record<string, string>
+  recipe_evidence?: {
+    outcome_counts: { status: string; transferable_count: number; at_or_above_threshold: number;
+      low_yield: number; zero_yield: number; trace: number; unreported: number; unusable: number }[]
+    experiments: { precedent: StepExperiment['precedent']; outcome: string; eligible_for_measured_transfer: boolean;
+      recipe_comparison: { status: string; differences: string[]; unknowns: string[] };
+      source_locator: { source_record_id?: string; source_location?: string }; reference: ReferenceRecord }[]
+    search_scopes: { truncated: boolean; lookup_complete: boolean }[]
+  } | null
+  policy: { low_yield_below_pct: number }
+}
+
 export interface ReactionContextResult {
   schema_version: string
   definition_id: string

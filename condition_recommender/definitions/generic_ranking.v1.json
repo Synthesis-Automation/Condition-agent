@@ -1,5 +1,5 @@
 {
-  "schema_version": "1.3",
+  "schema_version": "1.4",
   "definition_id": "generic_ranking.v1",
   "calibration_status": "prior_weights_pending_current_pipeline_validation",
   "maximum_independent_neighbors": 50,
@@ -50,5 +50,5 @@
     "selected_candidate_id": "support_heavy_min2"
   },
   "neighbor_budget_scope": "per_recipe_independent_evidence",
-  "yield_summary_policy": "equal_reference_mean_within_selected_variant"
+  "yield_summary_policy": "equal_reference_mean_within_selected_variant_and_measurement_basis"
 }

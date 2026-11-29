@@ -168,9 +168,10 @@ def build_processed_catalog(source: str | Path, destination: str | Path, *,
                     })
                     if excluded:
                         counts["source_screen_excluded"] += 1
-                    identity = None if excluded else exact_key(smiles)
+                    lookup_only = excluded == ("source_supplied_map_center_conflict",)
+                    identity = exact_key(smiles) if not excluded or lookup_only else None
                     keys = [("whole_reaction", identity)] if identity else []
-                    if identity and include_local_cores:
+                    if identity and include_local_cores and not excluded:
                         levels, limits = local_keys(row, smiles)
                         local_core_limit_reasons.update(limits)
                         keys.extend(levels)
@@ -249,6 +250,11 @@ class ProcessedCatalog:
         return metadata
 
     @property
+    def catalog_id(self) -> str:
+        """Return the identity of the verified catalog metadata."""
+        return self._metadata()["catalog_id"]
+
+    @property
     def supports_experiment_analogues(self) -> bool:
         """Whether the artifact has a graph-local experimental lookup.
 
@@ -294,6 +300,34 @@ class ProcessedCatalog:
             return [self.restore(v) for v in value]
         return value
 
+    def assay_record(self, identity: str) -> dict[str, Any]:
+        """Read the observation identity and original assay fields without expanding its full procedure."""
+        with closing(self._connect()) as db:
+            row = db.execute("SELECT payload FROM observations WHERE id=?", (identity,)).fetchone()
+        if row is None:
+            raise KeyError(identity)
+        raw = self._decode(row[0])
+
+        def object_field(parent: Mapping[str, Any], name: str) -> dict[str, Any]:
+            value = parent.get(name) or {}
+            if isinstance(value, dict) and set(value) == {"$reaction_object"}:
+                value = self._object(value["$reaction_object"])
+            return value if isinstance(value, dict) else {}
+
+        source = object_field(raw, "source")
+        original = object_field(object_field(source, "raw_fields"), "source_observation")
+        observation = {key: self.restore(original[key]) for key in ("observation_id", "outcomes") if key in original}
+        reaction = object_field(original, "reaction")
+        if "reaction_smiles" in reaction:
+            observation["reaction"] = {"reaction_smiles": self.restore(reaction["reaction_smiles"])}
+        result = {key: self.restore(raw.get(key)) for key in (
+            "reaction_smiles", "reaction_id", "observation_id", "reference_id", "resolved_recipe_id", "source_dataset")}
+        result["source"] = {
+            "source_transfer_blocked": self.restore(source.get("source_transfer_blocked", False)),
+            "raw_fields": {"source_observation": observation},
+        }
+        return result
+
     def observation(self, identity: str, fields: Iterable[str] | None = None) -> dict[str, Any]:
         """Fetch one observation, optionally hydrating only selected top-level fields."""
         with closing(self._connect()) as db:
@@ -306,7 +340,9 @@ class ProcessedCatalog:
             value = {k: v for k, v in value.items() if k in selected}
         return self.restore(value)
 
-    def source_step_dispositions(self, dataset: str | None = None) -> Iterator[tuple[str, str, tuple[str, ...]]]:
+    def source_step_dispositions(
+        self, dataset: str | None = None, *, observation_id: str | None = None,
+    ) -> Iterator[tuple[str, str, tuple[str, ...]]]:
         """Stream source occurrence IDs and structural exclusions without loading whole procedures."""
         with closing(self._connect()) as db:
             def unwrap(value: Any) -> Any:
@@ -318,22 +354,35 @@ class ProcessedCatalog:
                     return self._decode(encoded[0])
                 return value
 
-            query = "SELECT id,reaction_id,payload FROM observations"
+            query = "SELECT id,reaction_id,payload FROM observations WHERE 1=1"
+            args = []
             if dataset is not None:
-                query += " WHERE source_dataset=?"
-            for oid, rid, payload in db.execute(query + " ORDER BY id", () if dataset is None else (dataset,)):
+                query += " AND source_dataset=?"
+                args.append(dataset)
+            if observation_id is not None:
+                query += " AND id=?"
+                args.append(observation_id)
+            for oid, rid, payload in db.execute(query + " ORDER BY id", args):
                 record = self._decode(payload)
                 raw_source = unwrap(record.get("source"))
                 source = raw_source if isinstance(raw_source, Mapping) else {}
-                # Only the source assessment participates in the decision. Other nested
-                # source objects (such as complete procedures) can be much larger.
+                # Retrieve only source chemistry fields. Procedures can be much larger.
                 assessment = unwrap(source.get("source_transfer_assessment"))
                 if isinstance(assessment, Mapping):
                     mapping = unwrap(assessment.get("mapping"))
                     if isinstance(mapping, Mapping):
                         mapping = {"issues": self.restore(mapping.get("issues"))}
                     assessment = {"mapping": mapping}
-                record["source"] = {"source_transfer_assessment": assessment, "source_dataset": source.get("source_dataset")}
+                raw_fields = unwrap(source.get("raw_fields")) or {}
+                original = unwrap(raw_fields.get("source_observation")) or {}
+                reaction = unwrap(original.get("reaction")) or {}
+                labels = unwrap(reaction.get("source_labels")) or {}
+                record["source"] = {
+                    "source_transfer_assessment": assessment, "source_dataset": source.get("source_dataset"),
+                    "raw_fields": {"source_observation": {"reaction": {"source_labels": {
+                        "source_reaction_smiles": unwrap(labels.get("source_reaction_smiles")),
+                    }}}},
+                }
                 record["admission_reasons"] = self.restore(record.get("admission_reasons"))
                 yield oid, rid, structural_search_exclusions(record)
 

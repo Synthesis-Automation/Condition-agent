@@ -8,7 +8,6 @@ from dataclasses import asdict, dataclass, replace
 from functools import lru_cache
 from hashlib import sha256
 import json
-from math import isclose, isfinite
 from pathlib import Path
 from typing import Any
 
@@ -16,13 +15,13 @@ from condition_registry.models import ResolvedConditionRecipe
 from condition_registry.recipe_evidence import (
     RecipeComparison, compare_evidence_recipes, normalize_evidence_recipe,
 )
-from reactive_taxonomy.chemistry.reaction_smiles import split_reaction_fields
-from reactive_taxonomy.fragment_search import indexed_product
+from reactive_taxonomy.chemistry.source_mapping import source_mapping_conflicts
 from reactive_taxonomy.shared_reaction_core import LEVELS
 from reactive_taxonomy.step_precedent_context import StepContextComparison, build_step_context
 
 from .generic_indexing import GenericReactionIndex, _valid_yield
-from .conversion.outcomes import has_step_yield_scope
+from .conversion.outcomes import project_target_yield, retained_target_yield
+from .conversion.source_evidence import structural_search_exclusions
 from .processed_catalog import EXPERIMENT_FIELDS, ProcessedCatalog
 from .reaction_precedent_support import (
     ReactionPrecedentEvidence, qualify_reaction_precedent, reaction_evidence_core,
@@ -101,74 +100,6 @@ class StepRecipeEvidence:
         return asdict(self)
 
 
-def _reported_outcome(
-    precedent: ReactionPrecedentEvidence, raw: tuple[dict, ...], threshold: float,
-) -> tuple[str, float | None, set[str]]:
-    """Interpret a yield only for the specified source target and measurement basis."""
-    target = indexed_product(split_reaction_fields(precedent.reaction_smiles)[-1])[0]
-    values: set[float] = set()
-    trace = invalid = False
-    warnings: set[str] = set()
-    product_fields = ("product_smiles", "target_smiles", "product_position", "product_cas")
-    attributed = any(
-        has_step_yield_scope(item) and
-        any((item.get("metadata") or {}).get(key) is not None for key in product_fields)
-        for item in raw
-    )
-    for item in raw:
-        if not has_step_yield_scope(item):
-            continue
-        metadata = item.get("metadata") or {}
-        if attributed and not any(metadata.get(key) is not None for key in product_fields):
-            warnings.add("UNATTRIBUTED_YIELD_WITH_PRODUCT_SPECIFIC_ASSAYS")
-            continue
-        product = metadata.get("product_smiles") or metadata.get("target_smiles")
-        if product:
-            try:
-                is_target = indexed_product(product)[0] == target
-            except (TypeError, ValueError):
-                is_target = False
-            if not is_target:
-                warnings.add("NONMATCHING_MEASUREMENT_PRODUCT")
-                continue
-        elif ("." in target or metadata.get("product_position") not in (None, 1, "1")
-              or (metadata.get("product_cas") and metadata.get("product_position") is None)):
-            warnings.add("MEASUREMENT_TARGET_UNRESOLVED")
-            continue
-        if str(item.get("unit") or "").casefold() not in ("percent", "%", "pct"):
-            invalid = True
-            continue
-        number = item.get("value")
-        reported = str(item.get("raw_value") or "").strip().casefold()
-        if reported in ("trace", "traces"):
-            trace = True
-            if number is not None:
-                invalid = True
-        elif number is not None:
-            if type(number) not in (float, int) or not isfinite(number) or not 0 <= number <= 100:
-                invalid = True
-            else:
-                if reported:
-                    try:
-                        # Published text and a parsed float32 may differ in trailing digits.
-                        if not isclose(float(reported.removesuffix("%")), number, rel_tol=1e-6):
-                            invalid = True
-                    except ValueError:
-                        invalid = True
-                values.add(number)
-        elif reported:
-            invalid = True
-    if invalid or len(values) > 1 or (values and trace):
-        return "unusable", None, warnings | {"TARGET_YIELD_AMBIGUOUS_OR_UNUSABLE"}
-    if trace:
-        return "trace", None, warnings
-    if values:
-        value = values.pop()
-        status = _classify_outcome(replace(precedent, yield_pct=value, outcome_status="usable"), threshold)
-        return status, value, warnings
-    return "unreported", None, warnings
-
-
 def _experiment(match: StepPlausibilityMatch, record: Mapping[str, Any], query: dict,
                 threshold: float) -> RecipeExperiment:
     row = match.precedent
@@ -194,9 +125,11 @@ def _experiment(match: StepPlausibilityMatch, record: Mapping[str, Any], query: 
     warnings: set[str] = set()
     outcome = match.outcome
     if "outcomes" in original:
-        outcome, value, warnings = _reported_outcome(row, raw, threshold)
-        status = {"unreported": "unreported", "unusable": "invalid", "trace": "reported_trace"}
-        row = replace(row, yield_pct=value, outcome_status=status.get(outcome, "usable"))
+        projection = project_target_yield(row.reaction_smiles, raw)
+        warnings.update(projection.warnings)
+        row = replace(row, yield_pct=projection.value_pct, outcome_status=projection.outcome_status,
+                      yield_measurement_bases=projection.measurement_bases)
+        outcome = _classify_outcome(row, threshold) if projection.status == "measured" else projection.status
     elif outcome != "unreported":
         warnings.add("CANONICAL_YIELD_WITHOUT_RAW_ASSAY")
     if row.resolved_recipe is None:
@@ -216,9 +149,11 @@ def _experiment(match: StepPlausibilityMatch, record: Mapping[str, Any], query: 
     payload = (row.observation_id, row.reaction_id, row.reaction_smiles, row.reference_id,
                locator, row.resolved_recipe, row.outcome_status, row.yield_pct, raw, reported_conditions)
     digest = sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
-    blocked = bool(source.get("source_transfer_blocked"))
+    conflicts = source_mapping_conflicts(structural_search_exclusions(record))
+    blocked = bool(source.get("source_transfer_blocked") or conflicts)
     if blocked:
         warnings.add("SOURCE_EVIDENCE_REQUIRES_REVIEW")
+        warnings.update(conflicts)
     return RecipeExperiment(
         row, match.context, match.structurally_comparable and not blocked, comparison, outcome,
         raw, reported_conditions, locator, reference, digest, record.get("index_eligibility"),
@@ -314,6 +249,12 @@ def assess_step_recipe_evidence(
                     resolved_recipe=record.get("resolved_recipe"), yield_pct=record.get("yield_pct"),
                     outcome_status=record.get("outcome_status") or "",
                 )
+                if row.yield_attribution == "source_assays":
+                    projection = retained_target_yield(record)
+                    if projection is None:
+                        raise ValueError("Missing source assays for a reprojected indexed observation")
+                    source_row = replace(source_row, yield_pct=projection.value_pct,
+                                         outcome_status=projection.outcome_status)
                 if _projection_key(row) != _projection_key(source_row):
                     raise ValueError("Catalog identity, recipe or outcome disagrees with indexed observation")
         experiment = _experiment(match, record, query, threshold)
@@ -351,7 +292,7 @@ def assess_step_recipe_evidence(
                 continue
             match = _assess_structural_match(assessment.query_context, context_for(smiles), row, assessment.policy)
             experiment = _experiment(match, record, query, threshold)
-            placeholder = unhydrated.pop(_projection_key(row), None)
+            placeholder = unhydrated.pop(_projection_key(experiment.precedent), None) or unhydrated.pop(_projection_key(row), None)
             if placeholder:
                 del found[placeholder]
             found.setdefault(experiment.record_sha256, experiment)

@@ -259,21 +259,111 @@ def test_unrelated_inspections_are_not_attached(workspace, left, right):
 
 def test_reported_steps_reuse_inspections_without_replacing_literature_support(workspace):
     w, path = workspace
-    source = w.capture_source("Example 1: ethanol was oxidized to acetaldehyde.",
+    passage = "Example 1: ethanol was oxidized to acetaldehyde at 20 °C in 52% yield."
+    source = w.capture_source(passage,
                               url="https://example.org/experiment", title="Fixture experiment", locator="Example 1")
+    excerpt = w.record_source_excerpt(source.artifact_ref, excerpt=passage, locator="Example 1",
+                                      reaction_smiles="CCO>>CC=O")
     inspection = w.store.append("call", {"operation": "inspect_step_precedents", "execution_status": "completed",
         "result": {"schema_version": SCHEMA_VERSION, "selection": {
             "precursor_smiles": "CCO", "target_smiles": "CC=O"}, "precedents": [{"reaction_id": "fixture"}]}})
     draft = w.route_answer({"target_smiles": "CC=O", "routes": [{"steps": [{
-        "reaction_smiles": "OCC>>O=CC", "basis": "reported", "conditions": "Source conditions",
-        "conditions_basis": "reported", "support": [{"ref": source.artifact_ref, "locator": "Example 1"}],
+        "reaction_smiles": "OCC>>O=CC", "basis": "reported", "conditions": "20 °C",
+        "conditions_basis": "reported", "yield_info": "52% yield", "yield_basis": "reported",
+        "support": [{"ref": excerpt.artifact_ref, "locator": "Example 1"}],
     }]}]})
     step = draft["steps"][0]
     assert step["basis"] == "reported"
     assert step["precedent_refs"] == [inspection.artifact_ref]
     assert step["conditions"][0]["source_ids"] == ["source1"]
-    assert draft["sources"][0]["artifact_ref"] == source.artifact_ref
+    assert draft["sources"][0]["artifact_ref"] == excerpt.artifact_ref
+    assert step["yield_info"]["text"] == "52% yield"
     w.finalize_answer(path, draft)
+
+
+@pytest.mark.parametrize("wrong_claim", ["80 degrees Celsius", "80 °C", "4% yield"])
+def test_reported_route_fields_require_the_value_in_the_step_passage(workspace, wrong_claim):
+    w, path = workspace
+    passage = "Example 1: ethanol was oxidized. Temperature was not reported. Isolated yield: 84% yield."
+    source = w.capture_source(passage + " Example 2: unrelated material, 80 °C.",
+                              url="https://example.org/experiments")
+    excerpt = w.record_source_excerpt(source.artifact_ref, excerpt=passage, locator="Example 1",
+                                      reaction_smiles="CCO>>CC=O")
+    step = {"reaction_smiles": "CCO>>CC=O", "conditions": wrong_claim, "conditions_basis": "reported",
+            "support": [{"ref": excerpt.artifact_ref, "locator": "Example 1"}]}
+    request = {"target_smiles": "CC=O", "routes": [{"steps": [step]}]}
+    with pytest.raises(ValueError, match="exact experiment/stage"):
+        w.route_answer(request)
+    step["conditions_basis"] = "proposed"
+    draft = w.route_answer(request)
+    w.finalize_answer(path, draft)
+    draft["steps"][0]["conditions"][0]["basis"] = "reported"
+    with pytest.raises(ValueError, match="exact experiment/stage"):
+        w.finalize_answer(path, draft)
+
+
+@pytest.mark.parametrize("change", ["analogue", "stage", "mixed_experiments"])
+def test_scoped_report_preserves_substrate_stage_and_experiment_identity(workspace, change):
+    w, _ = workspace
+    text = "Screen A: 60 °C. Screen B: 50% isolated yield."
+    source = w.capture_source(text, url="https://example.org/screen")
+    reaction = "CCCO>>CCC=O" if change == "analogue" else "CCO>>CC=O"
+    first = w.record_source_excerpt(source.artifact_ref, excerpt="Screen A: 60 °C.", locator="Screen A",
+                                    reaction_smiles=reaction)
+    second = w.record_source_excerpt(source.artifact_ref, excerpt="Screen B: 50% isolated yield.", locator="Screen B",
+                                     reaction_smiles=reaction)
+    step = {"reaction_smiles": "CCO>>CC=O", "conditions": "60 °C", "conditions_basis": "reported",
+            "support": [{"ref": first.artifact_ref, "locator": "Workup" if change == "stage" else "Screen A"}]}
+    if change == "mixed_experiments":
+        step.update(yield_info="50% isolated yield", yield_basis="reported")
+        step["support"].append({"ref": second.artifact_ref, "locator": "Screen B"})
+    with pytest.raises(ValueError, match="experiment"):
+        w.route_answer({"target_smiles": "CC=O", "routes": [{"steps": [step]}]})
+
+
+@pytest.mark.parametrize("passage,clip,claim,field,valid", [
+    ("The assay measured 80% conversion.", "80% conversion", "80%", "yield_info", False),
+    ("The compound showed 80% purity.", "80% purity", "80%", "yield_info", False),
+    ("Conversion was 80%, isolated yield was 50%.", "80%, isolated yield was 50%", "80%", "yield_info", False),
+    ("Conversion was 80%, isolated yield was 50%.", "isolated yield was 50%", "50%", "yield_info", True),
+    ("The mixture was not heated to 80 °C.", "heated to 80 °C", "80 °C", "conditions", False),
+    ("Reagent A was omitted.", "Reagent A", "Reagent A", "conditions", False),
+    ("The mixture was heated to 80 °C.", "heated to 80 °C", "80 °C", "conditions", True),
+])
+def test_scoped_source_fields_retain_measurement_and_negation(workspace, passage, clip, claim, field, valid):
+    w, output = workspace
+    source = w.capture_source(passage, url="https://example.org/fixture")
+    excerpt = w.record_source_excerpt(source.artifact_ref, excerpt=clip, reaction_smiles="CCO>>CC=O", locator="E1")
+    basis_field = "yield_basis" if field == "yield_info" else "conditions_basis"
+    step = {"reaction_smiles": "CCO>>CC=O", field: claim, basis_field: "reported",
+            "support": [{"ref": excerpt.artifact_ref, "locator": "E1"}]}
+    req = {"target_smiles": "CC=O", "routes": [{"steps": [step]}]}
+    if valid:
+        w.finalize_answer(output, w.route_answer(req))
+    else:
+        with pytest.raises(ValueError, match="exact experiment/stage"):
+            w.route_answer(req)
+
+
+def test_exact_deposited_observation_supports_only_its_stage_and_target_yield(workspace):
+    w, path = workspace
+    def outcome(product, value):
+        return {"outcome_type": "reported_product_yield_pct", "value": value, "unit": "%",
+                "raw_value": str(value), "metadata": {"product_smiles": product}}
+    raw = {"reaction": {"reaction_smiles": "CCO>>CC=O"}, "conditions": {
+        "stages": [{"stage_index": 1, "temperature_c": 25.0}]},
+        "outcomes": [outcome("CC(=O)O", 90), outcome("CC=O", 0)]}
+    record = {"observation_id": "obs-1", "source": {"raw_fields": {"source_observation": raw}}}
+    event = w.store.append("call", {"operation": "get_observations", "execution_status": "completed",
+                                    "result": {"records": [record]}})
+    step = {"reaction_smiles": "CCO>>CC=O", "conditions": "25 °C", "conditions_basis": "reported",
+            "yield_info": "0%", "yield_basis": "reported",
+            "support": [{"ref": event.artifact_ref, "locator": "obs-1/stage/1"}]}
+    request = {"target_smiles": "CC=O", "routes": [{"steps": [step]}]}
+    w.finalize_answer(path, w.route_answer(request))
+    step["yield_info"] = "90%"
+    with pytest.raises(ValueError, match="Reported yield_info"):
+        w.route_answer(request)
 
 
 def test_automatic_inspection_does_not_enable_reported_claims(workspace):

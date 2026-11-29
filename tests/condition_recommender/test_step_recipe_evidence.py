@@ -96,13 +96,18 @@ def test_blocked_source_claims_and_sequence_assays_do_not_transfer(tmp_path):
     pooled_yield = assay(98)
     pooled_yield["metadata"]["scope"] = "sequence"
     pooled = run_source({**src, "observation_id": "pooled"}, pooled_yield, well="B1")
+    disputed = run_source({**src, "observation_id": "disputed"}, assay(80), well="C1")
+    disputed["source"]["source_transfer_assessment"] = {"mapping": {"issues": ["source_mapped_products_disagree"]}}
     indexes = pair(tmp_path, [src])
     result = assess_step_recipe_evidence(
-        QUERY, {"temperature_c": 25}, *indexes, catalog=Catalog([blocked, pooled]),
+        QUERY, {"temperature_c": 25}, *indexes, catalog=Catalog([blocked, pooled, disputed]),
     )
     by_id = {e.precedent.observation_id: e for e in result.experiments}
     assert not by_id["obs-1"].eligible_for_measured_transfer
     assert "SOURCE_EVIDENCE_REQUIRES_REVIEW" in by_id["obs-1"].warnings
+    assert not by_id["disputed"].eligible_for_measured_transfer
+    assert "source_mapped_products_disagree" in by_id["disputed"].warnings
+    assert by_id["disputed"].reported_outcomes[0]["value"] == 80
     assert by_id["pooled"].precedent.yield_pct is None
     assert by_id["pooled"].reported_outcomes == (pooled_yield,)
 

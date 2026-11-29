@@ -3,15 +3,16 @@
 from __future__ import annotations
 
 import csv
-import hashlib
+import re
 import json
 from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any, Dict, Iterable, Mapping, Sequence
 
 from .chemist_review import CHEMIST_REVIEW_PACKET_SCHEMA_VERSION
+from .evaluation_identity import file_sha256
 
-CHEMIST_REVIEW_SUMMARY_SCHEMA_VERSION = "1.0"
+CHEMIST_REVIEW_SUMMARY_SCHEMA_VERSION = "1.1"
 ALLOWED_CHEMIST_DECISIONS = frozenset(
     {
         "compatible",
@@ -23,14 +24,6 @@ ALLOWED_CHEMIST_DECISIONS = frozenset(
 ACCEPTABLE_CHEMIST_DECISIONS = frozenset(
     {"compatible", "compatible_with_caution"}
 )
-
-
-def _sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for block in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(block)
-    return digest.hexdigest()
 
 
 def _read_jsonl(path: Path) -> list[Dict[str, Any]]:
@@ -168,6 +161,16 @@ def adjudicate_chemist_review(
         raise ValueError("Unsupported chemist-review packet report")
     if int(packet_report.get("candidate_count") or -1) != len(form_rows):
         raise ValueError("Review form count does not match packet report")
+    immutable = packet_report.get("immutable_files") or {}
+    if any(immutable.get(path.name) != file_sha256(path) for path in (answer_path, packet_path, html_packet_path)):
+        raise ValueError("Review packet or answer key differs from its generation manifest")
+    packet_cases = _read_jsonl(packet_path)
+    packet_pairs = [(case["case_id"], item["candidate_id"]) for case in packet_cases for item in case["candidates"]]
+    if len(packet_pairs) != len(form_rows) or set(packet_pairs) != set(form_by_pair):
+        raise ValueError("Blind packet candidate identities differ from the completed form")
+    expected_images = packet_report.get("structure_sha256") or {}
+    if any(file_sha256(source / "structures" / name) != digest for name, digest in expected_images.items()):
+        raise ValueError("Review structure differs from the generated packet")
 
     decision_counts = Counter()
     source_decision_counts: Dict[str, Counter[str]] = defaultdict(Counter)
@@ -220,6 +223,10 @@ def adjudicate_chemist_review(
         "schema_version": CHEMIST_REVIEW_SUMMARY_SCHEMA_VERSION,
         "artifact_type": "generic_chemist_review_summary",
         "completed": review_complete,
+        "purpose": packet_report["purpose"],
+        "packet_directory": str(source.resolve()),
+        "evaluation_identity": packet_report["evaluation_identity"],
+        "index_sha256": packet_report["index_sha256"],
         "reviewer": {
             "name": reviewer,
             "independent": independent_reviewer,
@@ -259,11 +266,11 @@ def adjudicate_chemist_review(
             "uncertain_candidates": uncertain_pairs,
         },
         "provenance": {
-            "packet_report_sha256": _sha256(report_path),
-            "review_packet_sha256": _sha256(packet_path),
-            "html_packet_sha256": _sha256(html_packet_path),
-            "review_form_sha256": _sha256(form_path),
-            "answer_key_sha256": _sha256(answer_path),
+            "packet_report_sha256": file_sha256(report_path),
+            "review_packet_sha256": file_sha256(packet_path),
+            "html_packet_sha256": file_sha256(html_packet_path),
+            "review_form_sha256": file_sha256(form_path),
+            "answer_key_sha256": file_sha256(answer_path),
         },
     }
     destination = Path(output_path)
@@ -279,18 +286,29 @@ def valid_completed_chemist_review(summary: Mapping[str, Any]) -> bool:
     """Return whether a review summary satisfies the independent human gate."""
     reviewer = summary.get("reviewer")
     provenance = summary.get("provenance")
+    metrics = summary.get("metrics") or {}
+    counts = [metrics.get(key) for key in ("acceptable_recommendation_count", "recommendation_candidate_count",
+                 "negative_control_count", "candidate_count", "rejected_negative_control_count", "accepted_negative_control_count")]
+    if any(type(count) is not int for count in counts):
+        return False
+    accepted, recommendations, controls, total, rejected_controls, accepted_controls = counts
     return bool(
         summary.get("schema_version") == CHEMIST_REVIEW_SUMMARY_SCHEMA_VERSION
         and summary.get("artifact_type") == "generic_chemist_review_summary"
         and summary.get("completed")
+        and summary.get("purpose") == "release_review"
+        and isinstance(summary.get("evaluation_identity"), Mapping)
+        and 0 < accepted <= recommendations and recommendations + controls == total
+        and controls > 0 and 0 < rejected_controls + accepted_controls <= controls
         and isinstance(reviewer, Mapping)
         and str(reviewer.get("name") or "").strip()
         and reviewer.get("independent") is True
         and reviewer.get("signed_off") is True
-        and int(summary.get("unresolved_systematic_defect_count") or 0) == 0
+        and summary.get("unresolved_systematic_defect_count") == 0
+        and summary.get("unresolved_systematic_defects") == []
         and isinstance(provenance, Mapping)
         and all(
-            str(provenance.get(key) or "").strip()
+            re.fullmatch(r"[0-9a-f]{64}", str(provenance.get(key) or ""))
             for key in (
                 "packet_report_sha256",
                 "review_packet_sha256",
@@ -300,6 +318,23 @@ def valid_completed_chemist_review(summary: Mapping[str, Any]) -> bool:
             )
         )
     )
+
+
+def review_packet_matches_summary(summary: Mapping[str, Any]) -> bool:
+    """Check that the actual adjudicated packet still has the claimed scope and contents."""
+    directory = summary.get("packet_directory")
+    if not directory:
+        return False
+    root = Path(directory)
+    provenance = summary.get("provenance") or {}
+    for key, name in (("packet_report", "review_report.json"), ("review_packet", "review_packet.jsonl"),
+                      ("html_packet", "review_packet.html"), ("review_form", "review_form.csv"),
+                      ("answer_key", "answer_key.jsonl")):
+        path = root / name
+        if not path.is_file() or provenance.get(f"{key}_sha256") != file_sha256(path):
+            return False
+    report = json.loads((root / "review_report.json").read_text("utf-8"))
+    return all(summary.get(key) == report.get(key) for key in ("index_sha256", "purpose", "evaluation_identity"))
 
 
 __all__ = [

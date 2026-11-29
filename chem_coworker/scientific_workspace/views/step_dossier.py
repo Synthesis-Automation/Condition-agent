@@ -17,7 +17,7 @@ if TYPE_CHECKING:
 
 
 def step_plausibility_summary(result: Mapping[str, Any]) -> dict[str, Any]:
-    """Show the recorded grade, search coverage and first source returned by the assessor."""
+    """Show the search coverage, reported experiments and adverse comparisons."""
     assessment = result["assessment"]
     summary = {key: assessment[key] for key in (
         "query_reaction_smiles", "grade", "evidence_rank", "measured_evidence_status", "qualified_count", "candidate_count",
@@ -30,6 +30,14 @@ def step_plausibility_summary(result: Mapping[str, Any]) -> dict[str, Any]:
     )}
     if assessment["matches"]:
         summary["first_match"] = compact_precedent(assessment["matches"][0])
+    for key in ("closest_match", "closest_adverse_match"):
+        if assessment.get(key):
+            summary[key] = compact_precedent(assessment[key])
+    for key in ("mapping_agreement", "query_evidence_quality"):
+        if key in assessment:
+            summary[key] = assessment[key]
+    if "trace_count" in assessment["support_counts"]:
+        summary["support_counts"]["trace_count"] = assessment["support_counts"]["trace_count"]
     return summary
 
 

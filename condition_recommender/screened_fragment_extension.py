@@ -30,12 +30,17 @@ def _screen_catalog(source: Path, destination: Path) -> tuple[set[str], dict[str
     if metadata["schema_version"] != CATALOG_SCHEMA_VERSION:
         raise ValueError("The supplemental evidence catalog requires indexed reaction graphs")
     excluded = []
+    lookup_only = []
     accepted: set[str] = set()
     reasons: Counter[str] = Counter()
     for identity, _, issues in catalog.source_step_dispositions():
         if issues:
-            excluded.append(identity)
             reasons.update(issues)
+            if issues == ("source_supplied_map_center_conflict",):
+                lookup_only.append(identity)
+                accepted.add(identity)
+            else:
+                excluded.append(identity)
         else:
             accepted.add(identity)
     with atomic_output_path(destination) as temporary:
@@ -44,6 +49,10 @@ def _screen_catalog(source: Path, destination: Path) -> tuple[set[str], dict[str
             db.execute("CREATE TEMP TABLE excluded(id TEXT PRIMARY KEY) WITHOUT ROWID")
             db.executemany("INSERT INTO excluded VALUES (?)", ((i,) for i in excluded))
             db.execute("DELETE FROM experiment_lookup WHERE observation_id IN excluded")
+            db.executemany(
+                "DELETE FROM experiment_lookup WHERE observation_id=? AND kind<>'whole_reaction'",
+                ((identity,) for identity in lookup_only),
+            )
             counts = metadata["counts"].copy()
             for name, where in (("experiments_with_graph", ""), ("experiments_with_local_core",
                                  "WHERE kind <> 'whole_reaction'")):

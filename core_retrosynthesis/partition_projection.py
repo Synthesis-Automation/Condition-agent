@@ -7,6 +7,8 @@ from typing import Any, Mapping
 
 from rdkit import Chem
 
+from reactive_taxonomy.chemistry.mapping_agreement import assess_mapping_agreement
+
 from .chemistry import canonical_smiles, digest
 from .mapping import materialize_atom_mapping
 from .route_contract import MoleculeOccurrenceNode, ReactionRouteTree
@@ -197,6 +199,11 @@ def _propagate_reaction_ownership(
 ]:
     materialized = materialize_atom_mapping(reaction_smiles)
     if materialized is None or materialized.reaction_smiles.count(">>") != 1:
+        agreement = assess_mapping_agreement(reaction_smiles)
+        if agreement is not None and agreement.status == "conflicting":
+            if agreement.reason == "mapped_nucleus_differs":
+                raise ValueError("reaction atom mapping changes target element or isotope")
+            raise ValueError(f"reaction atom mapping conflicts with the source graphs: {agreement.reason}")
         raise ValueError("reaction mapping could not be materialized")
     reactant_side, mapped_product_smiles = materialized.reaction_smiles.split(">>")
     product = Chem.MolFromSmiles(mapped_product_smiles)

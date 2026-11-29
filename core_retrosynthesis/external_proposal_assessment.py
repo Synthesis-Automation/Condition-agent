@@ -9,6 +9,7 @@ compatibility paths used by the canonical retrosynthesis system.
 from __future__ import annotations
 
 from reactive_taxonomy.chemistry.reaction_smiles import split_reaction_fields
+from reactive_taxonomy.chemistry.mapping_agreement import assess_mapping_agreement
 
 from dataclasses import asdict, dataclass, replace
 import json
@@ -657,10 +658,25 @@ def assess_external_retrosynthesis_proposal(
             "pass",
             "Map-stripped reaction sides exactly match the displayed proposal.",
         )
+        agreement = assess_mapping_agreement(proposal.mapped_reaction_smiles)
+        if agreement is not None and agreement.status == "conflicting":
+            gates["atom_correspondence"] = _gate(
+                "atom_correspondence", "fail",
+                "The supplied assignment conflicts with an independent check of the molecular graphs.",
+                warnings=("SUPPLIED_MAP_CENTER_CONFLICT",), evidence_ids=(agreement.definition_version,),
+            )
+            return _build_assessment(
+                proposal=proposal, operator_library=operator_library, policy=policy, gates=gates,
+                proposal_id=proposal_id, canonical_target=target, canonical_precursors=precursors,
+                status="ambiguous", strongest_tier="unresolved",
+                warnings=warnings | {"SUPPLIED_MAP_CENTER_CONFLICT"},
+            )
         gates["atom_correspondence"] = _gate(
             "atom_correspondence",
             "pass",
-            "Externally supplied atom correspondence passed independent structural validation.",
+            ("The map-free conserved skeleton corroborates the supplied assignment."
+             if agreement and agreement.status == "corroborated" else
+             "Supplied correspondence passed structural validation. Independent center agreement is inconclusive."),
             warnings=tuple(sorted(mapping.warnings)),
         )
     else:

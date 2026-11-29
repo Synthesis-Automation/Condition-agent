@@ -100,6 +100,36 @@ def _csv_row(
     }
 
 
+def test_disputed_mapped_center_preserves_lookup_and_excludes_historical_transfer() -> None:
+    from dataclasses import replace
+    from condition_recommender.compatibility import filter_compatible_precedents
+    from condition_recommender.conversion.refresh import refresh_canonical_record
+
+    left = "[CH3:1][CH2:2][CH2:3][OH:4]"
+    correct = f"{left}>>[CH3:1][CH2:2][CH:3]=[O:4]"
+    swapped = f"{left}>>[CH3:3][CH2:2][CH:1]=[O:4]"
+    source = convert_record(_raw(swapped)).to_dict()
+    trusted = convert_record(_raw(correct)).to_dict()
+    assert source["reaction_smiles"] == swapped
+    assert source["reference_id"] == trusted["reference_id"]
+    assert source["chemistry_status"] == "review" and source["precedent_tier"] is None
+    assert not build_generic_index([source], include_review=True).rows
+    assert "conflicting_edit_evidence" in source["admission_reasons"]
+
+    # Freeze a previously accepted observation without the new diagnostic.
+    legacy = {**trusted, "observation_id": source["observation_id"], "reaction_smiles": swapped}
+    legacy["reaction_observation"] = {**trusted["reaction_observation"], "input_reaction_smiles": swapped}
+    legacy["reaction_observation"].pop("mapping_agreement")
+    assert not build_generic_index([legacy], include_review=True).rows
+    refreshed = refresh_canonical_record(legacy)
+    assert refreshed["reaction_observation"]["mapping_agreement"]["status"] == "conflicting"
+    assert refreshed["observation_id"] == source["observation_id"] and refreshed["reaction_signature"] is None
+
+    row, = build_generic_index([trusted]).rows
+    accepted, excluded = filter_compatible_precedents(row.signature, [replace(row, reaction_smiles=swapped)])
+    assert not accepted and excluded[0][1].hard_conflicts == ("SUPPLIED_MAP_CENTER_CONFLICT",)
+
+
 def test_exact_signature_is_verified_without_trusting_source_family() -> None:
     record = convert_record(_raw("Brc1ccccc1.OB(O)c1ccccc1>>c1ccc(-c2ccccc2)cc1"))
 
@@ -115,7 +145,7 @@ def test_exact_signature_is_verified_without_trusting_source_family() -> None:
     assert record.resolved_recipe["bases"][0]["primary_role"] == "base"
     assert record.condition_resolution["component_count"] == 3
     assert record.schema_version == "10.3"
-    assert record.converter_definition_version == "generic_conversion.v10.5"
+    assert record.converter_definition_version == "generic_conversion.v10.6"
     assert record.reaction_signature["schema_version"] == "3.4"
     assert record.reaction_observation is not None
     assert record.reaction_interpretation is not None

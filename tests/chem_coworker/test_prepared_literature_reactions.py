@@ -132,6 +132,21 @@ def test_preparation_preserves_exact_evidence_and_replays(workspace):
     assert workspace.store.read_artifact(replay.artifact_ref)["matches"]
 
 
+def test_prepared_stage_can_report_only_the_observed_reaction_and_field(workspace):
+    source, args = setup(workspace)
+    excerpt = workspace.record_source_excerpt(source.artifact_ref, excerpt=TEXT, locator="Experiment 1")
+    args.update(source_ref=excerpt.artifact_ref, locator="Experiment 1",
+                conditions=[{"text": "Experimental: DCE.", "basis": "reported", "source_ids": ["paper"]}])
+    event, _ = prepare(workspace, args)
+    step = {"reaction_smiles": "N.CCBr>>CCN", "conditions": "Experimental: DCE.", "conditions_basis": "reported",
+            "support": [{"ref": event.artifact_ref, "locator": "Experiment 1"}]}
+    request = {"target_smiles": "CCN", "routes": [{"steps": [step]}]}
+    assert workspace.route_answer(request)["steps"][0]["conditions"][0]["text"] == "Experimental: DCE."
+    step["conditions"] = "Discussion: DCM."
+    with pytest.raises(ValueError, match="exact experiment/stage"):
+        workspace.route_answer(request)
+
+
 def test_source_quantity_conflict_survives_preparation_attachment_and_preflight(workspace):
     text = "Methyl iodide (162 g, 2.60 mol). Product P: ethane."
     source = workspace.capture_source(text, url="https://example.org/quantity")

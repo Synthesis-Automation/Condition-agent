@@ -27,6 +27,19 @@ The public Python entry point is `condition_recommender.assess_step_plausibility
 
 ## Compare a proposed recipe with measured controls
 
+Condition Desk, the research workbench, and each selected retrosynthetic step provide **Inspect step evidence**. The same forward reaction and index pair use the standalone assessor. The web request accepts a forward reaction, library mode, candidate budget, and display limit.
+
+```http
+POST /api/v1/steps/evidence
+Content-Type: application/json
+
+{"reaction_smiles":"Brc1ccccc1.OB(O)c1ccccc1>>c1ccc(-c2ccccc2)cc1","library_mode":"full","candidate_limit":128,"match_limit":3}
+```
+
+Read `closest_match` and `closest_adverse_match` alongside the support counts. Both use the full set of visited qualified candidates. An adverse match must also pass structural comparability and have a low, zero or trace target yield. `missing_source_fields` identifies details to check in the original experiment, including partially reported stages. The web response includes exact-observation procedures when available. A supplied mapping can carry a corroborated, conflicting or inconclusive reaction-center comparison. An unresolved center or a capped search remains visible in the assessment.
+
+On a selected condition suggestion, choose **Compare this recipe with experiments**. The same endpoint accepts an optional `recipe` in compact or exported resolved form. Its `recipe_evidence` groups measured target outcomes by agreement with the stated fields and returns the source experiment, observed differences, missing details, and lookup coverage. The underlying step grade still describes structural precedent.
+
 Add `--recipe` to see what happened on the same substrates or close analogues under the specified conditions. For a reproducible example, build the small experiment catalog from the six published observations in [Liu et al., Supporting Information, Table S1](https://doi.org/10.1021/jacs.7b07390.s001). Run these commands from the repository root with an active processed release.
 
 ```powershell
@@ -60,9 +73,9 @@ In Python, call `condition_recommender.assess_step_recipe_evidence(reaction_smil
 | 3 | `transferable_precedent` | One or two source groups document an exact reaction or a structurally transferable analogue that qualifies under the yield rule below. |
 | 4 | `repeated_transferable_precedent` | At least three source groups document qualifying exact reactions or transferable analogues. |
 
-**Yield affects the score only when a comparable source has a usable numeric target yield below 10%.** A cited exact precedent with an unreported yield, 10% yield or 90% yield contributes equally. A 0% or 9.9% observation is adverse evidence for its recorded recipe. It remains visible and cannot supply rank 3 or 4 support. A separate qualifying experiment can still support the step. A step supported only by low-yield observations can reach rank 2 on its structural evidence. Qualitative or unusable measurements carry no assumed percentage.
+**A target yield below 10% or an explicit trace counts as adverse evidence for the recorded recipe.** A cited exact precedent with an unreported yield, 10% yield or 90% yield can contribute equally to the structural grade. A low, zero or trace observation remains visible and cannot supply rank 3 or 4 support. A separate qualifying experiment can still support the step. A step supported only by low-yield observations can reach rank 2 on its structural evidence. Trace has no assumed percentage.
 
-The standalone grade reads the yield value and its usability flag from the bound condition index. Older index records can lack assay details or a link to the measured product. Use the source record or the recipe evidence view to check attribution when a low yield affects an important decision.
+The index reader uses the target-specific yield projection. Earlier releases can retain the original assays in a bound evidence catalog. A source with multiple possible assays needs sufficient product attribution to count as measured support. The recipe evidence view preserves the individual reported measurements for inspection.
 
 For an unresolved query, the CLI reports any product atom counts that exceed the
 submitted reactant inventory. JSON exposes the element and count pairs in

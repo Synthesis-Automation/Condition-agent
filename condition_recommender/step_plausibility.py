@@ -14,8 +14,9 @@ from functools import lru_cache
 import json
 from math import isfinite
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
+from reactive_taxonomy import featurize_reaction
 from reactive_taxonomy.chemistry.reaction_smiles import split_reaction_fields
 from reactive_taxonomy.fragment_search import indexed_product
 from reactive_taxonomy.step_precedent_context import (
@@ -23,15 +24,20 @@ from reactive_taxonomy.step_precedent_context import (
     StepPrecedentContext,
     build_step_context,
     compare_step_contexts,
+    context_from_reaction_analysis,
 )
 
 from .exact_reaction_mapping import ExactReactionMapping, recover_exact_reaction_mapping
 from .generic_indexing import GenericReactionIndex
+from .protocols import missing_operating_fields
 from .reaction_precedent_support import (
     ReactionPrecedentEvidence,
     collect_reaction_precedent_support,
 )
 from .shared_core_index import SharedCoreIndex
+
+if TYPE_CHECKING:
+    from reactive_taxonomy.reaction_models import MappingAgreement
 
 
 _POLICY_PATH = Path(__file__).with_name("definitions") / "step_plausibility.v2.json"
@@ -101,6 +107,7 @@ class StepPlausibilityMatch:
     source_group_id: str | None = None
     excluded_by_low_yield: bool = False
     contributes_to_support: bool = False
+    missing_source_fields: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -122,6 +129,7 @@ class StepSupportCounts:
     unusable_yield_count: int
     unknown_yield_count: int
     missing_reference_supporting_count: int
+    trace_count: int = 0
 
 
 @dataclass(frozen=True)
@@ -149,10 +157,13 @@ class StepPlausibilityAssessment:
     policy: StepPlausibilityPolicy
     index_source_identity: str
     shared_core_definition_hash: str | None
-    schema_version: str = "step_plausibility.v2"
+    schema_version: str = "step_plausibility.v3"
     closest_match: StepPlausibilityMatch | None = None
     mapping_recovery: ExactReactionMapping | None = None
     original_query_warnings: tuple[str, ...] = ()
+    closest_adverse_match: StepPlausibilityMatch | None = None
+    query_evidence_quality: str = ""
+    mapping_agreement: MappingAgreement | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """Return source-linked evidence and the rules that assigned its grade."""
@@ -162,7 +173,9 @@ class StepPlausibilityAssessment:
 def _classify_outcome(row: ReactionPrecedentEvidence, threshold: float) -> str:
     value = row.yield_pct
     if value is None:
-        return "unusable" if row.outcome_status in ("invalid", "conflicting", "ambiguous") else "unreported"
+        if row.outcome_status == "reported_trace":
+            return "trace"
+        return "unusable" if row.outcome_status in ("invalid", "conflicting", "ambiguous", "unverified") else "unreported"
     if (row.outcome_status != "usable" or type(value) not in (int, float)
             or not isfinite(value) or not 0 <= value <= 100):
         return "unusable"
@@ -245,7 +258,7 @@ def _display_sample(
             continue
         if m.source_group_id and m.contributes_to_support:
             first_support.setdefault(m.source_group_id, i)
-        elif m.outcome in ("low_yield", "zero_yield"):
+        elif m.outcome in ("low_yield", "zero_yield", "trace"):
             adverse.append(i)
     support = list(first_support.values())
     priority_ids = dict.fromkeys(support[:1] + adverse[:1] + support[1:] + ordered)
@@ -267,7 +280,12 @@ def _assess_structural_match(
     return StepPlausibilityMatch(
         row, context, outcome, covered, covered and row.level in policy.transferable_levels
         and (row.level == "whole_reaction" or transferable_analogue),
-        excluded_by_low_yield=outcome in ("low_yield", "zero_yield"),
+        excluded_by_low_yield=outcome in ("low_yield", "zero_yield", "trace"),
+        missing_source_fields=(
+            *(("reference",) if not row.reference_id else ()),
+            *(("target_measurement",) if outcome in ("unreported", "unusable") else ()),
+            *missing_operating_fields(row.resolved_recipe or {}),
+        ),
     )
 
 
@@ -299,10 +317,12 @@ def _assess_step_and_pool(
         reaction_smiles, index, shared_index, candidate_limit=candidate_limit,
     )
     context_for = lru_cache(maxsize=None)(build_step_context)
-    query = context_for(reaction_smiles)
+    analysis = featurize_reaction(reaction_smiles)
+    agreement = analysis.observation.mapping_agreement if analysis.observation else None
+    query = context_from_reaction_analysis(analysis)
     recovery = None
     original_warnings = ()
-    if pool.status == "unresolved":
+    if pool.status == "unresolved" and not (agreement and agreement.status == "conflicting"):
         recovery = recover_exact_reaction_mapping(reaction_smiles, index, shared_index,
                                                   candidate_limit=candidate_limit)
         if recovery.mapped_reaction_smiles:
@@ -362,6 +382,7 @@ def _assess_step_and_pool(
         unusable_yield_count=outcomes["unusable"],
         unknown_yield_count=outcomes["unreported"] + outcomes["unusable"],
         missing_reference_supporting_count=sum(not m.precedent.reference_id for m in supporting),
+        trace_count=outcomes["trace"],
     )
     has_adverse = counts.low_yield_count + counts.zero_yield_count > 0
     measured_status = {
@@ -381,14 +402,17 @@ def _assess_step_and_pool(
         grade = "context_supported"
     elif matches:
         grade = "structural_analogue"
-    warnings = set(pool.warnings) | set(query.warnings)
+    if counts.trace_count and not has_adverse:
+        measured_status = ("mixed_at_or_above_threshold_and_trace"
+                           if counts.at_or_above_threshold_yield_count else "trace_only")
+    warnings = set(pool.warnings) | set(query.warnings) | set(analysis.warnings)
     if recovery and recovery.mapped_reaction_smiles:
         warnings.add("QUERY_ATOM_MAPPING_FROM_EXACT_SOURCE_REACTION")
     warnings.update(("REFERENCE_GROUPS_ARE_PROXIES_FOR_INDEPENDENT_REPORTS",
                      "SOURCE_OUTCOMES_APPLY_TO_RECORDED_RECIPES"))
-    if has_adverse:
+    if has_adverse or counts.trace_count:
         warnings.add("COMPARABLE_LOW_OR_ZERO_OUTCOMES_INSPECT_SOURCE_CONDITIONS")
-    if any(m.excluded_by_low_yield and m.outcome not in ("low_yield", "zero_yield") for m in comparable):
+    if any(m.excluded_by_low_yield and m.outcome not in ("low_yield", "zero_yield", "trace") for m in comparable):
         warnings.add("LOW_YIELD_REPORTED_FOR_SAME_OBSERVATION")
     if any(m.context.status == "missing" for m in matches):
         warnings.add("SOME_QUALIFIED_PRECEDENTS_MISS_REQUIRED_PARTNER_CONTEXT")
@@ -416,6 +440,11 @@ def _assess_step_and_pool(
         warnings.add("QUERY_FUNCTIONAL_CONTEXT_UNRESOLVED")
     assessment = StepPlausibilityAssessment(
         closest_match=min(matches, key=_structural_priority, default=None),
+        closest_adverse_match=min(
+            (m for m in comparable if m.outcome in ("low_yield", "zero_yield", "trace")),
+            key=_structural_priority, default=None,
+        ),
+        query_evidence_quality=analysis.evidence_quality, mapping_agreement=agreement,
         grade=grade, evidence_rank=dict(policy.ranks)[grade], strongest_level=pool.strongest_level,
         measured_evidence_status=measured_status, query_reaction_smiles=reaction_smiles,
         candidate_count=pool.candidate_count, qualified_count=pool.qualified_count,

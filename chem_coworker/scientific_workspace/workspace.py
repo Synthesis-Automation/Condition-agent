@@ -420,13 +420,14 @@ class ScientificWorkspace:
 
     def record_source_excerpt(
         self, source_ref: str, *, start: int | None = None, end: int | None = None,
-        excerpt: str | None = None, locator: str | None = None,
+        excerpt: str | None = None, locator: str | None = None, reaction_smiles: str | None = None,
     ) -> InvestigationEvent:
         """Save an exact passage from an existing snapshot, not a generated quotation."""
         from .adapters.literature import record_source_excerpt
 
         return record_source_excerpt(
             self.store, source_ref, start=start, end=end, excerpt=excerpt, locator=locator,
+            reaction_smiles=reaction_smiles,
         )
 
     def record_evidence_review(

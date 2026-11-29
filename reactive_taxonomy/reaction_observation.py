@@ -179,6 +179,7 @@ def build_reaction_observation(
         topology=topology,
         completeness=completeness,
         core=core,
+        mapping_agreement=edit_result.mapping_agreement,
         warnings=combined_warnings,
     )
 

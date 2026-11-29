@@ -10,6 +10,7 @@ from typing import Any, Dict, Iterator, Mapping, Optional, Sequence, Tuple, Type
 from condition_registry import ConditionComponentInput, ConditionProcessStage
 
 from ..condition_normalization import optional_float, split_identifiers
+from .outcomes import TargetYield
 
 _COLUMN_ALIASES: Dict[str, Tuple[str, ...]] = {
     "source_dataset": ("source_dataset",),
@@ -78,6 +79,7 @@ class RawReactionRecord:
     upstream_observation_id: str = ""
     raw_fields: Dict[str, Any] = field(default_factory=dict)
     schema_version: str = "1.0"
+    target_yield: TargetYield | None = None
 
 
 def adapt_row(

@@ -69,6 +69,52 @@ async function prepare(page: Page, data = fixture()) {
   await page.getByLabel('Reaction SMILES', { exact: true }).fill(reaction)
 }
 
+test('source inspection retains the closest comparable adverse experiment', async ({ page }) => {
+  await prepare(page)
+  const match = (id: string, yieldPct: number) => ({
+    precedent: { observation_id: id, reaction_id: id, reference_id: 'ref', reaction_smiles: reaction,
+      level: 'whole_reaction', yield_pct: yieldPct, resolved_recipe: null, differences: [] },
+    outcome: yieldPct ? 'at_or_above_threshold' : 'zero_yield', structurally_comparable: true,
+    missing_source_fields: ['time_h'],
+  })
+  await page.route('**/api/v1/steps/evidence', route => {
+    expect(route.request().postDataJSON()).toMatchObject({ reaction_smiles: reaction, library_mode: 'full' })
+    return route.fulfill({ json: { data: {
+      grade: 'transferable_precedent', query_evidence_quality: 'mapped', mapping_agreement: null,
+      candidate_count: 2, candidate_truncated: false, policy: { low_yield_below_pct: 10 },
+      support_counts: { comparable_observation_count: 2, at_or_above_threshold_yield_count: 1,
+        unknown_yield_count: 0, supporting_source_group_count: 1 },
+      closest_match: match('study-1', 82), closest_adverse_match: match('study-2', 0),
+      references: { ref: { normalized_citation: 'Development study' } },
+      procedures_by_observation: { 'study-1': 'A recorded test procedure.' },
+    } } })
+  })
+  await page.getByRole('button', { name: 'Find conditions' }).click()
+  await page.getByRole('button', { name: 'Inspect step evidence' }).click()
+  const adverse = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Closest comparable adverse outcome' }) }).last()
+  await expect(adverse).toContainText('0% source yield')
+  await expect(adverse).toContainText('study-2')
+  await expect(adverse).toContainText('No procedure linked')
+  await expect(adverse).toContainText('time h')
+})
+
+test('selected recipe inspection uses the confirmed reaction supplied by the engine', async ({ page }) => {
+  const data = fixture()
+  const completed = 'CCBr.N>>CCN'
+  Object.assign(data.recommendations[0].evidence[0], { effective_query_reaction_smiles: completed })
+  await prepare(page, data)
+  let posted: Record<string, unknown> = {}
+  await page.route('**/api/v1/steps/evidence', route => {
+    posted = route.request().postDataJSON()
+    return route.fulfill({ status: 503, json: { detail: { message: 'Evidence index unavailable' } } })
+  })
+  await page.getByRole('button', { name: 'Find conditions' }).click()
+  await page.getByRole('button', { name: 'Compare this recipe with experiments' }).click()
+  await expect(page.getByRole('alert')).toContainText('Evidence index unavailable')
+  expect(posted.reaction_smiles).toBe(completed)
+  expect(posted.recipe).toMatchObject({ recipe_id: 'RCR2:fixture-1' })
+})
+
 test('tabs preserve the viewed row and merged recipes export once', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))

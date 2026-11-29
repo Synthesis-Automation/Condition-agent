@@ -9,8 +9,9 @@ from pathlib import Path
 from typing import Any, Mapping, Optional
 
 from rdkit import Chem
-from reactive_taxonomy.chemistry.reaction_smiles import split_reaction_fields
 from reactive_taxonomy import featurize_reaction
+from reactive_taxonomy.chemistry.mapping_agreement import assess_mapping_agreement
+from reactive_taxonomy.chemistry.reaction_smiles import split_reaction_fields
 
 from .chemistry import canonical_smiles, contributing_reactants, digest, split_reaction_smiles
 from .generic_compiler import (
@@ -228,6 +229,7 @@ def _empty_label(
     route_product_smiles: Optional[str],
     limitation: str,
     policy: ObservedRouteActionLabelPolicy,
+    blocking_reasons: tuple[str, ...] = (),
 ) -> ObservedRouteActionLabel:
     return ObservedRouteActionLabel(
         normalized_reaction_smiles=normalized_reaction,
@@ -243,7 +245,7 @@ def _empty_label(
         completeness_status="unavailable",
         core_quality_status="unavailable",
         core_review_reasons=(),
-        core_blocking_reasons=(),
+        core_blocking_reasons=blocking_reasons,
         retained_edit_count=0,
         departing_edit_count=0,
         departing_edit_descriptors=(),
@@ -283,10 +285,13 @@ def build_observed_route_action_label(
         )
     materialized = materialize_atom_mapping(normalized)
     if materialized is None:
+        agreement = assess_mapping_agreement(normalized)
+        blocking = (agreement.reason,) if agreement is not None and agreement.status == "conflicting" else ()
         return _empty_label(
             normalized_reaction=normalized,
             route_product_smiles=route_product_smiles,
-            limitation="atom_mapping_unavailable",
+            limitation="reaction_core_unavailable" if blocking else "atom_mapping_unavailable",
+            blocking_reasons=blocking,
             policy=resolved,
         )
     split = split_reaction_smiles(materialized.reaction_smiles)

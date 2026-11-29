@@ -23,6 +23,8 @@ import type {
   RankingProfile,
   RecommendationRequest,
   ReactionContextResult,
+  StepEvidenceResult,
+  ResolvedRecipe,
   RecommendationApiResult,
   RetrosynthesisRequest,
   RetrosynthesisConditionsRequest,
@@ -106,6 +108,10 @@ export const api = {
     jsonRequest<ReactionContextResult>('/recommendations/context', {
       method: 'POST',
       body: JSON.stringify({ reaction_smiles: reactionSmiles, library_mode: libraryMode }),
+    }),
+  stepEvidence: (reaction: string, libraryMode: 'full' | 'compact', signal: AbortSignal, recipe?: ResolvedRecipe) =>
+    jsonRequest<StepEvidenceResult>('/steps/evidence', {
+      method: 'POST', body: JSON.stringify({ reaction_smiles: reaction, library_mode: libraryMode, recipe }), signal,
     }),
   capabilities: () => jsonRequest<Capabilities>('/capabilities'),
 

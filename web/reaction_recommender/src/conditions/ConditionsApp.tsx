@@ -4,6 +4,7 @@ import type { Capabilities, CompletionChoice, CompletionProposal, RecipeComponen
 import { ReactionEditor } from '../components/ReactionEditor'
 import { ReactionImage } from '../components/ReactionImage'
 import { CompletionDialog } from '../components/CompletionDialog'
+import { StepEvidence } from '../components/StepEvidence'
 import type { ConditionOption, ConditionSearchScope, ConditionsResult } from './types'
 import examples from './examples.json'
 import './conditions.css'
@@ -226,6 +227,8 @@ function ConditionResults({ result, selected, onSelect, onDownload }: {
             </div>
             <section key={`${source}-${current.option_id}`} ref={detailRef} className="condition-detail-panel" id={`condition-details-${source}`} aria-label="Selected suggestion details" tabIndex={0}>
               <ConditionDetails option={current} source={source} number={options.indexOf(current) + 1} onDownload={() => onDownload(current)} />
+              <StepEvidence reaction={current.evidence.find(item => item.source === source)?.effective_query_reaction_smiles || result.query_reaction_smiles}
+                recipe={current.resolved_recipe} libraryMode={result.library_mode} />
             </section>
           </div>}
         </>}
@@ -324,6 +327,8 @@ export default function ConditionsApp() {
       {result && <section ref={resultsRef} className="conditions-results" aria-label="Recommended conditions">
         <div className="conditions-result-heading"><h2>{result.valid ? 'Recommended conditions' : 'No supported conditions found'}</h2><button className="button quiet" onClick={() => download('condition-recommendations.json', result)}>Export all results</button></div>
         <ChemistrySummary result={result} />
+        <StepEvidence reaction={result.sources.find(item => item.source === 'generic')?.result.effective_query_reaction_smiles || result.query_reaction_smiles}
+          libraryMode={result.library_mode} />
         <ConditionResults result={result} selected={selected}
           onSelect={optionId => setSelected(current => current.includes(optionId) ? current.filter(id => id !== optionId) : [...current, optionId])}
           onDownload={option => download(`condition-option-${option.rank}-automation.json`, result.automation_exports[option.option_id])} />

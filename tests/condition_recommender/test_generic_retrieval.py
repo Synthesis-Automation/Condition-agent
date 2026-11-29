@@ -175,7 +175,7 @@ def _record(index: int, signature: dict, *, tier: str = "verified") -> dict:
             "detailed": f"Precedent reaction {index}",
             "status": "observed_edits",
         },
-        "yield_pct": 60.0 + index,
+        "yield_pct": 60.0 + index % 40,
         "source_dataset": f"dataset-{index % 2}",
         "reference_id": f"REF1:{index}",
         "reaction_signature": signature,
@@ -1120,7 +1120,7 @@ def test_aggregation_counts_references_as_independent_evidence() -> None:
     )
 
 
-def test_recommendation_can_report_unknown_expected_yield() -> None:
+def test_recommendation_abstains_for_reported_use_without_measured_yield() -> None:
     records = [_record(index, _signature(str(index))) for index in range(3)]
     for record in records:
         record["yield_pct"] = None
@@ -1132,20 +1132,10 @@ def test_recommendation_can_report_unknown_expected_yield() -> None:
         minimum_pool_size=1,
     )
 
-    assert result.valid
-    recommendation = result.recommendations[0]
-    assert recommendation.historical_yield_pct is None
-    assert recommendation.score_trace.ranking_components["yield"] is None
-    assert recommendation.score_trace.applied_ranking_weights["yield"] == 0.0
-    assert (
-        round(
-            sum(recommendation.score_trace.ranking_contributions.values()),
-            6,
-        )
-        == recommendation.score
-    )
-    assert recommendation.score_trace.observed_outcome_count == 0
-    assert any("No usable yield evidence" in item for item in recommendation.cautions)
+    assert not result.valid and not result.recommendations
+    assert result.error == "NO_MEASURED_POSITIVE_CONDITION_OUTCOME"
+    assert any(t.compatible_candidate_count and t.status == "no_measured_positive_yield"
+               for t in result.retrieval_trace)
 
 
 def test_condition_uncertainty_is_an_explicit_ranking_component() -> None:

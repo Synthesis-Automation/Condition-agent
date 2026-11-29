@@ -17,6 +17,7 @@ from reactive_taxonomy import (
     featurize_reaction,
 )
 
+from .support import outcome_abstention_error
 from .molecular_features import build_reaction_molecular_features
 from .generic_indexing import (
     GenericReactionIndex,
@@ -364,11 +365,10 @@ def recommend_indexed_signature(
                 )
                 if value is not None
             ),
-            error="ONLY_ZERO_YIELD_CONDITION_OUTCOMES"
-            if level == "only_zero_yield_outcomes"
-            else "NO_COMPATIBLE_CONDITION_PRECEDENT"
-            if compatibility_failure
-            else "NO_CHEMICALLY_COMPATIBLE_PRECEDENT",
+            error=outcome_abstention_error(level) or (
+                "NO_COMPATIBLE_CONDITION_PRECEDENT" if compatibility_failure
+                else "NO_CHEMICALLY_COMPATIBLE_PRECEDENT"
+            ),
         )
     warnings = []
     if preferred_selected:
@@ -1094,9 +1094,7 @@ def _recommend_core_with_index(
                 "QUERY_TRANSFORMATION_NOT_VERIFIED",
                 "REACTION_CORE_RETRIEVAL_ATTEMPTED",
             ),
-            error="ONLY_ZERO_YIELD_CONDITION_OUTCOMES"
-            if retrieval.level == "only_zero_yield_outcomes"
-            else "QUERY_REACTION_CORE_NOT_RETRIEVABLE",
+            error=outcome_abstention_error(retrieval.level) or "QUERY_REACTION_CORE_NOT_RETRIEVABLE",
         )
 
     query = {
@@ -1296,11 +1294,8 @@ def _recommend_hypotheses_with_index(
                     else []
                 )
             ),
-            error=(
-                "ONLY_ZERO_YIELD_CONDITION_OUTCOMES"
-                if retrieval.level == "only_zero_yield_outcomes"
-                else "NO_COMPATIBLE_CONDITION_PRECEDENT"
-                if compatibility_failure
+            error=outcome_abstention_error(retrieval.level) or (
+                "NO_COMPATIBLE_CONDITION_PRECEDENT" if compatibility_failure
                 else "NO_ROBUST_EDIT_HYPOTHESIS_PRECEDENT"
             ),
         )
@@ -1480,11 +1475,8 @@ def _recommend_fallback_with_index(
             excluded_candidate_count=retrieval.excluded_candidate_count,
             retrieval_trace=retrieval.trace,
             warnings=tuple(base_warnings),
-            error=(
-                "ONLY_ZERO_YIELD_CONDITION_OUTCOMES"
-                if retrieval.level == "only_zero_yield_outcomes"
-                else "NO_UNRESTRICTED_FALLBACK_PRECEDENT"
-                if unrestricted
+            error=outcome_abstention_error(retrieval.level) or (
+                "NO_UNRESTRICTED_FALLBACK_PRECEDENT" if unrestricted
                 else "NO_SAFE_FALLBACK_PRECEDENT"
             ),
         )

@@ -13,6 +13,7 @@ from ..adapters.literature import load_source_passage
 from ..core.store import InvestigationStore
 from .answer_contracts import AnswerObject, ScientificAnswer
 from .answer_finalization import _complete_empty_fields
+from .reported_fields import bind_reported_fields
 from .step_precedents import _saved_support, _structure_key
 
 
@@ -51,6 +52,8 @@ class RouteStepInput(AnswerObject):
     basis: Literal["proposed", "reported"] = "proposed"
     conditions: str = Field(default="", max_length=4000)
     conditions_basis: Literal["proposed", "reported", "unknown"] = "proposed"
+    yield_info: str | None = Field(default=None, min_length=1, max_length=4000)
+    yield_basis: Literal["proposed", "reported", "unknown"] = "proposed"
     reagents: list[str] = Field(default_factory=list, max_length=30)
     support: list[RouteSupport] = Field(default_factory=list, max_length=30)
     limitations: list[str] = Field(default_factory=list, max_length=30)
@@ -195,6 +198,9 @@ def route_answer(store: InvestigationStore, proposal: Mapping[str, Any]) -> dict
                 "reactant_ids": reactants, "product_ids": products,
                 "after_step_ids": [f"{route_id}_s{number}" for number in parents],
                 "conditions": [{"text": step.conditions, **condition_fields}] if step.conditions else [],
+                "yield_info": {"text": step.yield_info, "basis": step.yield_basis,
+                               "source_ids": direct_sources if step.yield_basis == "reported" else citations}
+                              if step.yield_info is not None else None,
                 "reagents": [{"text": text, **condition_fields} for text in step.reagents],
                 **links,
             })
@@ -204,6 +210,14 @@ def route_answer(store: InvestigationStore, proposal: Mapping[str, Any]) -> dict
         draft["routes"].append({"id": route_id, "title": route.title or f"Route {route_number}",
                                  "step_ids": step_ids, "limitations": route.limitations})
     answer = ScientificAnswer.model_validate(_complete_empty_fields(draft))
+    molecules = {item.id: item.smiles for item in answer.molecules}
+    sources = {item.id: item for item in answer.sources}
+    for step in answer.steps:
+        bind_reported_fields(
+            store, step, join_molecule_components(molecules[key] for key in step.reactant_ids),
+            join_molecule_components(molecules[key] for key in step.product_ids), sources, kinds,
+            select_sources=True,
+        )
     if request.comparison_ref:
         from .route_scope import check_route_evidence
 

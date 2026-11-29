@@ -17,6 +17,7 @@ from condition_registry import (
     load_condition_vocabulary,
 )
 from reactive_taxonomy import load_molecular_motif_definitions
+from reactive_taxonomy.chemistry.mapping_agreement import supplied_mapping_conflict
 
 _RULES_PATH = Path(__file__).with_name("definitions") / "compatibility.v1.json"
 _MATCH_KEYS = {
@@ -542,6 +543,13 @@ def filter_compatible_precedents(
     accepted = []
     excluded = []
     for precedent in precedents:
+        if supplied_mapping_conflict(getattr(precedent, "reaction_smiles", "")):
+            excluded.append((precedent, CompatibilityAssessment(
+                compatible=False, score=0.0, status="conflict",
+                hard_conflicts=("SUPPLIED_MAP_CENTER_CONFLICT",),
+                evidence=("The precedent's supplied atom correspondence conflicts with the graph check.",),
+            )))
+            continue
         assessment = assess_recipe_compatibility(signature, precedent.resolved_recipe)
         conflicts = (
             condition_constraint_conflicts(

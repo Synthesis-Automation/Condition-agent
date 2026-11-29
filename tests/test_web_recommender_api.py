@@ -1343,6 +1343,37 @@ def test_reaction_svg_rendering_contract() -> None:
     assert drawing.content.startswith(b"<svg")
 
 
+def test_both_web_profiles_return_the_same_adverse_experiment_as_standalone(tmp_path) -> None:
+    from app.web_api.runtime import LocalRecommendationRuntime
+    from condition_recommender import assess_step_plausibility
+    from tests.condition_recommender.test_shared_core_retrieval import QUERY, engine, record
+
+    good, failed = record(1, QUERY), record(2, QUERY)
+    failed["yield_pct"] = 0
+    recommender = engine(tmp_path, [good, failed], sqlite=True)
+    expected = assess_step_plausibility(QUERY, recommender.index, recommender.shared_core_index,
+                                        match_limit=1).to_dict()
+    runtime = LocalRecommendationRuntime(index_path=tmp_path / "generic_index.sqlite", shared_core_enabled=True)
+    for focused in (True, False):
+        web = TestClient(create_app(runtime=runtime, frontend_dist="missing", recommendation_only=focused))
+        res = web.post("/api/v1/steps/evidence", json={"reaction_smiles": QUERY, "match_limit": 1})
+        assert res.status_code == 200, res.text
+        data = res.json()["data"]
+        for key in ("grade", "index_source_identity", "query_evidence_quality", "support_counts"):
+            assert data[key] == expected[key]
+        assert data["closest_adverse_match"]["precedent"]["observation_id"] == "obs-2"
+        assert data["closest_adverse_match"]["outcome"] == "zero_yield"
+        assert data["procedures_by_observation"] == {}
+        response = web.post("/api/v1/steps/evidence", json={"reaction_smiles": QUERY,
+                            "recipe": {"temperature_c": 25}, "match_limit": 2})
+        assert response.status_code == 200, response.text
+        view = response.json()["data"]
+        assert view["grade"] == data["grade"]
+        matched = next(group for group in view["recipe_evidence"]["outcome_counts"] if group["status"] == "matches_stated_fields")
+        assert matched["zero_yield"] == 1 and matched["at_or_above_threshold"] == 1
+        assert web.post("/api/v1/steps/evidence", json={"reaction_smiles": QUERY, "match_limit": 0}).status_code == 422
+
+
 def test_feature_analysis_and_molecule_rendering_contracts() -> None:
     web = client()
     feature_result = web.post(

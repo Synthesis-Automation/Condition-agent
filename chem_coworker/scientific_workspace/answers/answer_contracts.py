@@ -242,6 +242,7 @@ for _schema in (ANSWER_SCHEMA, *ANSWER_SCHEMA["$defs"].values()):
 def validate_answer_evidence(answer: ScientificAnswer, store: InvestigationStore) -> list[str]:
     """Verify recorded citations and their types; do not claim semantic fact-checking."""
     from .condition_precedents import load_condition_precedent_evidence
+    from .reported_fields import bind_reported_fields
     from .step_precedents import _structure_key, load_step_precedent_evidence, require_available_step_precedents
 
     kinds = {event.artifact_ref: event.kind for event in store.events()}
@@ -334,6 +335,11 @@ def validate_answer_evidence(answer: ScientificAnswer, store: InvestigationStore
             if reaction.structure_origin == "source_explicit":
                 if any(item.smiles not in text for item in [*reaction.reactants, *reaction.products]):
                     raise ValueError("Source-explicit SMILES must appear in captured text; otherwise label a reconstruction")
+    for step in answer.steps:
+        bind_reported_fields(
+            store, step, join_molecule_components(molecules[key] for key in step.reactant_ids),
+            join_molecule_components(molecules[key] for key in step.product_ids), sources, kinds,
+        )
     for item in answer.attributed_objects():
         if item.basis != "computed":
             continue

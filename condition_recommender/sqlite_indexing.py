@@ -30,12 +30,17 @@ from .generic_indexing import (
     _validate_index_rows,
     _validate_index_metadata,
     build_generic_index_from_rows,
+    indexed_target_yield,
 )
 from .models import (
     FRAGMENT_SOURCE_CAPABILITY_DEFINITION_VERSION,
+    LEGACY_SCALAR_YIELD_CONVERTERS,
     PrecedentIndexScope,
     PrecedentTier,
 )
+from .conversion.outcomes import LEGACY_MULTIPLE_ASSAY_DATASETS, TargetYield, retained_target_yield
+from .processed_catalog import ProcessedCatalog
+from .processed_release import resolve_processed_release
 from .signature_features import environment_tokens
 
 
@@ -123,11 +128,61 @@ class SQLiteReactionRows(Sequence[GenericIndexedReaction]):
     @property
     def artifact_identity(self) -> str:
         """Return the content-bound manifest ID without materializing all rows."""
-        with _read_connection(self._path) as connection:
+        with closing(_read_connection(self._path)) as connection:
             payload = connection.execute(
                 "SELECT payload FROM metadata WHERE singleton=1"
             ).fetchone()[0]
         return str(json.loads(payload)["index_id"])
+
+    @lru_cache(maxsize=8)
+    def _release_catalog(self) -> ProcessedCatalog | None:
+        # A nearby database name alone does not establish common provenance.
+        manifest = self._path.parent.parent / "manifest.json"
+        if self._path.parent.name != "indexes" or not manifest.is_file():
+            return None
+        release = resolve_processed_release(manifest)
+        if "evidence_catalog" not in release.manifest["artifacts"]:
+            return None
+        if release.artifact("condition_index") != self._path.resolve():
+            return None
+        coverage = release.manifest["coverage"]
+        if coverage["condition_index"]["index_id"] != self.artifact_identity:
+            raise ValueError("Release condition index identity disagrees with the SQLite index")
+        catalog = ProcessedCatalog(release.artifact("evidence_catalog"))
+        if coverage["evidence_catalog"]["catalog_id"] != catalog.catalog_id:
+            raise ValueError("Release evidence catalog identity disagrees with the SQLite catalog")
+        return catalog
+
+    @lru_cache(maxsize=4096)
+    def _legacy_projection(self, observation_id: str, reaction_id: str, smiles: str,
+                           reference_id: str, recipe_id: str, dataset: str) -> TargetYield | None:
+        catalog = self._release_catalog()
+        if catalog is None:
+            return None
+        try:
+            record = catalog.assay_record(observation_id)
+        except KeyError:
+            return None
+        identity = (record["observation_id"], record["reaction_id"], record["reaction_smiles"],
+                    record.get("reference_id") or "", record["resolved_recipe_id"], record["source_dataset"])
+        if identity != (observation_id, reaction_id, smiles, reference_id, recipe_id, dataset):
+            raise ValueError("Legacy assay catalog disagrees with the indexed observation")
+        return retained_target_yield(record)
+
+    def _read_row(self, packed: bytes) -> GenericIndexedReaction:
+        row = _indexed_reaction_from_payload(_decompress_json(packed))
+        if row.converter_definition_version not in LEGACY_SCALAR_YIELD_CONVERTERS or row.yield_attribution == "source_assays":
+            return row
+        if row.yield_pct is None and row.source_dataset not in LEGACY_MULTIPLE_ASSAY_DATASETS:
+            return row
+        projection = self._legacy_projection(row.observation_id, row.reaction_id, row.reaction_smiles,
+                                             row.reference_id, row.recipe_id, row.source_dataset)
+        current = indexed_target_yield(row, projection)
+        if current is row:
+            return row
+        # The shared graph projection remains bound to the exact bytes used to build it.
+        return replace(current, stored_yield_fields=(
+            row.yield_pct, row.outcome_status, row.yield_attribution, row.yield_measurement_bases))
 
     def __len__(self) -> int:
         return self._row_count
@@ -151,17 +206,17 @@ class SQLiteReactionRows(Sequence[GenericIndexedReaction]):
 
     @lru_cache(maxsize=4_096)
     def _row(self, position: int) -> GenericIndexedReaction:
-        with _read_connection(self._path) as connection:
+        with closing(_read_connection(self._path)) as connection:
             result = connection.execute(
                 "SELECT payload FROM precedents WHERE position = ?",
                 (position,),
             ).fetchone()
         if result is None:
             raise ValueError(f"SQLite index is missing precedent row {position}")
-        return _indexed_reaction_from_payload(_decompress_json(result[0]))
+        return self._read_row(result[0])
 
     def __iter__(self) -> Iterator[GenericIndexedReaction]:
-        with _read_connection(self._path) as connection:
+        with closing(_read_connection(self._path)) as connection:
             cursor = connection.execute(
                 "SELECT position, payload FROM precedents ORDER BY position"
             )
@@ -172,7 +227,7 @@ class SQLiteReactionRows(Sequence[GenericIndexedReaction]):
                         "SQLite index precedent positions are not contiguous"
                     )
                 expected += 1
-                yield _indexed_reaction_from_payload(_decompress_json(payload))
+                yield self._read_row(payload)
         if expected != self._row_count:
             raise ValueError("SQLite index precedent row count mismatch")
 
@@ -189,7 +244,7 @@ class SQLiteReactionRows(Sequence[GenericIndexedReaction]):
                 raise IndexError(position)
         loaded: Dict[int, GenericIndexedReaction] = {}
         unique_positions = tuple(sorted(set(requested)))
-        with _read_connection(self._path) as connection:
+        with closing(_read_connection(self._path)) as connection:
             for start in range(0, len(unique_positions), 500):
                 chunk = unique_positions[start : start + 500]
                 placeholders = ",".join("?" for _ in chunk)
@@ -199,9 +254,7 @@ class SQLiteReactionRows(Sequence[GenericIndexedReaction]):
                     chunk,
                 )
                 for position, payload in rows:
-                    loaded[int(position)] = _indexed_reaction_from_payload(
-                        _decompress_json(payload)
-                    )
+                    loaded[int(position)] = self._read_row(payload)
         missing = set(requested) - set(loaded)
         if missing:
             raise ValueError(
@@ -226,7 +279,7 @@ class SQLiteReactionRows(Sequence[GenericIndexedReaction]):
             return ()
         placeholders = ",".join("?" for _ in keys)
         positions = set()
-        with _read_connection(self._path) as connection:
+        with closing(_read_connection(self._path)) as connection:
             rows = connection.execute(
                 "SELECT positions FROM lookups WHERE lookup_kind = ? "
                 f"AND lookup_key IN ({placeholders})",
@@ -251,7 +304,7 @@ class SQLiteLookupMapping(Mapping[str, Tuple[int, ...]]):
         return self._key_count
 
     def __iter__(self) -> Iterator[str]:
-        with _read_connection(self._path) as connection:
+        with closing(_read_connection(self._path)) as connection:
             rows = connection.execute(
                 "SELECT lookup_key FROM lookups "
                 "WHERE lookup_kind = ? ORDER BY lookup_key",
@@ -262,7 +315,7 @@ class SQLiteLookupMapping(Mapping[str, Tuple[int, ...]]):
     @lru_cache(maxsize=4_096)
     def __getitem__(self, key: str) -> Tuple[int, ...]:
         normalized = str(key)
-        with _read_connection(self._path) as connection:
+        with closing(_read_connection(self._path)) as connection:
             result = connection.execute(
                 "SELECT positions FROM lookups "
                 "WHERE lookup_kind = ? AND lookup_key = ?",
@@ -873,7 +926,7 @@ def load_sqlite_generic_index(path: str | Path) -> GenericReactionIndex:
     if not source.is_file():
         raise FileNotFoundError(source)
     try:
-        with _read_connection(source) as connection:
+        with closing(_read_connection(source)) as connection:
             result = connection.execute(
                 "SELECT payload FROM metadata WHERE singleton = 1"
             ).fetchone()
@@ -983,7 +1036,7 @@ def validate_sqlite_generic_index(path: str | Path) -> Dict[str, Any]:
     metadata_counts = {
         name: len(mapping) for name, mapping in _index_maps(index).items()
     }
-    with _read_connection(source) as connection:
+    with closing(_read_connection(source)) as connection:
         metadata = json.loads(
             connection.execute(
                 "SELECT payload FROM metadata WHERE singleton = 1"
@@ -1038,6 +1091,7 @@ def validate_sqlite_generic_index(path: str | Path) -> Dict[str, Any]:
     return {
         "schema_version": "1.0",
         "artifact_type": "sqlite_generic_index_integrity",
+        "index_id": metadata["index_id"],
         "path": str(source),
         "valid": not issues,
         "issues": sorted(set(issues)),

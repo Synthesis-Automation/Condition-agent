@@ -178,7 +178,28 @@ def test_zero_yield_is_an_observed_failure_and_does_not_vote_for_the_recipe():
     assert recommendation.score_trace.observed_outcome_count == 2
     assert recommendation.historical_yield_summary["zero_yield_count"] == 1
     assert recommendation.historical_yield_summary["zero_yield_observation_ids"] == ("obs-001",)
-    assert _rank([_record(1, yield_pct=None)])[0].historical_yield_pct is None
+    assert _rank([_record(1, yield_pct=None)]) == ()
+
+
+def test_distinct_measurement_bases_keep_separate_means_and_outcome_provenance():
+    rows = [_record(1, yield_pct=81), _record(2, yield_pct=46)]
+    for record, basis in zip(rows, ("UV area", "isolated")):
+        record["source"]["target_yield"] = {"measurement_bases": [basis]}
+    ranked, = _rank(rows)
+    assert ranked.historical_yield_pct is None
+    summaries = ranked.historical_yield_summary["by_measurement_basis"]
+    assert {key: item["mean_pct"] for key, item in summaries.items()} == {"UV area": 81, "isolated": 46}
+    assert ranked.score_trace.ranking_components["yield"] is None
+    assert ranked.observation_support == 2
+
+
+def test_mixed_positive_and_reported_only_evidence_stays_separate():
+    result, = _rank([_record(1, yield_pct=None), _record(2, yield_pct=3), _record(3, yield_pct=0)])
+    assert result.observation_support == result.reference_support == 1
+    assert result.precedent_reaction_ids == ("r-002",)
+    assert result.historical_yield_summary["positive_yield_count"] == 1
+    assert result.historical_yield_summary["zero_yield_count"] == 1
+    assert result.historical_yield_summary["reported_use_without_yield_count"] == 1
 
 
 def test_baseline_engine_abstains_when_compatible_trials_only_report_zero_yield():

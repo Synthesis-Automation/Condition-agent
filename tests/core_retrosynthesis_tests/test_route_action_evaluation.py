@@ -2,6 +2,11 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
+import pytest
+
 from core_retrosynthesis.generic_compiler import (
     analyze_generic_reaction,
     compile_generic_templates,
@@ -16,7 +21,7 @@ from core_retrosynthesis.route_action_evaluation import (
     evaluate_route_actions,
     normalize_observed_reaction,
 )
-from core_retrosynthesis.route_conversion import build_observed_route_tree
+from core_retrosynthesis.route_conversion import build_observed_route_tree, convert_observed_route_corpus
 
 
 REACTION = "O=Cc1ccccc1>>OCc1ccccc1"
@@ -162,11 +167,13 @@ def test_route_replay_ranks_distinct_strategy_and_exact_realization() -> None:
     assert RouteActionEvaluation.from_dict(evaluation.to_dict()) == evaluation
 
 
-def test_unreconstructable_observation_is_retained_as_ineligible() -> None:
+def test_unreconstructable_observation_is_retained_as_ineligible(tmp_path: Path) -> None:
     record = _record("[CH3:1][Cl:3]>>[CH3:1][NH2:3]")
     record["target_smiles"] = "CN"
     record["steps"][0]["product_smiles"] = "CN"
+    record["steps"][0]["precursor_smiles"] = ["CCl"]
     tree = build_observed_route_tree(record)
+    assert "SUPPLIED_MAP_CENTER_CONFLICT:reaction-1" in tree.warnings
 
     evaluation = evaluate_route_actions(
         tree,
@@ -177,5 +184,11 @@ def test_unreconstructable_observation_is_retained_as_ineligible() -> None:
     step = evaluation.steps[0]
     assert not step.observed_action.search_eligible
     assert "reaction_core_unavailable" in step.observed_action.limitations
+    assert "mapped_nucleus_differs" in step.observed_action.core_blocking_reasons
     assert step.outcome == "not_search_eligible"
     assert step.candidates == ()
+
+    source = tmp_path / "reported.jsonl"
+    source.write_text(json.dumps(record) + "\n", encoding="utf-8")
+    with pytest.raises(RuntimeError, match="source_supplied_map_center_conflict=1"):
+        convert_observed_route_corpus(source, tmp_path / "curated.jsonl.gz")

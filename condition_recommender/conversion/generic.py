@@ -185,7 +185,7 @@ def convert_record(
         )
     recipe_inputs, source_assessment = assess_source_claims(record, analysis.evidence_quality)
     if source_assessment and "source_mapped_products_disagree" in source_assessment.chemistry_reasons:
-        record = replace(record, yield_pct=None, primary_outcome_type="")
+        record = replace(record, yield_pct=None, primary_outcome_type="", target_yield=None)
     conditions = _normalized_conditions(record)
     recipe_key = (
         record.catalyst_cas,
@@ -352,6 +352,8 @@ def convert_record(
         "input_schema_version": record.schema_version,
         "admission_policy_version": decision.policy_version,
     }
+    if record.target_yield is not None:
+        source["target_yield"] = asdict(record.target_yield)
     if source_assessment:
         source["source_transfer_assessment"] = asdict(source_assessment)
     if chemistry_issues or condition_issues:

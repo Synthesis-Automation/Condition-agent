@@ -16,7 +16,7 @@ import zlib
 from collections import Counter, deque
 from concurrent.futures import ProcessPoolExecutor
 from contextlib import closing
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Callable, Iterator
 
@@ -60,6 +60,11 @@ def _hash(text: str | bytes) -> str:
 
 
 def _row_digest(row: GenericIndexedReaction) -> str:
+    # Verify every stored field even when a legacy assay was reprojected at read time.
+    if row.stored_yield_fields is not None:
+        value, status, attribution, bases = row.stored_yield_fields
+        row = replace(row, yield_pct=value, outcome_status=status,
+                      yield_attribution=attribution, yield_measurement_bases=bases)
     return _hash(_encode(_indexed_reaction_payload(row)))
 
 

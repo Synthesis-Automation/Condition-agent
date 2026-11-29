@@ -120,6 +120,9 @@ def test_source_graph_conflict_prevents_donor_exclusion_even_when_analysis_is_ca
 
 
 def test_source_mapping_checks_element_isotope_multiplicity_stereo_and_dative_bonds():
+    assert "source_supplied_map_center_conflict" in assess_source_mapping(
+        "CCO>>CC=O", f"{ETHANOL}>>[CH3:2][CH:1]=[O:3]",
+    ).issues
     assert "source_product_atom_origin_unverified" in assess_source_mapping(
         "CO>>[13CH2]=O", "[CH3:1][OH:2]>>[13CH2:1]=[O:2]",
     ).issues

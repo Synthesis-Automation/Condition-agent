@@ -411,7 +411,6 @@ def capture_source_file(
     structured JSON needs literal keys/indices. Bytes and selected path are hashed
     as acquisition provenance, never promoted to an independently fetched source.
     """
-    from pathlib import Path
     import json
 
     path = (store.root / file).resolve()
@@ -532,8 +531,9 @@ def inspect_source(
 def record_source_excerpt(
     store: InvestigationStore, source_ref: str, *, start: int | None = None,
     end: int | None = None, excerpt: str | None = None, locator: str | None = None,
+    reaction_smiles: str | None = None,
 ) -> InvestigationEvent:
-    """Save an exact selection from a snapshot; never certify its chemical claims."""
+    """Save an exact passage, optionally recording the reader's experiment/stage assignment."""
     source = _load_source(store, source_ref)
     text = source["extraction"]["text"]
     if excerpt is not None:
@@ -551,6 +551,21 @@ def record_source_excerpt(
         raise ValueError("Select valid start/end character offsets within the captured source")
     if end - start > MAX_PASSAGE_CHARACTERS or not text[start:end].strip():
         raise ValueError("Excerpt must contain 1 to 16000 characters")
+    scope = {}
+    if reaction_smiles is not None:
+        from reactive_taxonomy.chemistry.molecule_components import canonical_material_side
+        from reactive_taxonomy.chemistry.reaction_smiles import split_reaction_fields
+
+        parts = split_reaction_fields(reaction_smiles) if isinstance(reaction_smiles, str) else ()
+        if not locator or not locator.strip() or len(parts) != 3 or parts[1]:
+            raise ValueError("Supply the experiment/stage locator and its reactants>>products")
+        left, right = canonical_material_side(parts[0]), canonical_material_side(parts[2])
+        if not left or not right:
+            raise ValueError("Experiment scope requires complete, valid reactant and product structures")
+        scope["experiment_scope"] = {
+            "schema_version": "source_excerpt_scope.v1", "origin": "reader_assigned",
+            "precursors": left, "product": right,
+        }
     return store.append("literature_excerpt", {
         "schema_version": EXCERPT_SCHEMA, "source_ref": source_ref,
         "source_url": source["source_url"], "final_url": source.get("final_url"),
@@ -558,5 +573,5 @@ def record_source_excerpt(
         "captured_at": source["captured_at"], "text": text[start:end],
         "location": _location(source, start, end), "reported_locator": _label(locator, "locator"),
         "verification": "exact_match_to_captured_text", "claim_support": "not_assessed",
-        "origin": "external_literature", "review_status": "unreviewed",
+        "origin": "external_literature", "review_status": "unreviewed", **scope,
     }, evidence_refs=(source_ref,))

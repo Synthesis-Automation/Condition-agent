@@ -76,6 +76,7 @@ from .contracts import (
     MultistepRetrosynthesisRequest,
     RecommendationRequest,
     ReactionContextRequest,
+    StepEvidenceRequest,
     RetrosynthesisConditionsRequest,
     RetrosynthesisRequest,
 )
@@ -233,6 +234,8 @@ class WebRuntime(Protocol):
     def recommend(self, request: RecommendationRequest) -> Dict[str, Any]: ...
 
     def reaction_context(self, request: ReactionContextRequest) -> Dict[str, Any]: ...
+
+    def step_evidence(self, request: StepEvidenceRequest) -> Dict[str, Any]: ...
 
     def analyze_features(self, request: FeatureAnalysisRequest) -> Dict[str, Any]: ...
 
@@ -1256,6 +1259,43 @@ class LocalRecommendationRuntime:
             reference_catalog,
             experimental_catalog,
         )
+
+    def step_evidence(self, request: StepEvidenceRequest) -> Dict[str, Any]:
+        """Return the same bounded step assessment used to inspect a proposed route."""
+        from condition_recommender import assess_step_plausibility, assess_step_recipe_evidence
+        from condition_recommender.processed_catalog import ProcessedCatalog
+
+        engine = self._get_recommender(library_mode=request.library_mode, use_rxnmapper=False, include_review=False)
+        if engine.shared_core_index is None:
+            raise RuntimeError("Step evidence requires the shared-core index for this library.")
+        reaction = request.reaction_smiles.strip()
+        limits = {"candidate_limit": request.candidate_limit, "match_limit": request.match_limit}
+        recipe_evidence = None
+        if request.recipe is None:
+            assessment = assess_step_plausibility(reaction, engine.index, engine.shared_core_index, **limits)
+        else:
+            release = self._processed_release
+            view = assess_step_recipe_evidence(
+                reaction, request.recipe, engine.index, engine.shared_core_index,
+                catalog=ProcessedCatalog(release.artifact("evidence_catalog")) if release else None,
+                fragment_index=release.artifact("fragment_index") if release else None, **limits,
+            )
+            assessment = view.step_assessment
+            recipe_evidence = view.to_dict()
+            del recipe_evidence["step_assessment"]
+        catalog = self._get_reference_catalog(engine.source_path)
+        procedures = self._get_experimental_detail_catalog(engine.source_path)
+        displayed = (*assessment.matches, assessment.closest_match, assessment.closest_adverse_match)
+        ids = dict.fromkeys(m.precedent.reference_id for m in displayed if m and m.precedent.reference_id)
+        observations = {m.precedent.observation_id: m.precedent for m in displayed if m and m.precedent.observation_id}
+        bound_procedures = {}
+        for identity, row in observations.items():
+            procedure = procedures.get(f"observation:{identity}") or {}
+            if (procedure.get("observation_id") == identity and procedure.get("reaction_id") == row.reaction_id
+                    and procedure.get("reference_id") == row.reference_id and procedure.get("procedure_text")):
+                bound_procedures[identity] = procedure["procedure_text"]
+        return {**assessment.to_dict(), "references": {key: catalog[key] for key in ids if key in catalog},
+                "procedures_by_observation": bound_procedures, "recipe_evidence": recipe_evidence}
 
     def reaction_context(self, request: ReactionContextRequest) -> Dict[str, Any]:
         """Compose advisory planning without rebuilding libraries during requests."""

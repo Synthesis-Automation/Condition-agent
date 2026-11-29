@@ -16,7 +16,7 @@ from typing import Any, Iterable
 
 from reactive_taxonomy.chemistry.reaction_smiles import split_reaction_fields
 from condition_recommender.evaluation import grouped_holdout_split, _leakage_summary
-from condition_recommender.evaluation_panel import _tokens
+from condition_recommender.evaluation_panel import leakage_tokens
 from condition_recommender.generic_indexing import load_generic_index
 from .chemistry import canonical_smiles
 from .generic_compiler import analyze_generic_reaction, compile_generic_templates
@@ -50,7 +50,7 @@ def freeze_strategy_panel(
     excluded = set()
     for previous_path in exclusion_paths:
         for row in load_generic_index(previous_path).rows:
-            excluded.update(_tokens(row))
+            excluded.update(leakage_tokens(row))
     index = load_generic_index(source_path)
     if size > len(index.rows):
         raise ValueError("panel exceeds source corpus")
@@ -58,7 +58,7 @@ def freeze_strategy_panel(
     selected = []
     for offset in range(0, len(positions), 500):
         for row in index.select(positions[offset : offset + 500]):
-            if not (_tokens(row) & excluded):
+            if not (leakage_tokens(row) & excluded):
                 selected.append(row)
             if len(selected) == size:
                 break

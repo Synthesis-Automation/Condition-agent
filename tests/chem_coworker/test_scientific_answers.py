@@ -69,7 +69,9 @@ def example(tmp_path: Path):
 def test_tafamidis_view_renders_steps_and_retains_incomplete_route(example) -> None:
     store, payload = example
     answer = ScientificAnswer.model_validate(payload)
-    assert validate_answer_evidence(answer, store) == [payload["sources"][0]["artifact_ref"]]
+    # Saved legacy cards still render. Republishing an unscoped attachment requires field evidence.
+    with pytest.raises(ValueError, match="exact experiment/stage"):
+        validate_answer_evidence(answer, store)
     conversation = {"id": "a" * 32, "turns": [{"question": "How to make this target?", "answer": payload}]}
     original = deepcopy(conversation)
     view = present_conversation(conversation)["turns"][0]["structured_presentation"]
@@ -248,6 +250,9 @@ def literature_example(example):
     source = payload["sources"][0]
     event = capture_source(store, "Example 9: ethanol was oxidized to acetaldehyde. CCO>>CC=O.", url=source["url"])
     source["artifact_ref"] = event.artifact_ref
+    for step in payload["steps"]:
+        step["conditions"] = []
+        step["yield_info"] = None
     drawing = {
         "title": "Source oxidation", "source_id": "patent", "locator": "Example 9",
         "structure_origin": "reconstructed_from_description",

@@ -1,6 +1,8 @@
 import csv
 import json
 import sqlite3
+import xml.etree.ElementTree as ET
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -24,7 +26,10 @@ from condition_recommender.calibration import (
     load_generic_calibration_rules,
     validate_generic_calibration_rules,
 )
-from condition_recommender.chemist_review import generate_chemist_review_packet
+from condition_recommender.chemist_review import (
+    _write_structure_svg,
+    generate_chemist_review_packet,
+)
 from condition_recommender.chemist_review_adjudication import (
     adjudicate_chemist_review,
     valid_completed_chemist_review,
@@ -508,6 +513,17 @@ def test_frozen_panel_excludes_prior_evidence_and_cannot_be_overwritten(tmp_path
     assert not set(split["train_ids"]) & set(split["test_ids"])
     assert set(split["query_ids"]) <= set(split["test_ids"])
     assert manifest["panel_sha256"] and manifest["code_definition_sha256"]
+    options = {"test_fraction": 0.2, "seed": 4, "max_queries": 2, "top_k": 5, "minimum_pool_size": 2,
+               "frozen_panel_manifest": output / "frozen_panel_manifest.json"}
+    full_report = evaluate_generic_index(output / "frozen_panel.sqlite", tmp_path / "shared", **options)
+    explicit_baseline = evaluate_generic_index(output / "frozen_panel.sqlite", tmp_path / "baseline",
+                                              experimental_shared_core=False, **options)
+    assert full_report["evaluation_identity"]["engine"] == "shared_core"
+    assert explicit_baseline["evaluation_identity"]["engine"] == "baseline"
+    assert full_report["frozen_panel"] == explicit_baseline["frozen_panel"]
+    with pytest.raises(ValueError, match="frozen panel"):
+        evaluate_generic_index(output / "frozen_panel.sqlite", tmp_path / "wrong",
+                               **{**options, "top_k": 4})
     with pytest.raises(FileExistsError, match="overwrite"):
         freeze_evaluation_panel(source, output, size=8, seed=4)
 
@@ -542,6 +558,7 @@ def test_grouped_evaluation_writes_leakage_safe_metrics(tmp_path: Path) -> None:
         seed=11,
         top_k=2,
         minimum_pool_size=1,
+        experimental_shared_core=False,
     )
     assert report["split"]["leakage_group_count"] == 0
     assert report["split"]["reference_overlap_count"] == 0
@@ -550,13 +567,13 @@ def test_grouped_evaluation_writes_leakage_safe_metrics(tmp_path: Path) -> None:
     assert report["metrics"]["query_count"] == 3
     assert report["metrics"]["coverage_rate"] == 1.0
     assert report["metrics"]["hard_incompatible_recommendation_count"] == 0
-    assert report["schema_version"] == "1.6"
+    assert report["schema_version"] == "1.7"
     assert report["definition_versions"] == {
         "compatibility": "1.3",
         "retrieval": "1.9",
         "similarity": "1.0",
-        "ranking": "1.3",
-        "evidence_support": "1.1",
+        "ranking": "1.4",
+        "evidence_support": "1.2",
     }
     assert (output / "evaluation_report.json").is_file()
     cases = [
@@ -579,7 +596,6 @@ def test_shared_core_evaluation_indexes_only_training_records(tmp_path: Path) ->
     output = tmp_path / "evaluation"
     report = evaluate_generic_index(
         index_path, output, test_fraction=0.3, seed=11,
-        experimental_shared_core=True,
     )
     train = load_generic_index(output / "train_index.sqlite")
     load_shared_core_index(output / "train_index.shared_core.sqlite", train)
@@ -711,7 +727,7 @@ def test_baseline_comparison_uses_one_split_and_writes_report(
     assert (output / "baseline_comparison.md").is_file()
 
 
-def test_calibration_selects_on_development_and_gates_on_validation(
+def test_calibration_cannot_promote_same_or_unmeasured_validation_index(
     tmp_path: Path,
 ) -> None:
     development_path = tmp_path / "development.sqlite"
@@ -727,12 +743,10 @@ def test_calibration_selects_on_development_and_gates_on_validation(
         output,
     )
 
-    assert report["selected_candidate_id"] is not None
-    assert report["promoted"]
-    assert not report["promotion_reasons"]
+    assert not report["promoted"]
+    assert report["promotion_reasons"]
     assert (output / "calibration_report.json").is_file()
-    assert (output / "recommended_ranking_definition.json").is_file()
-    assert (output / "recommended_retrieval_definition.json").is_file()
+    assert not (output / "recommended_ranking_definition.json").exists()
 
 
 def test_calibration_definition_rejects_stale_schema() -> None:
@@ -740,6 +754,10 @@ def test_calibration_definition_rejects_stale_schema() -> None:
 
     with pytest.raises(ValueError, match="calibration schema"):
         validate_generic_calibration_rules(rules)
+
+
+def _drawn_bond_strokes(side: ET.Element) -> int:
+    return sum(node.get("class", "").startswith("bond-") for node in side.iter())
 
 
 def test_chemist_review_packet_randomizes_candidates_and_separates_key(
@@ -774,7 +792,77 @@ def test_chemist_review_packet_randomizes_candidates_and_separates_key(
     packet_text = (output / "review_packet.jsonl").read_text()
     assert "negative_control" not in packet_text
     assert "Control candidate" not in packet_text
+    assert "matching_chemistry" not in packet_text and "model_rank" not in packet_text
+    assert "precedent_reaction_ids" not in packet_text and "Assess compatibility" not in packet_text
+    assert report["evaluation_identity"]["engine"] == "shared_core"
     assert "negative_control" in (output / "answer_key.jsonl").read_text()
+
+    review_html = (output / "review_packet.html").read_text(encoding="utf-8")
+    assert 'alt="Reactants on the left and recorded products on the right"' in review_html
+    for line in packet_text.splitlines():
+        case = json.loads(line)
+        assert f'src="{case["structure_svg"]}"' in review_html
+        drawing = ET.parse(output / case["structure_svg"])
+        reactants = drawing.find(".//*[@id='reactants']")
+        products = drawing.find(".//*[@id='products']")
+        assert reactants is not None and products is not None
+        # C.N has no bonds. The CN target must have a drawn bond of its own.
+        assert _drawn_bond_strokes(reactants) == 0
+        assert _drawn_bond_strokes(products) > 0
+
+
+def test_review_draws_every_recorded_product_and_omits_the_agent_field(tmp_path: Path) -> None:
+    row = build_generic_index([_record(0)]).rows[0]
+
+    def draw(reaction_smiles: str, filename: str) -> ET.ElementTree:
+        path = tmp_path / filename
+        assert _write_structure_svg(replace(row, reaction_smiles=reaction_smiles), path)
+        return ET.parse(path)
+
+    # The ester hydrolysis produces both ethanol and acetic acid. Changing the
+    # agent field should have no effect on either side of the drawing.
+    with_agent = draw("CCOC(=O)C.O>CO>CCO.CC(=O)O", "both.svg")
+    without_agent = draw("CCOC(=O)C.O>>CCO.CC(=O)O", "no-agent.svg")
+    for side in ("reactants", "products"):
+        with_side = with_agent.find(f".//*[@id='{side}']")
+        without_side = without_agent.find(f".//*[@id='{side}']")
+        assert with_side is not None and without_side is not None
+        assert ET.tostring(with_side) == ET.tostring(without_side)
+
+    both_products = with_agent.find(".//*[@id='products']")
+    assert both_products is not None
+    individual_strokes = []
+    for product in ("CCO", "CC(=O)O"):
+        single = draw(f"CCOC(=O)C.O>>{product}", "single.svg")
+        single_product = single.find(".//*[@id='products']")
+        assert single_product is not None
+        individual_strokes.append(_drawn_bond_strokes(single_product))
+    assert all(individual_strokes)
+    assert _drawn_bond_strokes(both_products) == sum(individual_strokes)
+
+
+@pytest.mark.parametrize("observed_side", ["reactant", "product"])
+def test_review_highlights_only_the_side_named_by_an_edit(tmp_path: Path, observed_side: str) -> None:
+    row = build_generic_index([_record(0)]).rows[0]
+    atom = {"side": observed_side, "component_index": 0, "atom_index": 1}
+    signature = {**row.signature, "edits": [{"atom_1": atom}]}
+    row = replace(row, reaction_smiles="CCO>>CC=O", signature=signature)
+    path = tmp_path / "reaction.svg"
+    assert _write_structure_svg(row, path)
+    drawing = ET.parse(path)
+    for side in ("reactant", "product"):
+        panel = drawing.find(f".//*[@id='{side}s']")
+        assert panel is not None
+        highlight = panel.find(".//{http://www.w3.org/2000/svg}ellipse[@class='atom-1']")
+        assert (highlight is not None) == (side == observed_side)
+
+
+@pytest.mark.parametrize("smiles", ["CC>>", ">>CC", "CC>>CC.invalid", "CC>>bad"])
+def test_review_withholds_incomplete_structure_drawing(tmp_path: Path, smiles: str) -> None:
+    row = replace(build_generic_index([_record(0)]).rows[0], reaction_smiles=smiles)
+    drawing_path = tmp_path / "reaction.svg"
+    assert not _write_structure_svg(row, drawing_path)
+    assert not drawing_path.exists()
 
 
 def test_completed_chemist_review_is_unblinded_with_bound_provenance(
@@ -817,10 +905,18 @@ def test_completed_chemist_review_is_unblinded_with_bound_provenance(
     )
 
     assert summary["completed"]
-    assert valid_completed_chemist_review(summary)
+    assert not valid_completed_chemist_review(summary)  # Development exercise with every option rejected.
+    assert summary["purpose"] == "development" and summary["evaluation_identity"]
     assert summary["metrics"]["candidate_count"] == len(rows)
     assert summary["metrics"]["negative_control_rejection_rate"] == 1.0
     assert len(summary["provenance"]["review_form_sha256"]) == 64
+    with pytest.raises(FileExistsError, match="chemist has started"):
+        generate_chemist_review_packet(index_path, review_dir)
+    packet = review_dir / "review_packet.jsonl"
+    packet.write_text(packet.read_text() + "\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="generation manifest"):
+        adjudicate_chemist_review(review_dir, review_dir / "summary.json", reviewer_name="Example",
+                                  independent_reviewer=True, reviewer_signoff=True)
 
 
 def test_chemist_review_does_not_unblind_an_incomplete_form(
@@ -921,6 +1017,8 @@ def test_release_report_keeps_human_review_as_a_separate_gate(
         tmp_path / "release.json",
     )
 
-    assert report["machine_release_ready"]
+    assert not report["machine_release_ready"]
+    assert not report["gates"]["frozen_quality_limits_met"]
+    assert not report["gates"]["current_shared_engine_and_definitions"]
     assert not report["production_release_ready"]
     assert not report["human_review"]["summary_supplied"]

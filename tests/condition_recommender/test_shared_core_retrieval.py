@@ -1,6 +1,6 @@
 """Dataset binding, dual-channel parity and condition qualification tests."""
 
-from dataclasses import asdict
+from dataclasses import asdict, replace
 import json
 import sqlite3
 
@@ -195,6 +195,74 @@ def test_automatic_counts_aggregated_recipes_instead_of_precedents(tmp_path):
     assert [item.match_level for item in result.recommendations] == [1, 3]
     assert result.recommendations[0].support == 2
     assert result.retrieval_trace[0].independent_compatible_candidate_count == 2
+
+
+def test_released_legacy_scalar_is_reprojected_for_ranking_and_step_lookup(tmp_path):
+    from condition_recommender.generic_indexing import build_generic_index_from_rows
+    from condition_recommender.processed_catalog import build_processed_catalog
+    from condition_recommender.reaction_precedent_support import collect_reaction_precedent_support
+    from condition_recommender.sqlite_indexing import sqlite_generic_index_summary
+
+    indexes = tmp_path / "indexes"
+    indexes.mkdir()
+    condition_path = indexes / "generic_index.sqlite"
+    catalog_path = indexes / "catalogs.sqlite"
+    legacy = record(1, QUERY)
+    stored, = build_generic_index([legacy]).rows
+    legacy["source_dataset"] = "literature_reaction_dataset"
+    stored = replace(stored, source_dataset=legacy["source_dataset"])
+    save_sqlite_generic_index(build_generic_index_from_rows([stored]), condition_path)
+    detached, = load_sqlite_generic_index(condition_path).select([0])
+    assert detached.yield_pct is None and detached.yield_attribution == "assays_unavailable"
+    shared_path = indexes / "generic_index.shared_core.sqlite"
+    build_shared_core_index(load_sqlite_generic_index(condition_path), shared_path)
+    source = tmp_path / "canonical.jsonl"
+
+    def assay(product, value):
+        return {"outcome_type": "reported_product_yield_pct", "unit": "percent",
+                "value": value, "raw_value": str(value), "metadata": {"product_smiles": product}}
+
+    original = {"observation_id": legacy["observation_id"], "reaction": {"reaction_smiles": QUERY},
+                "outcomes": [assay("CCO", 70), assay("N#Cc1ccccc1", 0)]}
+    legacy["source"] = {"raw_fields": {"source_observation": original}}
+    source.write_text(json.dumps(legacy) + "\n", encoding="utf-8")
+    catalog = build_processed_catalog(source, catalog_path)
+    paths = {"condition_index": condition_path, "evidence_catalog": catalog_path}
+    release = {"schema_version": "processed_reaction_release.v1", "build_complete": True,
+               "artifacts": {key: {"relative_path": str(path.relative_to(tmp_path)), "size_bytes": path.stat().st_size}
+                             for key, path in paths.items()},
+               "coverage": {"condition_index": sqlite_generic_index_summary(condition_path),
+                            "evidence_catalog": {"catalog_id": catalog["catalog_id"]}}}
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps(release), encoding="utf-8")
+    index = load_sqlite_generic_index(condition_path)
+    row, = index.select([0])
+    assert row.yield_pct == 0 and row.yield_attribution == "source_assays"
+    shared = load_shared_core_index(shared_path, index)
+    result = GenericConditionRecommender(index, shared_core_index=shared).recommend(QUERY)
+    assert not result.recommendations and result.error == "ONLY_ZERO_YIELD_CONDITION_OUTCOMES"
+    match, = collect_reaction_precedent_support(QUERY, index, shared).matches
+    assert match.yield_pct == 0 and match.yield_attribution == "source_assays"
+    release["coverage"]["evidence_catalog"]["catalog_id"] = "unrelated"
+    manifest.write_text(json.dumps(release), encoding="utf-8")
+    with pytest.raises(ValueError, match="catalog identity"):
+        load_sqlite_generic_index(condition_path).select([0])
+    # Both reader objects stay alive while these indexes are replaceable on Windows.
+    condition_path.rename(indexes / "replacement.sqlite")
+    shared_path.rename(indexes / "replacement.shared_core.sqlite")
+
+
+def test_reported_use_keeps_broadening_and_cannot_vote(tmp_path):
+    reported = {**record(1, QUERY), "yield_pct": None, "outcome_status": "missing"}
+    recommender = engine(tmp_path, [reported, record(2, BROMIDE)])
+    strict = recommender.recommend(QUERY, top_k=1, search_scope="same_handle")
+    assert strict.recommendations == () and strict.error == "NO_MEASURED_POSITIVE_CONDITION_OUTCOME"
+    result = recommender.recommend(QUERY, top_k=1, minimum_pool_size=1)
+    recommendation, = result.recommendations
+    assert recommendation.precedent_reaction_ids == ("reaction-2",)
+    assert result.retrieval_trace[0].status == "no_measured_positive_yield"
+    assert result.retrieval_trace[0].compatible_candidate_count == 1
+    assert result.retrieval_trace[0].independent_compatible_candidate_count == 0
 
 
 def test_zero_yield_seed_cannot_stop_broadening_or_supply_a_recipe(tmp_path):

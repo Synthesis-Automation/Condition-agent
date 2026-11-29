@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any, Mapping
 
 from condition_registry.models import ConditionComponentInput, ConditionProcessStage
+from reactive_taxonomy.chemistry.mapping_agreement import assess_mapping_agreement
 from reactive_taxonomy.observation_serialization import restore_reaction_observation
 from reactive_taxonomy.reaction_api import reanalyze_reaction_observation
 from reactive_taxonomy.reaction_signatures import reaction_signature_definition_versions
@@ -15,11 +17,25 @@ from reactive_taxonomy.reaction_models import (
 
 from .generic import GenericConversionCache, convert_record
 from .input_schema import RawReactionRecord
+from .intermediate import raw_record_from_intermediate
+from .outcomes import LEGACY_MULTIPLE_ASSAY_DATASETS
 
 
 def raw_record_from_canonical(record: Mapping[str, Any]) -> RawReactionRecord:
     """Restore original source inputs, including their existing observation identity."""
     source = record.get("source") or {}
+    original = (source.get("raw_fields") or {}).get("source_observation")
+    if isinstance(original, Mapping) and "outcomes" in original:
+        raw = raw_record_from_intermediate(original)
+        if raw.reaction_smiles != record["reaction_smiles"]:
+            raise ValueError("Stored source assays belong to a different reaction")
+        if raw.upstream_observation_id and raw.upstream_observation_id != record["observation_id"]:
+            raise ValueError("Stored source assays belong to a different observation")
+        return replace(raw, upstream_observation_id=str(record["observation_id"]))
+    if record.get("yield_pct") is not None and (
+        source.get("primary_outcome_type") or record.get("source_dataset") in LEGACY_MULTIPLE_ASSAY_DATASETS
+    ):
+        raise ValueError("Target-specific yield refresh requires the original source assays")
     identifiers = source.get("raw_condition_identifiers")
     if not isinstance(identifiers, Mapping):
         raise ValueError("Canonical refresh requires original condition identifiers")
@@ -99,16 +115,23 @@ def refresh_canonical_record(
         observation = restore_reaction_observation(value)
         if observation.input_reaction_smiles != raw.reaction_smiles:
             raise ValueError("Stored observation belongs to a different reaction")
-        analysis = conversion_cache.get(
-            conversion_cache.analyses,
-            raw.reaction_smiles,
-            lambda: reanalyze_reaction_observation(observation),
+        # Historical mapped observations predate the independent center check.
+        # Let the ordinary converter analyze their retained source structures.
+        needs_map_check = (
+            observation.mapping_agreement is None
+            and assess_mapping_agreement(raw.reaction_smiles) is not None
         )
-        if signature and (
-            analysis.reaction_signature is None
-            or analysis.reaction_signature.signature_id != signature.get("signature_id")
-        ):
-            raise ValueError("Reannotation changed frozen reaction signature identity")
+        if not needs_map_check:
+            analysis = conversion_cache.get(
+                conversion_cache.analyses,
+                raw.reaction_smiles,
+                lambda: reanalyze_reaction_observation(observation),
+            )
+            if signature and (
+                analysis.reaction_signature is None
+                or analysis.reaction_signature.signature_id != signature.get("signature_id")
+            ):
+                raise ValueError("Reannotation changed frozen reaction signature identity")
     refreshed = convert_record(raw, cache=conversion_cache).to_dict()
     if refreshed.get("observation_id") != record.get("observation_id"):
         raise ValueError("Canonical refresh changed source observation identity")

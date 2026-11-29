@@ -5,13 +5,15 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 from typing import Any, Literal
 
+from reactive_taxonomy.chemistry.mapping_agreement import supplied_mapping_conflict
+
 from .chemistry import canonical_smiles, split_reaction_smiles
 from .multistep import MultistepRetrosynthesisRoute
 from .route_contract import validate_route_tree
 from .route_refinement import collect_route_refinement_issues
 
 
-ROUTE_VERIFICATION_SCHEMA_VERSION = "route_verification.v1"
+ROUTE_VERIFICATION_SCHEMA_VERSION = "route_verification.v2"
 
 RouteVerificationGateStatus = Literal["pass", "warn", "fail"]
 RouteVerificationStatus = Literal["verified", "verified_with_cautions", "failed"]
@@ -62,6 +64,10 @@ def _step_consistency_issues(
         precursor = canonical_smiles(".".join(step.precursor_smiles))
         candidate_precursor = canonical_smiles(step.candidate.precursor_smiles)
         reaction = split_reaction_smiles(step.candidate.proposed_reaction_smiles)
+        if any(supplied_mapping_conflict(value) for value in (
+            step.candidate.proposed_reaction_smiles, step.candidate.condition_query_reaction_smiles,
+        ) if value):
+            issues.append(f"{step.step_id}:supplied_map_center_conflict")
         if product is None or product != candidate_product:
             issues.append(f"step-{index}:candidate_product_mismatch")
         if precursor is None or precursor != candidate_precursor:
@@ -157,6 +163,16 @@ def verify_planned_route(
             details=unresolved,
         )
     )
+    access_gaps = tuple(
+        f"{leaf.route_node_id}: {leaf.terminal_evidence}"
+        for leaf in route.leaves if leaf.terminal_evidence != "supplier_stock_portfolio"
+    )
+    gates.append(RouteVerificationGate(
+        gate="starting_material_access",
+        status="warn" if access_gaps or not route.leaves else "pass",
+        message=f"{len(route.leaves) - len(access_gaps)} of {len(route.leaves)} starting materials have supplier stock evidence.",
+        details=access_gaps,
+    ))
     issues = collect_route_refinement_issues(route)
     strong = tuple(item.issue_id for item in issues if item.severity == "strong")
     advisory = tuple(item.issue_id for item in issues if item.severity == "advisory")
@@ -177,29 +193,18 @@ def verify_planned_route(
             details=(*strong, *advisory),
         )
     )
-    condition_steps = tuple(
-        step for step in route.steps if step.condition_evidence is not None
-    )
     condition_gaps = tuple(
-        f"step-{index}"
-        for index, step in enumerate(route.steps, start=1)
-        if step.condition_evidence is not None
-        and step.condition_evidence.status == "insufficient_evidence"
+        f"{step.step_id}: {step.condition_evidence.status if step.condition_evidence else 'not_assessed'}"
+        for step in route.steps
+        if step.condition_evidence is None or step.condition_evidence.status not in ("recommended_direct", "recommended_fallback")
     )
-    if not condition_steps:
-        condition_status: RouteVerificationGateStatus = "warn"
-        condition_message = "Conditions were not assessed for the planned steps."
-    elif condition_gaps:
-        condition_status = "warn"
-        condition_message = "Some planned steps lack sufficient condition evidence."
-    else:
-        condition_status = "pass"
-        condition_message = "Every condition-assessed step has supporting evidence."
+    assessed = sum(step.condition_evidence is not None for step in route.steps)
+    supported = len(route.steps) - len(condition_gaps)
     gates.append(
         RouteVerificationGate(
             gate="condition_evidence",
-            status=condition_status,
-            message=condition_message,
+            status="warn" if condition_gaps or not route.steps else "pass",
+            message=f"Conditions assessed for {assessed} of {len(route.steps)} steps. {supported} have supporting evidence.",
             details=condition_gaps,
         )
     )

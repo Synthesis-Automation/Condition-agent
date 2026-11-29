@@ -11,6 +11,7 @@ from collections import Counter
 from typing import Any, Mapping
 
 from .compatibility import CompatibilityAssessment, filter_compatible_precedents
+from reactive_taxonomy.chemistry.mapping_agreement import supplied_mapping_conflict
 from .fallback_similarity import (
     assess_fallback_similarity,
     compatibility_signature_from_fallback,
@@ -23,6 +24,7 @@ from .generic_indexing import GenericReactionIndex
 from .generic_retrieval import CompatibleRetrievalResult
 from .models import RetrievalLevelTrace
 from .support import (
+    outcome_abstention,
     summarize_evidence_support,
     summarize_recipe_support,
     supports_condition_recipe,
@@ -189,6 +191,8 @@ def retrieve_fallback_pool_with_trace(
 
     if unrestricted:
         candidate_limit = int(rules["candidate_limit"])
+        screened = tuple(row for row in raw_rows if not supplied_mapping_conflict(row.reaction_smiles))
+        mapping_excluded_count = len(raw_rows) - len(screened)
         scored = [
             (
                 assess_fallback_similarity(
@@ -201,7 +205,7 @@ def retrieve_fallback_pool_with_trace(
                 ),
                 row,
             )
-            for row in raw_rows
+            for row in screened
         ]
         scored.sort(
             key=lambda item: (
@@ -223,25 +227,25 @@ def retrieve_fallback_pool_with_trace(
         support = summarize_evidence_support(matched_rows)
         trace = RetrievalLevelTrace(
             level="unrestricted_unverified_structure_similarity",
-            candidate_count=len(matched_rows),
+            candidate_count=len(matched_rows) + mapping_excluded_count,
             independent_candidate_count=support.independent_count,
             compatible_candidate_count=len(matched_rows),
             independent_compatible_candidate_count=recipe_support.independent_count,
-            excluded_candidate_count=0,
+            excluded_candidate_count=mapping_excluded_count,
             minimum_independent_support=0,
             status=(
-                "only_zero_yield_outcomes" if matched_rows and not recipe_support.independent_count
+                outcome_abstention(matched_rows) if matched_rows and not recipe_support.independent_count
                 else "selected_without_gates"
             ),
         )
         return CompatibleRetrievalResult(
-            level="only_zero_yield_outcomes"
-            if trace.status == "only_zero_yield_outcomes"
+            level=trace.status
+            if matched_rows and not recipe_support.independent_count
             else "unrestricted_unverified_structure_fallback",
             pool=accepted if recipe_support.independent_count else (),
-            candidate_count=len(matched_rows),
+            candidate_count=len(matched_rows) + mapping_excluded_count,
             independent_candidate_count=support.independent_count,
-            excluded_candidate_count=0,
+            excluded_candidate_count=mapping_excluded_count,
             independent_compatible_candidate_count=recipe_support.independent_count,
             trace=(candidate_trace, trace),
         )
@@ -295,7 +299,7 @@ def retrieve_fallback_pool_with_trace(
     matched_support = summarize_evidence_support(matched_rows)
     if not accepted_support.independent_count:
         status = (
-            "only_zero_yield_outcomes" if accepted
+            outcome_abstention(accepted_rows) if accepted
             else "no_compatible_recipe" if matched_rows else "below_similarity_gate"
         )
         trace = RetrievalLevelTrace(
@@ -310,7 +314,7 @@ def retrieve_fallback_pool_with_trace(
         )
         return CompatibleRetrievalResult(
             level=(
-                "only_zero_yield_outcomes"
+                status
                 if accepted
                 else "no_compatible_condition_precedent"
                 if matched_rows

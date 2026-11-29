@@ -31,6 +31,7 @@ from .contracts import (
     PrepareReactionRequest,
     RecommendationRequest,
     ReactionContextRequest,
+    StepEvidenceRequest,
     RetrosynthesisConditionsRequest,
     RetrosynthesisRequest,
     RenderMoleculeRequest,
@@ -155,6 +156,15 @@ def create_app(
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=error_payload(exc)) from exc
         return envelope(data)
+
+    @app.post("/api/v1/steps/evidence")
+    def step_evidence(payload: StepEvidenceRequest, request: Request) -> dict[str, Any]:
+        try:
+            return envelope(active_runtime(request).step_evidence(payload))
+        except (OSError, RuntimeError) as exc:
+            raise HTTPException(status_code=503, detail=error_payload(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=error_payload(exc)) from exc
 
     @app.post("/api/v1/recommendations")
     def recommend(
@@ -450,6 +460,7 @@ def create_app(
             "/api/v1/health",
             "/api/v1/capabilities",
             "/api/v1/conditions/recommend",
+            "/api/v1/steps/evidence",
             "/api/v1/reactions/prepare",
             "/api/v1/render/reaction",
             "/api/v1/render/molecule",

@@ -18,6 +18,28 @@ async function expand(page: Page, molecule: string, strategy = 0) {
   await page.locator('.planner-candidate').nth(strategy).getByRole('button', { name: 'Add to tree' }).click()
 }
 
+test('step evidence follows the selected precursor set in the route tree', async ({ page }) => {
+  const queries: string[] = []
+  await page.route('**/api/v1/steps/evidence', route => {
+    queries.push(route.request().postDataJSON().reaction_smiles)
+    return route.fulfill({ json: { data: {
+      query_evidence_quality: 'mapped', mapping_agreement: null, grade: 'no_qualified_precedent',
+      candidate_count: 0, candidate_truncated: false, closest_match: null, closest_adverse_match: null,
+      support_counts: { comparable_observation_count: 0, at_or_above_threshold_yield_count: 0,
+        unknown_yield_count: 0, supporting_source_group_count: 0 }, policy: { low_yield_below_pct: 10 },
+      references: {}, procedures_by_observation: {},
+    } } })
+  })
+  await start(page)
+  await expand(page, 'target')
+  await page.getByRole('button', { name: 'Inspect step evidence' }).click()
+  await expect(page.getByText('Step evidence · no qualified precedent')).toBeVisible()
+  await page.locator('.planner-candidate').nth(1).getByRole('button', { name: 'Add to tree' }).click()
+  await page.getByRole('button', { name: 'Inspect step evidence' }).click()
+  await expect(page.getByText('Step evidence · no qualified precedent')).toBeVisible()
+  expect(queries).toEqual(['CCO.CI>>CCOC', 'CCBr.CO>>CCOC'])
+})
+
 test('builds three steps, revises a branch, restores history and exports the canonical route', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))

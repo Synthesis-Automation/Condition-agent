@@ -12,6 +12,7 @@ from reactive_taxonomy import featurize_reaction
 from reactive_taxonomy.precedent_transfer import review_precedent_transfer
 
 from .generic_indexing import GenericIndexedReaction
+from .protocols import missing_operating_fields
 from .recipe_assessment import _assess_analyzed_recipe
 from .signature_features import environment_tokens
 
@@ -69,8 +70,7 @@ def compare_condition_evidence(
             "structural_comparison": differences,
             "transfer_review": transfer_review.to_dict(),
             "compatibility": asdict(_assess_analyzed_recipe(analysis, row.resolved_recipe)),
-            "missing_operating_fields": [key for key in ("temperature_c", "time_h", "concentration_m", "atmosphere")
-                                         if row.resolved_recipe.get(key) in (None, "")],
+            "missing_operating_fields": list(missing_operating_fields(row.resolved_recipe)),
         })
     return ConditionEvidenceComparison(
         reaction_smiles, asdict(analysis), tuple(rows),

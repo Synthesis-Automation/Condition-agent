@@ -18,7 +18,7 @@ from reactive_taxonomy import (
 from .compatibility import CompatibilityAssessment, filter_compatible_precedents
 from .generic_indexing import GenericIndexedReaction, GenericReactionIndex
 from .models import RetrievalLevelTrace
-from .support import summarize_evidence_support, summarize_recipe_support
+from .support import outcome_abstention, outcome_abstention_level, summarize_evidence_support, summarize_recipe_support
 
 
 _RULES_PATH = (
@@ -200,7 +200,7 @@ def retrieve_core_pool_with_trace(
         elif not accepted:
             status = "no_compatible_recipe"
         elif not accepted_support.independent_count:
-            status = "only_zero_yield_outcomes"
+            status = outcome_abstention(row for row, _ in accepted)
         elif accepted_support.independent_count >= minimum:
             status = "selected"
         else:
@@ -234,9 +234,7 @@ def retrieve_core_pool_with_trace(
     if limited is not None:
         return replace(limited, trace=tuple(trace))
     return CoreRetrievalResult(
-        "only_zero_yield_outcomes"
-        if any(t.status == "only_zero_yield_outcomes" for t in trace)
-        else "no_reaction_core_precedent",
+        outcome_abstention_level(trace, "no_reaction_core_precedent"),
         (),
         0,
         0,

@@ -7,11 +7,13 @@ import json
 from dataclasses import dataclass, replace
 from typing import Any, Dict, Optional, Tuple
 
+from .chemistry.mapping_agreement import assess_mapping_agreement
 from .chemistry.rdkit_utils import parse_smiles
 from .reaction_models import (
     AtomStateTransition,
     ConnectivityEditGraph,
     HydrogenDelta,
+    MappingAgreement,
     ReactionAtomReference,
     ReactionComponent,
     ReactionEdit,
@@ -55,6 +57,7 @@ class EditNormalizationResult:
     evidence_candidates: Tuple[ReactionEvidenceCandidate, ...] = ()
     edit_hypotheses: Tuple[ReactionEditHypothesis, ...] = ()
     atom_correspondence: Tuple[Tuple[int, int, int, int], ...] = ()
+    mapping_agreement: Optional[MappingAgreement] = None
 
 
 @dataclass(frozen=True)
@@ -1423,6 +1426,11 @@ def resolve_structural_evidence(
         else normalize_mapped_edits(reactants, products)
     )
     mapped_candidates = _provider_candidates(((mapped_provider, mapped),))
+    agreement = None
+    if mapped_provider == "supplied_atom_mapping" and mapped.evidence != "no_atom_mapping":
+        left = ".".join(component.input_smiles for component in reactants)
+        right = ".".join(component.input_smiles for component in products)
+        agreement = assess_mapping_agreement(f"{left}>>{right}")
     if mapped.evidence == "invalid_atom_mapping":
         return EditNormalizationResult(
             (),
@@ -1431,12 +1439,37 @@ def resolve_structural_evidence(
             tuple(sorted(set(mapped.warnings + additional_warnings))),
             False,
             evidence_candidates=mapped_candidates,
+            mapping_agreement=agreement,
+        )
+    if agreement is not None and agreement.status == "conflicting":
+        candidates = mapped_candidates
+        if agreement.map_free_product_indices:
+            assignment = tuple(
+                (reactants[0].component_index, i, products[0].component_index, j)
+                for i, j in enumerate(agreement.map_free_product_indices)
+            )
+            independent_edits = _correspondence_edits(
+                assignment, reactants, products, evidence=agreement.method, confidence=0.85,
+            )
+            candidates += (ReactionEvidenceCandidate(
+                provider=agreement.method, evidence=agreement.reason,
+                status="verified" if independent_edits else "unresolved",
+                confidence=0.85 if independent_edits else 0.0, edits=independent_edits,
+                stereo_changes=_correspondence_stereo_changes(
+                    assignment, reactants, products, evidence=agreement.method, confidence=0.85,
+                ),
+            ),)
+        return EditNormalizationResult(
+            (), "conflicting_edit_evidence", 0.0,
+            tuple(sorted({*mapped.warnings, *additional_warnings, "SUPPLIED_MAP_CENTER_CONFLICT"})),
+            valid=False, evidence_candidates=candidates, mapping_agreement=agreement,
         )
     if mapped.valid:
         return replace(
             mapped,
             warnings=tuple(sorted(set(mapped.warnings + additional_warnings))),
             evidence_candidates=mapped_candidates,
+            mapping_agreement=agreement,
         )
 
     inferred = normalize_inferred_scaffold_edits(reactants, products)
@@ -1446,6 +1479,7 @@ def resolve_structural_evidence(
             inferred,
             warnings=tuple(sorted(set(inferred.warnings + additional_warnings))),
             evidence_candidates=combined_candidates,
+            mapping_agreement=agreement,
         )
     return EditNormalizationResult(
         (),
@@ -1464,6 +1498,7 @@ def resolve_structural_evidence(
         ),
         evidence_candidates=combined_candidates,
         edit_hypotheses=inferred.edit_hypotheses,
+        mapping_agreement=agreement,
     )
 
 

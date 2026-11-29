@@ -56,13 +56,26 @@ def test_invalid_supplied_maps_do_not_become_validated_trees():
         normalize_released_route(wrapper)
 
 
+def test_previous_export_cannot_supply_a_disputed_center_to_route_learning(tmp_path):
+    wrapper = _wrapper()
+    tree = build_observed_route_tree(normalize_released_route(wrapper)).to_dict()
+    tree["root"]["reaction"]["reaction_smiles"] = "[CH3:1][CH2:2][OH:3]>>[CH3:2][CH:1]=[O:3]"
+    export = tmp_path / "trees.jsonl"
+    export.write_text(json.dumps(tree) + "\n", "utf-8")
+    assert not list(iter_route_trees(export))
+
+
 def _write(path, rows):
     with gzip.open(path, "wt", encoding="utf-8") as handle:
         for row in rows:
             handle.write(json.dumps(row) + "\n")
 
 
-def test_stale_validated_tree_rechecks_nuclear_identity_at_read_time(tmp_path):
+@pytest.mark.parametrize(("swapped", "policy", "reason"), [
+    ("[NH3:1].[OH2:2]>>[CH3:1][OH:2]", None, "mapped_element_or_isotope_mismatch"),
+    ("[CH3:1][CH2:2][CH2:3][OH:4]>>[CH3:3][CH2:2][CH:1]=[O:4]", "1.1", "source_supplied_map_center_conflict"),
+])
+def test_stale_validated_tree_rechecks_source_mapping_at_read_time(tmp_path, swapped, policy, reason):
     wrapper = _wrapper()
     routes, steps, index = (tmp_path / name for name in ("routes.gz", "steps.gz", "catalog.sqlite"))
     aliases = wrapper["raw_route"]["original_tree"]["reaction_ids"]
@@ -71,14 +84,13 @@ def test_stale_validated_tree_rechecks_nuclear_identity_at_read_time(tmp_path):
     report = build_processed_route_catalog(routes, steps, index)
     catalog = ProcessedRouteCatalog(index)
     assert len(list(catalog.iter_trees())) == 1
-    # Simulate an old catalog whose validator accepted map 1 changing nitrogen into carbon.
-    wrapper["raw_route"]["subtrees"][0]["reactions"][0]["reaction_smiles"] = "[NH3:1].[OH2:2]>>[CH3:1][OH:2]"
-    report.pop("route_curation_policy")
+    wrapper["raw_route"]["subtrees"][0]["reactions"][0]["reaction_smiles"] = swapped
+    report["route_curation_policy"] = policy
     with sqlite3.connect(index) as db:
         db.execute("UPDATE metadata SET payload=?", (json.dumps(report),))
         db.execute("UPDATE routes SET source=?", (zlib.compress(json.dumps(wrapper).encode()),))
     result = catalog.route("US_TEST_0", include_tree=True, include_source=True)
-    assert result["status"] == "unresolved" and result["unresolved_reason"] == "mapped_element_or_isotope_mismatch"
+    assert result["status"] == "unresolved" and result["unresolved_reason"] == reason
     assert not result["tree_available"] and "tree" not in result
     assert result["source"] == wrapper and len(result["memberships"]) == 3
     assert not list(catalog.iter_trees())

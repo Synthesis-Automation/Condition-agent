@@ -117,6 +117,19 @@ def test_policy_fixes_gate_order_and_review_only_boundary() -> None:
         validate_external_proposal_admission_policy(invalid)
 
 
+def test_exact_reaction_sides_do_not_validate_a_contradictory_atom_assignment(operator_library):
+    proposal = ExternalRetrosynthesisProposal(
+        target_smiles="CCC=O", precursor_smiles="CCCO",
+        mapped_reaction_smiles="[CH3:1][CH2:2][CH2:3][OH:4]>>[CH3:3][CH2:2][CH:1]=[O:4]",
+    )
+    result = assess_external_retrosynthesis_proposal(proposal, operator_library)
+    gates = {gate.gate_id: gate for gate in result.gates}
+    assert gates["reaction_side_consistency"].status == "pass"
+    assert gates["atom_correspondence"].status == "fail"
+    assert "SUPPLIED_MAP_CENTER_CONFLICT" in result.warnings
+    assert result.status == "ambiguous" and not result.admission_eligible
+
+
 def test_unmapped_step_recovers_internal_operator_and_precedent(
     operator_library,
 ) -> None:

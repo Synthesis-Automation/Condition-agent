@@ -84,6 +84,27 @@ def test_legacy_mixed_and_relaxed_templates_cannot_cite_failed_source_witnesses(
     assert lookup.available_precedent_count == 0 and not lookup.matches
 
 
+def test_disputed_supplied_center_cannot_train_or_replay_an_operator():
+    from core_retrosynthesis.generic_compiler import template_source_verified
+    from core_retrosynthesis.mapping import materialize_atom_mapping
+    from forward_synthesis import build_forward_library
+
+    left = "[CH3:1][CH2:2][CH2:3][OH:4]"
+    correct = f"{left}>>[CH3:1][CH2:2][CH:3]=[O:4]"
+    swapped = f"{left}>>[CH3:3][CH2:2][CH:1]=[O:4]"
+    result = compile_generic_templates({"reaction_smiles": swapped}, admission_mode="data_driven")
+    assert not result.templates and result.rejection_reason == "source_mapping_conflict"
+    assert materialize_atom_mapping(swapped) is None
+    library = build_generic_library([{"reaction_smiles": correct}], levels=("L1",), admission_mode="data_driven")
+    template, = library.templates
+    assert template_source_verified(template, library)
+    witness = replace(template.precedents[0], mapped_reaction_smiles=swapped)
+    legacy = replace(template, precedents=(witness,))
+    assert not template_source_verified(legacy, library)
+    forward = build_forward_library(replace(library, templates=(legacy,)), require_source_round_trip=False)
+    assert not forward.operators and forward.rejection_counts == {"source_mapping_conflict": 1}
+
+
 def _row(kind: str, *, ordinal: int = 1) -> dict:
     return _row_from_reaction(
         REACTIONS[kind],

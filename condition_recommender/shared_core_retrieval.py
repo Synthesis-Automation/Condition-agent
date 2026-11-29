@@ -29,6 +29,8 @@ from .models import (
 from .recipe_ranking import rank_condition_recipes
 from .shared_core_index import SharedCoreIndex
 from .support import (
+    outcome_abstention,
+    outcome_abstention_error,
     summarize_evidence_support,
     summarize_recipe_support,
     supports_condition_recipe,
@@ -231,7 +233,7 @@ def recommend_from_shared_core(
                 if count >= minimum
                 else "selected_limited_support"
                 if count
-                else "only_zero_yield_outcomes" if eligible else "empty",
+                else outcome_abstention(row for row, _ in eligible.values()) if eligible else "empty",
             )
         )
         if not needs_more_candidates() and search_scope != "broad":
@@ -400,15 +402,14 @@ def recommend_from_shared_core(
             if final_support >= minimum
             else "selected_limited_support"
             if final_support
-            else "only_zero_yield_outcomes" if eligible else "empty",
+            else outcome_abstention(row for row, _ in eligible.values()) if eligible else "empty",
         )
     )
     return GenericRecommendationResult(
         **base,
         valid=bool(recommendations),
         error=None if recommendations else (
-            "ONLY_ZERO_YIELD_CONDITION_OUTCOMES" if eligible
-            else "NO_QUALIFIED_SHARED_CORE_PRECEDENT"
+            outcome_abstention_error(traces[-1].status) or "NO_QUALIFIED_SHARED_CORE_PRECEDENT"
         ),
         retrieval_level="shared_core:qualified_union",
         candidate_count=len(channels),

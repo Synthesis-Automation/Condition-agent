@@ -52,7 +52,18 @@ Missing steps remain gaps. No feasibility or atom correspondence is inferred.
 Conditions are optional: omit them unless requested or already useful to the route.
 For a reported transformation with inspected conditions relevant to feasibility,
 put them in the step's conditions field with conditions_basis='reported' and cite
-the exact experiment. Keep analogue conditions in the analogue observation.
+the exact experiment. Record the procedure or table row with
+`w.record_source_excerpt(source_ref, excerpt=passage, locator='Example 1, reaction', reaction_smiles=rxn)`.
+Cite that excerpt using the same locator and quote the field from it. Use
+`yield_info` and `yield_basis='reported'` for a value the passage labels as yield.
+Retain negation in a quoted condition. Keep purity, selectivity and conversion
+under the source observations with their reported measurement names. Locate a separate
+screening well or preparative stage explicitly. The excerpt's assignment to
+the molecular graphs is the reader's interpretation. Keep analogue conditions
+in the analogue observation.
+For an indexed source experiment, request `source` from `get_observations` and
+cite the returned observation using `<observation_id>/stage/<stage_index>` as its
+locator. Each reported field must agree with the deposited stage or target yield.
 When recommending a concrete recipe, assess_proposed_recipe checks its actual
 components and operating conditions; attach that saved ref in support and retain
 unresolved coverage. Structural analogues alone do not validate a recipe. Source

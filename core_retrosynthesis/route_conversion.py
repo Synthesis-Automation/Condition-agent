@@ -14,6 +14,8 @@ from collections import Counter
 from pathlib import Path
 from typing import Any, Iterable, Iterator, Mapping, Optional, Sequence
 
+from reactive_taxonomy.chemistry.mapping_agreement import supplied_mapping_conflict
+
 from .chemistry import digest
 from .route_contract import (
     ROUTE_TREE_SCHEMA_VERSION,
@@ -23,13 +25,14 @@ from .route_contract import (
     RouteStepEvidence,
     assert_valid_route_tree,
     iter_molecule_occurrences,
+    iter_route_reactions,
 )
 from .row_io import iter_rows
 
 
 DEFAULT_OBSERVED_ROUTE_DATASET_ID = "higher_level_retrosynthesis_figshare_v2"
 DEFAULT_OBSERVED_ROUTE_SAMPLE_SEED = 20_260_814
-ROUTE_CONVERTER_VERSION = "1.1"
+ROUTE_CONVERTER_VERSION = "1.2"
 
 
 class ObservedRouteConversionError(ValueError):
@@ -119,6 +122,7 @@ def build_observed_route_tree(
     visited_products: set[str] = set()
     active_products: set[str] = set()
     fingerprint_tokens: list[str] = []
+    mapping_warnings: list[str] = []
 
     def molecule_node(
         smiles: str,
@@ -152,6 +156,8 @@ def build_observed_route_tree(
                 "invalid_reaction_syntax",
                 source_reaction_id,
             )
+        if supplied_mapping_conflict(reaction_smiles):
+            mapping_warnings.append(f"SUPPLIED_MAP_CENTER_CONFLICT:{source_reaction_id}")
         precursors = _required_string_list(step, "precursor_smiles")
         children = tuple(
             molecule_node(value, f"{path}.{index}", depth + 1)
@@ -250,6 +256,14 @@ def build_observed_route_tree(
         )
     )
     tokens = tuple(sorted(fingerprint_tokens))
+    source_warnings = (
+        ("Publisher graph connections are inferred from the reported synthesis.",)
+        if literature else (
+            "Source reactions are observed, but route connectivity is inferred.",
+            "Higher-level abstractions are algorithm-generated weak labels.",
+            "One-pot and tandem source records remain atomic reaction steps.",
+        )
+    )
     tree = ReactionRouteTree(
         tree_id=digest(
             "ROUTETREE2",
@@ -275,11 +289,7 @@ def build_observed_route_tree(
         higher_level_reaction_count=record.get("higher_level_reaction_count"),
         higher_level_depth=record.get("higher_level_depth"),
         abstraction_reduction=record.get("abstraction_reduction"),
-        warnings=("Publisher graph connections are inferred from the reported synthesis.",) if literature else (
-            "Source reactions are observed, but route connectivity is inferred.",
-            "Higher-level abstractions are algorithm-generated weak labels.",
-            "One-pot and tandem source records remain atomic reaction steps.",
-        ),
+        warnings=(*source_warnings, *mapping_warnings),
     )
     assert_valid_route_tree(tree)
     return tree
@@ -367,12 +377,13 @@ def convert_observed_route_corpus(
     rejection_examples: dict[str, list[str]] = {}
     for record in selected:
         try:
-            converted.append(
-                build_observed_route_tree(
-                    record,
-                    source_dataset_id=source_dataset_id,
+            tree = build_observed_route_tree(record, source_dataset_id=source_dataset_id)
+            if disputed := _disputed_step(tree):
+                raise ObservedRouteConversionError(
+                    "source_supplied_map_center_conflict",
+                    disputed.evidence.source_reaction_id or disputed.step_id,
                 )
-            )
+            converted.append(tree)
         except ObservedRouteConversionError as exc:
             rejection_counts[exc.reason] += 1
             examples = rejection_examples.setdefault(exc.reason, [])
@@ -450,6 +461,14 @@ def convert_observed_route_corpus(
     return report
 
 
+def _disputed_step(tree: ReactionRouteTree) -> RouteReactionNode | None:
+    """Identify an observed step whose supplied assignment cannot support route learning."""
+    return next(
+        (step for step in iter_route_reactions(tree) if supplied_mapping_conflict(step.reaction_smiles)),
+        None,
+    )
+
+
 def iter_route_trees(source: str | Path) -> Iterator[ReactionRouteTree]:
     """Yield validated typed trees from canonical JSONL or a processed route catalog."""
 
@@ -459,7 +478,9 @@ def iter_route_trees(source: str | Path) -> Iterator[ReactionRouteTree]:
         return
 
     for row in iter_rows(source):
-        yield ReactionRouteTree.from_dict(row)
+        tree = ReactionRouteTree.from_dict(row)
+        if _disputed_step(tree) is None:
+            yield tree
 
 
 def _parser() -> argparse.ArgumentParser:

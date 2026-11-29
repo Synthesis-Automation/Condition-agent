@@ -80,7 +80,7 @@ class ScientificOperations:
         OperationDefinition("assess_starting_material"),
         OperationDefinition("get_precedents", contract_version="2", required_artifacts=("condition_index", "shared_core_index")),
         OperationDefinition("get_observations", required_artifacts=("evidence_catalog",)),
-        OperationDefinition("get_routes", required_artifacts=("route_catalog",)),
+        OperationDefinition("get_routes", contract_version="2", required_artifacts=("route_catalog",)),
         OperationDefinition("get_procedures", required_artifacts=("procedure_catalog",)),
         OperationDefinition("resolve_recipe"),
         OperationDefinition("assess_recipe", contract_version="2"),
@@ -112,9 +112,9 @@ class ScientificOperations:
                 "including through custom Python scripts."
             ),
         ),
-        OperationDefinition("assess_route_step", contract_version="7", required_artifacts=("retro_library",),
+        OperationDefinition("assess_route_step", contract_version="8", required_artifacts=("retro_library",),
                             evidence_arguments=("evidence_refs",), result_evidence_field="evidence_refs"),
-        OperationDefinition("assess_step_plausibility", contract_version="3", required_artifacts=("condition_index", "shared_core_index"),
+        OperationDefinition("assess_step_plausibility", contract_version="4", required_artifacts=("condition_index", "shared_core_index"),
                             evidence_arguments=("source_ref",)),
         OperationDefinition("assess_retro_validity", contract_version="9", required_artifacts=("retro_library",),
                             evidence_arguments=("source_ref", "forward_ref", "evidence_refs"),
@@ -128,7 +128,7 @@ class ScientificOperations:
                 "steps; inspect both reactions and conditions before selecting a route."
             ),
         ),
-        OperationDefinition("assess_route_proposal", contract_version="7", required_artifacts=("retro_library",),
+        OperationDefinition("assess_route_proposal", contract_version="8", required_artifacts=("retro_library",),
                             evidence_arguments=("evidence_refs",), result_evidence_field="evidence_refs"),
         OperationDefinition("assess_route_step_forward", required_artifacts=("forward_library",),
                             evidence_arguments=("source_ref",), execution_status_field="execution_status",
@@ -137,7 +137,7 @@ class ScientificOperations:
         OperationDefinition("inspect_route_step", contract_version="3", evidence_arguments=("source_ref",)),
         OperationDefinition("inspect_step_precedents", contract_version="5", required_artifacts=("retro_library",),
                             evidence_arguments=("source_ref",)),
-        OperationDefinition("revise_route_branch", contract_version="7", required_artifacts=("retro_library",),
+        OperationDefinition("revise_route_branch", contract_version="8", required_artifacts=("retro_library",),
                             evidence_arguments=("source_ref", "evidence_refs"), result_evidence_field="evidence_refs"),
         OperationDefinition("compare_route_proposals", contract_version="5", evidence_arguments=("source_refs",)),
     )
@@ -438,24 +438,45 @@ class ScientificOperations:
                 "offset": offset, "next_offset": next_offset if next_offset < len(ids) else None,
                 "returned_bytes": size, "selected_fields": selected, "record_scope": "canonical_evidence"}
 
-    def get_routes(self, route_ids: list[str], offset: int = 0, limit: int = 10,
-                   include_tree: bool = False, include_source: bool = False) -> dict[str, Any]:
-        """Page route summaries and step-observation joins; fetch source or typed tree explicitly."""
+    def get_routes(self, route_ids: list[str] | None = None, offset: int = 0, limit: int = 10,
+                   include_tree: bool = False, include_source: bool = False,
+                   observation_id: str | None = None) -> dict[str, Any]:
+        """Inspect routes by route IDs or by one exact observation ID from precedent search."""
         from core_retrosynthesis.processed_routes import ProcessedRouteCatalog
-        if not isinstance(route_ids, list) or len(route_ids) > 100 or not all(isinstance(i, str) for i in route_ids):
+        if (observation_id is None) == (route_ids is None):
+            raise ValueError("Supply either route_ids or observation_id")
+        if observation_id is not None and (not isinstance(observation_id, str) or not observation_id.strip()):
+            raise ValueError("Supply a nonempty observation ID")
+        if route_ids is not None and (
+            not isinstance(route_ids, list) or len(route_ids) > 100 or not all(isinstance(i, str) for i in route_ids)
+        ):
             raise ValueError("Supply at most 100 route IDs")
         if offset < 0 or not 1 <= limit <= 20:
             raise ValueError("Invalid route page")
         catalog = ProcessedRouteCatalog(self._path("route_catalog"))
-        ids = list(dict.fromkeys(route_ids))
+        ids = catalog.routes_for_observation(observation_id) if observation_id is not None else list(dict.fromkeys(route_ids or ()))
         records, missing = [], []
         for identity in ids[offset:offset + limit]:
             try:
                 records.append(catalog.route(identity, include_tree=include_tree, include_source=include_source))
             except KeyError:
                 missing.append(identity)
-        return {"records": records, "missing_route_ids": missing, "total": len(ids), "offset": offset,
-                "next_offset": offset + limit if offset + limit < len(ids) else None}
+        result = {"records": records, "missing_route_ids": missing, "total": len(ids), "offset": offset,
+                  "next_offset": offset + limit if offset + limit < len(ids) else None}
+        if observation_id is not None:
+            from condition_recommender.processed_catalog import ProcessedCatalog
+
+            procedure = None
+            entry = self.store.manifest["baseline"]["artifacts"].get("evidence_catalog") or {}
+            status = "catalog_unavailable"
+            if entry.get("status") == "present":
+                try:
+                    procedure = ProcessedCatalog(self._path("evidence_catalog")).observation_procedure(observation_id)
+                    status = "found" if procedure else "not_reported"
+                except KeyError:
+                    status = "observation_unavailable"
+            result.update(observation_id=observation_id, procedure=procedure, procedure_status=status)
+        return result
 
     def find_synthesis_precedents(self, target_smiles: str, limit: int = 10,
                                  timeout_seconds: int = 90) -> dict[str, Any]:

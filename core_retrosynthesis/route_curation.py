@@ -22,12 +22,13 @@ from pathlib import Path
 from typing import Any, Iterable, Iterator, Mapping, Optional, Sequence, TextIO
 
 from rdkit import Chem, rdBase
+from reactive_taxonomy.chemistry.mapping_agreement import supplied_mapping_conflict
 from reactive_taxonomy.chemistry.reaction_smiles import split_reaction_fields
 from reactive_taxonomy.chemistry.source_mapping import mapped_atom_identities, product_atom_origins_agree
 
 
 ROUTE_CORPUS_SCHEMA_VERSION = "1.0"
-ROUTE_CURATION_POLICY_VERSION = "1.1"
+ROUTE_CURATION_POLICY_VERSION = "1.2"
 DEFAULT_SELECTION_SEED = "higher-level-route-corpus-v1"
 DEFAULT_SPLIT_SEED = "higher-level-route-splits-v1"
 
@@ -222,6 +223,8 @@ def _parse_reaction(
     if reagents and Chem.MolFromSmiles(reagents) is None:
         raise RouteQualityError("reagent_parse_failed")
     _validate_complete_mapping(reactant_molecule, product_molecule)
+    if supplied_mapping_conflict(reaction_smiles):
+        raise RouteQualityError("source_supplied_map_center_conflict")
 
     precursor_values = tuple(
         sorted(

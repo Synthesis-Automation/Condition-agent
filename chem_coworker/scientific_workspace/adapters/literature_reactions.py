@@ -20,6 +20,7 @@ from reactive_taxonomy.structure_audit import audit_structure
 
 from ..core.store import InvestigationStore
 from .literature import load_source_passage
+from .source_fields import field_passage
 
 
 class ParticipantInput(BaseModel):
@@ -188,10 +189,14 @@ def prepare_literature_reaction(
         "limitations": notes,
         "source_provenance": provenance,
     }).model_dump()
-    for claim in [*block["conditions"], *([block["yield_info"]] if block["yield_info"] else [])]:
+    passage, _ = field_passage(store, source_ref)
+    claims = [(claim, "conditions") for claim in block["conditions"]]
+    if block["yield_info"]:
+        claims.append((block["yield_info"], "yield_info"))
+    for claim, field in claims:
         if claim["basis"] != "reported" or source_id not in claim["source_ids"]:
             raise ValueError("Source conditions/yield require reported attribution to source_id")
-        if claim["text"] not in text:
+        if not passage.supports(field, claim["text"]):
             raise ValueError("Prepared source conditions/yields must quote the captured text; adaptations belong on the proposed step")
     return {"schema_version": "literature_reaction_preparation.v2", "literature_reaction": block,
             "source_ref": source_ref, "source_provenance": provenance,

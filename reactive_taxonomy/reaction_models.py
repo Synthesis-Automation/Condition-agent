@@ -20,6 +20,7 @@ REACTION_R_GROUP_FUNCTIONAL_CONTEXT_SCHEMA_VERSION = "1.0"
 REACTION_CORE_PROJECTION_ALGORITHM_VERSION = "reaction_core_projection.v11"
 REACTION_RING_CHANGE_SCHEMA_VERSION = "1.0"
 REACTION_TOPOLOGY_SCHEMA_VERSION = "2.0"
+SUPPLIED_MAPPING_AGREEMENT_VERSION = "supplied_mapping_agreement.v1"
 
 EditArchetype = Literal[
     "substitution",
@@ -1277,6 +1278,18 @@ class ReactionTypeHint:
 
 
 @dataclass(frozen=True)
+class MappingAgreement:
+    """Independent evidence for a supplied assignment, with its comparison scope."""
+
+    status: Literal["corroborated", "conflicting", "inconclusive"]
+    reason: str
+    method: str = "map_free_conserved_skeleton"
+    alternative_count: int = 0
+    definition_version: str = SUPPLIED_MAPPING_AGREEMENT_VERSION
+    map_free_product_indices: Tuple[int, ...] = ()
+
+
+@dataclass(frozen=True)
 class ReactionObservation:
     """Interpretation-independent facts derived from one reaction graph."""
 
@@ -1299,6 +1312,7 @@ class ReactionObservation:
     warnings: Tuple[str, ...] = ()
     error: Optional[str] = None
     schema_version: str = "3.0"
+    mapping_agreement: Optional[MappingAgreement] = None
 
     def __post_init__(self) -> None:
         if not 0.0 <= self.evidence_confidence <= 1.0:
@@ -1392,6 +1406,7 @@ __all__ = [
     "EditArchetype",
     "FragmentSourceRequirement",
     "HydrogenDelta",
+    "MappingAgreement",
     "PartialProductTransformation",
     "ProductAtomProvenance",
     "ProductFragmentAttachment",

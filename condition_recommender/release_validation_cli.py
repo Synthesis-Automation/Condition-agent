@@ -20,6 +20,8 @@ def main() -> None:
     parser.add_argument("calibration_report_path")
     parser.add_argument("output_path")
     parser.add_argument("--chemist-review-summary-path")
+    for cohort in ("grouped", "scaffold", "untouched"):
+        parser.add_argument(f"--{cohort}-baseline")
     args = parser.parse_args()
     report = build_release_readiness_report(
         args.conversion_report_path,
@@ -30,6 +32,8 @@ def main() -> None:
         args.calibration_report_path,
         args.output_path,
         chemist_review_summary_path=args.chemist_review_summary_path,
+        baseline_evaluation_paths={name: path for name in ("grouped", "scaffold", "untouched")
+                                   if (path := getattr(args, name + "_baseline"))},
     )
     print(json.dumps(report, indent=2, ensure_ascii=False))
     if not report["machine_release_ready"]:

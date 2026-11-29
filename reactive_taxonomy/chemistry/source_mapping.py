@@ -9,15 +9,17 @@ from functools import lru_cache
 
 from rdkit import Chem
 
+from .mapping_agreement import assess_mapping_agreement
 from .rdkit_utils import parse_smiles
 from .reaction_smiles import split_reaction_fields
 
 
-SOURCE_MAPPING_SCREEN_VERSION = "source_mapping_screen.v1"
+SOURCE_MAPPING_SCREEN_VERSION = "source_mapping_screen.v2"
 _SOURCE_MAPPING_CONFLICTS = frozenset({
     "source_mapping_unavailable_or_unreadable", "source_mapped_inputs_disagree",
     "source_mapped_products_disagree", "source_duplicate_atom_maps",
     "source_product_atom_origin_unverified",
+    "source_supplied_map_center_conflict",
 })
 
 
@@ -34,7 +36,7 @@ class SourceMappingEvidence:
     contributor_graphs: tuple[str, ...] = ()
     noncontributor_graphs: tuple[str, ...] = ()
     agent_graphs: tuple[str, ...] = ()
-    definition_version: str = "source_mapping_evidence.v1"
+    definition_version: str = "source_mapping_evidence.v2"
 
 
 @dataclass(frozen=True)
@@ -110,6 +112,9 @@ def assess_source_mapping(unmapped: str, mapped: str) -> SourceMappingEvidence:
             break
     if not product_atom_origins_agree(left_atoms, product_atoms):
         issues.append("source_product_atom_origin_unverified")
+    agreement = assess_mapping_agreement(mapped)
+    if agreement is not None and agreement.reason == "supplied_assignment_changes_conserved_skeleton":
+        issues.append("source_supplied_map_center_conflict")
     contributors = []
     noncontributors = []
     for f in left:

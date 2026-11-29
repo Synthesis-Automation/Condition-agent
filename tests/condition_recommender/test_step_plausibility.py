@@ -66,6 +66,29 @@ def test_same_reference_and_copied_experiment_do_not_inflate_depth(tmp_path):
     assert result.support_counts.supporting_reference_count == 2
 
 
+def test_display_cap_preserves_closest_adverse_and_unknown_source_fields(tmp_path):
+    result = evaluate(tmp_path, [
+        Source("A", 63), Source("Z", None, "recipe-Z", "reported_trace"),
+        Source("Y", None, "recipe-Y", "missing"),
+    ], match_limit=1)
+    assert result.closest_match.precedent.reference_id == "A"
+    adverse = result.closest_adverse_match
+    assert adverse not in result.matches and adverse.precedent.reference_id == "Z"
+    assert adverse.outcome == "trace" and not adverse.contributes_to_support
+    assert result.measured_evidence_status == "mixed_at_or_above_threshold_and_trace"
+    assert result.support_counts.trace_count == result.support_counts.unknown_yield_count == 1
+    assert "target_measurement" not in adverse.missing_source_fields
+    assert "concentration_m" in adverse.missing_source_fields
+
+
+def test_missing_stage_fields_keep_stage_identity_in_legacy_recipes():
+    from condition_recommender.protocols import missing_operating_fields
+
+    gaps = missing_operating_fields({"stages": [{"temperature_c": 0}, {"stage_index": 4, "time_h": 0}]})
+    assert "stage 1 time_h" in gaps and "stage 4 temperature_c" in gaps
+    assert "stage 1 temperature_c" not in gaps and "stage 4 time_h" not in gaps
+
+
 def test_zero_threshold_missing_and_invalid_outcomes_stay_separate(tmp_path):
     result = evaluate(tmp_path, [Source("A", 0), Source("B", 10), Source("E", 9.99),
                                  Source("C", None, status="missing"),

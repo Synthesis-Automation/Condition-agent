@@ -14,9 +14,10 @@ from typing import Any, Mapping
 
 from rdkit import Chem
 
+from .chemistry.mapping_agreement import supplied_mapping_conflict
 from .chemistry.reaction_smiles import split_reaction_fields
 from .chemistry.smarts_cache import compile_smarts
-from .reaction_models import ReactionAtomReference
+from .reaction_models import ReactionAtomReference, SUPPLIED_MAPPING_AGREEMENT_VERSION
 
 
 QUERY_COMPILER_VERSION = "fragment_query_compiler.v3"
@@ -194,9 +195,9 @@ def _reference(atom: Any, side: str, component: int) -> dict[str, Any]:
 def project_fragment_evidence(reaction_smiles: str, observation: Mapping[str, Any]) -> list[dict[str, Any]]:
     """Precompute graph changes using only already validated supplied correspondence.
 
-Unmapped/reconstructed observations retain unresolved evidence in this initial
-implementation. Independent graph checks prevent stale supplied-map claims.
-"""
+    Unmapped/reconstructed observations retain unresolved evidence.
+    Independent graph checks prevent stale supplied-map claims.
+    """
     parts = split_reaction_fields(reaction_smiles)
     if len(parts) != 3:
         return []
@@ -207,6 +208,10 @@ implementation. Independent graph checks prevent stale supplied-map claims.
                     "evidence_status": "unresolved", "warnings": list(observation.get("warnings") or ())}
                    for i, m in enumerate(products)]
     if not observation.get("valid") or observation.get("evidence_quality") != "validated_atom_mapping":
+        return projections
+    if supplied_mapping_conflict(reaction_smiles):
+        for projection in projections:
+            projection["warnings"].append("SUPPLIED_MAP_CENTER_CONFLICT")
         return projections
     if observation.get("input_reaction_smiles") != reaction_smiles:
         return projections
@@ -235,6 +240,7 @@ implementation. Independent graph checks prevent stale supplied-map claims.
     for ci, mol in enumerate(products):
         entry = projections[ci]
         entry["evidence_status"] = "validated_supplied_mapping"
+        entry["mapping_agreement_version"] = SUPPLIED_MAPPING_AGREEMENT_VERSION
         uncertain = set()
         for atom in mol.GetAtoms():
             ai, number = atom.GetIdx(), atom.GetAtomMapNum()

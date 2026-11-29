@@ -6,6 +6,8 @@ retrieval. It does not recommend conditions or infer experimental success.
 
 from __future__ import annotations
 
+from reactive_taxonomy.chemistry.mapping_agreement import supplied_mapping_conflict
+
 from dataclasses import asdict, dataclass, replace
 from typing import Any, Mapping
 
@@ -37,6 +39,8 @@ class ReactionPrecedentEvidence:
     yield_pct: float | None = None
     outcome_status: str = "unavailable"
     resolved_recipe: Mapping[str, Any] | None = None
+    yield_attribution: str = ""
+    yield_measurement_bases: tuple[str, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize source evidence without transferring its operating values."""
@@ -204,6 +208,10 @@ def collect_reaction_precedent_support(
     matches = []
     exclusions: dict[str, int] = {}
     for position, row in zip(positions, index.select(positions)):
+        if supplied_mapping_conflict(row.reaction_smiles):
+            reason = "SUPPLIED_MAP_CENTER_CONFLICT"
+            exclusions[reason] = exclusions.get(reason, 0) + 1
+            continue
         projection = shared_index.projection(position, row)
         evidence = qualify_reaction_precedent(
             query, projection, reaction_id=row.reaction_id, reference_id=row.reference_id,
@@ -212,7 +220,8 @@ def collect_reaction_precedent_support(
             outcome_status=row.outcome_status, resolved_recipe=row.resolved_recipe,
         )
         if evidence is not None:
-            matches.append(evidence)
+            matches.append(replace(evidence, yield_attribution=row.yield_attribution,
+                                   yield_measurement_bases=row.yield_measurement_bases))
         else:
             comparison = compare_reaction_cores(query, projection)
             for reason in comparison.reasons:

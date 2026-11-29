@@ -27,6 +27,7 @@ from reactive_taxonomy.reaction_operators import (
     clear_operator_application_cache,
     operator_stereo_match,
 )
+from reactive_taxonomy.chemistry.mapping_agreement import supplied_mapping_conflict
 
 from .models import (
     FORWARD_LIBRARY_SCHEMA_VERSION,
@@ -58,6 +59,13 @@ def _as_precedent(value: Any) -> ReactionOperatorPrecedent:
         reference_id=str(_value(value, "reference_id", "") or ""),
         precursor_smiles=str(_value(value, "precursor_smiles", "") or ""),
         product_smiles=str(_value(value, "product_smiles", "") or ""),
+    )
+
+
+def _has_source_mapping_conflict(template: Any) -> bool:
+    return any(
+        supplied_mapping_conflict(str(_value(witness, "mapped_reaction_smiles", "") or ""))
+        for witness in _value(template, "precedents", ()) or ()
     )
 
 
@@ -130,9 +138,9 @@ def validate_forward_library_source(
 ) -> None:
     """Reject a prepared library whose admitted content contradicts its source.
 
-    This inexpensive metadata check accepts the same structural source contract
-    as :func:`build_forward_library` and performs no reaction execution, SMARTS
-    compilation, or source re-admission. Source chemistry was checked offline.
+    This check accepts the same structural source contract as :func:`build_forward_library`.
+    It screens retained source atom assignments and compares the admitted
+    projections without executing operators or compiling SMARTS.
     The existing artifact records a source definition and template count, not a
     digest of rejected templates; this check therefore establishes compatibility
     of admitted operators rather than byte identity of the whole source artifact.
@@ -160,6 +168,8 @@ def validate_forward_library_source(
 
     sources: dict[str, list[BidirectionalReactionOperator]] = {}
     for template in templates:
+        if _has_source_mapping_conflict(template):
+            continue
         try:
             source = _as_operator(template)
         except (TypeError, ValueError):
@@ -296,6 +306,9 @@ def build_forward_library(
     admitted: dict[str, BidirectionalReactionOperator] = {}
     candidates = []
     for template in templates:
+        if _has_source_mapping_conflict(template):
+            rejection_counts["source_mapping_conflict"] += 1
+            continue
         try:
             operator = _as_operator(template)
             rdChemReactions.ReactionFromSmarts(operator.forward_smarts)

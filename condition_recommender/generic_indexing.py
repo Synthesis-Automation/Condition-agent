@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from collections import defaultdict
-from dataclasses import dataclass, field as dataclass_field
+from dataclasses import dataclass, field as dataclass_field, replace
 from enum import Enum
 from pathlib import Path
 from typing import Any, Dict, Iterable, Mapping, Optional, Sequence, Tuple
@@ -19,17 +19,20 @@ from reactive_taxonomy import (
     reaction_fallback_definition_versions,
     reaction_signature_definition_versions,
 )
+from reactive_taxonomy.chemistry.mapping_agreement import supplied_mapping_conflict
 
 from .models import (
     COMPATIBLE_GENERIC_CONVERTER_DEFINITION_VERSIONS,
     COMPATIBLE_RECOMMENDATION_RECORD_SCHEMA_VERSIONS,
     CORE_ELIGIBILITY_DEFINITION_VERSION,
     GENERIC_CONVERTER_DEFINITION_VERSION,
+    LEGACY_SCALAR_YIELD_CONVERTERS,
     RECOMMENDATION_RECORD_SCHEMA_VERSION,
     CoreEligibility,
     PrecedentIndexScope,
     PrecedentTier,
 )
+from .conversion.outcomes import LEGACY_MULTIPLE_ASSAY_DATASETS, TargetYield, retained_target_yield
 from .evaluation_features import reaction_scaffold_key, reaction_scaffold_tokens
 from .signature_features import environment_tokens
 from .molecular_features import validate_molecular_features
@@ -73,6 +76,11 @@ class GenericIndexedReaction:
     fallback_descriptor: Dict[str, Any] = dataclass_field(default_factory=dict)
     fragment_source_support: Tuple[Dict[str, Any], ...] = ()
     molecular_features: Dict[str, Any] = dataclass_field(default_factory=dict)
+    yield_attribution: str = ""
+    yield_measurement_bases: Tuple[str, ...] = ()
+    stored_yield_fields: tuple[float | None, str, str, Tuple[str, ...]] | None = dataclass_field(
+        default=None, repr=False, compare=False
+    )
 
     @property
     def named_family(self) -> str:
@@ -473,6 +481,8 @@ def _iter_generic_index_rows(
             precedent_tier = PrecedentTier.REVIEW_CORE
         else:
             continue
+        if supplied_mapping_conflict(str(record.get("reaction_smiles") or "")):
+            continue
         signature = record.get("reaction_signature")
         reaction_core = record.get("reaction_core")
         fallback_descriptor = record.get("fallback_descriptor")
@@ -497,7 +507,10 @@ def _iter_generic_index_rows(
         embedded_core_id = str(recipe.get("recipe_core_id") or recipe_core_id)
         if embedded_core_id != recipe_core_id:
             continue
-        yield GenericIndexedReaction(
+        primary_yield = (record.get("source") or {}).get("target_yield") or {}
+        row = GenericIndexedReaction(
+            yield_measurement_bases=tuple(primary_yield.get("measurement_bases") or ()),
+            yield_attribution="source_assays" if primary_yield else "",
             reaction_id=str(record.get("reaction_id") or ""),
             observation_id=str(record.get("observation_id") or ""),
             canonical_reaction_id=str(
@@ -576,6 +589,24 @@ def _iter_generic_index_rows(
             fragment_source_support=fragment_source_support,
             molecular_features=dict(record.get("molecular_features") or {}),
         )
+        if row.converter_definition_version in LEGACY_SCALAR_YIELD_CONVERTERS:
+            projection = retained_target_yield(record)
+            row = indexed_target_yield(row, projection)
+        yield row
+
+
+def indexed_target_yield(
+    row: GenericIndexedReaction, projection: TargetYield | None,
+) -> GenericIndexedReaction:
+    """Restore target attribution or withhold a scalar from a known multi-assay source."""
+    if projection is not None:
+        return replace(
+            row, yield_pct=projection.value_pct, outcome_status=projection.outcome_status,
+            yield_attribution="source_assays", yield_measurement_bases=projection.measurement_bases,
+        )
+    if row.source_dataset in LEGACY_MULTIPLE_ASSAY_DATASETS and row.yield_pct is not None:
+        return replace(row, yield_pct=None, outcome_status="unverified", yield_attribution="assays_unavailable")
+    return row
 
 
 def _enum_value(value: Any) -> str:
@@ -616,6 +647,8 @@ def _indexed_reaction_payload(row: GenericIndexedReaction) -> Dict[str, Any]:
         "condition_status": row.condition_status,
         "condition_stage_status": row.condition_stage_status,
         "outcome_status": row.outcome_status,
+        **({"yield_attribution": row.yield_attribution} if row.yield_attribution else {}),
+        **({"yield_measurement_bases": row.yield_measurement_bases} if row.yield_measurement_bases else {}),
         "record_schema_version": row.record_schema_version,
         "converter_definition_version": row.converter_definition_version,
         "precedent_tier": row.precedent_tier.value,
@@ -667,6 +700,8 @@ def _indexed_reaction_from_payload(
         condition_status=str(row.get("condition_status") or ""),
         condition_stage_status=str(row.get("condition_stage_status") or "single_stage"),
         outcome_status=str(row.get("outcome_status") or ""),
+        yield_attribution=str(row.get("yield_attribution") or ""),
+        yield_measurement_bases=tuple(row.get("yield_measurement_bases") or ()),
         record_schema_version=str(row["record_schema_version"]),
         converter_definition_version=str(row["converter_definition_version"]),
         precedent_tier=PrecedentTier(str(row["precedent_tier"])),

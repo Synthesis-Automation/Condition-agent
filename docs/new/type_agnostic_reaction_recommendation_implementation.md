@@ -11,6 +11,11 @@ The [November 2026 registry and dataset review](condition_registry_and_dataset_r
 records verified corrections to reagent identities, failed-experiment support, patent route
 mapping, coordinate-bond parsing and stereochemical validation.
 
+The November 29 development cycle connects the condition and retrosynthesis interfaces to the
+[same assessment of an individual step](standalone_step_plausibility.md). It records the closest
+experiment, comparable adverse outcomes, supplied-map disagreement and missing experimental fields.
+Independent chemist review precedes the untouched evaluation and corpus rebuild.
+
 2026-10-07: [interactive route planning](interactive_route_planning.md) adds a
 human-selected Workbench route tree over the existing single-step engine,
 with branch revision, undo/redo, resumable sessions, and canonical route export.

@@ -117,7 +117,10 @@ def reanalyze_reaction_observation(
         components(observation.products), observation.warnings,
     )
     mapped_changes = observation.mapped_bond_changes
-    invalid_supplied_mapping = observation.evidence_quality == "invalid_atom_mapping"
+    invalid_supplied_mapping = (
+        observation.evidence_quality == "invalid_atom_mapping"
+        or "SUPPLIED_MAP_CENTER_CONFLICT" in observation.warnings
+    )
     reaction_topology = observation.topology
     reaction_core = observation.core
     reaction_completeness = observation.completeness

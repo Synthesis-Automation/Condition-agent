@@ -17,6 +17,7 @@ from .match_levels import load_match_level_rules, precedent_match_level
 from .models import (
     ChemistRankingPreferences,
     GenericConditionRecommendation,
+    LEGACY_SCALAR_YIELD_CONVERTERS,
     RecommendationScoreTrace,
 )
 from .preference_scoring import (
@@ -35,6 +36,7 @@ from .similarity import (
     reaction_scope,
 )
 from .support import (
+    condition_outcome_kind,
     evidence_unit,
     load_evidence_support_rules,
     summarize_evidence_support,
@@ -43,7 +45,7 @@ from .support import (
 
 _RULES_PATH = Path(__file__).with_name("definitions") / "generic_ranking.v1.json"
 _DEFINITION_ID = "generic_ranking.v1"
-_SCHEMA_VERSION = "1.3"
+_SCHEMA_VERSION = "1.4"
 _RANKING_COMPONENTS = RANKING_COMPONENTS
 
 
@@ -74,6 +76,8 @@ def _precedent_reaction_context(
         "observation_id": precedent.observation_id,
         "reaction_smiles": precedent.reaction_smiles,
         "reference_id": precedent.reference_id,
+        "yield_measurement_bases": precedent.yield_measurement_bases,
+        "yield_attribution": precedent.yield_attribution,
         "reaction_label": precedent.reaction_label or None,
         "spectator_groups": spectators,
         "reaction_partners": partners,
@@ -127,7 +131,7 @@ def _validated_ranking_weights(
     if (
         rules.get("neighbor_budget_scope") != "per_recipe_independent_evidence"
         or rules.get("yield_summary_policy")
-        != "equal_reference_mean_within_selected_variant"
+        != "equal_reference_mean_within_selected_variant_and_measurement_basis"
     ):
         raise ValueError("unsupported recipe evidence aggregation policy")
     if int(rules["maximum_independent_neighbors"]) < 1:
@@ -235,31 +239,55 @@ def _historical_yield_summary(members: Iterable[ScoredPrecedent]) -> Dict[str, A
     units: Dict[str, Dict[str, float]] = defaultdict(dict)
     variant_ids = set()
     zero_observations = set()
+    observations_by_kind: dict[str, set[str]] = defaultdict(set)
+    by_basis: dict[str, dict[str, dict[str, float]]] = {}
+    older_projections: set[str] = set()
     for member in members:
-        if member.row.yield_pct is None:
-            continue
         observation = member.row.observation_id or member.row.reaction_id
-        units[evidence_unit(member.row)].setdefault(
-            observation, float(member.row.yield_pct)
-        )
+        kind = condition_outcome_kind(member.row)
+        observations_by_kind[kind].add(observation)
+        if kind not in {"positive_yield", "zero_yield"}:
+            continue
+        if (member.row.converter_definition_version in LEGACY_SCALAR_YIELD_CONVERTERS
+                and member.row.yield_attribution != "source_assays"):
+            older_projections.add(observation)
+        unit = evidence_unit(member.row)
+        value = float(member.row.yield_pct)
+        units[unit].setdefault(observation, value)
+        for basis in member.row.yield_measurement_bases or ("source_unspecified",):
+            by_basis.setdefault(basis, {}).setdefault(unit, {}).setdefault(observation, value)
         variant_ids.add(member.row.recipe_id)
         if member.row.yield_pct == 0:
             zero_observations.add(observation)
     values = [
         value for observations in units.values() for value in observations.values()
     ]
-    means = [_mean(observations.values()) for observations in units.values()]
+    basis_summaries = {}
+    for basis, references in sorted(by_basis.items()):
+        means = [_mean(observations.values()) for observations in references.values()]
+        basis_summaries[basis] = {
+            "mean_pct": round(_mean(means), 2),
+            "observation_count": sum(len(observations) for observations in references.values()),
+            "independent_evidence_count": len(references),
+        }
+    common_basis = next(iter(basis_summaries.values())) if len(basis_summaries) == 1 else None
     return {
         "status": "observed" if values else "unreported",
-        "mean_pct": round(_mean(means), 2) if means else None,
+        "mean_pct": common_basis["mean_pct"] if common_basis else None,
+        "by_measurement_basis": basis_summaries,
         "minimum_pct": min(values) if values else None,
         "maximum_pct": max(values) if values else None,
         "observation_count": len(values),
         "independent_evidence_count": len(units),
+        "positive_yield_count": len(observations_by_kind["positive_yield"]),
+        "reported_use_without_yield_count": len(observations_by_kind["reported_use"]),
+        "trace_count": len(observations_by_kind["trace"]),
+        "unusable_outcome_count": len(observations_by_kind["unusable"]),
+        "legacy_scalar_yield_count": len(older_projections),
         "zero_yield_count": len(zero_observations),
         "zero_yield_observation_ids": tuple(sorted(zero_observations)[:5]),
         "recipe_variant_ids": tuple(sorted(variant_ids)),
-        "method": "equal_reference_mean_within_selected_variant",
+        "method": "equal_reference_mean_within_selected_variant_and_measurement_basis",
         "is_prediction": False,
     }
 
@@ -590,6 +618,9 @@ def rank_condition_recipes(
         ) = item
         best = members[0]
         cautions = []
+        if yield_summary["legacy_scalar_yield_count"]:
+            cautions.append("Inspect the source assay before transferring this historical yield. "
+                            "The index predates target-specific yield attribution.")
         if yield_summary["zero_yield_count"]:
             cautions.append(
                 "Historical yield includes trials that reported 0% for this condition "
@@ -618,10 +649,11 @@ def rank_condition_recipes(
                 "Ingredient set is observed, but assignment to ordered "
                 "reaction stages is unavailable"
             )
-        if expected_yield is None:
-            cautions.append(
-                "No usable yield evidence; ranking excludes the outcome component"
-            )
+        if len(yield_summary["by_measurement_basis"]) > 1:
+            cautions.append("Historical assays use different measurement bases. "
+                            "Inspect the separate summaries for this recipe variant.")
+        elif expected_yield is None:
+            cautions.append("No usable yield evidence; ranking excludes the outcome component")
         if (
             ranking_weights.get("partner_category", 0.0) > 0.0
             and components["partner_category"] is None

@@ -154,6 +154,14 @@ class ReactionContextRequest(StrictRequest):
     library_mode: Literal["full", "compact"] = "full"
 
 
+class StepEvidenceRequest(ReactionContextRequest):
+    """Assess the selected forward reaction against the bound condition indexes."""
+
+    candidate_limit: StrictInt = Field(default=128, ge=1, le=512)
+    match_limit: StrictInt = Field(default=3, ge=1, le=50)
+    recipe: dict[str, Any] | None = None
+
+
 class FeatureAnalysisRequest(StrictRequest):
     """One auto-detected molecule or reaction featurization request."""
 

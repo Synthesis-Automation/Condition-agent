@@ -6,6 +6,7 @@ from collections import defaultdict
 from dataclasses import asdict
 import argparse
 from contextlib import closing, nullcontext
+from functools import lru_cache
 import hashlib
 import json
 from pathlib import Path
@@ -14,12 +15,15 @@ from typing import Any, Callable
 
 from rdkit.Chem import rdSubstructLibrary
 
+from reactive_taxonomy.chemistry.mapping_agreement import supplied_mapping_conflict
 from reactive_taxonomy.fragment_search import (
     classify_fragment_embedding, compile_fragment_query, fragment_embeddings, fragment_search_policy,
     validate_fragment_target,
 )
 from reactive_taxonomy.material_identity import identify_material
+from reactive_taxonomy.reaction_models import SUPPLIED_MAPPING_AGREEMENT_VERSION
 from .fragment_index import build_fragment_index, open_fragment_index, unpack, load_fragment_library
+from .conversion.source_evidence import structural_search_exclusions
 from .processed_catalog import ProcessedCatalog
 
 
@@ -189,6 +193,30 @@ Supply target_smiles for target-derived queries; mismatches fail before index ac
         stage("index_opened")
         catalogs = [ProcessedCatalog(Path(index_path).parent / manifest[key]["relative_path"])
                     for key in ("evidence_catalog", "supplemental_evidence_catalog") if key in manifest]
+
+        def source_catalog(oid: str) -> ProcessedCatalog | None:
+            if len(catalogs) > 1 and connection.execute(
+                "SELECT 1 FROM supplemental_observations WHERE id=?", (oid,),
+            ).fetchone():
+                return catalogs[1]
+            return catalogs[0] if catalogs else None
+
+        @lru_cache(maxsize=512)
+        def legacy_center_conflict(oid: str) -> bool:
+            payload = connection.execute("SELECT payload FROM observations WHERE id=?", (oid,)).fetchone()[0]
+            source = unpack(payload)
+            if supplied_mapping_conflict(str(source.get("reaction_smiles") or "")):
+                return True
+            catalog = source_catalog(oid)
+            if catalog:
+                stored = next(catalog.source_step_dispositions(observation_id=oid), None)
+                if stored is None:
+                    raise ValueError(f"Fragment observation is absent from its evidence catalog: {oid}")
+                _, _, exclusions = stored
+            else:
+                exclusions = structural_search_exclusions(source)
+            return "source_supplied_map_center_conflict" in exclusions
+
         library = session.load_library()
         stage("library_loaded")
         status, reason = "complete", None
@@ -256,6 +284,14 @@ Supply target_smiles for target-derived queries; mismatches fail before index ac
                 if reference_id:
                     references.add(reference_id)
                 evidence, atom_order = unpack(evidence_blob), tuple(json.loads(order))
+                if (
+                    side == "product"
+                    and evidence.get("evidence_status") == "validated_supplied_mapping"
+                    and evidence.get("mapping_agreement_version") != SUPPLIED_MAPPING_AGREEMENT_VERSION
+                    and legacy_center_conflict(oid)
+                ):
+                    evidence = {"evidence_status": "unresolved",
+                                "warnings": [*evidence.get("warnings", ()), "SUPPLIED_MAP_CENTER_CONFLICT"]}
                 hit = records.setdefault(oid, {
                     "hit_id": "FH1:" + hashlib.sha256((compiled.query_id + oid).encode()).hexdigest(),
                     "observation_id": oid, "reaction_id": reaction_id, "reference_id": reference_id or None,
@@ -348,11 +384,7 @@ Supply target_smiles for target-derived queries; mismatches fail before index ac
             hit["transformation_key"] = "FT1:" + hashlib.sha256(transformation(hit).encode()).hexdigest()
             details = unpack(connection.execute("SELECT payload FROM observations WHERE id=?",
                                                  (hit["observation_id"],)).fetchone()[0])
-            catalog = catalogs[0] if catalogs else None
-            if len(catalogs) > 1 and connection.execute(
-                "SELECT 1 FROM supplemental_observations WHERE id=?", (hit["observation_id"],)
-            ).fetchone():
-                catalog = catalogs[1]
+            catalog = source_catalog(hit["observation_id"])
             if catalog:
                 from .fragment_index import _RECORD_FIELDS
                 details = catalog.observation(hit["observation_id"], _RECORD_FIELDS)

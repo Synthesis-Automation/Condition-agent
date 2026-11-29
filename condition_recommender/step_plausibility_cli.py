@@ -18,6 +18,8 @@ from .step_recipe_evidence import StepRecipeEvidence, assess_step_recipe_evidenc
 
 
 def _graph_diagnostic(assessment: StepPlausibilityAssessment) -> str | None:
+    if assessment.mapping_agreement and assessment.mapping_agreement.status == "conflicting":
+        return "The supplied atom correspondence conflicts with the map-free check of the reaction center."
     recovery = assessment.mapping_recovery
     if recovery and recovery.status == "conflicting_mappings":
         return "Exact source reactions disagree on the atom correspondence."
@@ -88,6 +90,8 @@ def _concise_summary(
         adverse = counts.low_yield_count + counts.zero_yield_count
         if adverse:
             summary += f" | {adverse} comparable {'yield' if adverse == 1 else 'yields'} below {threshold:g}%"
+        if counts.trace_count:
+            summary += f" | {counts.trace_count} comparable trace"
         if "LOW_YIELD_REPORTED_FOR_SAME_OBSERVATION" in step.warnings:
             summary += " | low yield also applies to duplicate observations"
         rows = [
@@ -95,6 +99,11 @@ def _concise_summary(
                              citations.get(m.precedent.reference_id, {}))
             for m in step.matches
         ]
+        adverse_match = step.closest_adverse_match
+        if adverse_match and adverse_match not in step.matches:
+            row = adverse_match.precedent
+            rows.append("Closest comparable adverse outcome | " + _brief_precedent(
+                row, adverse_match.outcome, True, citations.get(row.reference_id, {})))
         truncated = step.candidate_truncated
     else:
         group = next(g for g in recipe.outcome_counts if g.status == "matches_stated_fields")
@@ -143,7 +152,7 @@ def _summary(assessment: StepPlausibilityAssessment, citations: dict[str, dict])
         f"Outcomes in {counts.comparable_observation_count} comparable observations: "
         f"{counts.at_or_above_threshold_yield_count} at or above {threshold:g}%, "
         f"{counts.low_yield_count} nonzero below {threshold:g}%, {counts.zero_yield_count} zero, "
-        f"{counts.unreported_yield_count} unreported, {counts.unusable_yield_count} unusable",
+        f"{counts.trace_count} trace, {counts.unreported_yield_count} unreported, {counts.unusable_yield_count} unusable",
         f"Candidate search truncated: {assessment.candidate_truncated}",
         f"Displayed matches truncated: {assessment.matches_truncated}",
     ]
@@ -164,6 +173,8 @@ def _summary(assessment: StepPlausibilityAssessment, citations: dict[str, dict])
             outcome = "yield unusable"
             if source.yield_pct is not None:
                 outcome += f" (raw {source.yield_pct}%)"
+        elif match.outcome == "trace":
+            outcome = "trace yield"
         elif source.yield_pct is None:
             outcome = "yield unreported"
         else:
@@ -175,10 +186,12 @@ def _summary(assessment: StepPlausibilityAssessment, citations: dict[str, dict])
             f"weakest partner similarity {similarity_text} | {outcome} | "
             f"{source.reference_id or 'reference unknown'} | {source.observation_id or source.reaction_id}"
         )
-        if match.excluded_by_low_yield and match.outcome not in ("zero_yield", "low_yield"):
+        if match.excluded_by_low_yield and match.outcome not in ("zero_yield", "low_yield", "trace"):
             lines.append(f"    The same observation also has a reported yield below {threshold:g}%.")
         if match.context.missing:
             lines.append("    Missing source context: " + ", ".join(match.context.missing))
+        if match.missing_source_fields:
+            lines.append("    Missing source fields: " + ", ".join(match.missing_source_fields))
         if match.context.unresolved:
             lines.append("    Unresolved source context: " + ", ".join(match.context.unresolved))
         if match.context.source_only:
@@ -335,9 +348,10 @@ def main(argv: list[str] | None = None) -> int:
             args.reaction_smiles, index, shared_index,
             candidate_limit=args.candidate_limit, match_limit=args.match_limit,
         )
+        displayed = (*result.matches, result.closest_match, result.closest_adverse_match)
         citations = catalog.references(
-            m.precedent.reference_id for m in result.matches if m.precedent.reference_id
-        ) if catalog is not None and result.matches else {}
+            m.precedent.reference_id for m in displayed if m and m.precedent.reference_id
+        ) if catalog is not None else {}
     except (OSError, ValueError, sqlite3.Error) as exc:
         parser.error(str(exc))
     if args.concise:

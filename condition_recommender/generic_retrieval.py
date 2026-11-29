@@ -35,6 +35,8 @@ from .reaction_facets import (
 )
 from .similarity import generic_signature_similarity, reaction_scope
 from .support import (
+    outcome_abstention,
+    outcome_abstention_level,
     summarize_evidence_support,
     summarize_recipe_support,
     supports_condition_recipe,
@@ -564,7 +566,7 @@ def retrieve_generic_pool_with_trace(
         )
         traces.append(trace)
         if not support.independent_count:
-            status = "only_zero_yield_outcomes" if rows else "no_compatible_recipe"
+            status = outcome_abstention(rows) if rows else "no_compatible_recipe"
             traces[-1] = replace(trace, status=status)
             continue
         if fallback is None or (
@@ -587,7 +589,7 @@ def retrieve_generic_pool_with_trace(
         if not saw_candidates:
             trace = _no_compatible_bond_edit_trace(minimum)
             return "no_compatible_bond_edit", (), (trace,)
-        return "no_compatible_precedent", (), tuple(traces)
+        return outcome_abstention_level(traces, "no_compatible_precedent"), (), tuple(traces)
     level, rows, trace_index, _ = fallback
     traces[trace_index] = replace(
         traces[trace_index], status="selected_limited_support"
@@ -678,7 +680,7 @@ def retrieve_preferred_reaction_pool_with_trace(
         if accepted_support.independent_count >= minimum
         else "selected_limited_support"
         if accepted_support.independent_count
-        else "only_zero_yield_outcomes"
+        else outcome_abstention(row for row, _ in accepted)
         if accepted
         else "no_compatible_precedent"
         if raw_positions
@@ -734,7 +736,7 @@ class ProgressiveCompatibleRetrievalResult:
         if not self.tiers:
             if (self.compatible_candidate_count
                     and not self.independent_compatible_candidate_count):
-                return "only_zero_yield_outcomes"
+                return outcome_abstention_level(self.trace, "no_compatible_condition_precedent")
             return (
                 "no_compatible_condition_precedent" if self.candidate_count
                 else "no_chemically_compatible_precedent"
@@ -856,7 +858,7 @@ def retrieve_progressive_compatible_pools_with_trace(
         elif accepted_support.independent_count:
             status = "no_new_recipe_core"
         elif accepted:
-            status = "only_zero_yield_outcomes"
+            status = outcome_abstention(accepted_rows)
         else:
             status = "no_compatible_recipe"
         traces.append(
@@ -999,7 +1001,7 @@ def retrieve_compatible_generic_pool_with_trace(
         accepted_support = summarize_recipe_support(accepted_rows)
         status = (
             "insufficient_independent_support" if accepted_support.independent_count
-            else "only_zero_yield_outcomes" if accepted else "no_compatible_recipe"
+            else outcome_abstention(accepted_rows) if accepted else "no_compatible_recipe"
         )
         trace = RetrievalLevelTrace(
             level=level,
@@ -1065,9 +1067,7 @@ def retrieve_compatible_generic_pool_with_trace(
         )
         support = summarize_evidence_support(bond_rows)
         return CompatibleRetrievalResult(
-            "only_zero_yield_outcomes"
-            if any(item.status == "only_zero_yield_outcomes" for item in traces)
-            else "no_compatible_condition_precedent",
+            outcome_abstention_level(traces, "no_compatible_condition_precedent"),
             (),
             len(bond_rows),
             support.independent_count,

@@ -951,7 +951,7 @@ def _route_evidence_summary(
         condition_fallback_step_count=fallback,
         condition_insufficient_step_count=insufficient,
         condition_coverage_fraction=(
-            round((direct + fallback) / len(condition_evidence), 8)
+            round((direct + fallback) / len(steps), 8)
             if condition_evidence
             else None
         ),

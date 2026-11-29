@@ -5,6 +5,7 @@ import type { PlanningChoice, PlanningNode, PlanningRequest, PlanningResponse, P
 import { ReactionEditor } from './ReactionEditor'
 import { ReactionImage } from './ReactionImage'
 import { PlanningTree, planningChoiceKey as choiceKey } from './PlanningTree'
+import { StepEvidence } from './StepEvidence'
 import { compactRecipeSummary, displayName } from './Results'
 import './interactive-planner.css'
 
@@ -236,6 +237,8 @@ export function InteractivePlanner({ state, capabilities }: { state: State; capa
           {candidate && <details className="planner-chosen" open><summary>Chosen step and conditions</summary>
             <ReactionImage smiles={candidate.proposed_reaction_smiles} label="Chosen route step" />
             <CandidateEvidence candidate={candidate} />
+            <StepEvidence reaction={candidate.condition_query_reaction_smiles || candidate.proposed_reaction_smiles}
+              libraryMode={matchingSearches.find(item => item.search_id === selected.choice?.search_id)?.settings.library_mode} />
             <button className="button secondary" type="button" disabled={Boolean(busy)} onClick={() => void state.act('conditions')}>{conditions ? 'Refresh step conditions' : 'Find step conditions'}</button>
             {conditions && <div className="planner-conditions"><p>{displayName(conditions.status)}</p>{conditions.recommendations?.map((recipe, index) => <p key={index}><strong>{index + 1}.</strong> {compactRecipeSummary(recipe.resolved_recipe)}</p>)}{conditions.warnings?.map((warning, index) => <p key={index}>{displayName(warning)}</p>)}<details className="planner-evidence"><summary>Condition evidence and precedents</summary><pre>{JSON.stringify(conditions, null, 2)}</pre></details></div>}
           </details>}

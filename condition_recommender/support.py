@@ -5,9 +5,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from functools import lru_cache
 import json
+from math import isfinite
 from pathlib import Path
 from typing import Any, Iterable
 
+from .models import RetrievalLevelTrace
 from .generic_indexing import GenericIndexedReaction
 from .weak_label_indexing import WeakLabelIndexedObservation
 
@@ -55,6 +57,8 @@ def load_evidence_support_rules() -> dict[str, Any]:
         raise ValueError("mapping equivalence must deduplicate unreferenced rows")
     if rules.get("zero_yield_policy") != "historical_outcome_only":
         raise ValueError("unsupported zero-yield evidence policy")
+    if rules.get("positive_recipe_support") != "measured_positive_target_yield":
+        raise ValueError("unsupported positive recipe support policy")
     return rules
 
 
@@ -86,8 +90,50 @@ def evidence_unit(row: GenericIndexedReaction) -> str:
 
 
 def supports_condition_recipe(row: GenericIndexedReaction | WeakLabelIndexedObservation) -> bool:
-    """A reported zero yield is counterevidence. An unreported yield is unknown."""
-    return row.yield_pct is None or row.yield_pct > 0
+    """A positive usable target yield contributes a vote for the observed recipe."""
+    return condition_outcome_kind(row) == "positive_yield"
+
+
+def condition_outcome_kind(row: GenericIndexedReaction | WeakLabelIndexedObservation) -> str:
+    """Classify reported use separately from measured target outcomes."""
+    status = getattr(row, "outcome_status", "usable")
+    if status in {"invalid", "conflicting", "ambiguous", "unverified"}:
+        return "unusable"
+    if status == "reported_trace":
+        return "trace"
+    if row.yield_pct is None:
+        return "reported_use"
+    value = row.yield_pct
+    if (status not in {"usable", ""} or type(value) not in (int, float)
+            or not isfinite(value) or not 0 <= value <= 100):
+        return "unusable"
+    return "positive_yield" if value > 0 else "zero_yield"
+
+
+def outcome_abstention(rows: Iterable[GenericIndexedReaction]) -> str:
+    """Explain a nonempty compatible pool with no measured positive target outcomes."""
+    kinds = {condition_outcome_kind(row) for row in rows}
+    if kinds == {"zero_yield"}:
+        return "only_zero_yield_outcomes"
+    return "no_measured_positive_yield"
+
+
+def outcome_abstention_level(traces: Iterable[RetrievalLevelTrace], default: str) -> str:
+    """Combine tier abstentions without describing a mixed pool as entirely failed."""
+    statuses = {item.status for item in traces}
+    if "no_measured_positive_yield" in statuses:
+        return "no_measured_positive_yield"
+    if "only_zero_yield_outcomes" in statuses:
+        return "only_zero_yield_outcomes"
+    return default
+
+
+def outcome_abstention_error(level: str) -> str | None:
+    """Return the error code for an outcome-limited retrieval result."""
+    return {
+        "only_zero_yield_outcomes": "ONLY_ZERO_YIELD_CONDITION_OUTCOMES",
+        "no_measured_positive_yield": "NO_MEASURED_POSITIVE_CONDITION_OUTCOME",
+    }.get(level)
 
 
 def summarize_recipe_support(rows: Iterable[GenericIndexedReaction]) -> EvidenceSupport:

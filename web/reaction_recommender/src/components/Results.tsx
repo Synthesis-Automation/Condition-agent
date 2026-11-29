@@ -22,6 +22,7 @@ import type {
 } from '../api/types'
 import { ReactionImage } from './ReactionImage'
 import { ReactionContext } from './ReactionContext'
+import { StepEvidence } from './StepEvidence'
 
 const ROLE_FIELDS: Array<[keyof ResolvedRecipe, string]> = [
   ['catalysts', 'Catalyst'],
@@ -488,6 +489,7 @@ export function RecommendationResults({ result, libraryMode }: { result: Recomme
           {active && <RecommendationDetails item={active} />}
         </div>
       )}
+      <StepEvidence reaction={result.effective_query_reaction_smiles || result.query_reaction_smiles} libraryMode={libraryMode} recipe={active?.resolved_recipe} />
       {libraryMode && <ReactionContext reaction={result.query_reaction_smiles} libraryMode={libraryMode} summarizeRecipe={recipeSummary} />}
     </section>
   )
@@ -629,10 +631,12 @@ export function WeakLabelRecommendationResults({ result }: { result: WeakLabelRe
 
 function RetrosynthesisDetails({
   candidate,
+  libraryMode,
   scopeWarnings,
   strategyRank,
 }: {
   candidate: RetrosynthesisCandidate
+  libraryMode: 'full' | 'compact'
   scopeWarnings: string[]
   strategyRank: number
 }) {
@@ -652,6 +656,7 @@ function RetrosynthesisDetails({
         <div className="score-orbit"><strong>{candidate.score.toFixed(3)}</strong><span>score</span></div>
       </div>
       <ReactionImage smiles={candidate.proposed_reaction_smiles} label="Proposed single-step retrosynthesis" compact />
+      <StepEvidence reaction={candidate.condition_query_reaction_smiles || candidate.proposed_reaction_smiles} libraryMode={libraryMode} />
       <ForwardValidityAudit audit={candidate.forward_assessment} />
       {candidate.strategic_complexity && (
         <details className="trace-panel" open>
@@ -901,7 +906,7 @@ export function RetrosynthesisResults({ result }: { result: RetrosynthesisResult
               </select>
             </label>
             <p className="strategy-choice-count">Showing {variants.length} of {strategy.total_realization_count} distinct precursor choices found for this strategy.</p>
-            <RetrosynthesisDetails candidate={active} scopeWarnings={result.warnings} strategyRank={strategy.strategy_rank} />
+            <RetrosynthesisDetails candidate={active} libraryMode={result.library_mode} scopeWarnings={result.warnings} strategyRank={strategy.strategy_rank} />
           </div>}
         </div>
       )}
@@ -1178,8 +1183,10 @@ export function CoupledStrategyResults({ result }: { result: CoupledStrategyRetr
 
 function MultistepRouteDetails({
   route,
+  libraryMode,
 }: {
   route: MultistepRetrosynthesisRoute
+  libraryMode: 'full' | 'compact'
 }) {
   return (
     <article className="result-detail multistep-route-detail">
@@ -1207,6 +1214,7 @@ function MultistepRouteDetails({
               <small>{step.candidate.abstraction_level} · score {step.candidate.score.toFixed(3)}</small>
             </div>
             <ReactionImage smiles={step.candidate.proposed_reaction_smiles} label={`Route reaction ${index + 1}`} compact />
+            <StepEvidence reaction={step.candidate.condition_query_reaction_smiles || step.candidate.proposed_reaction_smiles} libraryMode={libraryMode} />
             <ForwardValidityAudit audit={step.forward_assessment} />
             <MessageList
               title="Strong intramolecular compatibility warning"
@@ -1221,7 +1229,9 @@ function MultistepRouteDetails({
               {step.candidate.precursor_realism_score != null && <div><dt>Precursor realism</dt><dd>{step.candidate.precursor_realism_score.toFixed(3)} · band +{step.candidate.precursor_realism_band_penalty}</dd></div>}
               <div><dt>Strategic reduction</dt><dd>{(100 * step.candidate.strategic_complexity_score).toFixed(1)}/100 · {displayName(step.candidate.strategic_class)}</dd></div>
               {(step.candidate.precursor_compatibility_band_penalty ?? 0) > 0 && <div><dt>Compatibility audit</dt><dd>{displayName(step.candidate.precursor_compatibility_disposition ?? 'warn')} · band +{step.candidate.precursor_compatibility_band_penalty}</dd></div>}
-              {step.condition_evidence && <div><dt>Condition availability</dt><dd>{displayName(step.condition_evidence.status)} · {step.condition_evidence.compatible_candidate_count} compatible precedents</dd></div>}
+              <div><dt>Condition availability</dt><dd>{step.condition_evidence
+                ? `${displayName(step.condition_evidence.status)} · ${step.condition_evidence.compatible_candidate_count} compatible precedents`
+                : 'Not assessed'}</dd></div>
               <div><dt>Operator</dt><dd className="mono-value">{step.candidate.operator_id}</dd></div>
             </dl>
             {(step.candidate.precursor_compatibility_assessments ?? []).length > 0 && (
@@ -1347,7 +1357,7 @@ export function MultistepRetrosynthesisResults({ result }: { result: MultistepRe
                     <td>{route.evidence_summary.strategic_step_count}/{route.evidence_summary.strategic_complexity_assessed_step_count}</td>
                     <td>{route.evidence_summary.target_to_frontier_complexity_reduction_fraction == null ? '—' : `${(100 * route.evidence_summary.target_to_frontier_complexity_reduction_fraction).toFixed(1)}%`}</td>
                     <td>{route.evidence_summary.weakest_precursor_realism_score == null ? '—' : route.evidence_summary.weakest_precursor_realism_score.toFixed(3)}</td>
-                    <td>{route.evidence_summary.condition_assessed_step_count === 0 ? '—' : `${route.evidence_summary.condition_supported_step_count}/${route.evidence_summary.condition_assessed_step_count}`}</td>
+                    <td>{route.evidence_summary.condition_supported_step_count}/{route.steps.length} supported · {route.evidence_summary.condition_assessed_step_count} assessed</td>
                     <td>{route.evidence_summary.strong_compatibility_warning_step_count}</td>
                     <td>{route.leaves.filter((leaf) => leaf.terminal).length}/{route.leaves.length}</td>
                   </tr>
@@ -1355,7 +1365,7 @@ export function MultistepRetrosynthesisResults({ result }: { result: MultistepRe
               </tbody>
             </table>
           </div>
-          {active && <MultistepRouteDetails route={active} />}
+          {active && <MultistepRouteDetails route={active} libraryMode={result.library_mode} />}
         </div>
       )}
       <MessageList title="Search cautions" values={result.warnings} tone="caution" />

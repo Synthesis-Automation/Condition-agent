@@ -22,6 +22,7 @@ from reactive_taxonomy.chemistry.reaction_smiles import split_reaction_fields
 
 from .adapters.base import observation_id, supplied_mapping_status
 from .artifacts import PreprocessingCancelled, PreprocessingProgress, _sha256
+from .measurement_text import SOURCE_NUMBER as _NUMBER, YIELD_SEGMENT as _YIELD_SEGMENT
 from .models import (
     INTERMEDIATE_OBSERVATION_SCHEMA_VERSION,
     CanonicalSourceObservation,
@@ -48,7 +49,6 @@ _SLOTS = {
     "LIGANDS": "ligand",
     "SOLVENTS": "solvent",
 }
-_NUMBER = r"[+-]?(?:\d+(?:\.\d+)?|\.\d+)"
 _PERCENT = re.compile(rf"({_NUMBER})\s*%")
 _CELSIUS = re.compile(rf"({_NUMBER})\s*°\s*C\b", re.I)
 _SEQUENCE = re.compile(
@@ -59,12 +59,6 @@ _SEQUENCE = re.compile(
 _AGGREGATE = re.compile(r"\b(?:overall|pooled|combined|total yield)\b", re.I)
 _RECOVERED = re.compile(
     r"\b(?:brsm|borsm|recovered|recovery|(?:consumed|unreacted) (?:starting material|substrate))\b",
-    re.I,
-)
-_BASIS = r"(?:isolated|q?NMR|HPLC|GC)"
-_YIELD_SEGMENT = re.compile(
-    rf"(?:(?P<prefix>{_BASIS})(?:\s+yield)?\s*[:=]?\s*)?"
-    rf"(?P<value>{_NUMBER})\s*%(?:\s*\(?(?P<suffix>{_BASIS})(?:\s+yield)?\)?)?",
     re.I,
 )
 _SELECTIVITY = re.compile(

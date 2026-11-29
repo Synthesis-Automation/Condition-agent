@@ -103,6 +103,25 @@ def test_zero_hits_is_distinct_from_missing_or_stale_index(index, tmp_path):
         open_fragment_index(index)
 
 
+def test_historical_disputed_map_keeps_exact_occurrence_and_drops_its_edit_claim(tmp_path):
+    from condition_recommender.fragment_index import pack
+    from condition_recommender.fragment_search import lookup_exact_product
+
+    source, output = tmp_path / "rows.jsonl", tmp_path / "fragments.sqlite"
+    swapped = "[CH3:1][CH2:2][CH2:3][OH:4]>>[CH3:3][CH2:2][CH:1]=[O:4]"
+    write_records(source, [swapped])
+    build_fragment_index(source, output)
+    with sqlite3.connect(output) as db:
+        db.execute("UPDATE links SET evidence=? WHERE side='product'", (pack({
+            "evidence_status": "validated_supplied_mapping",
+            "changes": [{"kind": "formed", "product_atoms": [0, 1]}],
+        }),))
+    hit, = search_fragment_precedents(output, "CCC=O")["hits"]
+    assert hit["relationships"] == ["unresolved"] and not hit["matches"][0]["witnesses"]
+    assert "SUPPLIED_MAP_CENTER_CONFLICT" in hit["warnings"]
+    assert lookup_exact_product(output, "CCC=O")["precedents"][0]["observation_id"] == hit["observation_id"]
+
+
 def test_starting_material_search_is_labeled_and_does_not_claim_construction(index):
     assert search_fragment_precedents(index, "CCBr")["hits"] == []
     result = search_fragment_precedents(index, "CCBr", search_side="reactant")

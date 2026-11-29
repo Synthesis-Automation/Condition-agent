@@ -28,7 +28,7 @@ from .generic_indexing import GenericIndexedReaction, GenericReactionIndex
 from .generic_retrieval import CompatibleRetrievalResult
 from .models import RetrievalLevelTrace
 from .similarity import SimilarityAssessment
-from .support import summarize_evidence_support, summarize_recipe_support
+from .support import outcome_abstention, summarize_evidence_support, summarize_recipe_support
 
 
 _RULES_PATH = (
@@ -224,7 +224,7 @@ def retrieve_hypothesis_consensus_pool_with_trace(
     elif not accepted:
         status = "no_compatible_recipe"
     elif not accepted_support.independent_count:
-        status = "only_zero_yield_outcomes"
+        status = outcome_abstention(accepted_rows)
     elif accepted_support.independent_count >= minimum:
         status = "selected"
     else:
@@ -256,7 +256,7 @@ def retrieve_hypothesis_consensus_pool_with_trace(
         )
     if accepted_support.independent_count < minimum:
         return CompatibleRetrievalResult(
-            level="only_zero_yield_outcomes"
+            level=status
             if not accepted_support.independent_count
             else "insufficient_edit_hypothesis_consensus_support",
             pool=(),

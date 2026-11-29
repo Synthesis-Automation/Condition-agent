@@ -40,6 +40,41 @@ def test_paired_screen_distinguishes_contradiction_missing_signature_and_missing
     assert structural_search_exclusions(_row("old", signature=False)) == ()
 
 
+def test_old_paired_map_keeps_only_graph_exact_lookup(tmp_path):
+    from dataclasses import asdict
+    from condition_recommender.fragment_index import pack
+    from reactive_taxonomy import featurize_reaction
+
+    row = _row("carbon-swap", paired=True)
+    row["reaction_smiles"] = "[CH3:1][CH2:2][CH2:3][OH:4]>>[CH3:1][CH2:2][CH:3]=[O:4]"
+    wrong_source_map = row["reaction_smiles"].replace("[CH3:1][CH2:2][CH:3]", "[CH3:3][CH2:2][CH:1]")
+    row["source"]["raw_fields"] = {"source_observation": {"reaction": {
+        "source_labels": {"source_reaction_smiles": wrong_source_map},
+    }}}
+    row["reaction_observation"] = asdict(featurize_reaction(row["reaction_smiles"]).observation)
+    assert structural_search_exclusions(row) == ("source_supplied_map_center_conflict",)
+    source, catalog, index = (tmp_path / name for name in ("rows.jsonl", "catalog.sqlite", "fragments.sqlite"))
+    source.write_text(json.dumps(row) + "\n", "utf-8")
+    build_processed_catalog(source, catalog)
+    build_fragment_index(source, index, evidence_catalog=catalog)
+    evidence = ProcessedCatalog(catalog)
+    assert list(evidence.source_step_dispositions()) == [
+        (row["observation_id"], row["reaction_id"], ("source_supplied_map_center_conflict",)),
+    ]
+    assert evidence.experiment_candidates("CCCO>>CCC=O").records[0]["observation_id"] == row["observation_id"]
+    with sqlite3.connect(catalog) as db:
+        assert db.execute("SELECT kind FROM experiment_lookup").fetchall() == [("whole_reaction",)]
+    # Older bound fragment indexes carried the center and a compact record in separate files.
+    with sqlite3.connect(index) as db:
+        db.execute("UPDATE links SET evidence=? WHERE side='product'", (pack({
+            "evidence_status": "validated_supplied_mapping",
+            "changes": [{"kind": "formed", "product_atoms": [0, 1]}],
+        }),))
+    hit, = search_fragment_precedents(index, "CCC=O")["hits"]
+    assert hit["relationships"] == ["unresolved"]
+    assert lookup_exact_product(index, "CCC=O")["precedents"][0]["observation_id"] == row["observation_id"]
+
+
 @pytest.mark.parametrize("historical", [False, True])
 def test_combined_index_keeps_exact_evidence_and_joins_each_selected_hit(tmp_path, monkeypatch, historical):
     indexes = []

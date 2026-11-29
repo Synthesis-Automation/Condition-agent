@@ -142,6 +142,7 @@ def recommend_conditions(
         payload.reaction_smiles.strip(), tuple(sources)
     )
     result = combined.to_dict()
+    result["library_mode"] = library_mode
     result["shortlist_size"] = policy["default_shortlist_size"]
     result["automation_exports"] = {
         option.option_id: build_automation_handoff(combined, (option.option_id,))

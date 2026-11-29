@@ -3,6 +3,7 @@ import type { JsonObject, ResolvedRecipe, SynthesisProtocolDraft, Recommendation
 export type ConditionSearchScope = 'same_handle' | 'automatic' | 'broad'
 
 export interface ConditionQueryChemistry {
+  effective_query_reaction_smiles?: string | null
   reaction_label?: RecommendationResult['reaction_label']
   query_participants?: WeakLabelRecommendationResult['query_participants']
   reaction_partners?: Array<{
@@ -13,6 +14,7 @@ export interface ConditionQueryChemistry {
 }
 
 export interface ConditionEvidence {
+  effective_query_reaction_smiles?: string | null
   source: 'generic' | 'weak_label'
   recommendation_mode: string
   warnings: string[]
@@ -31,6 +33,7 @@ export interface ConditionOption {
 }
 
 export interface ConditionsResult {
+  library_mode?: 'full' | 'compact'
   query_reaction_smiles: string
   valid: boolean
   recommendations: ConditionOption[]
