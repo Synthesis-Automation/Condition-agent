@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from condition_registry import ConditionComponentInput, build_resolved_recipe_from_inputs
 from condition_registry.models import ConditionProcessStage
 from reactive_taxonomy.chemistry.reaction_smiles import split_reaction_fields
-from reactive_taxonomy.structure_audit import audit_structure
+from reactive_taxonomy.chemistry.molecule_components import canonical_material_side
 
 from .literature import load_source_passage
 from .route_investigation import _record
@@ -50,8 +50,8 @@ def load_proposed_recipe_check(
     if len(sides) != 3:
         raise ValueError("Recipe check must contain explicit reaction sides")
     for saved, expected in ((sides[0], precursors), (sides[2], target)):
-        left, right = audit_structure(saved), audit_structure(expected)
-        if not left.valid or not right.valid or left.canonical_smiles != right.canonical_smiles:
+        left, right = canonical_material_side(saved), canonical_material_side(expected)
+        if not left or left != right:
             raise ValueError("Proposed recipe check does not match this step's structures and stereochemistry")
     return result
 
@@ -112,7 +112,7 @@ def inspect_route_inputs(
     """Inspect every recorded route leaf, preserving assumptions and source-search gaps."""
     route = _record(operations, source_ref)
     leaves = route["assessment"]["leaf_smiles"]
-    identities = {audit_structure(smiles).canonical_smiles: smiles for smiles in leaves}
+    identities = {canonical_material_side(smiles): smiles for smiles in leaves}
     if leaf_queries is None:
         leaf_queries = []
     if not isinstance(leaf_queries, list) or len(leaf_queries) > 100:
@@ -123,10 +123,10 @@ def inspect_route_inputs(
             query = RouteLeafQuery.model_validate(item)
         except ValueError as exc:
             raise ValueError(f"leaf_queries[{index}]: {exc}") from exc
-        audit = audit_structure(query.smiles)
-        if not audit.valid or audit.canonical_smiles not in identities or audit.canonical_smiles in queries:
+        identity = canonical_material_side(query.smiles)
+        if not identity or identity not in identities or identity in queries:
             raise ValueError(f"leaf_queries[{index}].smiles must identify one distinct actual route leaf, including stereochemistry")
-        queries[audit.canonical_smiles] = query.terms
+        queries[identity] = query.terms
     results, refs = [], [source_ref]
     unavailable = route.get("material_constraints", {}).get("unavailable_starting_materials", [])
     for identity, smiles in identities.items():
@@ -138,7 +138,7 @@ def inspect_route_inputs(
             if (call.get("operation") == "assess_starting_material" and call.get("execution_status") == "completed"
                     and set(call["arguments"]) <= {"smiles", "unavailable_starting_materials"}
                     and call["arguments"].get("unavailable_starting_materials", []) == unavailable
-                    and audit_structure(call["arguments"]["smiles"]).canonical_smiles == identity):
+                    and canonical_material_side(call["arguments"]["smiles"]) == identity):
                 previous = event
                 break
         assessment = (operations.store.read_artifact(previous.artifact_ref)["result"] if previous

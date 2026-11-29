@@ -10,6 +10,7 @@ from typing import Any, Mapping, Sequence
 from rdkit import Chem
 
 from reactive_taxonomy.chemistry.reaction_smiles import split_reaction_fields
+from reactive_taxonomy.chemistry.molecule_components import canonical_molecule_components
 
 from .chemistry import canonical_smiles, digest
 
@@ -194,7 +195,7 @@ def construction_inventory(assessment: Mapping[str, Any]) -> dict[str, Any]:
         step = item["assessment"]
         mapped = _assessed_bonds(step) or _local_retention(step)
         by_step[item["external_step_id"]] = mapped
-        for precursor in set((step.get("canonical_precursor_smiles") or "").split(".")):
+        for precursor in set(canonical_molecule_components(step.get("canonical_precursor_smiles") or "") or ()):
             parents[precursor].append((item["external_step_id"], mapped))
 
     # None denotes a known lost bond. An unknown correspondence stays distinct.

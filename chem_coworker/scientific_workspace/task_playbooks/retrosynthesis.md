@@ -1,4 +1,4 @@
-# Retrosynthesis investigation adviser v15
+# Retrosynthesis investigation adviser v16
 
 This is an optional menu. Choose the questions that matter to the user's decision;
 skip, reorder, repeat or replace suggestions. Shared scientific contracts still apply.
@@ -19,6 +19,11 @@ or use a different donor. With partial coverage, report the lower bound and name
 any steps where the bond was traced by its local environment. With indeterminate
 coverage, leave the extent of overlap open. Trace the availability of an advanced
 fragment that already contains the difficult bond.
+
+When an inspected substrate series varies a handle needed downstream, compare
+the example retaining that handle at the required site. Follow it through the
+next operation. Preserve a reported racemate's relative configuration through
+resolution, using explicit enhanced stereo when the trans or cis pair is known.
 
 Read each `step_review` for the scope of the compatibility screen, the closest
 precedent, differences on the reacting partners, and any source yield. A supplied

@@ -87,7 +87,7 @@ class ScientificOperations:
         OperationDefinition("assess_proposed_recipe", contract_version="2", evidence_arguments=("evidence_refs",)),
         OperationDefinition("search_captured_sources", evidence_arguments=("source_refs",),
                             result_evidence_field="evidence_refs"),
-        OperationDefinition("inspect_route_inputs", contract_version="2", evidence_arguments=("source_ref", "source_refs"),
+        OperationDefinition("inspect_route_inputs", contract_version="3", evidence_arguments=("source_ref", "source_refs"),
                             result_evidence_field="evidence_refs"),
         OperationDefinition("search_fragment_precedents", required_artifacts=("fragment_index",),
                             evidence_arguments=("query_variant_ref",),
@@ -105,41 +105,41 @@ class ScientificOperations:
                             required_artifacts=("condition_index", "shared_core_index")),
         OperationDefinition("propose_condition_adaptation", evidence_arguments=("source_ref", "evidence_refs")),
         OperationDefinition(
-            "disconnect_target", contract_version="5", required_artifacts=("retro_library",),
+            "disconnect_target", contract_version="6", required_artifacts=("retro_library",),
             usage_policy=(
                 "Retrosynthesis in this workspace uses single-step calls; the agent owns "
                 "multi-step planning. Do not invoke the built-in multistep planner, "
                 "including through custom Python scripts."
             ),
         ),
-        OperationDefinition("assess_route_step", contract_version="6", required_artifacts=("retro_library",),
+        OperationDefinition("assess_route_step", contract_version="7", required_artifacts=("retro_library",),
                             evidence_arguments=("evidence_refs",), result_evidence_field="evidence_refs"),
         OperationDefinition("assess_step_plausibility", contract_version="3", required_artifacts=("condition_index", "shared_core_index"),
                             evidence_arguments=("source_ref",)),
-        OperationDefinition("assess_retro_validity", contract_version="8", required_artifacts=("retro_library",),
+        OperationDefinition("assess_retro_validity", contract_version="9", required_artifacts=("retro_library",),
                             evidence_arguments=("source_ref", "forward_ref", "evidence_refs"),
                             usage_policy="Assess concrete realizations; ordinal evidence is not success probability. "
                             "Use a saved bounded forward check only for consequential uncertainties."),
         OperationDefinition(
-            "disconnect_composite", contract_version="2", required_artifacts=("composite_library", "composite_catalog"),
+            "disconnect_composite", contract_version="3", required_artifacts=("composite_library", "composite_catalog"),
             usage_policy=(
                 "Return bounded composite actions, each retaining two physical reactions. "
                 "The agent owns route expansion and stopping decisions. Count two physical "
                 "steps; inspect both reactions and conditions before selecting a route."
             ),
         ),
-        OperationDefinition("assess_route_proposal", contract_version="6", required_artifacts=("retro_library",),
+        OperationDefinition("assess_route_proposal", contract_version="7", required_artifacts=("retro_library",),
                             evidence_arguments=("evidence_refs",), result_evidence_field="evidence_refs"),
         OperationDefinition("assess_route_step_forward", required_artifacts=("forward_library",),
                             evidence_arguments=("source_ref",), execution_status_field="execution_status",
                             replay_comparison="scientific_result_and_stage_outcomes_excluding_forward_execution_telemetry",
                             replay_projection=_forward_replay_result),
-        OperationDefinition("inspect_route_step", contract_version="2", evidence_arguments=("source_ref",)),
+        OperationDefinition("inspect_route_step", contract_version="3", evidence_arguments=("source_ref",)),
         OperationDefinition("inspect_step_precedents", contract_version="5", required_artifacts=("retro_library",),
                             evidence_arguments=("source_ref",)),
-        OperationDefinition("revise_route_branch", contract_version="6", required_artifacts=("retro_library",),
+        OperationDefinition("revise_route_branch", contract_version="7", required_artifacts=("retro_library",),
                             evidence_arguments=("source_ref", "evidence_refs"), result_evidence_field="evidence_refs"),
-        OperationDefinition("compare_route_proposals", contract_version="4", evidence_arguments=("source_refs",)),
+        OperationDefinition("compare_route_proposals", contract_version="5", evidence_arguments=("source_refs",)),
     )
 
     def __init__(self, store: InvestigationStore, *, fragment_worker: FragmentWorker | None = None,

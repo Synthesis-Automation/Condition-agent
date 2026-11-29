@@ -7,6 +7,7 @@ from typing import Any, Literal
 from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
+from reactive_taxonomy.chemistry.molecule_components import join_molecule_components
 
 from ..core.store import InvestigationStore
 
@@ -253,6 +254,12 @@ def validate_answer_evidence(answer: ScientificAnswer, store: InvestigationStore
             "call", "derived_file", "replay", "custom_execution", "literature_source", "literature_excerpt",
         }:
             raise ValueError("Answer must cite scientific evidence, not agent assertions")
+        if answer.routes and kinds[reference] == "call" and saved.get("operation") in {
+            "compare_route_proposals", "inspect_route_inputs",
+        }:
+            from .route_scope import check_route_evidence
+
+            check_route_evidence(store, answer, saved, reference)
         if kinds[reference] == "call" and saved.get("operation") == "assess_step_plausibility":
             proposal = saved.get("result", {}).get("proposal", {})
             plausibility_steps[reference] = (
@@ -265,8 +272,8 @@ def validate_answer_evidence(answer: ScientificAnswer, store: InvestigationStore
     for step in answer.steps:
         from ..adapters.investigation_checks import load_proposed_recipe_check
 
-        precursors = ".".join(molecules[key] for key in step.reactant_ids)
-        target = ".".join(molecules[key] for key in step.product_ids)
+        precursors = join_molecule_components(molecules[key] for key in step.reactant_ids)
+        target = join_molecule_components(molecules[key] for key in step.product_ids)
         step_refs = {sources[key].artifact_ref for key in step.source_ids}
         checks = step_refs.intersection(plausibility_steps)
         if checks:

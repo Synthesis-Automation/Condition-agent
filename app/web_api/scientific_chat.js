@@ -324,6 +324,10 @@ function stepAssessmentEvidence(step, key) {
   const details = element('div');
   for (const record of structural) {
     section.append(element('p', 'Structural assessment: ' + (record.status || 'unresolved').replaceAll('_', ' ') + '.', 'match-summary'));
+    for (const stage of record.step_review?.stages || []) {
+      section.append(element('p', 'Proposed ' + stage.step_id.toLowerCase() + ' stage — ' +
+        stage.structural_status.replaceAll('_', ' ') + ' (operator check ' + stage.operator_support + ').'));
+    }
     for (const gate of record.gates || []) {
       details.append(element('p', gate.gate_id.replaceAll('_', ' ') + ': ' + gate.status.replaceAll('_', ' ') + ' — ' + (gate.summary || '')));
       scientificNotes(details, gate.warnings || []);

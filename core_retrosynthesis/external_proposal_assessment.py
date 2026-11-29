@@ -8,13 +8,16 @@ compatibility paths used by the canonical retrosynthesis system.
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from reactive_taxonomy.chemistry.reaction_smiles import split_reaction_fields
+
+from dataclasses import asdict, dataclass, replace
 import json
 from pathlib import Path
 from typing import Any, Callable, Literal, Mapping
 
 from forward_synthesis import ForwardOperatorLibrary, RouteStepForwardAssessment
 from forward_synthesis import assess_proposed_step
+from reactive_taxonomy.chemistry.acyl_donors import ACYL_DONOR_AUDIT_ID, alkane_acyl_donors
 from reactive_taxonomy import (
     AtomMappingProviderMetadata,
     ReactionSignature,
@@ -36,6 +39,7 @@ from .reaction_compatibility import (
     assess_candidate_reaction_compatibility,
 )
 from .migration_geometry import MigrationGeometryReview, assess_migration_geometry
+from .vinyl_ether_workup import VinylEtherWorkup, assess_vinyl_ether_workup
 from .selectivity_poc import (
     FUNCTIONAL_GROUP_COMPETITION_AUDIT_ID,
     FunctionalGroupCompetitionWarning,
@@ -264,6 +268,7 @@ class ExternalCompatibilityEvidence:
     reaction: ReactionCompatibilityResult
     functional_group_competition: FunctionalGroupCompetitionWarning | None
     migration_geometry: MigrationGeometryReview | None = None
+    vinyl_ether_workup: VinylEtherWorkup | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -484,7 +489,7 @@ def _precedents(
     exact_matches: tuple[ExternalOperatorMatch, ...],
     library: GenericTemplateLibrary,
     *,
-    limit: int,
+    limit: int, required_acyl_donors: frozenset[str],
 ) -> tuple[tuple[StepPrecedentMatch, ...], str | None]:
     matches: list[StepPrecedentMatch] = []
     selected_template_id: str | None = None
@@ -506,6 +511,7 @@ def _precedents(
                 precursor_smiles=precursor_smiles,
                 library=library,
                 limit=limit,
+                required_acyl_donors=required_acyl_donors,
             )
             if lookup.matches and selected_template_id is None:
                 selected_template_id = template_id
@@ -587,6 +593,27 @@ def assess_external_retrosynthesis_proposal(
     )
 
     normalized_mapped: str | None = None
+    relative = "|" in target or "|" in precursors
+    mapped = proposal.mapped_reaction_smiles
+    stereo_conflict = False
+    if mapped and (relative or "|" in mapped):
+        sides = split_reaction_fields(mapped)
+        stereo_conflict = len(sides) != 3 or (
+            canonical_smiles(sides[0]), canonical_smiles(sides[2])
+        ) != (precursors, target)
+    if relative or stereo_conflict:
+        reason = "Relative stereochemistry is recorded; operator and atom-mapping checks require a single configuration."
+        gates["stereochemistry"] = _gate("stereochemistry", "unresolved", reason)
+        if stereo_conflict:
+            gates["reaction_side_consistency"] = _gate(
+                "reaction_side_consistency", "fail", "Supplied mapping disagrees with the stated material stereochemistry.",
+            )
+        return _build_assessment(
+            proposal=proposal, operator_library=operator_library, policy=policy, gates=gates,
+            proposal_id=proposal_id, canonical_target=target, canonical_precursors=precursors,
+            status="invalid" if stereo_conflict else "ambiguous", strongest_tier="unresolved",
+            warnings=warnings | {"ENHANCED_STEREOCHEMISTRY_UNRESOLVED"},
+        )
     if proposal.mapped_reaction_smiles:
         mapping = validate_external_atom_mapping(
             display_reaction,
@@ -760,6 +787,7 @@ def assess_external_retrosynthesis_proposal(
             evidence_ids=tuple(item.operator_id for item in analogical),
         )
 
+    acyl_donors = alkane_acyl_donors(normalized_mapped)
     precedents, selected_template_id = _precedents(
         proposal_id,
         target,
@@ -767,6 +795,7 @@ def assess_external_retrosynthesis_proposal(
         exact,
         operator_library,
         limit=bounded.maximum_precedent_matches,
+        required_acyl_donors=acyl_donors,
     )
     if precedents:
         gates["precedent_support"] = _gate(
@@ -779,7 +808,8 @@ def assess_external_retrosynthesis_proposal(
         gates["precedent_support"] = _gate(
             "precedent_support",
             "unresolved",
-            "The exact operator is admitted but no attached admitted precedent was available.",
+            ("The reviewed operator examples lack this alkane C–H acyl donor."
+             if acyl_donors else "The exact operator is admitted but no attached admitted precedent was available."),
         )
     else:
         gates["precedent_support"] = _gate(
@@ -799,7 +829,7 @@ def assess_external_retrosynthesis_proposal(
     )
     precursor_compatibility = assess_precursor_compatibility(precursors)
     reaction_compatibility = assess_candidate_reaction_compatibility(
-        normalized_mapped
+        normalized_mapped, acyl_donor_supported=bool(acyl_donors and precedents)
     )
     try:
         selectivity = assess_functional_group_selectivity(normalized_mapped)
@@ -808,11 +838,19 @@ def assess_external_retrosynthesis_proposal(
         selectivity = FunctionalGroupSelectivityScreen(
             "unresolved", f"Endpoint screening failed ({type(exc).__name__})."
         )
+    workup = assess_vinyl_ether_workup(normalized_mapped)
+    unverified_oxygen = workup is not None and workup.carbonyl_oxygen_basis == "ether_oxygen_in_net_map"
+    if unverified_oxygen:
+        gate = gates["atom_correspondence"]
+        gates["atom_correspondence"] = replace(gate, summary=f"{gate.summary} {workup.summary}",
+                                               warnings=(*gate.warnings, workup.audit_id))
+        warnings.add(workup.audit_id)
     compatibility = ExternalCompatibilityEvidence(
         precursor=precursor_compatibility,
         reaction=reaction_compatibility,
         functional_group_competition=selectivity.warning,
         migration_geometry=assess_migration_geometry(normalized_mapped),
+        vinyl_ether_workup=workup,
     )
     gates["precursor_compatibility"] = _compatibility_gate(
         "precursor_compatibility",
@@ -826,6 +864,11 @@ def assess_external_retrosynthesis_proposal(
         "reaction-regime",
         reaction_compatibility.policy_definition_id,
     )
+    if reaction_compatibility.acyl_donor_warning:
+        gates["reaction_compatibility"] = replace(
+            gates["reaction_compatibility"], summary=reaction_compatibility.acyl_donor_warning,
+            warnings=("ACYL_DONOR_PRECEDENT_REQUIRED",), definition_id=ACYL_DONOR_AUDIT_ID,
+        )
     selectivity_warnings = ()
     if selectivity.warning is not None:
         selectivity_warnings = (selectivity.warning.code,)
@@ -951,7 +994,7 @@ def assess_external_retrosynthesis_proposal(
         and gates["forward_reproduction"].status == "pass"
     ):
         strongest_tier = "forward_reproduced"
-    cautions = selectivity.warning is not None or any(
+    cautions = unverified_oxygen or selectivity.warning is not None or any(
         gates[gate_id].status == "warn"
         for gate_id in (
             "precursor_compatibility",
@@ -968,9 +1011,9 @@ def assess_external_retrosynthesis_proposal(
     eligible = (
         _EVIDENCE_TIERS.index(strongest_tier)
         >= _EVIDENCE_TIERS.index(policy.minimum_evidence_tier)
-        and not hard_reject
+        and not hard_reject and not unverified_oxygen and not reaction_compatibility.acyl_donor_warning
     )
-    parity = bool(exact and precedents and not hard_reject)
+    parity = bool(exact and precedents and not hard_reject and not unverified_oxygen)
     return _build_assessment(
         proposal=proposal,
         operator_library=operator_library,

@@ -131,3 +131,13 @@ def test_reembedding_rejects_induced_bond_conflicts():
 def test_timeout_is_bounded(seconds):
     with pytest.raises(ValueError, match='timeout_seconds'):
         compare_molecules('CCO', 'CCN', timeout_seconds=seconds)
+
+
+@pytest.mark.parametrize(("analogue_ring", "matches"), [
+    ("c2ccc(Br)cc2", True), ("c2ccccc2", False), ("c2cc(Br)ccc2", False),
+])
+def test_chroman_precursors_require_bromine_at_the_downstream_site(analogue_ring, matches):
+    prospective = "O=C[C@H]1COc2ccc(Br)cc2[C@@H]1C[N+](=O)[O-]"
+    analogue = f"O=C[C@H]1CO{analogue_ring}[C@@H]1C[N+](=O)[O-]"
+    result = compare_molecules(prospective, analogue, core_smiles="Brc1ccc2c(c1)CCCO2")
+    assert bool(result.alignments) is matches

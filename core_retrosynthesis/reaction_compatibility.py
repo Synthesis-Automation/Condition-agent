@@ -12,6 +12,7 @@ from reactive_taxonomy import (
     ReactionCompatibilityAssessment,
     assess_reaction_compatibility,
 )
+from reactive_taxonomy.chemistry.acyl_donors import alkane_acyl_donors
 
 
 REACTION_COMPATIBILITY_POLICY_PATH = (
@@ -56,6 +57,7 @@ class ReactionCompatibilityResult:
     warning_strength: str | None
     policy_definition_id: str
     policy_schema_version: str
+    acyl_donor_warning: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """Return a JSON-compatible result."""
@@ -124,12 +126,19 @@ def load_reaction_compatibility_policy() -> ReactionCompatibilityPolicy:
 @lru_cache(maxsize=20_000)
 def assess_candidate_reaction_compatibility(
     reaction_smiles: str,
+    *, acyl_donor_supported: bool = False,
 ) -> ReactionCompatibilityResult:
     """Assess one candidate and aggregate definition-derived planner actions."""
 
     policy = load_reaction_compatibility_policy()
     assessments = assess_reaction_compatibility(reaction_smiles)
-    if not assessments:
+    donor_warning = None
+    if not acyl_donor_supported and alkane_acyl_donors(reaction_smiles):
+        donor_warning = (
+            "The proposed ester substitution uses an unactivated alkane C–H donor. "
+            "A precedent supporting this donating site is required."
+        )
+    if not assessments and not donor_warning:
         return ReactionCompatibilityResult(
             assessments=(),
             disposition="pass",
@@ -142,6 +151,8 @@ def assess_candidate_reaction_compatibility(
         policy.action(assessment.intrinsic_severity)
         for assessment in assessments
     )
+    if donor_warning:
+        actions += (policy.action("medium"),)
     disposition = max(
         (action[0] for action in actions),
         key=policy.disposition_order.index,
@@ -158,6 +169,7 @@ def assess_candidate_reaction_compatibility(
         warning_strength=warning_strength,
         policy_definition_id=policy.definition_id,
         policy_schema_version=policy.schema_version,
+        acyl_donor_warning=donor_warning,
     )
 
 

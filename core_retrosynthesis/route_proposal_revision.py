@@ -10,6 +10,7 @@ from dataclasses import asdict, dataclass, replace
 from typing import Any
 
 from .chemistry import canonical_smiles
+from reactive_taxonomy.chemistry.molecule_components import canonical_molecule_components
 from .external_route_admission import (
     ExternalRouteAssessment, ExternalRouteProposal, ExternalRouteStepProposal,
 )
@@ -116,7 +117,7 @@ def external_route_step_neighbors(route: ExternalRouteProposal, step_id: str) ->
         raise ValueError("Select exactly one known external_step_id")
     products = {step.external_step_id: canonical_smiles(step.proposal.target_smiles) for step in route.steps}
     precursors = {
-        step.external_step_id: tuple((canonical_smiles(step.proposal.precursor_smiles) or "").split("."))
+        step.external_step_id: canonical_molecule_components(step.proposal.precursor_smiles) or ()
         for step in route.steps
     }
     return {

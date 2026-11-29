@@ -50,6 +50,9 @@ after_steps optionally names earlier one-based positions for ambiguous producers
 Missing steps remain gaps. No feasibility or atom correspondence is inferred.
 
 Conditions are optional: omit them unless requested or already useful to the route.
+For a reported transformation with inspected conditions relevant to feasibility,
+put them in the step's conditions field with conditions_basis='reported' and cite
+the exact experiment. Keep analogue conditions in the analogue observation.
 When recommending a concrete recipe, assess_proposed_recipe checks its actual
 components and operating conditions; attach that saved ref in support and retain
 unresolved coverage. Structural analogues alone do not validate a recipe. Source

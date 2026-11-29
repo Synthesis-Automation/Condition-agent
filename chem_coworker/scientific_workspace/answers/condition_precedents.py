@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from core_retrosynthesis.chemistry import canonical_smiles
+from reactive_taxonomy.chemistry.molecule_components import canonical_material_side
 from reactive_taxonomy.chemistry.reaction_smiles import split_reaction_fields
 
 if TYPE_CHECKING:
@@ -34,7 +34,7 @@ def load_condition_precedent_evidence(
     if len(sides) != 3 or query != payload.get("arguments", {}).get("reaction_smiles"):
         raise ValueError("Condition inspection query does not match its recorded input")
     for actual, expected in ((precursor_smiles, sides[0]), (target_smiles, sides[2])):
-        canonical = canonical_smiles(actual)
-        if not canonical or canonical != canonical_smiles(expected):
+        canonical = canonical_material_side(actual)
+        if not canonical or canonical != canonical_material_side(expected):
             raise ValueError("Condition inspection does not match this answer step's structures and stereochemistry")
     return result

@@ -9,6 +9,8 @@ from typing import Iterable, Optional, Tuple
 from rdkit import Chem, DataStructs
 from rdkit.Chem import rdFingerprintGenerator
 
+from reactive_taxonomy.chemistry.molecule_components import canonical_material_side
+
 
 def digest(namespace: str, *values: str) -> str:
     """Return a deterministic namespaced SHA-256 identifier."""
@@ -35,15 +37,7 @@ def molecule_without_maps(smiles: str) -> Optional[object]:
 def canonical_smiles(smiles: str) -> Optional[str]:
     """Canonicalize one molecule or dot-separated molecule collection."""
 
-    molecule = molecule_without_maps(smiles)
-    if molecule is None:
-        return None
-    fragments = Chem.GetMolFrags(molecule, asMols=True, sanitizeFrags=True)
-    values = sorted(
-        Chem.MolToSmiles(fragment, canonical=True, isomericSmiles=True)
-        for fragment in fragments
-    )
-    return ".".join(values)
+    return canonical_material_side(smiles)
 
 
 def split_reaction_smiles(reaction_smiles: str) -> Optional[Tuple[str, str]]:

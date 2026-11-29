@@ -12,6 +12,7 @@ from typing import Sequence
 from rdkit import Chem
 
 from .chemistry.reaction_smiles import split_reaction_fields
+from .chemistry.molecule_components import canonical_molecule_components
 from .chemistry.rdkit_utils import parse_smiles
 
 
@@ -29,6 +30,11 @@ class ConnectedReactionStep:
 def _components(section: str) -> tuple[str, ...]:
     if not section:
         return ()
+    if "|" in section:
+        parts = canonical_molecule_components(section, sort=False)
+        if not parts:
+            raise ValueError(f"Invalid SMILES component: {section!r}")
+        return parts
     result = []
     for text in section.split("."):
         mol = parse_smiles(text)

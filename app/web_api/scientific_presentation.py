@@ -13,6 +13,7 @@ import xml.etree.ElementTree as ET
 from markdown_it import MarkdownIt
 from markdown_it.token import Token
 from rdkit import rdBase
+from reactive_taxonomy.chemistry.molecule_components import join_molecule_components
 
 from visualization import (
     SchemeAnnotation, SchemeMolecule, render_annotated_scheme_svg,
@@ -274,8 +275,8 @@ def _structured_view(
                 )
         step["supporting_evidence"] = _supporting_evidence(precedent_evidence.get(step["id"], []), identity)
         step["reaction_smiles"] = (
-            ".".join(molecules[key]["smiles"] for key in step["reactant_ids"])
-            + ">>" + ".".join(molecules[key]["smiles"] for key in step["product_ids"])
+            join_molecule_components(molecules[key]["smiles"] for key in step["reactant_ids"])
+            + ">>" + join_molecule_components(molecules[key]["smiles"] for key in step["product_ids"])
         )
         try:
             with rdBase.BlockLogs():

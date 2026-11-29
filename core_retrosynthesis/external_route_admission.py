@@ -8,6 +8,7 @@ from typing import Any, Callable, Mapping
 from forward_synthesis import ForwardOperatorLibrary
 
 from .chemistry import canonical_smiles, digest
+from reactive_taxonomy.chemistry.molecule_components import canonical_molecule_components
 from .external_proposal_assessment import (
     ConditionEvidenceEvaluator,
     ExternalProposalAssessmentLimits,
@@ -330,7 +331,7 @@ def assess_external_route_proposal(
         visiting.add(step_id)
         precursors = step.assessment.canonical_precursor_smiles
         if precursors is not None:
-            for precursor in precursors.split("."):
+            for precursor in canonical_molecule_components(precursors) or ():
                 walk(precursor)
         visiting.remove(step_id)
         visited.add(step_id)

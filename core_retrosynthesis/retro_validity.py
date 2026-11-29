@@ -314,6 +314,9 @@ def assess_retro_validity(
         geometry = compatibility.migration_geometry
         if geometry and geometry.requires_caution:
             cautions.add(geometry.summary)
+        if compatibility.vinyl_ether_workup:
+            cautions.add(compatibility.vinyl_ether_workup.summary)
+            unresolved.add("workup_atom_provenance")
     else:
         unresolved.add("compatibility")
     for support in (operator_support, corpus):

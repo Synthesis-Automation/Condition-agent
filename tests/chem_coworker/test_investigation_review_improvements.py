@@ -202,6 +202,28 @@ def test_recipe_provenance_errors_identify_nested_path_before_resolution(workspa
     assert "JSON object" in saved["error"]["message"]
 
 
+def test_resolution_tracks_the_trans_pair_as_a_distinct_route_leaf(workspace):
+    pure = "Brc1ccc2c(c1)[C@@H]1CN(Cc3ccccc3)C[C@H]1CO2"
+    trans = pure + " |&1:7,18|"
+    route, result = call(workspace, "assess_route_proposal", proposal={
+        "target_smiles": pure, "steps": [{"external_step_id": "resolve",
+                                          "target_smiles": pure, "precursor_smiles": trans}],
+    })
+    gate = result["assessment"]["step_assessments"][0]["assessment"]
+    assert gate["canonical_target_smiles"] == pure and gate["canonical_precursor_smiles"] == trans
+    assert gate["status"] == "ambiguous" and not gate["admission_eligible"]
+    assert next(g for g in gate["gates"] if g["gate_id"] == "stereochemistry")["status"] == "unresolved"
+    assert result["assessment"]["leaf_smiles"] == [trans]
+    _, inputs = call(workspace, "inspect_route_inputs", source_ref=route.artifact_ref,
+                     leaf_queries=[{"smiles": trans, "terms": ["resolved bromide"]}])
+    leaf, = inputs["leaves"]
+    assert leaf["smiles"] == leaf["starting_material_assessment"]["canonical_smiles"] == trans
+    assert leaf["starting_material_assessment"]["registry"]["reason"] == "enhanced_stereo_identity_not_indexed"
+    failed = workspace.run("inspect_route_inputs", {"source_ref": route.artifact_ref,
+                           "leaf_queries": [{"smiles": pure, "terms": ["resolved bromide"]}]})
+    assert workspace.store.read_artifact(failed.artifact_ref)["execution_status"] == "error"
+
+
 def test_preflight_keeps_leaf_assumptions_visible_after_input_inspection(workspace):
     route, _ = call(workspace, "assess_route_proposal", proposal={"target_smiles": "CCN", "steps": [
         {"external_step_id": "s1", "target_smiles": "CCN", "precursor_smiles": "CCBr.N"}]})

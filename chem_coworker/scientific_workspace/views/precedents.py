@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from core_retrosynthesis.chemistry import canonical_smiles
+from reactive_taxonomy.chemistry.molecule_components import canonical_material_side, join_molecule_components
 
 from ..answers.condition_precedents import load_condition_precedent_evidence
 from .condition_precedents import condition_precedent_view
@@ -28,8 +28,8 @@ def _assessment_preview(candidate: dict[str, Any], key: tuple[str, str]) -> dict
     matches = list(unique.values())
     records = [{
         **item, "reaction_smiles": f"{item['precursor_smiles']}>>{item['product_smiles']}",
-        "same_recorded_precursors": canonical_smiles(item["precursor_smiles"]) == key[0],
-        "same_recorded_product": canonical_smiles(item["product_smiles"]) == key[1],
+        "same_recorded_precursors": canonical_material_side(item["precursor_smiles"]) == key[0],
+        "same_recorded_product": canonical_material_side(item["product_smiles"]) == key[1],
         "support_kind": "template_precedent", "observations": [], "procedures": [],
         "limitations": ["Detailed inspection and experimental conditions were not attached to this answer."],
     } for item in matches[:3]]
@@ -60,8 +60,8 @@ def answer_step_precedents(store: InvestigationStore, answer: dict[str, Any]) ->
         for reference in dict.fromkeys(step.get("precedent_refs", [])):
             try:
                 record = load_step_precedent_evidence(
-                    store, reference, ".".join(molecules[key] for key in step["reactant_ids"]),
-                    ".".join(molecules[key] for key in step["product_ids"]),
+                    store, reference, join_molecule_components(molecules[key] for key in step["reactant_ids"]),
+                    join_molecule_components(molecules[key] for key in step["product_ids"]),
                 )
                 records.append({"artifact_ref": reference, **record})
             except (OSError, ValueError, KeyError) as exc:
@@ -70,8 +70,8 @@ def answer_step_precedents(store: InvestigationStore, answer: dict[str, Any]) ->
         if not step.get("precedent_refs"):
             if support_error:
                 records.append({"status": "evidence_unavailable", "error": support_error, "precedents": []})
-            key = _structure_key(".".join(molecules[item] for item in step["reactant_ids"]),
-                                 ".".join(molecules[item] for item in step["product_ids"]))
+            key = _structure_key(join_molecule_components(molecules[item] for item in step["reactant_ids"]),
+                                 join_molecule_components(molecules[item] for item in step["product_ids"]))
             candidates = support.get(key, [])
             existing = next((item for item in candidates if item["inspection"] and item["available"]), None)
             if existing:
@@ -84,8 +84,8 @@ def answer_step_precedents(store: InvestigationStore, answer: dict[str, Any]) ->
         for reference in dict.fromkeys(step.get("condition_precedent_refs", [])):
             try:
                 inspected = load_condition_precedent_evidence(
-                    store, reference, ".".join(molecules[key] for key in step["reactant_ids"]),
-                    ".".join(molecules[key] for key in step["product_ids"]),
+                    store, reference, join_molecule_components(molecules[key] for key in step["reactant_ids"]),
+                    join_molecule_components(molecules[key] for key in step["product_ids"]),
                 )
                 records.append(condition_precedent_view(inspected, reference))
             except (OSError, ValueError, KeyError, TypeError) as exc:

@@ -10,6 +10,9 @@ its steps. A mapped path follows validated atom correspondences. A local match
 identifies steps where a unique bond environment bridges a gap in mapping.
 With partial coverage the shared-bond count is a lower bound. With indeterminate
 coverage the available evidence cannot establish how much the routes share.
+Pass the saved `comparison_ref` to `route_answer` to bind it to the displayed
+steps and starting materials. If a route starts later, trim its upstream steps
+with `revise_route_branch`, then inspect the inputs and compare the revised route.
 
 In a step assessment, the selectivity check flags arylation of neutral
 2-pyridone or 2-hydroxypyridine when the submitted tautomer leaves the other
@@ -17,6 +20,15 @@ N/O attachment unscreened. The check gives the alternate atom and leaves the
 product ratio open. In a route answer, use the optional `analogue` field on a
 step's source to keep the literature substrate, conditions and outcome together.
 Include adverse results when a source reports sensitivity relevant to the step.
+
+For a mapped aryl vinylstannane coupling followed by ketone formation, the step
+card shows separate coupling and aqueous hydrolysis checks. The oxygen assignment
+is a hypothesis. For ester-to-ketone substitutions proposed with an alkane donor,
+the search checks the donor against the operator's mapped examples. When comparing
+a published substrate series, include a handle needed later in the explicit
+comparison core, at its position in the intermediate. Use enhanced-stereo AND
+groups for a known racemic pair. The handoff preserves the pair through resolution
+and reports the limits of single-configuration operator evidence.
 
 2026-10-16: optional scoped scientific questions and saved step dossiers now reuse
 the existing event store. They track evidence, contradictions and agent-assessed

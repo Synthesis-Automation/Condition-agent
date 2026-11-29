@@ -9,6 +9,7 @@ from sqlite3 import DatabaseError
 from typing import TYPE_CHECKING, Any
 
 from pydantic import TypeAdapter
+from reactive_taxonomy.chemistry.molecule_components import canonical_molecule_components
 
 from core_retrosynthesis.external_proposal_assessment import (
     ExternalRetrosynthesisAssessment,
@@ -214,6 +215,23 @@ def _review_step(
                                     "validation_warnings": list(checked.warnings)}
     recipe = _recipe(operations, step)
     review, = review_steps(operations, [(step_id, step, assessment, recipe)])
+    compatibility = assessment.compatibility_evidence
+    if compatibility and (workup := compatibility.vinyl_ether_workup):
+        # Keep both graph checks on the original preparative step. Its recipe and
+        # reported yield cannot be assigned to either hypothetical stage.
+        stages = []
+        for label, mapped in (("Coupling", workup.coupling_reaction_smiles),
+                              ("Aqueous hydrolysis", workup.hydrolysis_reaction_smiles)):
+            left, right = mapped.split(">>")
+            proposed = ExternalRetrosynthesisProposal(target_smiles=right, precursor_smiles=left,
+                                                    mapped_reaction_smiles=mapped)
+            stages.append((label, proposed, evaluate(proposed), None))
+        stage_reviews = review_steps(operations, stages)
+        review["stages"] = [
+            {**item, "reaction_smiles": proposed.mapped_reaction_smiles, "basis": "proposed",
+             "operator_support": next(g.status for g in checked.gates if g.gate_id == "operator_support")}
+            for item, (_, proposed, checked, _) in zip(stage_reviews, stages, strict=True)
+        ]
     if recovery and not mapping_evidence:
         review["exact_source_mapping"] = recovery
     if mapping_evidence and mapping_evidence.get("basis") == "exact_source_mapping":
@@ -343,7 +361,7 @@ def inspect_step(operations: ScientificOperations, source_ref: str, step_id: str
     neighbors = external_route_step_neighbors(route, step_id)
     step = next(step for step in route.steps if step.external_step_id == step_id)
     assessment = next(item["assessment"] for item in record["assessment"]["step_assessments"] if item["external_step_id"] == step_id)
-    molecules = [assessment["canonical_target_smiles"], *(assessment["canonical_precursor_smiles"] or "").split(".")]
+    molecules = [assessment["canonical_target_smiles"], *(canonical_molecule_components(assessment["canonical_precursor_smiles"] or "") or ())]
     return {
         "schema_version": "route_step_inspection.v1", "source_ref": source_ref,
         **neighbors, "proposal": step.to_dict(), "assessment": assessment,

@@ -257,7 +257,7 @@ def summarize_call_brief(payload: Mapping[str, Any]) -> dict[str, Any]:
                 level: _brief_fields(item, (
                     "applied_template_count", "validation_attempt_count", "valid_candidate_count",
                     "focus_matched_count", "focus_rejected_count", "focus_unresolved_count",
-                    "focus_validation_rejected_count", "template_budget_excluded_count",
+                    "focus_validation_rejected_count", "unsupported_acyl_donor_count", "template_budget_excluded_count",
                     "validation_budget_excluded_count",
                 )) for level, item in diagnostics.get("level_diagnostics", {}).items()
             }
@@ -279,6 +279,10 @@ def summarize_call_brief(payload: Mapping[str, Any]) -> dict[str, Any]:
                 ))
                 complexity = strategy["representative"].get("strategic_complexity")
                 geometry = strategy["representative"].get("migration_geometry")
+                if workup := strategy["representative"].get("vinyl_ether_workup"):
+                    item["representative"]["vinyl_ether_workup"] = _brief_fields(workup, (
+                        "audit_id", "carbonyl_oxygen_basis", "summary",
+                    ))
                 if isinstance(geometry, Mapping):
                     item["representative"]["migration_geometry"] = _brief_fields(geometry, _MIGRATION_GEOMETRY)
                 if isinstance(complexity, Mapping):
@@ -706,6 +710,12 @@ def _brief_bond(bond: Mapping[str, Any]) -> dict[str, Any]:
 
 def _brief_step_review(review: Mapping[str, Any]) -> dict[str, Any]:
     result = _brief_fields(review, ("step_id", "structural_status", "recipe_status", "recipe_conflicts"))
+    if review.get("stages"):
+        result["stages"] = [
+            {**_brief_fields(stage, ("step_id", "structural_status", "operator_support", "basis")),
+             "precedent": _brief_fields(stage["precedent"], ("status", "grade", "measured_evidence_status"))}
+            for stage in review["stages"]
+        ]
     compatibility = review.get("compatibility", {})
     result["compatibility"] = {
         "checks": {name: _brief_fields(check, ("status",) if check.get("status") == "pass" else ("status", "summary"))

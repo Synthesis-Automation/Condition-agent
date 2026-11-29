@@ -18,6 +18,7 @@ from cas_tools import (
     aggregate_precursor_realism_trace,
 )
 from reactive_taxonomy.chemistry.smarts_cache import compile_smarts
+from reactive_taxonomy.chemistry.acyl_donors import alkane_acyl_donors
 from reactive_taxonomy import featurize_reaction
 from reactive_taxonomy.disconnection_focus import (
     check_disconnection_bond, disconnection_focus_policy, prepare_disconnection_focus,
@@ -28,6 +29,7 @@ from reactive_taxonomy.strategic_complexity import (
     assess_retrosynthetic_complexity_reduction,
 )
 from .chemistry import canonical_smiles, maximum_similarity
+from .step_precedents import acyl_donor_witnesses
 
 from .context import context_similarity
 from .generic_compiler import analyze_generic_reaction, template_source_verified
@@ -53,6 +55,7 @@ from .ranking_policy import (
 )
 from .search import _forward_analysis
 from .migration_geometry import assess_migration_geometry
+from .vinyl_ether_workup import assess_vinyl_ether_workup
 from .selectivity_poc import (
     FunctionalGroupCompetitionWarning,
     detect_functional_group_competition,
@@ -244,6 +247,7 @@ def disconnect_generic_target_detailed(
         )
     )
     seeds = []
+    unsupported_acyl_donor_count = 0
     scheduled_templates = (
         _interleave_operators(applicable, lambda item: item[2].operator_id)
         if balance_operator_budget else applicable
@@ -271,16 +275,31 @@ def disconnect_generic_target_detailed(
                     if len(focus_examples) < example_limit:
                         focus_examples.append(check)
                     continue
+            # Check each template before identical generated seeds share a
+            # validation slot. Another template may carry a matching witness.
+            candidate_template = template
+            candidate_product_similarity = product_similarity
+            donors = alkane_acyl_donors(mapped_proposed)
+            if donors:
+                witnesses = acyl_donor_witnesses(template.precedents, donors)
+                if not witnesses:
+                    unsupported_acyl_donor_count += 1
+                    continue
+                candidate_template = replace(
+                    template, precedents=witnesses,
+                    independent_reference_support=len({p.reference_id for p in witnesses if p.reference_id}),
+                )
+                candidate_product_similarity = maximum_similarity(canonical_target, (p.product_smiles for p in witnesses))
             precursor_similarity = maximum_similarity(
                 precursors,
-                (precedent.precursor_smiles for precedent in template.precedents),
+                (precedent.precursor_smiles for precedent in candidate_template.precedents),
             )
             support = min(
                 1.0,
-                math.log1p(template.independent_reference_support) / math.log(11),
+                math.log1p(candidate_template.independent_reference_support) / math.log(11),
             )
             preliminary = (
-                0.50 * product_similarity
+                0.50 * candidate_product_similarity
                 + 0.28 * precursor_similarity
                 + 0.12 * support
                 + 0.10 * specificity
@@ -290,9 +309,9 @@ def disconnect_generic_target_detailed(
                     preliminary,
                     precursors,
                     precursor_similarity,
-                    product_similarity,
+                    candidate_product_similarity,
                     specificity,
-                    template,
+                    candidate_template,
                     mapped_proposed,
                 )
             )
@@ -380,7 +399,7 @@ def disconnect_generic_target_detailed(
         )
         compatibility = assess_precursor_compatibility(precursors)
         reaction_compatibility = assess_candidate_reaction_compatibility(
-            mapped_proposed
+            mapped_proposed, acyl_donor_supported=True
         )
         strategic_complexity = _strategic_complexity(mapped_proposed)
         candidate = GenericDisconnectionCandidate(
@@ -417,6 +436,7 @@ def disconnect_generic_target_detailed(
             condition_query_reaction_smiles=mapped_proposed,
             selectivity_warnings=_selectivity_warnings(mapped_proposed),
             migration_geometry=assess_migration_geometry(mapped_proposed),
+            vinyl_ether_workup=assess_vinyl_ether_workup(mapped_proposed),
             precursor_compatibility_assessments=compatibility.assessments,
             precursor_compatibility_disposition=compatibility.disposition,
             precursor_compatibility_warning_strength=compatibility.warning_strength,
@@ -495,6 +515,7 @@ def disconnect_generic_target_detailed(
         invalid_forward_count=invalid_forward_count,
         unresolved_identity_count=unresolved_identity_count,
         operator_mismatch_count=operator_mismatch_count,
+        unsupported_acyl_donor_count=unsupported_acyl_donor_count,
         duplicate_proposal_count=eligible_precursor_count - len(seeds),
         template_budget_excluded_count=max(
             0, len(applicable) - len(templates_to_apply) - source_failures,

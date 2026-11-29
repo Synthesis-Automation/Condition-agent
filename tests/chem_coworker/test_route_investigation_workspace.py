@@ -54,6 +54,71 @@ def call(workspace, operation, **arguments):
     return event, saved["result"]
 
 
+def test_net_vinyl_ether_workup_has_two_separate_checks_on_one_step(workspace):
+    from chem_coworker.scientific_workspace.views.step_assessments import answer_step_assessments
+    from core_retrosynthesis.chemistry import canonical_smiles
+    from tests.core_retrosynthesis_tests.test_vinyl_ether_workup import NET
+
+    left, right = (canonical_smiles(side) for side in NET.split(">>"))
+    proposal = {"external_step_id": "ketone", "precursor_smiles": left, "target_smiles": right,
+                "mapped_reaction_smiles": NET}
+    event, record = call(workspace, "assess_route_proposal", proposal={"target_smiles": right, "steps": [proposal]})
+    review, = record["step_reviews"]
+    assert review["compatibility"]["checks"]["workup_atom_provenance"]["status"] == "unresolved"
+    assert review["precedent"]["status"] == "assessed_by_stage"
+    assert [s["step_id"] for s in review["stages"]] == ["Coupling", "Aqueous hydrolysis"]
+    assert all(s["basis"] == "proposed" and s["structural_status"] == "structurally_verified" for s in review["stages"])
+    for detailed in (True, False):
+        summary = workspace.call_summary(event, detailed=detailed)["result_summary"]
+        assert len(summary["step_reviews"][0]["stages"]) == 2
+    answer = workspace.route_answer({"target_smiles": right, "routes": [{"steps": [{"reaction_smiles": NET}]}]})
+    step, = answer["steps"]
+    checks = answer_step_assessments(workspace.store, answer)[step["id"]]["structural_assessments"]
+    assert checks and all(len(check["step_review"]["stages"]) == 2 for check in checks)
+
+
+def test_handoff_uses_the_published_branch_for_comparison_and_input_evidence(workspace):
+    original = _route_value()
+    target = original["target_smiles"]
+    alternative = {"external_step_id": "other", "target_smiles": target,
+                   "precursor_smiles": "CCN.O=C(Cl)c1ccccc1"}
+    full, _ = call(workspace, "assess_route_proposal", proposal=original)
+    other, _ = call(workspace, "assess_route_proposal", proposal={"target_smiles": target, "steps": [alternative]})
+    old, _ = call(workspace, "compare_route_proposals", source_refs=[full.artifact_ref, other.artifact_ref])
+    old_inputs, _ = call(workspace, "inspect_route_inputs", source_ref=full.artifact_ref)
+    for route, step in ((full, "step-2"), (other, "other")):
+        call(workspace, "inspect_step_precedents", source_ref=route.artifact_ref, step_id=step)
+
+    request = {"target_smiles": target, "routes": [
+        {"steps": [{"reaction_smiles": alternative["precursor_smiles"] + ">>" + target}]},
+        {"steps": [{"reaction_smiles": SECOND_REACTION}]},
+    ]}
+    with pytest.raises(ValueError, match="published steps and starting materials"):
+        workspace.route_answer({**request, "comparison_ref": old.artifact_ref})
+    draft = workspace.route_answer(request)
+    gaps = workspace.answer_preflight(draft)
+    assert gaps["valid"] and any(w.get("unmatched_route_ids") == ["r2"] for w in gaps["warnings"])
+    stale = workspace.answer_preflight({**draft, "evidence_refs": [old_inputs.artifact_ref]})
+    assert not stale["valid"] and "Starting-material review" in stale["error"]
+
+    suffix, _ = call(workspace, "revise_route_branch", source_ref=full.artifact_ref,
+                     remove_step_ids=["step-1"], replacement_steps=[], reason="Start at ethylamine",
+                     risks=["Supply of the new starting material requires verification."])
+    matching, _ = call(workspace, "compare_route_proposals", source_refs=[suffix.artifact_ref, other.artifact_ref])
+    correct = workspace.route_answer({**request, "comparison_ref": matching.artifact_ref})
+    assert matching.artifact_ref in correct["evidence_refs"]
+    reviewed = workspace.answer_preflight(correct)
+    assert reviewed["valid"]
+    assert all(w["gap"] != "route_comparison_scope_changed" for w in reviewed["warnings"])
+    assert {w["source_ref"] for w in reviewed["warnings"] if w["gap"] == "route_inputs_not_inspected"} == {
+        suffix.artifact_ref, other.artifact_ref,
+    }
+    other_inputs, _ = call(workspace, "inspect_route_inputs", source_ref=other.artifact_ref)
+    request["routes"][1]["steps"][0]["support"] = [{"ref": other_inputs.artifact_ref, "locator": "Starting materials"}]
+    misplaced = workspace.answer_preflight(workspace.route_answer(request))
+    assert not misplaced["valid"] and "Starting-material review" in misplaced["error"]
+
+
 @pytest.mark.parametrize("proposal", [
     {"target_smiles": "CCN", "precursor_smiles": "CC=O.N"},
     {"target_smiles": "CCN", "precursor_smiles": "N.CC=O"},

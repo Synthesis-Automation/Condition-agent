@@ -5,15 +5,26 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 from typing import Any, Iterable, TYPE_CHECKING
 
+from reactive_taxonomy.chemistry.acyl_donors import alkane_acyl_donors
+
 from .chemistry import digest, maximum_similarity
 from .generic_compiler import template_source_verified
-from .generic_models import GenericCoreTemplate, GenericTemplateLibrary
+from .generic_models import GenericCoreTemplate, GenericTemplateLibrary, GenericTemplatePrecedent
 
 if TYPE_CHECKING:
     from .multistep import RetrosynthesisRouteStep
 
 
 STEP_PRECEDENT_LOOKUP_SCHEMA_VERSION = "step_precedent_lookup.v1"
+
+
+def acyl_donor_witnesses(
+    precedents: tuple[GenericTemplatePrecedent, ...], required_donors: frozenset[str],
+) -> tuple[GenericTemplatePrecedent, ...]:
+    """For an alkane C–H acylation require a witness with the same donating site."""
+    if not required_donors:
+        return precedents
+    return tuple(p for p in precedents if required_donors <= alkane_acyl_donors(p.mapped_reaction_smiles))
 
 
 @dataclass(frozen=True)
@@ -110,7 +121,7 @@ def lookup_reaction_precedents(
 def _lookup_template_precedents(
     *, template: GenericCoreTemplate | None, step_id: str, operator_id: str, product_smiles: str,
     precursor_smiles: str, library: GenericTemplateLibrary, admitted_reaction_ids: Iterable[str] = (),
-    limit: int,
+    limit: int, required_acyl_donors: frozenset[str] = frozenset(),
 ) -> StepPrecedentLookupResult:
     """Rank the retained, source-verified witnesses of a template resolved from the library."""
     if limit < 1 or limit > 20:
@@ -122,7 +133,7 @@ def _lookup_template_precedents(
     admitted = set(admitted_reaction_ids)
     precedents = tuple(
         item
-        for item in template.precedents
+        for item in acyl_donor_witnesses(template.precedents, required_acyl_donors)
         if not admitted or item.reaction_id in admitted
     ) if template_source_verified(template, library) else ()
     ranked = sorted(

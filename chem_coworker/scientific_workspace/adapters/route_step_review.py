@@ -73,7 +73,11 @@ def review_steps(
         missing = [name for name in ("input_structure", "reaction_side_consistency", "atom_correspondence",
                                      "reaction_completeness") if gates[name].status != "pass"]
         mapped = assessment.normalized_mapped_reaction_smiles
-        if missing or not mapped:
+        compatibility = assessment.compatibility_evidence
+        workup = compatibility.vinyl_ether_workup if compatibility else None
+        if workup:
+            precedent = {"status": "assessed_by_stage", "reason": workup.summary}
+        elif missing or not mapped:
             precedent = {"status": "unresolved_structure", "unverified_gates": missing}
         else:
             # Use the same chemistry input as an explicit saved-step plausibility call.
@@ -90,9 +94,13 @@ def review_steps(
                              "query_basis": "validated_supplied_mapping" if proposal.mapped_reaction_smiles else "proposal_graphs"}
         checks = {name: {"status": gates[name].status, "summary": gates[name].summary}
                   for name in ("precursor_compatibility", "reaction_compatibility", "functional_group_selectivity")}
-        compatibility = assessment.compatibility_evidence
         alerts = []
         if compatibility:
+            if workup:
+                checks["workup_atom_provenance"] = {"status": "unresolved", "summary": workup.summary}
+                alerts.append({"code": workup.audit_id, "message": workup.summary})
+            if message := compatibility.reaction.acyl_donor_warning:
+                alerts.append({"code": "ACYL_DONOR_PRECEDENT_REQUIRED", "message": message})
             for group in (compatibility.precursor, compatibility.reaction):
                 alerts.extend({"rule_id": issue.rule_id, "message": issue.message,
                                "severity": issue.intrinsic_severity} for issue in group.assessments)

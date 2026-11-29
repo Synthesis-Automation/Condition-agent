@@ -6,6 +6,20 @@ const path = require('node:path');
 const vm = require('node:vm');
 const root = path.resolve(__dirname, '../..');
 
+test('a telescoped operation shows its two proposed stage assessments on one step', () => {
+  const {run, context} = harness();
+  context.step = {assessment_evidence:{structural_assessments:[{
+    status:'verified_with_cautions', step_review:{stages:[
+      {step_id:'Coupling',structural_status:'precedent_supported',operator_support:'pass'},
+      {step_id:'Aqueous hydrolysis',structural_status:'structurally_verified',operator_support:'unresolved'},
+    ]},
+  }]}};
+  const pane = run("stepAssessmentEvidence(step, 'ketone')");
+  const texts = pane.descendants().map(node => node.textContent);
+  assert.ok(texts.includes('Proposed coupling stage — precedent supported (operator check pass).'));
+  assert.ok(texts.includes('Proposed aqueous hydrolysis stage — structurally verified (operator check unresolved).'));
+});
+
 test('timed-out recovered answer retains an explicit incomplete notice', () => {
   const {run} = harness();
   const card = run(`answerCard({id:'partial',status:'timed_out',

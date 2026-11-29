@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from reactive_taxonomy.chemistry.molecule_components import join_molecule_components
+
+from collections import Counter
 from copy import deepcopy
 from typing import Any, Mapping
 
@@ -10,6 +13,7 @@ from ..adapters.literature_reactions import prepared_literature_reaction
 from ..core.store import InvestigationStore
 from .answer_contracts import ScientificAnswer, validate_answer_evidence
 from .answer_finalization import _complete_empty_fields
+from .route_scope import assessed_scope, published_scopes, published_targets
 
 
 def attach_literature_reaction(
@@ -50,8 +54,8 @@ def attach_recipe_check(
     if len(steps) != 1:
         raise ValueError("Select one actual answer step_id")
     step = steps[0]
-    load_proposed_recipe_check(store, reference, ".".join(molecules[key] for key in step["reactant_ids"]),
-                              ".".join(molecules[key] for key in step["product_ids"]))
+    load_proposed_recipe_check(store, reference, join_molecule_components(molecules[key] for key in step["reactant_ids"]),
+                              join_molecule_components(molecules[key] for key in step["product_ids"]))
     refs = step.setdefault("recipe_assessment_refs", [])
     if reference not in refs:
         refs.append(reference)
@@ -101,6 +105,8 @@ def answer_preflight(
     route_refs = []
     input_reviews = {}
     indirect_routes = set()
+    assessments = {}
+    comparisons = []
     for event in store.events():
         if event.kind != "call":
             continue
@@ -111,12 +117,30 @@ def answer_preflight(
             input_reviews[payload["result"]["source_ref"]] = (event.artifact_ref, payload["result"])
         if event.artifact_ref in refs and payload.get("operation") in {"inspect_step_precedents", "inspect_route_step"}:
             indirect_routes.add(payload["result"]["source_ref"])
-        if event.artifact_ref in refs and payload.get("operation") in {"assess_route_proposal", "revise_route_branch"}:
-            route_refs.append(event.artifact_ref)
+        if payload.get("operation") in {"assess_route_proposal", "revise_route_branch"}:
+            assessments[event.artifact_ref] = assessed_scope(payload["result"]) if answer.routes else None
+            if event.artifact_ref in refs:
+                route_refs.append(event.artifact_ref)
+        if payload.get("operation") == "compare_route_proposals":
+            comparisons.append((payload["result"]["target_smiles"], payload["result"]["source_refs"]))
     for ref in indirect_routes:
-        record = store.read_artifact(ref)
-        if record.get("operation") in {"assess_route_proposal", "revise_route_branch"}:
+        if ref in assessments:
             route_refs.append(ref)
+    if answer.routes and assessments:
+        published = published_scopes(answer)
+        targets = published_targets(answer)
+        relevant = [group for target, group in comparisons if target in targets]
+        # An inspection of one step in a longer route can support that reaction.
+        # Its starting-material inspection cannot establish entry to a shorter route.
+        route_refs = [ref for ref in route_refs if assessments.get(ref) in published.values()]
+        groups = [group for group in relevant if Counter(assessments.get(ref) for ref in group) == Counter(published.values())]
+        if groups:
+            route_refs.extend(groups[-1])
+        elif relevant:
+            warnings.append({"gap": "route_comparison_scope_changed",
+                             "unmatched_route_ids": [key for key, scope in published.items()
+                                                     if all(scope != assessments.get(ref) for group in relevant for ref in group)],
+                             "action": "Assess or revise the routes with the published starting materials, then inspect their inputs and compare those routes."})
     for ref in dict.fromkeys(route_refs):
         if ref not in input_reviews:
             warnings.append({"gap": "route_inputs_not_inspected", "source_ref": ref,

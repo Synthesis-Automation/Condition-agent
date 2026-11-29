@@ -7,7 +7,7 @@ from typing import Any, Literal, Mapping
 from pydantic import Field
 
 from reactive_taxonomy.chemistry.reaction_smiles import split_reaction_fields
-from reactive_taxonomy.reaction_operators import canonical_molecule_collection
+from reactive_taxonomy.chemistry.molecule_components import canonical_molecule_components, join_molecule_components
 
 from ..adapters.literature import load_source_passage
 from ..core.store import InvestigationStore
@@ -71,6 +71,7 @@ class RouteAnswerInput(AnswerObject):
     schema_version: Literal["route_answer_input.v1"] = "route_answer_input.v1"
     target_smiles: str = Field(min_length=1, max_length=4000)
     routes: list[RouteInput] = Field(min_length=1, max_length=10)
+    comparison_ref: str | None = Field(default=None, pattern=r"^sha256:[0-9a-f]{64}$")
     summary: str = Field(default="Proposed routes and precedent support.", min_length=1)
     limitations: list[str] = Field(default_factory=list, max_length=30)
 
@@ -79,10 +80,10 @@ def _components(smiles: str) -> list[str]:
     """Delegate graph identity, stereo and map normalization to the taxonomy."""
     if not smiles.strip() or any(not part.strip() for part in smiles.split(".")):
         raise ValueError("Supply nonempty molecular components on both reaction sides")
-    canonical = canonical_molecule_collection(smiles)
+    canonical = canonical_molecule_components(smiles)
     if not canonical:
         raise ValueError(f"Invalid route SMILES: {smiles[:120]}")
-    return canonical.split(".")
+    return list(canonical)
 
 
 def route_answer(store: InvestigationStore, proposal: Mapping[str, Any]) -> dict[str, Any]:
@@ -179,7 +180,7 @@ def route_answer(store: InvestigationStore, proposal: Mapping[str, Any]) -> dict
                 # Reuse an already recorded inspection, never an uninspected match
                 # or a source for different stereochemistry or chemical form.
                 existing = next((item for item in saved_support.get(
-                    _structure_key(".".join(left), ".".join(right)), [],
+                    _structure_key(join_molecule_components(left), join_molecule_components(right)), [],
                 ) if item["inspection"] and item["inspection"].get("precedents")), None)
                 if existing is not None:
                     reference = existing["source_ref"]
@@ -202,4 +203,13 @@ def route_answer(store: InvestigationStore, proposal: Mapping[str, Any]) -> dict
                 producers.setdefault(part, []).append(step_number)
         draft["routes"].append({"id": route_id, "title": route.title or f"Route {route_number}",
                                  "step_ids": step_ids, "limitations": route.limitations})
-    return ScientificAnswer.model_validate(_complete_empty_fields(draft)).model_dump()
+    answer = ScientificAnswer.model_validate(_complete_empty_fields(draft))
+    if request.comparison_ref:
+        from .route_scope import check_route_evidence
+
+        record = store.read_artifact(request.comparison_ref)
+        if kinds.get(request.comparison_ref) != "call" or record.get("operation") != "compare_route_proposals":
+            raise ValueError("comparison_ref must identify a completed compare_route_proposals call")
+        check_route_evidence(store, answer, record, request.comparison_ref)
+        answer.evidence_refs.append(request.comparison_ref)
+    return answer.model_dump()

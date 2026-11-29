@@ -205,7 +205,7 @@ def _result_summary(operation: str, value: Mapping[str, Any], view: _Projection)
             "realization_id", "target_smiles", "precursor_smiles", "proposed_reaction_smiles",
             "forward_validation_status", "independent_reference_support", "precedent_reaction_ids", "selectivity_warnings",
             "precursor_compatibility_disposition", "reaction_compatibility_disposition",
-            "bond_focus_check", "migration_geometry",
+            "bond_focus_check", "migration_geometry", "vinyl_ether_workup",
             "strategic_class", "strategic_complexity_score", "strategic_candidate",
         )
 
@@ -272,6 +272,8 @@ def _result_summary(operation: str, value: Mapping[str, Any], view: _Projection)
             result = view.pick(item, ("step_id", "structural_status", "compatibility", "recipe_status",
                                       "recipe_conflicts"), child)
             if isinstance(item, Mapping):
+                view.add_list(result, item, "stages", ("step_id", "structural_status", "operator_support",
+                                                       "basis", "precedent", "reaction_smiles"), child)
                 geometry = item.get("compatibility", {}).get("checks", {}).get("migration_geometry")
                 if isinstance(geometry, Mapping):
                     result["compatibility"]["checks"]["migration_geometry"] = view.pick(

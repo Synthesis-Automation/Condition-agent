@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from typing import TYPE_CHECKING, Any
 
-from core_retrosynthesis.chemistry import canonical_smiles
+from reactive_taxonomy.chemistry.molecule_components import canonical_material_side, join_molecule_components
 
 if TYPE_CHECKING:
     from ..core.store import InvestigationStore
@@ -29,13 +29,13 @@ def load_step_precedent_evidence(
     selection = record["selection"]
     for actual, expected in ((precursor_smiles, selection["precursor_smiles"]),
                              (target_smiles, selection["target_smiles"])):
-        canonical = canonical_smiles(actual)
-        if not canonical or canonical != expected:
+        canonical = canonical_material_side(actual)
+        if not canonical or canonical != canonical_material_side(expected):
             raise ValueError("Precedent inspection does not match this answer step's structures and stereochemistry")
     return record
 
 def _structure_key(precursors: str, target: str) -> tuple[str, str] | None:
-    left, right = canonical_smiles(precursors), canonical_smiles(target)
+    left, right = canonical_material_side(precursors), canonical_material_side(target)
     return (left, right) if left and right else None
 
 def _saved_support(store: InvestigationStore) -> dict[tuple[str, str], list[dict[str, Any]]]:
@@ -94,8 +94,8 @@ def require_available_step_precedents(store: InvestigationStore, answer: dict[st
     molecules = {item["id"]: item["smiles"] for item in answer["molecules"]}
     missing = []
     for step in answer["steps"]:
-        precursors = ".".join(molecules[key] for key in step["reactant_ids"])
-        target = ".".join(molecules[key] for key in step["product_ids"])
+        precursors = join_molecule_components(molecules[key] for key in step["reactant_ids"])
+        target = join_molecule_components(molecules[key] for key in step["product_ids"])
         candidates = [item for item in support.get(_structure_key(precursors, target), []) if item["available"]]
         if not candidates:
             continue

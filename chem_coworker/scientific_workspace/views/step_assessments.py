@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from reactive_taxonomy.chemistry.molecule_components import join_molecule_components
+
 from typing import Any
 
 from reactive_taxonomy.chemistry.reaction_smiles import split_reaction_fields
@@ -27,8 +29,8 @@ def answer_step_assessments(
     keys = {}
     for step in answer.get("steps", []):
         keys[step["id"]] = _structure_key(
-            ".".join(molecules[key] for key in step["reactant_ids"]),
-            ".".join(molecules[key] for key in step["product_ids"]),
+            join_molecule_components(molecules[key] for key in step["reactant_ids"]),
+            join_molecule_components(molecules[key] for key in step["product_ids"]),
         )
         result[step["id"]] = {
             "schema_version": "scientific_step_evidence.v1",
@@ -99,6 +101,12 @@ def answer_step_assessments(
                     continue
                 precedent = (review or {}).get("precedent", {})
                 grade = {name: precedent[name] for name in ("status", "grade", "evidence_rank") if name in precedent}
+                step_review = {"precedent": grade} if grade else {}
+                if (review or {}).get("stages"):
+                    step_review["stages"] = [
+                        {name: stage[name] for name in ("step_id", "structural_status", "operator_support", "basis")}
+                        for stage in review["stages"]
+                    ]
                 for step_id, expected in keys.items():
                     if key != expected:
                         continue
@@ -107,7 +115,7 @@ def answer_step_assessments(
                         view["structural_assessments"].append({
                             "artifact_ref": reference,
                             "attribution": "cited" if reference in references else "saved_exact_step_check",
-                            **({"step_review": {"precedent": grade}} if grade else {}),
+                            **({"step_review": step_review} if step_review else {}),
                             **{name: assessment.get(name) for name in (
                                 "status", "actionable", "admission_eligible", "warnings",
                             )},

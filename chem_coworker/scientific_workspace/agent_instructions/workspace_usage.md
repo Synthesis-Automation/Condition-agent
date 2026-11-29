@@ -114,7 +114,12 @@ For route-finding tasks, apply these decision checks without needing to load a g
   admission. No automatic similarity threshold establishes a close analogue.
   For a decisive step with a published substrate series, compare examples sharing
   the bond edits. Use compare_molecules on the reacting substrates and products to
-  identify substrates with similar nearby groups and ring junctions. Inspect poor
+  identify substrates with similar nearby groups and ring junctions. If a later
+  step needs a handle at a specific position, include that handle and its position
+  in core_smiles, with the complete attached ring system as it exists at this
+  step. Compare against the proposed intermediate at this stage. Inspect the
+  matching row in the substrate table and trace that
+  handle through intervening steps. Record any untested retention as a gap. Inspect poor
   outcomes on those substrates alongside successes on simpler ones. If changing
   conditions changes the outcome, retain both experiments. Add each to the step's
   support with its locator, analogue substrate, reported conditions and outcome.
@@ -131,6 +136,9 @@ For route-finding tasks, apply these decision checks without needing to load a g
   and the closest precedent's substrate differences and measured outcome.
   For a separate or expanded precedent check, give assess_step_plausibility the
   proposed reaction SMILES directly or select a saved route step by ID.
+  If the final answer starts at a later intermediate, use revise_route_branch to
+  remove the upstream steps, inspect the revised inputs and compare the final
+  alternatives. Pass the resulting comparison_ref to route_answer.
 - Before stopping at advanced route inputs, use inspect_route_inputs on the saved
   route assessment, supplying leaf_queries=[{'smiles': leaf, 'terms': [source_name]}].
   For unresolved preparation or supply, search exact structures/names in captured

@@ -187,6 +187,41 @@ def test_incomplete_route_remains_incomplete(workspace):
     assert view["turns"][0]["structured_presentation"]["routes"][0]["unreached_target_ids"]
 
 
+def test_trans_chroman_route_keeps_racemate_through_publication_and_depiction(workspace):
+    from rdkit import Chem
+    from rdkit.Chem.EnumerateStereoisomers import EnumerateStereoisomers
+    from reactive_taxonomy.chemistry.molecule_components import canonical_material_side
+
+    w, path = workspace
+    absolute = "Brc1ccc2c(c1)[C@@H]1CN(Cc3ccccc3)C[C@H]1CO2"
+    racemates = [
+        "COC(=O)[C@@H]1CN(Cc2ccccc2)C[C@H]1c1cc(Br)ccc1OC |&1:4,15|",
+        "COc1ccc(Br)cc1[C@@H]1CN(Cc2ccccc2)C[C@H]1CO |&1:9,20|",
+        "OC[C@@H]1CN(Cc2ccccc2)C[C@H]1c1cc(Br)ccc1O |&1:2,13|",
+        absolute + " |&1:7,18|",
+    ]
+    steps = [{"reaction_smiles": f"{left}>>{right}"} for left, right in zip(racemates, [*racemates[1:], absolute])]
+    # A saved check of the pure trans enantiomer is not evidence for resolving its racemate.
+    w.store.append("call", {"operation": "inspect_step_precedents", "execution_status": "completed",
+                            "result": {"schema_version": SCHEMA_VERSION,
+                                       "selection": {"precursor_smiles": absolute, "target_smiles": absolute},
+                                       "precedents": [{"reaction_id": "different-material"}]}})
+    draft = w.route_answer({"target_smiles": absolute, "routes": [{"steps": steps}]})
+    w.finalize_answer(path, draft)
+    view = present_conversation({"id": "a" * 32, "turns": [{"question": "Q", "answer": json.loads(path.read_text("utf-8"))}]})
+    structured = view["turns"][0]["structured_presentation"]
+    molecules = {m["smiles"]: m for m in structured["molecules"]}
+    for material in racemates:
+        card = molecules[canonical_material_side(material)]
+        assert len(list(EnumerateStereoisomers(Chem.MolFromSmiles(card["smiles"])))) == 2
+        assert b"stereoGroup" in base64.b64decode(card["image_url"].split(",")[1])
+    resolution = structured["steps"][-1]
+    assert resolution["reactant_ids"] != resolution["product_ids"] and not resolution["precedent_refs"]
+    assert len(molecules) == 5 and molecules[absolute]["id"] in structured["target_molecule_ids"]
+    assert structured["routes"][0]["drawing_status"] == "linear_scheme"
+    assert b"stereoGroup" in base64.b64decode(resolution["image_url"].split(",")[1])
+
+
 def test_saved_inspections_attach_and_exact_step_publication_rules_still_apply(workspace):
     w, path = workspace
     inspection = w.store.append("call", {

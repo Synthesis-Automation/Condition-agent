@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+from reactive_taxonomy.chemistry.molecule_components import canonical_material_side
+
 from collections import Counter
 from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from reactive_taxonomy.structure_audit import audit_structure
 
 if TYPE_CHECKING:
     from ..core.store import InvestigationStore
@@ -46,8 +47,8 @@ def resolve_saved_candidate(
     selected, _ = _selection(payload, None, selector.realization_id, selector.strategy_id,
                              value.get("precursor_smiles"))
     for name in ("precursor_smiles", "target_smiles"):
-        actual, expected = audit_structure(value.get(name, "")), audit_structure(selected[name])
-        if not actual.valid or not expected.valid or actual.canonical_smiles != expected.canonical_smiles:
+        actual, expected = canonical_material_side(value.get(name, "")), canonical_material_side(selected[name])
+        if not actual or actual != expected:
             raise ValueError(f"saved_candidate does not match {name}, including stereochemistry and chemical form")
     mapping = selected.get("condition_query_reaction_smiles")
     if not mapping:
@@ -80,19 +81,18 @@ def _selection(
     if payload["operation"] == "disconnect_target":
         if step_id is not None or not realization_id:
             raise ValueError("Select a saved disconnect_target realization_id")
-        expected = audit_structure(precursor_smiles) if precursor_smiles is not None else None
-        if expected is not None and not expected.valid:
+        expected = canonical_material_side(precursor_smiles) if precursor_smiles is not None else None
+        if precursor_smiles is not None and not expected:
             raise ValueError("precursor_smiles must identify valid complete precursor graphs")
         candidates = [candidate for strategy in result.get("strategies", [])
                       if strategy_id is None or strategy.get("strategy_id") == strategy_id
                       for candidate in [strategy.get("representative"), *strategy.get("alternate_realizations", [])]
                       if candidate and candidate.get("realization_id") == realization_id
-                      and (expected is None or audit_structure(candidate["precursor_smiles"]).canonical_smiles
-                           == expected.canonical_smiles)]
+                      and (expected is None or canonical_material_side(candidate["precursor_smiles"]) == expected)]
         if not candidates:
             raise ValueError("No saved candidate matches realization_id, strategy_id and precursor_smiles")
-        identities = {(audit_structure(item["precursor_smiles"]).canonical_smiles,
-                       audit_structure(item["target_smiles"]).canonical_smiles,
+        identities = {(canonical_material_side(item["precursor_smiles"]),
+                       canonical_material_side(item["target_smiles"]),
                        item.get("operator_id"), item.get("template_id"),
                        item.get("condition_query_reaction_smiles")) for item in candidates}
         if len(identities) != 1:

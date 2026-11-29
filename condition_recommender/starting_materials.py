@@ -91,6 +91,8 @@ class StartingMaterialAssessment:
 
 
 def _registry_lookup(canonical: str, registry: ConditionRegistry | None) -> dict[str, Any]:
+    if "|" in canonical:
+        return {"status": "unavailable", "reason": "enhanced_stereo_identity_not_indexed"}
     try:
         selected = registry if registry is not None else get_registry()
         resolved = selected.resolve_identifier(canonical, identifier_type="smiles")

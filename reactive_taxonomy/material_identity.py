@@ -9,6 +9,7 @@ from rdkit import Chem, rdBase
 from rdkit.Chem import Descriptors
 
 from .fragment_search import indexed_product
+from .chemistry.molecule_components import canonical_material_side
 
 
 @dataclass(frozen=True)
@@ -39,7 +40,12 @@ def identify_material(smiles: str) -> MaterialIdentity:
     """
     if not isinstance(smiles, str) or not smiles.strip():
         raise ValueError("Provide a nonempty material SMILES")
-    canonical, _ = indexed_product(smiles)
+    if "|" in smiles:
+        canonical = canonical_material_side(smiles)
+        if not canonical:
+            raise ValueError("Invalid enhanced-stereo material")
+    else:
+        canonical, _ = indexed_product(smiles)
     molecule = Chem.MolFromSmiles(canonical)
     if any(atom.GetAtomicNum() == 0 or atom.GetNumRadicalElectrons()
            for atom in molecule.GetAtoms()):
@@ -53,4 +59,5 @@ def identify_material(smiles: str) -> MaterialIdentity:
         warnings.append("Unspecified stereochemistry is retained; no stereoisomer identity is assumed.")
     return MaterialIdentity(
         smiles, canonical, float(Descriptors.MolWt(molecule)), components, tuple(warnings),
+        identity_method="canonical_enhanced_stereo_cxsmiles.v1" if "|" in canonical else "canonical_isomeric_smiles_without_maps.v1",
     )
