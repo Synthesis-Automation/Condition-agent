@@ -5,6 +5,7 @@ import { ReactionEditor } from '../components/ReactionEditor'
 import { ReactionImage } from '../components/ReactionImage'
 import { CompletionDialog } from '../components/CompletionDialog'
 import { StepEvidence } from '../components/StepEvidence'
+import { ReportedExperiments } from '../components/ReportedExperiments'
 import type { ConditionOption, ConditionSearchScope, ConditionsResult } from './types'
 import examples from './examples.json'
 import './conditions.css'
@@ -87,7 +88,7 @@ function Procedure({ recipe }: { recipe: ResolvedRecipe }) {
   </>
 }
 
-function Evidence({ option }: { option: ConditionOption }) {
+function Evidence({ option, query }: { option: ConditionOption; query: string }) {
   return <details className="condition-evidence" open>
     <summary>Details & references</summary>
     {option.cautions.length > 0 && <section><h4>Review notes</h4><ul>{option.cautions.map((caution, i) => <li key={i}>{caution.includes(' ') ? caution : readable(caution)}</li>)}</ul></section>}
@@ -98,16 +99,22 @@ function Evidence({ option }: { option: ConditionOption }) {
       return <section key={index}>
         <h4>{evidence.source === 'generic' ? 'Reaction precedent evidence' : 'Label-based screening evidence'}</h4>
         {item.match_level && <p>{item.match_namespace === 'shared_reaction_core.v2' ? item.match_label : `Level ${item.match_level} · ${item.match_label}`} — evidence distance, not a success probability.</p>}
-        {item.evidence_relation === 'analogue_evidence' && <p>Related precedent: inspect its reported source and substrate differences.</p>}
+        {item.evidence_relation === 'analogue_evidence' && <p>Related precedent used to propose these conditions.</p>}
         {item.match_details?.map((detail) => <p key={detail}>{detail}</p>)}
         <p>{evidence.source === 'generic'
           ? `${item.reference_support ?? 0} independent reference(s) · ${item.support ?? 0} observation(s)`
           : `${item.support ?? 0} source observation(s). Precedent reaction structures are not verified.`}</p>
         {(item.explanation || []).map((line, i) => <p key={i}>{line}</p>)}
         {item.historical_yield_pct != null && <p className="condition-note">Historical yield summary: {item.historical_yield_pct}%. This aggregates matched source observations; it is not a yield prediction for this reaction.</p>}
+        {item.evidence_relation === 'analogue_evidence' && precedents.some(p => p.reaction_smiles) && (
+          <div className="condition-precedent"><h4>Query reaction</h4>
+            <ReactionImage smiles={evidence.effective_query_reaction_smiles || query} label="Query reaction for analogue comparison" compact />
+          </div>)}
         {precedents.slice(0, 3).map((precedent, i) => <div className="condition-precedent" key={i}>
-          {precedent.reaction_smiles && <ReactionImage smiles={precedent.reaction_smiles} label={`Precedent reaction ${i + 1}`} compact />}
+          {precedent.reaction_smiles && <><h4>Source reaction {i + 1}</h4>
+            <ReactionImage smiles={precedent.reaction_smiles} label={`Precedent reaction ${i + 1}`} compact /></>}
           <p>{precedent.reference_record?.raw_reference || precedent.reference_record?.normalized_citation || precedent.reference_id || 'Citation not available'}</p>
+          {precedent.reference_record?.doi && <a href={`https://doi.org/${precedent.reference_record.doi}`}>{precedent.reference_record.doi}</a>}
           {precedent.experimental_detail?.procedure_text && <details><summary>Reported procedure</summary><p>{precedent.experimental_detail.procedure_text}</p></details>}
         </div>)}
         {!precedents.length && refs.map((ref, i) => <p key={i}>{ref.raw_reference || ref.normalized_citation || ref.reference_id}</p>)}
@@ -125,8 +132,8 @@ function Evidence({ option }: { option: ConditionOption }) {
   </details>
 }
 
-function ConditionDetails({ option, source, number, onDownload }: {
-  option: ConditionOption; source: ConditionSource; number: number
+function ConditionDetails({ option, query, source, number, onDownload }: {
+  option: ConditionOption; query: string; source: ConditionSource; number: number
   onDownload: () => void
 }) {
   const [copyStatus, setCopyStatus] = useState('Copy conditions')
@@ -146,6 +153,7 @@ function ConditionDetails({ option, source, number, onDownload }: {
       <h3>{screening ? 'Screen' : 'Precedent'} {number}</h3>
     </div>
     <div className="condition-badges"><span className={`condition-badge ${screening ? 'weak_label' : option.evidence_kind}`}>{screening ? 'Weak-label screening' : primary.match_label || option.evidence_label}</span>
+      {!screening && primary.evidence_relation === 'analogue_evidence' && <span>Analogue proposal</span>}
       <span>{!screening ? `${primary.reference_support ?? 0} reference(s)` : `${primary.support ?? 0} source observation(s)`}</span>
       {primary.historical_yield_pct != null && <span>Reported mean yield {primary.historical_yield_pct}%</span>}
       {new Set(option.evidence.map(item => item.source)).size > 1 && <span>Supported by both sources</span>}
@@ -155,7 +163,7 @@ function ConditionDetails({ option, source, number, onDownload }: {
       <button className="button secondary" onClick={() => void copy()}>{copyStatus}</button>
       <button className="button quiet" onClick={onDownload}>Export recipe</button>
     </div>
-    <Evidence option={option} />
+    <Evidence option={option} query={query} />
   </article>
 }
 
@@ -226,7 +234,7 @@ function ConditionResults({ result, selected, onSelect, onDownload }: {
               </div>
             </div>
             <section key={`${source}-${current.option_id}`} ref={detailRef} className="condition-detail-panel" id={`condition-details-${source}`} aria-label="Selected suggestion details" tabIndex={0}>
-              <ConditionDetails option={current} source={source} number={options.indexOf(current) + 1} onDownload={() => onDownload(current)} />
+              <ConditionDetails option={current} query={result.query_reaction_smiles} source={source} number={options.indexOf(current) + 1} onDownload={() => onDownload(current)} />
               <StepEvidence reaction={current.evidence.find(item => item.source === source)?.effective_query_reaction_smiles || result.query_reaction_smiles}
                 recipe={current.resolved_recipe} libraryMode={result.library_mode} />
             </section>
@@ -309,7 +317,7 @@ export default function ConditionsApp() {
     })
   }
 
-  const available = capabilities?.recommendation || capabilities?.weak_label_recommendation
+  const available = capabilities?.exact_experiments || capabilities?.recommendation || capabilities?.weak_label_recommendation
   return <div className="conditions-app">
     <header className="conditions-header"><a href="/" className="conditions-brand"><span className="conditions-logo" aria-hidden="true">ZBS</span><h1>ZBS chemistry recommender</h1></a><span className="conditions-service"><i className={available ? 'available' : ''} />{capabilities ? result?.sources.some(source => source.status === 'unavailable') ? 'Some libraries unavailable' : available ? 'Connected' : 'Libraries unavailable' : 'Connecting…'}</span></header>
     <main className="conditions-main">
@@ -324,8 +332,13 @@ export default function ConditionsApp() {
       </section>
       {error && <div className="condition-error" role="alert">{error}</div>}
       {(busy || status) && <div className="condition-progress" role="status" aria-live="polite">{busy && <span className="condition-spinner" />}{status}</div>}
-      {result && <section ref={resultsRef} className="conditions-results" aria-label="Recommended conditions">
-        <div className="conditions-result-heading"><h2>{result.valid ? 'Recommended conditions' : 'No supported conditions found'}</h2><button className="button quiet" onClick={() => download('condition-recommendations.json', result)}>Export all results</button></div>
+      {result && <section ref={resultsRef} className="conditions-results" aria-label="Reaction results">
+        <div className="conditions-result-heading"><h2>Reaction results</h2><button className="button quiet" onClick={() => download('condition-recommendations.json', result)}>Export all results</button></div>
+        {result.exact_experiments?.query_reaction_smiles && result.exact_experiments.query_reaction_smiles !== result.query_reaction_smiles && (
+          <details><summary>Confirmed reaction used for exact lookup</summary><code>{result.exact_experiments.query_reaction_smiles}</code></details>
+        )}
+        <ReportedExperiments result={result.exact_experiments} reaction={result.query_reaction_smiles} libraryMode={result.library_mode} />
+        <h3>Proposed conditions</h3>
         <ChemistrySummary result={result} />
         <StepEvidence reaction={result.sources.find(item => item.source === 'generic')?.result.effective_query_reaction_smiles || result.query_reaction_smiles}
           libraryMode={result.library_mode} />

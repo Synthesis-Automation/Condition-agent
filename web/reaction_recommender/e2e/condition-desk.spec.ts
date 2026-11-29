@@ -69,6 +69,74 @@ async function prepare(page: Page, data = fixture()) {
   await page.getByLabel('Reaction SMILES', { exact: true }).fill(reaction)
 }
 
+test('shows exact experiments first, with distinct outcomes and documented stages, even without any ranked recipes', async ({ page }) => {
+  const data = fixture()
+  data.valid = false
+  data.recommendations = []
+  const record = { observation_id: 'source-run-1', reaction_id: 'rxn', reaction_smiles: reaction,
+    reference_id: 'ref', reference: { normalized_citation: 'Published multistage study', doi: '10.0000/example' },
+    source_locator: { source_record_id: 'table-1-row-1' }, declared_stage_count: 6,
+    components: [{ name: 'Borane complex', raw_identifier: '', source_role: 'reagent', stage_index: null, amount: null, amount_unit: null },
+      { name: 'Documented solvent', raw_identifier: '', source_role: 'solvent', stage_index: 4, amount: null, amount_unit: null }],
+    stages: [{ stage_index: 4, temperature_c: 0, time_h: 2 }], unassigned_conditions: {},
+    outcome_status: 'measured', yield_pct: 80, measurement_bases: ['isolated_yield'],
+    reported_outcomes: [], missing_fields: ['amounts'], procedure_text: 'The source describes this experiment.' }
+  const outcomes = [record, { ...record, observation_id: 'source-run-2', yield_pct: 0 },
+    ...['trace', 'unusable', 'unreported'].map(status => ({ ...record, observation_id: status, outcome_status: status, yield_pct: null }))]
+  Object.assign(data, { exact_experiments: { status: 'found', scope: 'exact_graph', candidates_examined: outcomes.length, lookup_complete: true,
+    truncated: false, records: outcomes } })
+  await prepare(page, data)
+  await page.getByRole('button', { name: 'Find conditions' }).click()
+  const exact = page.getByRole('region', { name: 'Reported experiments' })
+  await expect(exact).toContainText('80% target yield')
+  await expect(exact.getByText('0% target yield', { exact: true })).toBeVisible()
+  for (const label of ['Trace target yield', 'Target yield unreported', 'Target yield unresolved']) {
+    await expect(exact.getByText(label, { exact: true })).toBeVisible()
+  }
+  await expect(exact).toContainText('6 reported stages')
+  await expect(exact.getByRole('link', { name: 'Publication · 10.0000/example' })).toBeVisible()
+  await expect(exact.locator('.reported-stage').first()).toContainText('Stage 4')
+  await expect(exact.locator('.reported-stage').first()).toContainText('0 °C')
+  await expect(exact.locator('.reported-stage').first()).not.toContainText('Borane')
+  await expect(exact).toContainText('Materials with unspecified stage')
+  await expect(exact).toContainText('Borane complex')
+  await expect(exact.getByText('Reported procedure').first()).toBeVisible()
+  await expect(exact).toContainText('amounts')
+  expect(await page.getByRole('heading', { name: 'Proposed conditions' }).evaluate(el =>
+    Boolean(el.compareDocumentPosition(document.querySelector('.reported-experiments')!) & Node.DOCUMENT_POSITION_PRECEDING))).toBe(true)
+})
+
+test('keeps a complete exact miss separate from the analogue details and proposals', async ({ page }) => {
+  const data = fixture()
+  Object.assign(data, { exact_experiments: { status: 'not_found', scope: 'exact_graph', records: [],
+    lookup_complete: true, truncated: false, candidates_examined: 1 } })
+  await prepare(page, data)
+  await page.getByRole('button', { name: 'Find conditions' }).click()
+  await expect(page.getByRole('region', { name: 'Reported experiments' })).toContainText('No exact experiment found')
+  const selected = page.getByRole('region', { name: 'Selected suggestion details' })
+  await expect(selected).toContainText('Supplied molecular inputs differ from the precedent')
+  await expect(selected).toContainText('Related precedent')
+})
+
+test('expands the confirmed reaction within the same library and retains partial coverage at the limit', async ({ page }) => {
+  const data = fixture()
+  const confirmed = 'CCBr.N>>CCN'
+  const partial = { status: 'incomplete', query_reaction_smiles: confirmed, library_mode: 'compact', scope: 'exact_graph',
+    records: [], lookup_complete: false, truncated: true, candidates_examined: 20 }
+  Object.assign(data, { exact_experiments: partial })
+  await prepare(page, data)
+  await page.route('**/api/v1/steps/exact-experiments', route => {
+    expect(route.request().postDataJSON()).toEqual({ reaction_smiles: confirmed, library_mode: 'compact', limit: 128 })
+    return route.fulfill({ json: { data: { ...partial, candidates_examined: 128 } } })
+  })
+  await page.getByRole('button', { name: 'Find conditions' }).click()
+  const exact = page.getByRole('region', { name: 'Reported experiments' })
+  await exact.getByRole('button', { name: 'Search more source records' }).click()
+  await expect(exact).toContainText('Expanded search checked 128 candidates.')
+  await expect(exact).toContainText('Partial search coverage')
+  await expect(exact.getByRole('button')).toHaveCount(0)
+})
+
 test('source inspection retains the closest comparable adverse experiment', async ({ page }) => {
   await prepare(page)
   const match = (id: string, yieldPct: number) => ({
@@ -257,4 +325,27 @@ test('real libraries show structural chemistry and screening recipes', async ({ 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   await page.screenshot({ path: '../../results/zbs_tabs/real-mobile.png', fullPage: true })
   expect(errors).toEqual([])
+})
+
+test('local catalog shows the six-stage amino alcohol and distinguishes the oxidation analogue', async ({ page }) => {
+  test.skip(process.env.CONDITION_DESK_FULL !== '1', 'Requires the local experiment catalog')
+  test.setTimeout(150_000)
+  await page.goto('/')
+  const input = page.getByLabel('Reaction SMILES', { exact: true })
+  const search = page.getByRole('button', { name: 'Find conditions' })
+  const exact = page.getByRole('region', { name: 'Reported experiments' })
+  await input.fill('O=C(CBr)c1ccc(Cl)c(Cl)c1.CC(C)N>>CC(C)NC[C@H](O)c1ccc(Cl)c(Cl)c1')
+  await search.click()
+  await expect(exact).toContainText('80% target yield', { timeout: 60_000 })
+  await expect(exact).toContainText('6 reported stages')
+  await expect(exact).toContainText('Materials with unspecified stage')
+  await expect(exact.getByText(/Corey-Bakshi-Shibata-type reduction in stage 4/).first()).toBeVisible()
+  await input.fill('CC(CCO)OCc1ccc(Cl)cc1>>CC(CC=O)OCc1ccc(Cl)cc1')
+  await search.click()
+  await expect(exact).toContainText('No exact experiment found', { timeout: 60_000 })
+  const details = page.getByRole('region', { name: 'Selected suggestion details' })
+  await expect(details).toContainText('Related precedent')
+  await expect(details.getByRole('region', { name: 'Query reaction for analogue comparison' })).toBeVisible()
+  await expect(details.getByRole('region', { name: 'Precedent reaction 1' })).toBeVisible()
+  await expect(details.getByText('Analogue proposal', { exact: true })).toBeVisible()
 })

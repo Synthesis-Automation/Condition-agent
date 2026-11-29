@@ -6,7 +6,7 @@ import logging
 import os
 from typing import Any, Literal
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import Field, field_validator
 
 from condition_recommender.combined import (
@@ -18,10 +18,12 @@ from condition_recommender.combined import (
 
 from .contracts import (
     CompletionChoiceRequest,
+    ExactExperimentsRequest,
     RecommendationRequest,
     StrictRequest,
     envelope,
 )
+from .runtime import error_payload
 
 
 logger = logging.getLogger(__name__)
@@ -45,6 +47,19 @@ class CombinedConditionsRequest(StrictRequest):
         return value.strip()
 
 
+def _exact_experiments(payload: ExactExperimentsRequest, request: Request) -> dict[str, Any]:
+    try:
+        return request.app.state.runtime.exact_experiments(payload)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=error_payload(exc)) from exc
+
+
+@router.post("/api/v1/steps/exact-experiments")
+def step_exact_experiments(payload: ExactExperimentsRequest, request: Request) -> dict[str, Any]:
+    """Return individual source experiments for the selected forward reaction."""
+    return envelope(_exact_experiments(payload, request))
+
+
 @router.post("/api/v1/conditions/recommend")
 def recommend_conditions(
     payload: CombinedConditionsRequest, request: Request
@@ -54,6 +69,11 @@ def recommend_conditions(
     capabilities = runtime.capabilities()
     policy = load_combined_recommendation_policy()
     library_mode = os.environ.get("CONDITION_RECOMMENDER_LIBRARY_MODE", "full")
+    exact_request = ExactExperimentsRequest(
+        reaction_smiles=payload.reaction_smiles, library_mode=library_mode,
+        completion_choices=payload.completion_choices,
+    )
+    exact = _exact_experiments(exact_request, request)
     sources = []
     for source, mode, capability in (
         ("generic", "generic", "recommendation"),
@@ -142,6 +162,7 @@ def recommend_conditions(
         payload.reaction_smiles.strip(), tuple(sources)
     )
     result = combined.to_dict()
+    result["exact_experiments"] = exact
     result["library_mode"] = library_mode
     result["shortlist_size"] = policy["default_shortlist_size"]
     result["automation_exports"] = {

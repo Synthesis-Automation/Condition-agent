@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type {
+  CompletionChoice,
   ConditionPrecedent,
   CoupledStrategyAction,
   CoupledStrategyRetrosynthesisResult,
@@ -23,6 +24,7 @@ import type {
 import { ReactionImage } from './ReactionImage'
 import { ReactionContext } from './ReactionContext'
 import { StepEvidence } from './StepEvidence'
+import { ProposalExperiments, StepReportedExperiments } from './ReportedExperiments'
 
 const ROLE_FIELDS: Array<[keyof ResolvedRecipe, string]> = [
   ['catalysts', 'Catalyst'],
@@ -448,7 +450,9 @@ function RecommendationDetails({ item }: { item: Recommendation }) {
   )
 }
 
-export function RecommendationResults({ result, libraryMode }: { result: RecommendationResult; libraryMode?: 'full' | 'compact' }) {
+export function RecommendationResults({ result, libraryMode, completionChoices }: {
+  result: RecommendationResult; libraryMode: 'full' | 'compact'; completionChoices: CompletionChoice[]
+}) {
   const [selected, setSelected] = useState(0)
   useEffect(() => setSelected(0), [result])
   const active = result.recommendations[selected]
@@ -469,6 +473,7 @@ export function RecommendationResults({ result, libraryMode }: { result: Recomme
         </div>
       </div>
       {!result.valid && <div className="alert error">{displayName(result.error ?? 'No recommendation')}</div>}
+      <StepReportedExperiments reaction={result.query_reaction_smiles} completionChoices={completionChoices} libraryMode={libraryMode} />
       <MessageList title="Query warnings" values={result.warnings} tone="caution" collapsible />
       {result.recommendations.length > 0 && (
         <div className="results-layout">
@@ -656,6 +661,7 @@ function RetrosynthesisDetails({
         <div className="score-orbit"><strong>{candidate.score.toFixed(3)}</strong><span>score</span></div>
       </div>
       <ReactionImage smiles={candidate.proposed_reaction_smiles} label="Proposed single-step retrosynthesis" compact />
+      <StepReportedExperiments reaction={candidate.proposed_reaction_smiles} libraryMode={libraryMode} />
       <StepEvidence reaction={candidate.condition_query_reaction_smiles || candidate.proposed_reaction_smiles} libraryMode={libraryMode} />
       <ForwardValidityAudit audit={candidate.forward_assessment} />
       {candidate.strategic_complexity && (
@@ -1073,7 +1079,7 @@ export function ForwardSynthesisResults({ result }: { result: ForwardSynthesisRe
   )
 }
 
-function CoupledStrategyDetails({ action }: { action: CoupledStrategyAction }) {
+function CoupledStrategyDetails({ action, libraryMode }: { action: CoupledStrategyAction; libraryMode: 'full' | 'compact' }) {
   return (
     <article className="result-detail coupled-strategy-detail">
       <div className="detail-title-row">
@@ -1099,11 +1105,13 @@ function CoupledStrategyDetails({ action }: { action: CoupledStrategyAction }) {
         <article className="route-step-card">
           <div className="route-step-heading"><div><span>Physical step 1</span><strong>Build the intermediate</strong></div><small>{displayName(action.first_forward_validation_status)}</small></div>
           <ReactionImage smiles={action.first_reaction_smiles} label="Coupled strategy physical step 1" compact />
+          <StepReportedExperiments reaction={action.first_reaction_smiles} libraryMode={libraryMode} />
           <dl className="detail-list"><div><dt>Operator</dt><dd className="mono-value">{action.first_operator_id}</dd></div></dl>
         </article>
         <article className="route-step-card">
           <div className="route-step-heading"><div><span>Physical step 2</span><strong>Convert the intermediate to the target</strong></div><small>{displayName(action.second_forward_validation_status)}</small></div>
           <ReactionImage smiles={action.second_reaction_smiles} label="Coupled strategy physical step 2" compact />
+          <StepReportedExperiments reaction={action.second_reaction_smiles} libraryMode={libraryMode} />
           <dl className="detail-list"><div><dt>Operator</dt><dd className="mono-value">{action.second_operator_id}</dd></div></dl>
         </article>
       </section>
@@ -1122,7 +1130,7 @@ function CoupledStrategyDetails({ action }: { action: CoupledStrategyAction }) {
   )
 }
 
-export function CoupledStrategyResults({ result }: { result: CoupledStrategyRetrosynthesisResult }) {
+export function CoupledStrategyResults({ result, libraryMode }: { result: CoupledStrategyRetrosynthesisResult; libraryMode: 'full' | 'compact' }) {
   const [selected, setSelected] = useState(0)
   useEffect(() => setSelected(0), [result])
   const active = result.actions[selected]
@@ -1165,14 +1173,15 @@ export function CoupledStrategyResults({ result }: { result: CoupledStrategyRetr
               ))}</tbody>
             </table>
           </div>
-          {active && <CoupledStrategyDetails action={active} />}
+          {active && <CoupledStrategyDetails action={active} libraryMode={libraryMode} />}
         </div>
       )}
       <details className="trace-panel" open={result.actions.length === 0}>
         <summary>Ordinary one-step fallbacks ({result.one_step_fallbacks.length})</summary>
         {result.one_step_fallbacks.length > 0 ? (
           <div className="table-scroll"><table><thead><tr><th>Rank</th><th>Score</th><th>Level</th><th>Precursors</th><th>Validation</th></tr></thead><tbody>{result.one_step_fallbacks.map((fallback) => (
-            <tr key={`${fallback.rank}:${fallback.operator_id}:${fallback.precursor_smiles}`}><td>{fallback.rank}</td><td>{fallback.score.toFixed(3)}</td><td>{fallback.abstraction_level}</td><td className="mono-value">{fallback.precursor_smiles}</td><td>{displayName(fallback.forward_validation_status)}</td></tr>
+            <tr key={`${fallback.rank}:${fallback.operator_id}:${fallback.precursor_smiles}`}><td>{fallback.rank}</td><td>{fallback.score.toFixed(3)}</td><td>{fallback.abstraction_level}</td><td className="mono-value">{fallback.precursor_smiles}</td><td>{displayName(fallback.forward_validation_status)}
+              <ProposalExperiments reaction={fallback.proposed_reaction_smiles} libraryMode={libraryMode} /></td></tr>
           ))}</tbody></table></div>
         ) : <p className="retrosynthesis-empty-evidence">No ordinary one-step fallback was generated within the bounded search.</p>}
       </details>
@@ -1214,6 +1223,7 @@ function MultistepRouteDetails({
               <small>{step.candidate.abstraction_level} · score {step.candidate.score.toFixed(3)}</small>
             </div>
             <ReactionImage smiles={step.candidate.proposed_reaction_smiles} label={`Route reaction ${index + 1}`} compact />
+            <StepReportedExperiments reaction={step.candidate.proposed_reaction_smiles} libraryMode={libraryMode} />
             <StepEvidence reaction={step.candidate.condition_query_reaction_smiles || step.candidate.proposed_reaction_smiles} libraryMode={libraryMode} />
             <ForwardValidityAudit audit={step.forward_assessment} />
             <MessageList

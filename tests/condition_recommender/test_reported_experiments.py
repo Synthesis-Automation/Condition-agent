@@ -1,0 +1,185 @@
+"""Observation-level reporting preserves graph, stage, assay and lookup scope."""
+
+import json
+import sqlite3
+from contextlib import closing
+
+import pytest
+
+from condition_recommender.fragment_index import build_fragment_index
+from condition_recommender.processed_catalog import ProcessedCatalog, build_processed_catalog
+from condition_recommender.reported_experiments import lookup_reported_experiments
+
+
+REACTION = "O.CCBr>>CCO"
+
+
+def source_record(obs_id, *, reaction=REACTION, outcomes=(), conditions=None):
+    return {
+        "observation_id": obs_id, "reaction_id": "shared-reaction", "reaction_smiles": reaction,
+        "reference_id": "ref", "reference_identity": {"raw_reference": "Original experiment"},
+        "source_dataset": "literature_reaction_dataset", "index_eligibility": "review",
+        "source": {
+            "raw_fields": {"source_observation": {
+                "observation_id": obs_id, "reaction": {"reaction_smiles": reaction},
+                "source": {"source_record_id": obs_id}, "outcomes": outcomes,
+                "conditions": conditions or {}, "raw_fields": {"notes": "Source note at " + obs_id},
+            }},
+        },
+        "yield_pct": 99, "outcome_status": "usable",
+    }
+
+
+def catalog(tmp_path, rows):
+    path = tmp_path / "source.jsonl"
+    path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf8")
+    database = tmp_path / "experiments.sqlite"
+    build_processed_catalog(path, database, include_local_cores=False)
+    return database
+
+
+def assay(raw, target="CCO"):
+    return {"outcome_type": "reported_product_yield_pct", "unit": "percent", "raw_value": str(raw),
+            "value": raw if isinstance(raw, (float, int)) else None, "source_field": "assay",
+            "metadata": {"product_smiles": target, "measurement_basis": "isolated"}}
+
+
+def material(key, stage=1):
+    return {"component_key": key, "introduced_in_stage": stage, "source_role_hint": "reagent",
+            "identifiers": [{"identifier_type": "name", "value": key, "source_field": "material"}]}
+
+
+def test_source_occurrences_survive_rank_exclusion_and_preserve_target_specific_assays(tmp_path):
+    values = {"zero": ([assay(87, "CCCl"), assay(0)], "measured", 0),
+              "trace": ([assay("trace")], "trace", None),
+              "contradiction": ([assay(10), assay(90)], "unusable", None),
+              "unknown": ([], "unreported", None)}
+    db = catalog(tmp_path, [source_record(k, outcomes=rows) for k, (rows, _, _) in values.items()])
+    result = lookup_reported_experiments("[CH3:2]CBr.O>CC>CCO", db)
+    assert result.status == "found" and result.lookup_complete and not result.truncated
+    assert len(result.records) == 4
+    for record in result.records:
+        rows, status, yield_pct = values[record.observation_id]
+        assert (record.outcome_status, record.yield_pct) == (status, yield_pct)
+        assert record.reported_outcomes == tuple(rows)
+        assert record.source_notes == "Source note at " + record.observation_id
+        assert record.reference["raw_reference"] == "Original experiment"
+        assert record.source_locator["source_record_id"] == record.observation_id
+    assert "isolated" in next(r for r in result.records if r.observation_id == "zero").measurement_bases
+    capped = lookup_reported_experiments(REACTION, db, limit=2)
+    assert capped.status == "found" and capped.truncated and not capped.lookup_complete and len(capped.records) == 2
+
+
+def test_exact_lookup_checks_all_partners_stereo_and_occurrences(tmp_path):
+    stereo = "CC(=O)CCl>>C[C@H](O)CCl"
+    db = catalog(tmp_path, [source_record("mapped"), source_record("stereo", reaction=stereo)])
+    assert lookup_reported_experiments(stereo, db).records[0].observation_id == "stereo"
+    for query in (stereo.replace("@", "@@"), stereo.replace("[C@H]", "C"), "CCBr>>CCO", "O.O.CCBr>>CCO"):
+        found = lookup_reported_experiments(query, db)
+        assert found.status == "not_found" and found.lookup_complete and not found.records
+    assert lookup_reported_experiments("CCBr>>", db).status == "invalid_query"
+    assert lookup_reported_experiments(REACTION, tmp_path / "missing.sqlite").status == "unavailable"
+    with pytest.raises(ValueError, match="limit"):
+        lookup_reported_experiments(REACTION, db, limit=0)
+
+
+def test_enhanced_stereo_lookup_verifies_source_materials_and_assays(tmp_path):
+    absolute = "C[C@H](F)Cl"
+    racemate, relative = absolute + " |&1:1|", absolute + " |o1:1|"
+    def step(product):
+        return f"CC>>{product}"
+
+    richer = source_record("original-and", reaction=step(absolute),
+                           outcomes=[assay(98, absolute), assay(19, racemate)])
+    richer["source"]["raw_fields"]["source_observation"]["reaction"]["source_labels"] = {
+        "products": [{"smiles": racemate}]}
+    conflict = source_record("conflicting-groups", reaction=step(relative))
+    conflict["source"]["raw_fields"]["source_observation"]["raw_fields"]["product_smiles"] = racemate
+    rows = [richer, conflict, source_record("absolute", reaction=step(absolute)),
+            source_record("relative-or", reaction=step(relative)),
+            source_record("extra-product", reaction=step(absolute + ".O |&1:1|"))]
+    db = catalog(tmp_path, rows)
+    for product, expected in ((absolute, "absolute"), (racemate, "original-and"), (relative, "relative-or")):
+        found = lookup_reported_experiments(step(product), db)
+        assert [r.observation_id for r in found.records] == [expected]
+        if product == racemate:
+            assert found.records[0].yield_pct == 19 and "NONMATCHING_MEASUREMENT_PRODUCT" in found.records[0].warnings
+            assert found.records[0].reaction_smiles == step(racemate)
+        if product != absolute:
+            assert not found.lookup_complete and "enhanced_stereo_partial" in found.scope
+    with_extra = lookup_reported_experiments(step("O." + absolute + " |&1:2|"), db)
+    assert [r.observation_id for r in with_extra.records] == ["extra-product"]
+    assert lookup_reported_experiments(step(absolute + " |&1:99|"), db).status == "invalid_query"
+    assert lookup_reported_experiments(step(racemate.replace("@", "@@")), db).status == "incomplete"
+
+
+def test_multistage_source_preserves_explicit_and_unassigned_fields(tmp_path):
+    flat = source_record("flat", conditions={
+        "declared_stage_count": 6, "components": [material("base")],
+        "stages": [{"stage_index": 1, "component_keys": ["base"], "temperature_c": 0,
+                    "provenance": {"source": "top_level_columns"}}],
+    })
+    staged = source_record("documented", conditions={
+        "declared_stage_count": 6, "procedure_text": "Two documented additions.",
+        "declared_absences": ["ligand"],
+        "components": [material("catalyst"), material("solvent"), material("base", 4)],
+        "stages": [{"stage_index": 2, "component_keys": ["catalyst"], "time_h": 0.5,
+                    "source_text": "Stage 2. Charge catalyst.", "provenance": {"illumination": "white LEDs"}}],
+    })
+    db = catalog(tmp_path, [flat, staged])
+    by_id = {r.observation_id: r for r in lookup_reported_experiments(REACTION, db).records}
+    flat = by_id["flat"]
+    assert flat.declared_stage_count == 6 and flat.stages == ()
+    assert flat.components[0].stage_index is None and flat.unassigned_conditions == {"temperature_c": 0}
+    assert {"stage_details", "ingredient_stage_assignments", "procedure"} <= set(flat.missing_fields)
+    staged = by_id["documented"]
+    assert staged.procedure_text == "Two documented additions."
+    assert staged.declared_absences == ("ligand",) and staged.stages[0]["illumination"] == "white LEDs"
+    assert {c.name: c.stage_index for c in staged.components} == {"base": 4, "catalyst": 2, "solvent": None}
+    assert "stage_details" in staged.missing_fields and "time_h" not in staged.missing_fields
+
+
+def test_mismatched_original_never_attaches_another_runs_conditions_or_outcome(tmp_path):
+    good = source_record("good", outcomes=[assay(42)])
+    wrong = source_record("bad", outcomes=[assay(90)])
+    wrong["source"]["raw_fields"]["source_observation"]["reaction"]["reaction_smiles"] = "CCBr>>CCC"
+    different_run = source_record("different-run")
+    different_run["source"]["raw_fields"]["source_observation"]["observation_id"] = "other"
+    db = catalog(tmp_path, [good, wrong, different_run])
+    result = lookup_reported_experiments(REACTION, db)
+    assert [r.observation_id for r in result.records] == ["good"] and not result.lookup_complete
+
+
+def test_legacy_records_with_only_recipe_fields_dont_invent_stages_or_assay_attribution(tmp_path):
+    legacy = source_record("legacy")
+    legacy["source"] = {"stages": "2"}
+    legacy["resolved_recipe"] = {"solvents": [{"raw_identifier": "water", "source_role_hint": "solvent"}],
+                                 "stages": [{"stage_index": 1, "temperature_c": 35}]}
+    single_assay = {**legacy, "source_dataset": "single_assay_dataset", "observation_id": "historical"}
+    db = catalog(tmp_path, [legacy, single_assay])
+    results = {r.observation_id: r for r in lookup_reported_experiments(REACTION, db).records}
+    legacy = results["legacy"]
+    assert legacy.stages == () and legacy.components[0].stage_index is None
+    assert legacy.unassigned_conditions == {"temperature_c": 35} and legacy.declared_stage_count == 2
+    assert legacy.yield_pct is None and legacy.outcome_status == "unreported"
+    assert results["historical"].yield_pct == 99
+
+
+def test_legacy_common_product_scan_is_independent_of_display_limit(tmp_path):
+    source = tmp_path / "source.jsonl"
+    # Five earlier observations of the same product use different precursors.
+    rows = [source_record(str(i), reaction="O.CCCl>>CCO") for i in range(5)]
+    db = catalog(tmp_path, [*rows, source_record("exact", outcomes=[assay(71)])])
+    with closing(sqlite3.connect(db)) as connection:
+        metadata = json.loads(connection.execute("SELECT payload FROM metadata").fetchone()[0])
+        metadata["schema_version"] = "processed_evidence_catalog.v2"
+        connection.execute("UPDATE metadata SET payload=?", (json.dumps(metadata),))
+        connection.execute("DROP TABLE experiment_lookup")
+        connection.commit()
+    fragment = tmp_path / "fragment.sqlite"
+    build_fragment_index(source, fragment, evidence_catalog=db)
+    direct = ProcessedCatalog(db).experiment_candidates(REACTION, fragment_index=fragment, limit=1)
+    assert not direct.records and direct.truncated and not direct.lookup_complete
+    report = lookup_reported_experiments(REACTION, db, fragment_index=fragment, limit=1)
+    assert report.lookup_complete and not report.truncated and report.candidates_examined == 6
+    assert [(r.observation_id, r.yield_pct) for r in report.records] == [("exact", 71)]

@@ -30,7 +30,7 @@ EXPERIMENT_FIELDS = (
     "observation_id", "reaction_id", "reaction_smiles", "canonical_reaction_id",
     "reference_id", "reference_identity", "source_dataset", "source_path", "source_row_number",
     "source", "resolved_recipe", "resolved_recipe_id", "outcome_status", "yield_pct",
-    "temperature_c", "time_h", "conditions",
+    "temperature_c", "time_h", "conditions", "converter_definition_version",
     "index_eligibility", "admission_tier", "admission_reasons", "chemistry_status",
 )
 
@@ -388,7 +388,7 @@ class ProcessedCatalog:
 
     def experiment_candidates(
         self, reaction_smiles: str, *, fragment_index: str | Path | None = None,
-        limit: int = 128, include_analogues: bool = False,
+        limit: int = 128, include_analogues: bool = False, product_scan_limit: int | None = None,
     ) -> ExperimentLookup:
         """Find observations of the intended graph regardless of recipe admission.
 
@@ -398,6 +398,8 @@ class ProcessedCatalog:
         """
         if type(limit) is not int or not 1 <= limit <= 512:
             raise ValueError("experiment candidate limit must be between 1 and 512")
+        if product_scan_limit is not None and (type(product_scan_limit) is not int or not 1 <= product_scan_limit <= 512):
+            raise ValueError("legacy product scan limit must be between 1 and 512")
         metadata = self._metadata()
         legacy = metadata["schema_version"] == _LEGACY_SCHEMA
         if include_analogues:
@@ -411,7 +413,8 @@ class ProcessedCatalog:
         if legacy:
             if fragment_index is None:
                 return ExperimentLookup((), False, 0, False, "exact_graph_index_unavailable")
-            return self._legacy_experiments(identity.reaction_id, identity.products, fragment_index, limit)
+            return self._legacy_experiments(identity.reaction_id, identity.products, fragment_index, limit,
+                                            product_scan_limit or min(512, 4 * limit))
 
         keys = [("whole_reaction", identity.reaction_id)]
         scope = "exact_graph"
@@ -440,7 +443,8 @@ class ProcessedCatalog:
         return ExperimentLookup(records, truncated, len(records), not truncated, scope)
 
     def _legacy_experiments(
-        self, reaction_id: str, products: tuple[str, ...], fragment_index: str | Path, limit: int,
+        self, reaction_id: str, products: tuple[str, ...], fragment_index: str | Path,
+        limit: int, scan_limit: int,
     ) -> ExperimentLookup:
         """Use a catalog-bound product index and verify both molecular sides."""
         from reactive_taxonomy.fragment_search import indexed_product
@@ -454,7 +458,6 @@ class ProcessedCatalog:
             # The full product multiset, stereo and both precursor identity and
             # multiplicity are verified below, including for multi-product steps.
             product_key, _ = indexed_product(products[0])
-            scan_limit = min(512, 4 * limit)
             base_scope = (
                 "AND NOT EXISTS (SELECT 1 FROM supplemental_observations s WHERE s.id=links.observation_id) "
                 if "supplemental_evidence_catalog" in fragment else ""

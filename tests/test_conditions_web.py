@@ -11,15 +11,21 @@ REACTION = "CCBr.N>>CCN"
 class ConditionsRuntime:
     def __init__(self):
         self.requests = []
+        self.exact_requests = []
         self.fail_generic = False
 
     def capabilities(self):
         return {
             "recommendation": True,
+            "exact_experiments": True,
             "weak_label_recommendation": True,
             "rxnmapper_available": False,
             "retrosynthesis": True,
         }
+
+    def exact_experiments(self, request):
+        self.exact_requests.append(request)
+        return {"status": "found", "records": [{"observation_id": "source-observation"}]}
 
     def recommend(self, request):
         self.requests.append(request)
@@ -61,6 +67,7 @@ def test_combined_api_queries_both_sources_and_exports_each_recipe(tmp_path):
     assert not any(request.use_rxnmapper for request in runtime.requests)
     assert len(data["recommendations"]) == 1
     option = data["recommendations"][0]
+    assert data["exact_experiments"]["status"] == "found"
     export = data["automation_exports"][option["option_id"]]
     assert export["execution_ready"] is False
     assert export["experiments"][0]["protocol"]["reaction_smiles"] == REACTION
@@ -104,9 +111,11 @@ def test_focused_deployment_has_no_research_routes(tmp_path):
     )
     paths = client.get("/api/openapi.json").json()["paths"]
     assert "/api/v1/conditions/recommend" in paths
+    assert "/api/v1/steps/exact-experiments" in paths
     assert "/api/v1/render/reaction" in paths
     assert "/api/v1/reactions/prepare" in paths
     assert "retrosynthesis" not in client.get("/api/v1/capabilities").json()["data"]
+    assert client.get("/api/v1/capabilities").json()["data"]["exact_experiments"] is True
     for path in (
         "/api/v1/retrosynthesis",
         "/api/v1/forward-synthesis",
@@ -128,6 +137,7 @@ def test_engine_failure_is_reported_without_losing_weak_label_options(tmp_path):
     data = response.json()["data"]
     assert data["valid"]
     assert data["sources"][0]["status"] == "unavailable"
+    assert data["exact_experiments"]["records"][0]["observation_id"] == "source-observation"
     assert data["recommendations"][0]["evidence_kind"] == "weak_label"
     assert "/private/path" not in response.text
 
@@ -147,6 +157,7 @@ def test_completion_choices_are_not_silently_dropped_for_weak_labels(tmp_path):
     assert response.json()["data"]["sources"][1]["status"] == "skipped"
     assert len(runtime.requests) == 1
     assert runtime.requests[0].completion_choices[0].option_id == "source"
+    assert runtime.exact_requests[0].completion_choices == runtime.requests[0].completion_choices
 
 
 def test_api_rejects_empty_queries_and_user_supplied_library_paths(tmp_path):

@@ -1,4 +1,4 @@
-import type { JsonObject, ResolvedRecipe, SynthesisProtocolDraft, Recommendation, WeakLabelRecommendation, RecommendationResult, WeakLabelRecommendationResult } from '../api/types'
+import type { ExactExperimentResult, JsonObject, ResolvedRecipe, SynthesisProtocolDraft, Recommendation, WeakLabelRecommendation, RecommendationResult, WeakLabelRecommendationResult } from '../api/types'
 
 export type ConditionSearchScope = 'same_handle' | 'automatic' | 'broad'
 
@@ -33,6 +33,7 @@ export interface ConditionOption {
 }
 
 export interface ConditionsResult {
+  exact_experiments?: ExactExperimentResult
   library_mode?: 'full' | 'compact'
   query_reaction_smiles: string
   valid: boolean

@@ -25,6 +25,37 @@ python -m condition_recommender.step_plausibility_cli '<reactants>>product>' --i
 
 The public Python entry point is `condition_recommender.assess_step_plausibility(reaction_smiles, index, shared_index, *, candidate_limit=128, match_limit=20)`. It returns an immutable assessment with a `to_dict()` method. Use `candidate_limit` to bound the search, and `match_limit` to select the number of evidence rows displayed. All graph-qualified candidates visited contribute to the statistics before the display limit is applied. The result records both truncation flags.
 
+## Reported experiments in Condition Desk and route planning
+
+A Condition Desk search first shows source observations for the submitted
+precursors and product. The same lookup runs for the selected forward reaction
+in the retrosynthesis planner. Each observation keeps its own citation, recipe,
+outcome and available procedure. Multiple experiments on the same structures
+can report different yields, including zero or trace amounts of the target.
+The source stage count and available stage details are shown independently.
+Ingredients with unknown addition order can still be reported.
+
+Exact identity uses the complete molecular graphs on both sides, including
+component multiplicity and specified stereochemistry. An exact match describes
+an experiment on those structures. Its reported recipe may differ from a recipe
+under consideration. Ranked alternatives retain their structural comparison
+and source citations. A missing catalog or a search that reached its bound
+leaves coverage open.
+
+The initial view returns up to 20 exact observations. When the search is
+incomplete, the expanded lookup can return up to 128. The coverage indicator
+applies to the selected local catalog. A query with an AND or OR stereogroup
+retains partial coverage because the search index can store equivalent group
+representations under different keys. Returned observations are checked against
+the group information retained in the source structures.
+
+`POST /api/v1/conditions/recommend` returns the observations in
+`data.exact_experiments`. `POST /api/v1/steps/exact-experiments` accepts
+`reaction_smiles` in the forward direction and returns the same observation
+view directly in `data`. Investigations with a pinned evidence catalog retain
+observation IDs in each route step's `step_review.exact_experiments`. Use
+`get_observations` to inspect an individual source row.
+
 ## Compare a proposed recipe with measured controls
 
 Condition Desk, the research workbench, and each selected retrosynthetic step provide **Inspect step evidence**. The same forward reaction and index pair use the standalone assessor. The web request accepts a forward reaction, library mode, candidate budget, and display limit.

@@ -154,6 +154,13 @@ class ReactionContextRequest(StrictRequest):
     library_mode: Literal["full", "compact"] = "full"
 
 
+class ExactExperimentsRequest(ReactionContextRequest):
+    """Look up recorded experiments for a complete forward reaction."""
+
+    limit: StrictInt = Field(default=20, ge=1, le=128)
+    completion_choices: tuple[CompletionChoiceRequest, ...] = ()
+
+
 class StepEvidenceRequest(ReactionContextRequest):
     """Assess the selected forward reaction against the bound condition indexes."""
 

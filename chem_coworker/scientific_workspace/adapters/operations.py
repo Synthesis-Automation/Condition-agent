@@ -112,9 +112,9 @@ class ScientificOperations:
                 "including through custom Python scripts."
             ),
         ),
-        OperationDefinition("assess_route_step", contract_version="8", required_artifacts=("retro_library",),
+        OperationDefinition("assess_route_step", contract_version="9", required_artifacts=("retro_library",),
                             evidence_arguments=("evidence_refs",), result_evidence_field="evidence_refs"),
-        OperationDefinition("assess_step_plausibility", contract_version="4", required_artifacts=("condition_index", "shared_core_index"),
+        OperationDefinition("assess_step_plausibility", contract_version="5", required_artifacts=("condition_index", "shared_core_index"),
                             evidence_arguments=("source_ref",)),
         OperationDefinition("assess_retro_validity", contract_version="9", required_artifacts=("retro_library",),
                             evidence_arguments=("source_ref", "forward_ref", "evidence_refs"),
@@ -128,7 +128,7 @@ class ScientificOperations:
                 "steps; inspect both reactions and conditions before selecting a route."
             ),
         ),
-        OperationDefinition("assess_route_proposal", contract_version="8", required_artifacts=("retro_library",),
+        OperationDefinition("assess_route_proposal", contract_version="9", required_artifacts=("retro_library",),
                             evidence_arguments=("evidence_refs",), result_evidence_field="evidence_refs"),
         OperationDefinition("assess_route_step_forward", required_artifacts=("forward_library",),
                             evidence_arguments=("source_ref",), execution_status_field="execution_status",
@@ -137,7 +137,7 @@ class ScientificOperations:
         OperationDefinition("inspect_route_step", contract_version="3", evidence_arguments=("source_ref",)),
         OperationDefinition("inspect_step_precedents", contract_version="5", required_artifacts=("retro_library",),
                             evidence_arguments=("source_ref",)),
-        OperationDefinition("revise_route_branch", contract_version="8", required_artifacts=("retro_library",),
+        OperationDefinition("revise_route_branch", contract_version="9", required_artifacts=("retro_library",),
                             evidence_arguments=("source_ref", "evidence_refs"), result_evidence_field="evidence_refs"),
         OperationDefinition("compare_route_proposals", contract_version="5", evidence_arguments=("source_refs",)),
     )
@@ -237,6 +237,19 @@ class ScientificOperations:
                 self._path("condition_index"), shared_core_path=self._path("shared_core_index"),
             )
         return self._recommender
+
+    def _reported_experiments(self, reaction_smiles: str) -> dict[str, Any]:
+        """Look up the submitted reaction in this investigation's pinned evidence catalog."""
+        from condition_recommender.reported_experiments import lookup_reported_experiments
+
+        artifacts = self.store.manifest["baseline"]["artifacts"]
+        catalog = artifacts.get("evidence_catalog", {})
+        fragment = artifacts.get("fragment_index", {})
+        return lookup_reported_experiments(
+            reaction_smiles,
+            catalog["path"] if catalog.get("status") == "present" else None,
+            fragment_index=fragment["path"] if fragment.get("status") == "present" else None,
+        ).to_dict()
 
     def analyze_reaction(self, reaction_smiles: str) -> Any:
         """Observe and interpret structures, preserving ambiguity and supplied mapping evidence."""
@@ -804,8 +817,9 @@ class ScientificOperations:
         Instead of copying a mapping, saved_candidate={source_ref, realization_id,
         strategy_id} reuses that exact disconnection's reconstruction and revalidates
         it. Keep target_smiles/precursor_smiles; they must match the saved candidate.
-        step_review reports compatibility coverage, supplied-recipe conflicts
-        and the closest graph-qualified precedent when both corpus indexes are pinned.
+        step_review includes exact source observations from the pinned evidence catalog,
+        compatibility coverage, supplied-recipe conflicts and the closest graph-qualified
+        precedent when both ranking indexes are pinned.
         """
         from .route_investigation import assess_step
 
@@ -878,6 +892,7 @@ class ScientificOperations:
         return {
             "schema_version": "route_step_plausibility.v1", "source_ref": source_ref,
             "step_id": step_id, "proposal": proposal, "assessment": assessment.to_dict(),
+            "exact_experiments": self._reported_experiments(reaction),
         }
 
     def assess_retro_validity(

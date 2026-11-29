@@ -14,6 +14,9 @@ mapping, coordinate-bond parsing and stereochemical validation.
 The November 29 development cycle connects the condition and retrosynthesis interfaces to the
 [same assessment of an individual step](standalone_step_plausibility.md). It records the closest
 experiment, comparable adverse outcomes, supplied-map disagreement and missing experimental fields.
+Condition Desk and the retrosynthesis step view retrieve exact source observations
+independently of recipe ranking. Experimental outcomes, procedure text and stage
+assignments remain attached to the observation that reports them.
 Independent chemist review precedes the untouched evaluation and corpus rebuild.
 
 2026-10-07: [interactive route planning](interactive_route_planning.md) adds a

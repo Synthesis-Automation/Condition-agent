@@ -5,6 +5,7 @@ import type { FragmentGuidedRetroResult, FragmentSearchRequest, FragmentSearchRe
 import { FragmentSearchResults } from './FragmentSearchResults'
 import { ReactionEditor } from './ReactionEditor'
 import { ReactionImage } from './ReactionImage'
+import { ProposalExperiments } from './ReportedExperiments'
 import type { FragmentQueryAlternatives, FragmentQueryVariant, FragmentInvestigation } from '../api/types'
 import { sourceText, sourceCitation } from './FragmentSearchResults'
 
@@ -164,7 +165,7 @@ export function useFragmentResearch(active: boolean) {
 
 type State = ReturnType<typeof useFragmentResearch>
 
-function FragmentInvestigationPanel({ result }: { result: FragmentInvestigation }) {
+function FragmentInvestigationPanel({ result, libraryMode }: { result: FragmentInvestigation; libraryMode: 'full' | 'compact' }) {
   const outcomes: Record<string, string> = {
     graph_validated_proposals: 'Source transformation produces graph-validated proposals',
     source_compilation_rejected: 'Source is inspectable; operator compilation rejected it',
@@ -203,7 +204,9 @@ function FragmentInvestigationPanel({ result }: { result: FragmentInvestigation 
     {result.transfer.arms?.map((arm, index) => <section key={index}>
       <h3>Proposed construction at target atoms {arm.target_atom_ids.join('–')}</h3>
       {arm.target_highlight_svg && <img className="fragment-highlight" alt={`Proposed target construction ${index + 1}`} src={`data:image/svg+xml,${encodeURIComponent(arm.target_highlight_svg)}`} />}
-      {arm.candidates.map((candidate, i) => <article key={i}><ReactionImage smiles={candidate.proposed_reaction_smiles} label={`Selected source proposal ${index + 1}.${i + 1}`} /><p>{candidate.forward_validation_status} · {candidate.abstraction_level}</p><code>{candidate.precursor_smiles}</code></article>)}
+      {arm.candidates.map((candidate, i) => <article key={i}><ReactionImage smiles={candidate.proposed_reaction_smiles} label={`Selected source proposal ${index + 1}.${i + 1}`} />
+        <ProposalExperiments reaction={candidate.proposed_reaction_smiles} libraryMode={libraryMode} />
+        <p>{candidate.forward_validation_status} · {candidate.abstraction_level}</p><code>{candidate.precursor_smiles}</code></article>)}
     </section>)}
     <p>Source conditions are observed for the source substrate. Target transfers are hypotheses; graph validation does not establish experimental feasibility.</p>
     <details><summary>Full investigation and transfer diagnostics</summary><pre>{JSON.stringify(result, null, 2)}</pre></details>
@@ -297,7 +300,7 @@ export function FragmentResearch({ state, searchAvailable, transferAvailable, li
       </section>
       <FragmentSearchResults result={result} onInvestigate={id => void state.investigate(id)} busy={state.busy} />
     </>}
-    {state.investigation && <FragmentInvestigationPanel result={state.investigation} />}
+    {state.investigation && <FragmentInvestigationPanel result={state.investigation} libraryMode={library} />}
     {transferView}
     <section className="results-card research-history">
       <div className="results-summary"><h2>Research history ({state.history.length}/{HISTORY_LIMIT})</h2><div className="research-actions">

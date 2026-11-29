@@ -287,6 +287,7 @@ def assess_route(
         raise ValueError("At most 100 unavailable starting materials may be declared")
     arguments = _assessment_arguments(operations, include_conditions, include_forward)
     checkpoints = RouteCheckpoints(operations.store, {
+        "step_review_contract": operations.definition("assess_route_step").contract_version,
         "route": route.to_dict(), "submitted_mappings": submitted_mappings,
         "evidence_refs": refs, "unavailable_starting_materials": unavailable,
         "include_conditions": include_conditions, "include_forward": include_forward,

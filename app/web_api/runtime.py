@@ -31,8 +31,11 @@ from condition_recommender import (
     weak_label_recipe_catalog_path,
 )
 from condition_recommender.reaction_completion import (
+    build_completed_reaction_smiles,
     validate_completion_selections,
 )
+from condition_recommender.processed_release import resolve_processed_release
+from condition_recommender.processed_catalog import ProcessedCatalog
 from condition_recommender.sqlite_indexing import sqlite_generic_index_summary
 from core_retrosynthesis import (
     CompositeStrategyCatalog,
@@ -64,6 +67,7 @@ from visualization import (
 
 from .contracts import (
     CoupledStrategyRetrosynthesisRequest,
+    ExactExperimentsRequest,
     FeatureAnalysisRequest,
     FragmentSearchRequest,
     SynthesisPrecedentRequest,
@@ -233,6 +237,8 @@ class WebRuntime(Protocol):
 
     def recommend(self, request: RecommendationRequest) -> Dict[str, Any]: ...
 
+    def exact_experiments(self, request: ExactExperimentsRequest) -> Dict[str, Any]: ...
+
     def reaction_context(self, request: ReactionContextRequest) -> Dict[str, Any]: ...
 
     def step_evidence(self, request: StepEvidenceRequest) -> Dict[str, Any]: ...
@@ -314,11 +320,22 @@ class LocalRecommendationRuntime:
             self.library_root = DEFAULT_LIBRARY_ROOT
         self._processed_release = None
         if (self.library_root / "manifest.json").is_file():
-            from condition_recommender.processed_release import resolve_processed_release
             self._processed_release = resolve_processed_release(self.library_root)
             if fragment_index_path is None and not os.environ.get("FRAGMENT_PRECEDENT_INDEX"):
                 self.fragment_index_path = self._processed_release.artifact("fragment_index")
         self.index_path = self._index_path("full")
+        self._experiment_release = self._processed_release
+        if self._experiment_release is None and self.index_path.parent.name == "indexes":
+            # A CLI may point directly at the condition index in a published release.
+            # An arbitrary neighboring SQLite database is not evidence of common origin.
+            manifest = self.index_path.parent.parent / "manifest.json"
+            if manifest.is_file():
+                try:
+                    release = resolve_processed_release(manifest)
+                    if release.artifact("condition_index") == self.index_path.resolve():
+                        self._experiment_release = release
+                except (OSError, ValueError, KeyError):
+                    pass  # An unbound custom ranking index can still serve recommendations.
         configured_retrosynthesis = retrosynthesis_library_root or os.environ.get(
             "CORE_RETROSYNTHESIS_LIBRARY_ROOT"
         )
@@ -329,7 +346,6 @@ class LocalRecommendationRuntime:
         if configured_retrosynthesis is not None:
             self._operator_release = None
             if (self.retrosynthesis_library_root / "manifest.json").is_file():
-                from condition_recommender.processed_release import resolve_processed_release
                 self._operator_release = resolve_processed_release(self.retrosynthesis_library_root)
         configured_literature_index = literature_index_path or os.environ.get(
             "CORE_RETROSYNTHESIS_LITERATURE_INDEX"
@@ -1085,6 +1101,10 @@ class LocalRecommendationRuntime:
             ),
             "index_name": mode_paths["full"].name,
             "index_available": mode_paths["full"].is_file(),
+            "exact_experiments": bool(
+                self._experiment_release and "evidence_catalog" in self._experiment_release.manifest["artifacts"]
+                and os.environ.get("CONDITION_RECOMMENDER_LIBRARY_MODE", "full") == "full"
+            ),
             "default_library_mode": "full",
             "library_modes": library_modes,
             "loaded_runtime_variants": len(self._recommenders),
@@ -1260,10 +1280,47 @@ class LocalRecommendationRuntime:
             experimental_catalog,
         )
 
+    def _source_experiment_catalog(self, library_mode: str) -> tuple[ProcessedCatalog | None, Path | None]:
+        """Resolve only the source catalog and fragment index bound to the selected library."""
+        release = self._experiment_release if library_mode == "full" else None
+        if release is None or "evidence_catalog" not in release.manifest["artifacts"]:
+            return None, None
+        catalog = ProcessedCatalog(release.artifact("evidence_catalog"))
+        expected_id = release.manifest.get("coverage", {}).get("evidence_catalog", {}).get("catalog_id")
+        if expected_id and catalog.catalog_id != expected_id:
+            raise ValueError("Evidence catalog identity differs from the selected release")
+        fragment = release.artifact("fragment_index") if "fragment_index" in release.manifest["artifacts"] else None
+        return catalog, fragment
+
+    def exact_experiments(self, request: ExactExperimentsRequest) -> Dict[str, Any]:
+        """Read observation-bound conditions without loading a ranker or mapping a query."""
+        from condition_recommender.reported_experiments import (
+            ReportedExperimentLookup, lookup_reported_experiments,
+        )
+
+        reaction = request.reaction_smiles.strip()
+        release = self._experiment_release if request.library_mode == "full" else None
+        metadata = {"library_mode": request.library_mode, "release_id": release.manifest["release_id"] if release else None}
+        if request.completion_choices:
+            selections = self._completion_selections(reaction, request.completion_choices)
+            completed, warnings = build_completed_reaction_smiles(reaction, selections)
+            if not completed or warnings or any(s.selection_kind != "registered_substance" for s in selections):
+                return {
+                    **ReportedExperimentLookup.unavailable(scope="completion_without_structure").to_dict(),
+                    "query_reaction_smiles": None, **metadata,
+                }
+            reaction = completed
+
+        try:
+            catalog, fragment = self._source_experiment_catalog(request.library_mode)
+            result = lookup_reported_experiments(reaction, catalog, fragment_index=fragment, limit=request.limit)
+        except (OSError, ValueError, sqlite3.DatabaseError):
+            result = ReportedExperimentLookup.unavailable()
+        return {**result.to_dict(), "query_reaction_smiles": reaction, **metadata}
+
     def step_evidence(self, request: StepEvidenceRequest) -> Dict[str, Any]:
         """Return the same bounded step assessment used to inspect a proposed route."""
         from condition_recommender import assess_step_plausibility, assess_step_recipe_evidence
-        from condition_recommender.processed_catalog import ProcessedCatalog
 
         engine = self._get_recommender(library_mode=request.library_mode, use_rxnmapper=False, include_review=False)
         if engine.shared_core_index is None:
@@ -1274,11 +1331,10 @@ class LocalRecommendationRuntime:
         if request.recipe is None:
             assessment = assess_step_plausibility(reaction, engine.index, engine.shared_core_index, **limits)
         else:
-            release = self._processed_release
+            catalog, fragment = self._source_experiment_catalog(request.library_mode)
             view = assess_step_recipe_evidence(
                 reaction, request.recipe, engine.index, engine.shared_core_index,
-                catalog=ProcessedCatalog(release.artifact("evidence_catalog")) if release else None,
-                fragment_index=release.artifact("fragment_index") if release else None, **limits,
+                catalog=catalog, fragment_index=fragment, **limits,
             )
             assessment = view.step_assessment
             recipe_evidence = view.to_dict()

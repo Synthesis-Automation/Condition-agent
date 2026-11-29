@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from math import isclose, isfinite
 from typing import Any, Literal
 
+from reactive_taxonomy.chemistry.molecule_components import canonical_material_side
 from reactive_taxonomy.chemistry.reaction_smiles import split_reaction_fields
 from reactive_taxonomy.fragment_search import indexed_product
 
@@ -50,7 +51,8 @@ class TargetYield:
         }[self.status]
 
 
-def project_target_yield(reaction_smiles: str, outcomes: Iterable[Mapping[str, Any]]) -> TargetYield:
+def project_target_yield(reaction_smiles: str, outcomes: Iterable[Mapping[str, Any]], *,
+                         preserve_enhanced_stereo: bool = False) -> TargetYield:
     """Select consistent target assays, preserving contradictory and off-target evidence."""
     assays = tuple(item for item in outcomes if has_step_yield_scope(item))
     if not assays:
@@ -58,9 +60,14 @@ def project_target_yield(reaction_smiles: str, outcomes: Iterable[Mapping[str, A
     fields = split_reaction_fields(reaction_smiles)
     if len(fields) != 3 or not fields[-1]:
         return TargetYield("unreported", warnings=("MEASUREMENT_TARGET_UNRESOLVED",))
-    try:
-        target = indexed_product(fields[-1])[0]
-    except (TypeError, ValueError):
+    def product_identity(smiles: str) -> str | None:
+        try:
+            return canonical_material_side(smiles) if preserve_enhanced_stereo else indexed_product(smiles)[0]
+        except (TypeError, ValueError):
+            return None
+
+    target = product_identity(fields[-1])
+    if not target:
         return TargetYield("unreported", warnings=("MEASUREMENT_TARGET_UNRESOLVED",))
     values: set[float] = set()
     outcome_types: set[str] = set()
@@ -79,11 +86,7 @@ def project_target_yield(reaction_smiles: str, outcomes: Iterable[Mapping[str, A
             continue
         product = metadata.get("product_smiles") or metadata.get("target_smiles")
         if product:
-            try:
-                is_target = indexed_product(product)[0] == target
-            except (TypeError, ValueError):
-                is_target = False
-            if not is_target:
+            if product_identity(product) != target:
                 warnings.add("NONMATCHING_MEASUREMENT_PRODUCT")
                 continue
         elif ("." in target or metadata.get("product_position") not in (None, 1, "1")

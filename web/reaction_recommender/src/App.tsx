@@ -75,6 +75,7 @@ function App() {
   const [customWeights, setCustomWeights] = useState<Record<string, number> | null>(null)
   const [rankingOpen, setRankingOpen] = useState(false)
   const [completionProposal, setCompletionProposal] = useState<CompletionProposal | null>(null)
+  const [recommendationQuery, setRecommendationQuery] = useState<{ libraryMode: LibraryMode; completionChoices: CompletionChoice[] }>({ libraryMode: 'full', completionChoices: [] })
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState('Ready')
   const [error, setError] = useState('')
@@ -230,6 +231,7 @@ function App() {
         },
         completion_choices: completionChoices,
       })
+      setRecommendationQuery({ libraryMode, completionChoices })
       setResult(next)
       setStatus(next.valid ? `Done — ${next.recommendations.length} recipe(s)` : 'No recommendation')
       setCompletionProposal(null)
@@ -653,11 +655,11 @@ function App() {
         </div>}
       </div>
 
-      {recommendationResult && <RecommendationResults result={recommendationResult} libraryMode={libraryMode} />}
+      {recommendationResult && <RecommendationResults result={recommendationResult} {...recommendationQuery} />}
       {weakLabelResult && <WeakLabelRecommendationResults result={weakLabelResult} />}
       {forwardSynthesisResult && <ForwardSynthesisResults result={forwardSynthesisResult} />}
       {retrosynthesisResult && <RetrosynthesisResults result={retrosynthesisResult} />}
-      {coupledStrategyResult && <CoupledStrategyResults result={coupledStrategyResult} />}
+      {coupledStrategyResult && <CoupledStrategyResults result={coupledStrategyResult} libraryMode="full" />}
       {multistepRetrosynthesisResult && <MultistepRetrosynthesisResults result={multistepRetrosynthesisResult} />}
       {featureResult && <FeatureResults result={featureResult} />}
 

@@ -11,6 +11,8 @@ from chem_coworker.scientific_workspace.views.call_summaries import summarize_ca
 from chem_coworker.scientific_workspace.views.brief_summaries import summarize_call_brief
 from condition_recommender import assess_step_plausibility
 from condition_recommender.generic_indexing import build_generic_index
+from condition_recommender.processed_catalog import build_processed_catalog
+from condition_recommender.record_storage import write_object_records
 from condition_recommender.shared_core_index import build_shared_core_index
 from condition_recommender.sqlite_indexing import load_sqlite_generic_index, save_sqlite_generic_index
 from core_retrosynthesis.chemistry import canonical_smiles
@@ -230,7 +232,40 @@ def test_absent_optional_corpus_preserves_seen_gates_and_unknown_support(workspa
     assert set(weak["unassessed_precedent_step_ids"]) == {"step-1", "step-2"}
     for review in result["step_reviews"]:
         assert review["precedent"] == {"status": "not_configured", "missing_indexes": ["condition_index", "shared_core_index"]}
+        assert review["exact_experiments"]["status"] == "unavailable"
         assert review["compatibility"]["checks"]["reaction_compatibility"]["status"] == "pass"
+
+
+def test_route_shows_only_the_exact_experiments_for_each_step_without_a_ranker(workspace, tmp_path):
+    proposal = _route_value()
+    first = proposal["steps"][0]
+    reaction = f"{first['precursor_smiles']}>>{first['target_smiles']}"
+    record_path = tmp_path / "observations.jsonl"
+    catalog_path = tmp_path / "experiments.sqlite"
+    with record_path.open("w", encoding="utf-8") as handle:
+        write_object_records(handle, [
+            {"observation_id": f"source-{i}", "reaction_id": "reaction-1", "reaction_smiles": reaction,
+             "reference_id": "published-study", "source": {"stages": 2}, "outcome_status": "usable",
+             "yield_pct": result, "admission_tier": "review"}
+            for i, result in enumerate((0, 75))
+        ])
+    build_processed_catalog(record_path, catalog_path, include_local_cores=False)
+    baseline = dict(workspace.store.manifest["baseline"])
+    baseline["artifacts"] = {**baseline["artifacts"], "evidence_catalog": artifact_identity(catalog_path)}
+    store = InvestigationStore.create(tmp_path / "with-experiments", objective="Check source observations",
+                                      baseline=baseline)
+    study = ScientificWorkspace(store.root)
+    event, route = call(study, "assess_route_proposal", proposal=proposal)
+    first, second = route["step_reviews"]
+    assert first["precedent"]["status"] == "not_configured"
+    exact = first["exact_experiments"]
+    assert exact["status"] == "found" and exact["lookup_complete"]
+    assert [(r["observation_id"], r["yield_pct"], r["declared_stage_count"]) for r in exact["records"]] == [
+        ("source-0", 0, 2), ("source-1", 75, 2),
+    ]
+    assert second["exact_experiments"]["status"] == "not_found"
+    _, inspection = call(study, "inspect_route_step", source_ref=event.artifact_ref, step_id=first["step_id"])
+    assert inspection["step_review"]["exact_experiments"] == exact
 
 
 @pytest.mark.parametrize("paired,expected", [(False, "incomplete"), (True, "unavailable")])

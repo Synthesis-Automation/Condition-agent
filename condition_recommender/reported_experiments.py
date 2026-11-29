@@ -1,0 +1,364 @@
+"""Source observations for an exact precursor and product graph, independent of ranking."""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from collections.abc import Mapping
+from dataclasses import asdict, dataclass
+from pathlib import Path
+import sqlite3
+from typing import Any, Literal
+
+from condition_registry import CONDITION_RECIPE_COMPONENT_BUCKETS
+from reactive_taxonomy.chemistry.molecule_components import canonical_material_side, join_molecule_components
+from reactive_taxonomy.chemistry.reaction_smiles import split_reaction_fields
+from zstandard import ZstdError
+
+from .condition_normalization import split_identifiers
+from .conversion.identities import canonical_reaction_identity
+from .conversion.intermediate import _condition_inputs
+from .conversion.outcomes import LEGACY_MULTIPLE_ASSAY_DATASETS, TargetYield, project_target_yield
+from .models import GENERIC_CONVERTER_DEFINITION_VERSION
+from .processed_catalog import ProcessedCatalog
+
+
+_OPERATING = ("temperature_c", "time_h", "pressure_bar", "concentration_m", "atmosphere")
+# These adapters wrap reaction-wide columns in a single ConditionStageInput.
+# That row does not document a stage sequence, even if it has component_keys.
+_REACTION_WIDE = {
+    "top_level_columns", "reaction_middle_field", "condition_smiles_columns",
+    "screening_columns", "TEMPERATURE and raw_description",
+}
+
+
+@dataclass(frozen=True)
+class ReportedComponent:
+    """A material as recorded; source_role is the source's label for that material."""
+
+    name: str
+    raw_identifier: str
+    source_role: str | None
+    stage_index: int | None
+    amount: float | str | None
+    amount_unit: str | None
+    name_basis: Literal["source", "registry", "raw_identifier"]
+
+
+@dataclass(frozen=True)
+class ReportedExperiment:
+    """One occurrence, including unsuccessful experiments with an intended product."""
+
+    observation_id: str
+    reaction_id: str
+    reaction_smiles: str
+    reference_id: str
+    reference: dict[str, Any]
+    source_locator: dict[str, Any]
+    components: tuple[ReportedComponent, ...]
+    declared_absences: tuple[str, ...]
+    declared_stage_count: int | None
+    stages: tuple[dict[str, Any], ...]
+    unassigned_conditions: dict[str, Any]
+    procedure_text: str | None
+    source_notes: str | None
+    outcome_status: str
+    yield_pct: float | None
+    measurement_bases: tuple[str, ...]
+    reported_outcomes: tuple[dict[str, Any], ...]
+    missing_fields: tuple[str, ...]
+    warnings: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class ReportedExperimentLookup:
+    """A bounded lookup; coverage applies only to the bound source catalog."""
+
+    status: Literal["found", "not_found", "incomplete", "unavailable", "invalid_query"]
+    scope: str
+    lookup_complete: bool
+    truncated: bool
+    candidates_examined: int
+    records: tuple[ReportedExperiment, ...]
+    schema_version: str = "reported_experiments.v1"
+
+    def to_dict(self) -> dict[str, Any]:
+        """Return the serialized lookup with the supporting observation for each result."""
+        return asdict(self)
+
+    @classmethod
+    def unavailable(cls, scope: str = "catalog_unavailable") -> ReportedExperimentLookup:
+        """Distinguish unavailable source coverage from a complete search with no hits."""
+        return cls("unavailable", scope, False, False, 0, ())
+
+
+def _source_locator(record: Mapping, original: Mapping, source: Mapping) -> dict:
+    origin = original.get("source") or {}
+    locator = {k: record[k] for k in ("source_dataset", "source_path", "source_row_number")
+               if record.get(k) is not None}
+    locator.update({k: origin[k] for k in ("source_file", "source_record_id", "source_row_number",
+                                           "source_file_sha256", "corpus_id", "release_id") if origin.get(k) is not None})
+    fields = original.get("raw_fields") or (source.get("raw_fields") or {}).get("source_raw_fields") or {}
+    locator.update({k: fields[k] for k in ("source_location", "source_url", "table", "entry", "plate",
+                                           "well", "well_id", "plate_id") if fields.get(k) is not None})
+    return locator
+
+
+def _stage_evidence(conditions: Mapping, source: Mapping, record: Mapping, raw_fields: Mapping) -> tuple[
+    int | None, tuple[dict[str, Any], ...], dict[str, Any], dict[str, set[int]]
+]:
+    count = conditions.get("declared_stage_count") or source.get("stages") or raw_fields.get("stages")
+    count = int(count) if str(count).isdecimal() and int(count) > 0 else None
+    rows = conditions.get("stages")
+    recipe_only = False
+    if rows is None:
+        rows = source.get("condition_process_stages")
+    if rows is None:
+        recipe_only = True
+        rows = (record.get("resolved_recipe") or {}).get("stages") or ()
+    stages = []
+    memberships: dict[str, set[int]] = defaultdict(set)
+    unassigned = {}
+    for row in rows:
+        idx = row.get("stage_index")
+        if type(idx) is not int or idx < 1:
+            continue
+        provenance = row.get("provenance") or {}
+        operating = {k: row[k] for k in _OPERATING if row.get(k) is not None}
+        illumination = provenance.get("illumination", row.get("illumination"))
+        if illumination is not None:
+            operating["illumination"] = illumination
+        text = row.get("source_text") or provenance.get("source_text") or None
+        if provenance.get("source") in _REACTION_WIDE or (recipe_only and not text and not provenance):
+            unassigned.update(operating)
+            continue
+        keys = row.get("component_keys") or ()
+        if not (operating or text or keys):
+            continue
+        stages.append({"stage_index": idx, **{k: operating.get(k) for k in _OPERATING},
+                       "illumination": illumination, "source_text": text})
+        # Condition strings from the weak-label adapter parse temperature/time only.
+        # Their full component list is copied to every row and is not an assignment.
+        if provenance.get("source") != "conditions":
+            for key in keys:
+                memberships[key].add(idx)
+    # In the original claims the adapter default is 1. A later stage, or a
+    # source field specifically documenting assignment, is independent evidence.
+    for item in conditions.get("components") or ():
+        stage = item.get("introduced_in_stage")
+        key = item.get("component_key")
+        if not key or type(stage) is not int or stage < 1:
+            continue
+        provenance = item.get("provenance") or {}
+        explicit = stage > 1 or provenance.get("stage_field") or provenance.get("source_stage_index") == stage
+        if explicit and (count is None or stage <= count):
+            memberships[key].add(stage)
+    for k in _OPERATING:
+        if k not in unassigned and not any(s[k] is not None for s in stages):
+            value = record.get(k)
+            if value is None and recipe_only:
+                value = (record.get("resolved_recipe") or {}).get(k)
+            if value is not None:
+                unassigned[k] = value
+    return count, tuple(stages), unassigned, memberships
+
+
+def _source_components(record: Mapping, source: Mapping, conditions: Mapping,
+                       memberships: Mapping[str, set[int]]) -> tuple[ReportedComponent, ...]:
+    recipe = record.get("resolved_recipe") or {}
+    resolved = [component for bucket in CONDITION_RECIPE_COMPONENT_BUCKETS for component in recipe.get(bucket) or ()]
+    names = {}
+    for item in resolved:
+        key = (item.get("provenance") or {}).get("component_key")
+        names[key, item.get("raw_identifier")] = item.get("canonical_name")
+    if "components" in conditions:
+        components = [asdict(item) for item in _condition_inputs(conditions)]
+    else:
+        components = source.get("condition_component_inputs") or resolved
+        if not components:
+            raw = source.get("raw_condition_identifiers") or record.get("conditions") or {}
+            components = []
+            for field in ("catalyst_cas", "reagent_cas", "solvent_cas"):
+                values = raw.get(field) or ()
+                if isinstance(values, str):
+                    values = split_identifiers(values)
+                components.extend({"raw_identifier": value, "source_role_hint": field.removesuffix("_cas")}
+                                  for value in values)
+    result = []
+    for item in components:
+        raw_id = item.get("raw_identifier")
+        if not raw_id:
+            continue
+        provenance = item.get("provenance") or {}
+        key = provenance.get("component_key")
+        source_name = next((i.get("value") for i in provenance.get("source_identifiers") or ()
+                            if i.get("identifier_type") == "name" and i.get("value")), None)
+        registry_name = names.get((key, raw_id)) or item.get("canonical_name")
+        name = source_name or registry_name or raw_id
+        name_basis = "source" if source_name else "registry" if registry_name else "raw_identifier"
+        assignments = memberships.get(key, set())
+        stage = next(iter(assignments)) if len(assignments) == 1 else None
+        result.append(ReportedComponent(name, raw_id, item.get("source_role_hint"), stage,
+                                        item.get("amount"), item.get("amount_unit"), name_basis))
+    return tuple(result)
+
+
+def _target_outcome(record: Mapping, original: Mapping, reaction_smiles: str) -> TargetYield:
+    if "outcomes" in original:
+        return project_target_yield(reaction_smiles, original["outcomes"] or (), preserve_enhanced_stereo=True)
+    # Some historical converters selected a scalar without checking its assay's target.
+    value = record.get("yield_pct")
+    if ("|" in split_reaction_fields(reaction_smiles)[-1]
+            or (record.get("source_dataset") in LEGACY_MULTIPLE_ASSAY_DATASETS
+                and record.get("converter_definition_version") != GENERIC_CONVERTER_DEFINITION_VERSION)):
+        return TargetYield("unreported", warnings=("ORIGINAL_TARGET_ASSAYS_UNAVAILABLE",))
+    status = record.get("outcome_status")
+    if status == "reported_trace" and value is None:
+        return TargetYield("trace")
+    if status == "usable" and type(value) in (int, float) and 0 <= value <= 100:
+        kind = (record.get("source") or {}).get("primary_outcome_type")
+        return TargetYield("measured", value, measurement_bases=("UV area" if kind == "uv_area_yield_pct" else "source_unspecified",),
+                           warnings=("CANONICAL_YIELD_WITHOUT_RAW_ASSAY",))
+    if value is not None or status in {"unverified", "invalid", "ambiguous", "conflicting"}:
+        return TargetYield("unusable")
+    return TargetYield("unreported")
+
+
+def _reported_experiment(record: Mapping, reference: Mapping, reaction_smiles: str) -> ReportedExperiment:
+    source = record.get("source") or {}
+    original = (source.get("raw_fields") or {}).get("source_observation") or {}
+    conditions = original.get("conditions") or {}
+    raw_fields = original.get("raw_fields") or (source.get("raw_fields") or {}).get("source_raw_fields") or {}
+    count, stages, unassigned, assignments = _stage_evidence(conditions, source, record, raw_fields)
+    components = _source_components(record, source, conditions, assignments)
+    procedure = str(conditions.get("procedure_text") or source.get("experimental_procedure")
+                    or raw_fields.get("experimental_procedure") or "").strip() or None
+    notes = str(raw_fields.get("notes") or source.get("notes") or "").strip() or None
+    reference = dict(reference) | {k: v for k, v in (record.get("reference_identity") or {}).items()
+                                   if v is not None and v != ""}
+    citation = (original.get("source") or {}).get("reference") or source.get("reference")
+    if citation:
+        reference["raw_reference"] = citation
+    absences = tuple(conditions.get("declared_absences", source.get("condition_declared_absences")) or ())
+    outcome = _target_outcome(record, original, reaction_smiles)
+    stage_indices = {s["stage_index"] for s in stages}
+    present = {
+        "citation": any(reference.get(k) for k in ("raw_reference", "normalized_citation", "doi", "patent_number")),
+        "conditions": bool(components or absences or stages or unassigned), "procedure": procedure is not None,
+        "target_yield": outcome.status in {"measured", "trace"},
+        "stage_count": count is not None,
+        "stage_details": bool(stages) and (count is None or
+                                           (len(stage_indices) == count and max(stage_indices) == count)),
+        "ingredient_stage_assignments": all(c.stage_index is not None for c in components),
+        "ingredient_quantities": all(c.amount is not None for c in components),
+        **{k: k in unassigned or any(s.get(k) is not None for s in stages) for k in _OPERATING},
+    }
+    return ReportedExperiment(
+        observation_id=record["observation_id"], reaction_id=record.get("reaction_id") or "",
+        reaction_smiles=reaction_smiles, reference_id=record.get("reference_id") or "",
+        reference=reference, source_locator=_source_locator(record, original, source),
+        components=components, declared_absences=absences, declared_stage_count=count,
+        stages=stages, unassigned_conditions=unassigned, procedure_text=procedure, source_notes=notes,
+        outcome_status=outcome.status, yield_pct=outcome.value_pct, measurement_bases=outcome.measurement_bases,
+        reported_outcomes=tuple(original.get("outcomes") or ()),
+        missing_fields=tuple(k for k, available in present.items() if not available), warnings=outcome.warnings,
+    )
+
+
+def _reported_graph(record: Mapping, original: Mapping, broad_id: str) -> tuple[str, str] | None:
+    """Recover whole-side stereo from retained structures, rejecting conflicting witnesses."""
+    stored = record["reaction_smiles"]
+    left, _, right = split_reaction_fields(stored)
+    reaction = original.get("reaction") or {}
+    labels = reaction.get("source_labels") or {}
+    source_raw = (record.get("source") or {}).get("raw_fields") or {}
+    raw = original.get("raw_fields") or source_raw.get("source_raw_fields") or source_raw
+    cbyd_step = raw.get("source_step") or {}
+    smiles = {stored, reaction.get("reaction_smiles") or stored}
+    # Some adapters expose an ungrouped converted structure plus an original
+    # molecular or reaction CXSMILES in source labels or raw columns.
+    for data, fields in (
+        (labels, ("source_reaction_smiles", "source_unmapped_reaction_smiles", "canonical_reaction_smiles")),
+        (raw, ("reaction_smiles", "canonical_rxn", "remapped_rxn", "rxn_smiles", "RXN_SMILES")),
+        (cbyd_step, ("reaction_smiles", "reaction_smiles_mapped")),
+    ):
+        smiles.update(data[k] for k in fields if isinstance(data.get(k), str) and "|" in data[k])
+    for key, column in (("reactants", "reactant_smiles"), ("products", "product_smiles")):
+        variants = [raw.get(column) or ""]
+        members = [item.get("smiles") or "" for item in labels.get(key) or () if isinstance(item, Mapping)]
+        if any("|" in m for m in members):
+            if not all(canonical_material_side(m) for m in members):
+                return None
+            variants.append(join_molecule_components(members))
+        for side in variants:
+            if "|" in side:
+                smiles.add(f"{side}>>{right}" if key == "reactants" else f"{left}>>{side}")
+    side_evidence: tuple[set[str], set[str]] = (set(), set())
+    for value in smiles:
+        baseline = canonical_reaction_identity(value)
+        if baseline is None or baseline.reaction_id != broad_id:
+            return None
+        parts = split_reaction_fields(value)
+        side_evidence[0].add(parts[0])
+        side_evidence[1].add(parts[2])
+    exact = []
+    for sides in side_evidence:
+        # Compare complete material multisets. CX atom indices are relative to
+        # the submitted side, so individual dot-separated strings cannot be parsed here.
+        enriched = [s for s in sides if "|" in s]
+        graphs = {canonical_material_side(side) for side in enriched or sides}
+        if None in graphs or len(graphs) != 1:
+            return None
+        exact.append(graphs.pop())
+    return exact[0], exact[1]
+
+
+def lookup_reported_experiments(
+    reaction_smiles: str, catalog: ProcessedCatalog | str | Path | None, *,
+    fragment_index: str | Path | None = None, limit: int = 20,
+) -> ReportedExperimentLookup:
+    """Look up the exact whole reaction and bind reported fields to individual observations."""
+    if type(limit) is not int or not 1 <= limit <= 512:
+        raise ValueError("experiment candidate limit must be between 1 and 512")
+    identity = canonical_reaction_identity(reaction_smiles)
+    if identity is None:
+        return ReportedExperimentLookup("invalid_query", "invalid_reaction_graph", False, False, 0, ())
+    left, _, right = split_reaction_fields(reaction_smiles)
+    target = canonical_material_side(left), canonical_material_side(right)
+    if not all(target):
+        return ReportedExperimentLookup("invalid_query", "unsupported_material_graph", False, False, 0, ())
+    has_relative_stereo = any("|" in side for side in target)
+    if catalog is None:
+        return ReportedExperimentLookup.unavailable()
+    try:
+        store = ProcessedCatalog(catalog) if isinstance(catalog, (str, Path)) else catalog
+        lookup = store.experiment_candidates(reaction_smiles, fragment_index=fragment_index,
+                                             limit=limit, include_analogues=False, product_scan_limit=512)
+        if lookup.scope == "exact_graph_index_unavailable":
+            return ReportedExperimentLookup.unavailable(lookup.scope)
+        references = store.references(row["reference_id"] for row in lookup.records if row.get("reference_id"))
+        records = []
+        # The catalog key drops AND/OR and can put equivalent mirrored
+        # representations of one relative group under different lookup keys.
+        complete = lookup.lookup_complete and not has_relative_stereo
+        for row in lookup.records:
+            source = row.get("source") or {}
+            original = (source.get("raw_fields") or {}).get("source_observation") or {}
+            if original.get("observation_id", row["observation_id"]) != row["observation_id"]:
+                complete = False
+                continue
+            graph = _reported_graph(row, original, identity.reaction_id)
+            if graph is None:
+                complete = False
+                continue
+            if graph != target:
+                continue
+            display = row["reaction_smiles"]
+            if has_relative_stereo:
+                display = f"{graph[0]}>{split_reaction_fields(display)[1]}>{graph[1]}"
+            records.append(_reported_experiment(row, references.get(row.get("reference_id"), {}), display))
+    except (OSError, sqlite3.Error, ZstdError, ValueError, KeyError):
+        return ReportedExperimentLookup.unavailable()
+    status = "found" if records else "not_found" if complete else "incomplete"
+    scope = f"{lookup.scope}_enhanced_stereo_partial" if has_relative_stereo else lookup.scope
+    return ReportedExperimentLookup(status, scope, complete, lookup.truncated,
+                                    lookup.candidates_examined, tuple(records))

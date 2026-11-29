@@ -41,8 +41,10 @@ class RouteCheckpoints:
                 self.existing.add(event.artifact_ref)
                 result = payload["result"]
                 review = result["step_review"]
+                catalog_pinned = store.manifest["baseline"]["artifacts"].get("evidence_catalog", {}).get("status") == "present"
                 retry = (review["precedent"].get("status") == "unavailable" or
-                         review.get("exact_source_mapping", {}).get("status") == "unavailable")
+                         review.get("exact_source_mapping", {}).get("status") == "unavailable" or
+                         (catalog_pinned and review.get("exact_experiments", {}).get("status") == "unavailable"))
                 if retry:
                     self.saved.pop(payload["ordinal"], None)
                 elif not _REPLAY.get():

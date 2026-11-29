@@ -5,6 +5,7 @@ import { FragmentResearch, FragmentResearchOptions, useFragmentResearch } from '
 import { PrecedentDiscovery, usePrecedentDiscovery } from './PrecedentDiscovery'
 import { ReactionEditor } from './ReactionEditor'
 import { ReactionImage } from './ReactionImage'
+import { ProposalExperiments } from './ReportedExperiments'
 import './fragment-guided-retro.css'
 
 const EXAMPLE = 'Fc(cn1)cc2c1c(c3ccccc3OC)n[nH]2'
@@ -100,13 +101,14 @@ export function FragmentGuidedRetroOptions({ state, capabilities }: { state: Sta
   </div>
 }
 
-function Arm({ title, result, additional }: { title: string; result: FragmentRetroArm; additional: Set<string> }) {
+function Arm({ title, result, additional, libraryMode }: { title: string; result: FragmentRetroArm; additional: Set<string>; libraryMode: 'full' | 'compact' }) {
   return <section className="fragment-retro-arm">
     <h3>{title}</h3>
     {!result.candidates.length && <p>{result.status === 'no_admitted_source_operators' ? 'No source operators passed whole-reaction admission.' : 'No verified proposals returned within this search budget.'}</p>}
     {result.candidates.map((candidate, index) => <article className="fragment-retro-candidate" key={`${candidate.proposed_reaction_smiles}:${index}`}>
       <h4>Proposal {index + 1}{additional.has(candidate.precursor_smiles) && <span className="fragment-retro-badge">Additional to baseline</span>}</h4>
       <ReactionImage smiles={candidate.proposed_reaction_smiles} label={`${title} proposal ${index + 1}`} />
+      <ProposalExperiments reaction={candidate.proposed_reaction_smiles} libraryMode={libraryMode} />
       <p>Signature: <strong>{readable(candidate.forward_validation_status)}</strong> · Context: {candidate.abstraction_level}{candidate.bond_focus_check && <> · Construction bond: <strong>{candidate.bond_focus_check.status}</strong></>}</p>
       <p>Operator precedents: {candidate.precedent_reaction_ids.join(', ') || 'Unavailable'}</p>
       <details><summary>Precursor SMILES and validation evidence</summary><code>{candidate.precursor_smiles}</code><pre>{JSON.stringify(candidate, null, 2)}</pre></details>
@@ -147,7 +149,7 @@ function Evidence({ result, showQueries = true }: { result: FragmentGuidedRetroR
         })}
       </div></details>}
       {!result.guidance.focus_bonds.length && <p className="alert warning">No eligible construction guidance. Complete searches with resolved internal formed-bond witnesses are required; inspect the exclusions below.</p>}
-      {baselineRequested && <Arm title="Unrestricted baseline" result={result.transfers.baseline} additional={new Set()} />}
+      {baselineRequested && <Arm title="Unrestricted baseline" result={result.transfers.baseline} additional={new Set()} libraryMode={result.library_mode} />}
       {result.transfers.guided.map(branch => {
         const evidence = result.guidance.focus_bonds.find(bond => bond.target_atom_ids.join(',') === branch.target_atom_ids.join(','))
         return <section key={branch.target_atom_ids.join(',')} className="fragment-retro-branch">
@@ -155,8 +157,8 @@ function Evidence({ result, showQueries = true }: { result: FragmentGuidedRetroR
           {evidence?.target_highlight_svg && <img className="fragment-highlight" alt={`Construction bond endpoints ${branch.target_atom_ids.join('–')}`} src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(evidence.target_highlight_svg)}`} />}
           <p>Canonical target atom IDs start at zero. These sites are projected analogue hypotheses.</p>
           <p>Fragment witness sources: {[...new Set(evidence?.supports.map(item => item.reaction_id))].join(', ')}</p>
-          <Arm title="Direct source transfer" result={branch.direct_source_transfer} additional={additional} />
-          <Arm title="Witness-directed library" result={branch.witness_directed_library} additional={additional} />
+          <Arm title="Direct source transfer" result={branch.direct_source_transfer} additional={additional} libraryMode={result.library_mode} />
+          <Arm title="Witness-directed library" result={branch.witness_directed_library} additional={additional} libraryMode={result.library_mode} />
         </section>
       })}
       {result.source_comparisons && <details open><summary>Source products versus complete target</summary>

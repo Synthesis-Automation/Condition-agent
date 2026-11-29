@@ -12,6 +12,7 @@ export interface Capabilities {
   loaded_runtime_variants: number
   rxnmapper_available: boolean
   recommendation: boolean
+  exact_experiments?: boolean
   weak_label_recommendation?: boolean
   weak_label_dataset_name?: string
   featurization: boolean
@@ -184,6 +185,62 @@ export interface ReferenceRecord {
   patent_number?: string | null
   publication_year?: number | null
   resolution_status?: string | null
+}
+
+export interface ReportedMaterial {
+  name: string
+  name_basis?: 'source' | 'registry' | 'raw_identifier'
+  raw_identifier: string
+  source_role: string | null
+  stage_index: number | null
+  amount: number | string | null
+  amount_unit: string | null
+}
+
+export interface ReportedStage {
+  stage_index: number
+  illumination?: string | boolean
+  temperature_c: number | null
+  time_h: number | null
+  pressure_bar: number | null
+  concentration_m: number | null
+  atmosphere: string | null
+  source_text: string | null
+}
+
+export interface ReportedExperiment {
+  observation_id: string
+  reaction_id: string
+  reaction_smiles: string
+  reference_id: string
+  reference: Partial<ReferenceRecord>
+  source_locator: { source_record_id?: string; source_location?: string; source_file?: string; source_row_number?: number | string }
+  components: ReportedMaterial[]
+  declared_absences?: string[]
+  declared_stage_count: number | null
+  stages: ReportedStage[]
+  unassigned_conditions: Partial<ReportedStage>
+  procedure_text: string | null
+  source_notes: string | null
+  outcome_status: 'measured' | 'trace' | 'unusable' | 'unreported'
+  yield_pct: number | null
+  measurement_bases: string[]
+  reported_outcomes: Array<{ outcome_type: string; value?: number | null; unit?: string; raw_value?: string; source_field?: string
+    metadata?: { product_smiles?: string; target_smiles?: string; measurement_basis?: string; scope?: string } }>
+  missing_fields: string[]
+  warnings?: string[]
+}
+
+export interface ExactExperimentResult {
+  query_reaction_smiles?: string | null
+  release_id?: string | null
+  library_mode?: 'full' | 'compact'
+  status: 'found' | 'not_found' | 'incomplete' | 'unavailable' | 'invalid_query'
+  scope: string
+  lookup_complete: boolean
+  truncated: boolean
+  candidates_examined: number
+  records: ReportedExperiment[]
 }
 
 export interface ExperimentalDetail {

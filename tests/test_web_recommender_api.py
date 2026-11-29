@@ -5,6 +5,7 @@ from __future__ import annotations
 import gzip
 import csv
 import json
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Dict
 
@@ -17,6 +18,7 @@ from cas_tools import (
 
 from app.web_api.main import create_app
 from app.web_api.contracts import (
+    ExactExperimentsRequest,
     ForwardSynthesisRequest,
     MultistepRetrosynthesisRequest,
     RecommendationRequest,
@@ -25,6 +27,83 @@ from app.web_api.contracts import (
 )
 import app.web_api.runtime as runtime_module
 from app.web_api.runtime import LocalRecommendationRuntime
+
+
+def test_condition_search_and_route_step_use_same_exact_experiments_without_ranker(tmp_path):
+    from condition_recommender.experiment_catalog import build_experiment_catalog
+    from condition_recommender.generic_indexing import build_generic_index_from_rows
+    from condition_recommender.sqlite_indexing import save_sqlite_generic_index
+
+    inputs = Path(__file__).resolve().parents[1] / "examples/common/liu_thioether_controls.jsonl"
+    query = json.loads(inputs.read_text(encoding="utf8").splitlines()[0])["reaction"]["reaction_smiles"]
+    indexes = tmp_path / "indexes"
+    indexes.mkdir()
+    condition_index = indexes / "generic_index.sqlite"
+    save_sqlite_generic_index(build_generic_index_from_rows(()), condition_index)
+    catalog = indexes / "catalogs.sqlite"
+    build_experiment_catalog(inputs, catalog)
+    manifest = {
+        "schema_version": "processed_reaction_release.v1", "release_id": "test", "build_complete": True,
+        "artifacts": {key: {"relative_path": f"indexes/{path.name}", "size_bytes": path.stat().st_size}
+                      for key, path in (("evidence_catalog", catalog), ("condition_index", condition_index))},
+    }
+    (tmp_path / "manifest.json").write_text(json.dumps(manifest))
+    runtime = LocalRecommendationRuntime(index_path=condition_index, weak_label_records_path=tmp_path / "missing.csv")
+    web = TestClient(create_app(runtime=runtime, recommendation_only=True))
+    request = {"reaction_smiles": query}
+    initial = web.post("/api/v1/conditions/recommend", json=request).json()["data"]
+    step = web.post("/api/v1/steps/exact-experiments", json=request).json()["data"]
+    assert not initial["recommendations"]
+    assert step == initial["exact_experiments"]
+    assert step["status"] == "found" and step["lookup_complete"] and step["release_id"] == "test"
+    assert len(step["records"]) == 6
+    assert {record["yield_pct"] for record in step["records"]} >= {None, 0, 97}
+    assert not runtime._recommenders
+    partial = web.post("/api/v1/steps/exact-experiments", json={**request, "limit": 1}).json()["data"]
+    assert len(partial["records"]) == 1 and partial["truncated"] and not partial["lookup_complete"]
+    wrong = web.post("/api/v1/steps/exact-experiments", json={
+        "reaction_smiles": "CO>>" + query.split(">>")[1],
+    }).json()["data"]
+    assert wrong["status"] == "not_found" and wrong["lookup_complete"]
+    compact = web.post("/api/v1/steps/exact-experiments", json={**request, "library_mode": "compact"}).json()["data"]
+    assert compact["status"] == "unavailable" and not compact["lookup_complete"]
+
+    # A custom index next to a released one must not silently borrow its observations.
+    custom = LocalRecommendationRuntime(index_path=indexes / "other.sqlite")
+    assert custom.exact_experiments(ExactExperimentsRequest(**request))["status"] == "unavailable"
+    manifest["coverage"] = {"evidence_catalog": {"catalog_id": "different-catalog"}}
+    (tmp_path / "manifest.json").write_text(json.dumps(manifest))
+    stale = LocalRecommendationRuntime(index_path=condition_index)
+    assert stale.exact_experiments(ExactExperimentsRequest(**request))["status"] == "unavailable"
+
+
+def test_exact_lookup_uses_only_concrete_confirmed_completion(tmp_path, monkeypatch):
+    from condition_recommender import propose_reaction_completion
+    from condition_recommender import reported_experiments
+
+    query = ("C=Cn1cc[n+](Cc2c(F)c(F)c(F)c(F)c2F)c1.[Br-]>>"
+             "C=Cn1cc[n+](Cc2c(F)c(F)c(N=[N+]=[N-])c(F)c2F)c1.[Br-]")
+    runtime = LocalRecommendationRuntime(library_root=tmp_path)
+    calls = []
+
+    def record_query(reaction, catalog, **kwargs):
+        calls.append(reaction)
+        return reported_experiments.ReportedExperimentLookup.unavailable()
+
+    monkeypatch.setattr(reported_experiments, "lookup_reported_experiments", record_query)
+    requirement, = propose_reaction_completion(query).requirements
+    choices = {"reaction_smiles": query, "completion_choices": [
+        {"requirement_id": requirement.requirement_id, "custom_identifier": "26628-22-8"},
+    ]}
+    web = TestClient(create_app(runtime=runtime, frontend_dist="missing"))
+    response = web.post("/api/v1/steps/exact-experiments", json=choices)
+    assert response.status_code == 200
+    assert calls == [response.json()["data"]["query_reaction_smiles"]]
+    assert "[Na+]" in calls[0] and calls[0] != query
+    choices["completion_choices"][0]["custom_identifier"] = "unknown source"
+    unresolved = web.post("/api/v1/steps/exact-experiments", json=choices).json()["data"]
+    assert unresolved["scope"] == "completion_without_structure" and unresolved["query_reaction_smiles"] is None
+    assert len(calls) == 1
 
 
 def _grouped_search_result(candidate):

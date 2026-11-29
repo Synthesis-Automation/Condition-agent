@@ -9,8 +9,10 @@ import argparse
 import time
 from typing import Any
 
+from app.web_api.contracts import ExactExperimentsRequest
 from app.web_api.main import create_app
 from app.web_api.runtime import LocalRecommendationRuntime
+from condition_recommender.reported_experiments import ReportedExperimentLookup
 from tests.test_web_recommender_api import FakeRuntime
 from tests.core_retrosynthesis_tests.test_interactive_planning import search_result
 
@@ -76,6 +78,15 @@ class BrowserPlanningRuntime(FakeRuntime):
             warnings=["No compatible recipe in this test fixture"],
             query_reaction_smiles=request.reaction_smiles,
         )
+
+    def exact_experiments(self, request: ExactExperimentsRequest) -> dict[str, Any]:
+        """The planner fixture has no source experiment catalog."""
+        return {
+            **ReportedExperimentLookup.unavailable().to_dict(),
+            "library_mode": request.library_mode,
+            "release_id": None,
+            "query_reaction_smiles": request.reaction_smiles,
+        }
 
     def planning_stock(self, smiles: str) -> dict[str, Any]:
         """Provide explicit saved-stock evidence for the browser interaction."""

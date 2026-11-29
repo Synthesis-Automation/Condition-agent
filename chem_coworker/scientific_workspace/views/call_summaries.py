@@ -233,6 +233,9 @@ def _result_summary(operation: str, value: Mapping[str, Any], view: _Projection)
         ), path, limit=3)
     elif operation == "assess_step_plausibility":
         summary.update(view.pick(value, ("source_ref", "step_id"), path))
+        view.add_nested(summary, value, "exact_experiments", (
+            "status", "scope", "lookup_complete", "truncated", "candidates_examined",
+        ), path)
         view.add_nested(summary, value, "assessment", (
             "query_reaction_smiles", "grade", "evidence_rank", "measured_evidence_status",
             "support_counts", "candidate_count", "qualified_count", "candidate_limit",
@@ -272,6 +275,9 @@ def _result_summary(operation: str, value: Mapping[str, Any], view: _Projection)
             result = view.pick(item, ("step_id", "structural_status", "compatibility", "recipe_status",
                                       "recipe_conflicts"), child)
             if isinstance(item, Mapping):
+                view.add_nested(result, item, "exact_experiments", (
+                    "status", "lookup_complete", "truncated", "records",
+                ), child)
                 view.add_list(result, item, "stages", ("step_id", "structural_status", "operator_support",
                                                        "basis", "precedent", "reaction_smiles"), child)
                 geometry = item.get("compatibility", {}).get("checks", {}).get("migration_geometry")

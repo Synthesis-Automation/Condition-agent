@@ -710,6 +710,12 @@ def _brief_bond(bond: Mapping[str, Any]) -> dict[str, Any]:
 
 def _brief_step_review(review: Mapping[str, Any]) -> dict[str, Any]:
     result = _brief_fields(review, ("step_id", "structural_status", "recipe_status", "recipe_conflicts"))
+    if "exact_experiments" in review:
+        exact = review["exact_experiments"]
+        result["exact_experiments"] = {
+            **_brief_fields(exact, ("status", "lookup_complete", "truncated")),
+            "displayed_count": len(exact["records"]),
+        }
     if review.get("stages"):
         result["stages"] = [
             {**_brief_fields(stage, ("step_id", "structural_status", "operator_support", "basis")),

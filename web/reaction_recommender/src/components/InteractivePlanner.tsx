@@ -6,6 +6,7 @@ import { ReactionEditor } from './ReactionEditor'
 import { ReactionImage } from './ReactionImage'
 import { PlanningTree, planningChoiceKey as choiceKey } from './PlanningTree'
 import { StepEvidence } from './StepEvidence'
+import { StepReportedExperiments } from './ReportedExperiments'
 import { compactRecipeSummary, displayName } from './Results'
 import './interactive-planner.css'
 
@@ -236,6 +237,8 @@ export function InteractivePlanner({ state, capabilities }: { state: State; capa
           {selected.expansion_warnings.length > 0 && <details className="planner-evidence planner-expansion-warnings"><summary>Earlier expansion notes</summary><ul>{selected.expansion_warnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul></details>}
           {candidate && <details className="planner-chosen" open><summary>Chosen step and conditions</summary>
             <ReactionImage smiles={candidate.proposed_reaction_smiles} label="Chosen route step" />
+            <StepReportedExperiments reaction={candidate.proposed_reaction_smiles}
+              libraryMode={matchingSearches.find(item => item.search_id === selected.choice?.search_id)?.settings.library_mode} />
             <CandidateEvidence candidate={candidate} />
             <StepEvidence reaction={candidate.condition_query_reaction_smiles || candidate.proposed_reaction_smiles}
               libraryMode={matchingSearches.find(item => item.search_id === selected.choice?.search_id)?.settings.library_mode} />

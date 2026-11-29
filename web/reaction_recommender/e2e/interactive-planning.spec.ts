@@ -20,6 +20,27 @@ async function expand(page: Page, molecule: string, strategy = 0) {
 
 test('step evidence follows the selected precursor set in the route tree', async ({ page }) => {
   const queries: string[] = []
+  const exactQueries: string[] = []
+  // Historical condition searches can use a surrogate. The diagram still identifies the exact experiment query.
+  const surrogate = 'CCCl.CO>>CCOC'
+  await page.route('**/api/v1/retrosynthesis/planner', async route => {
+    const request = route.request().postDataJSON()
+    if (request.action !== 'select' || request.strategy_index !== 1) return route.continue()
+    const response = await route.fetch()
+    const body = await response.json()
+    const search = body.data.session.searches.find((s: { search_id: string }) => s.search_id === request.search_id)
+    search.result.strategies[1].representative.condition_query_reaction_smiles = surrogate
+    return route.fulfill({ response, json: body })
+  })
+  await page.route('**/api/v1/steps/exact-experiments', route => {
+    const request = route.request().postDataJSON()
+    exactQueries.push(request.reaction_smiles)
+    expect(request.library_mode).toBeTruthy()
+    const first = request.reaction_smiles === 'CCO.CI>>CCOC'
+    const complete = first || request.limit === 128
+    return route.fulfill({ json: { data: { status: complete ? 'not_found' : 'incomplete', scope: 'exact_graph',
+      lookup_complete: complete, truncated: !complete, candidates_examined: 1, records: [] } } })
+  })
   await page.route('**/api/v1/steps/evidence', route => {
     queries.push(route.request().postDataJSON().reaction_smiles)
     return route.fulfill({ json: { data: {
@@ -32,12 +53,17 @@ test('step evidence follows the selected precursor set in the route tree', async
   })
   await start(page)
   await expand(page, 'target')
+  await expect(page.getByRole('region', { name: 'Reported experiments' })).toContainText('No exact experiment found')
   await page.getByRole('button', { name: 'Inspect step evidence' }).click()
   await expect(page.getByText('Step evidence · no qualified precedent')).toBeVisible()
   await page.locator('.planner-candidate').nth(1).getByRole('button', { name: 'Add to tree' }).click()
+  await expect(page.getByRole('region', { name: 'Reported experiments' })).toContainText('Partial search coverage')
+  await page.getByRole('button', { name: 'Search more source records' }).click()
+  await expect(page.getByRole('region', { name: 'Reported experiments' })).toContainText('No exact experiment found for these reactants and product')
   await page.getByRole('button', { name: 'Inspect step evidence' }).click()
   await expect(page.getByText('Step evidence · no qualified precedent')).toBeVisible()
-  expect(queries).toEqual(['CCO.CI>>CCOC', 'CCBr.CO>>CCOC'])
+  expect(queries).toEqual(['CCO.CI>>CCOC', surrogate])
+  expect(exactQueries).toEqual(['CCO.CI>>CCOC', 'CCBr.CO>>CCOC', 'CCBr.CO>>CCOC'])
 })
 
 test('builds three steps, revises a branch, restores history and exports the canonical route', async ({ page }) => {

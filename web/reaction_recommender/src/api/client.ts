@@ -1,6 +1,7 @@
 import type {
   ApiEnvelope,
   Capabilities,
+  CompletionChoice,
   CoupledStrategyRetrosynthesisRequest,
   CoupledStrategyRetrosynthesisResult,
   FeatureAnalysisRequest,
@@ -23,6 +24,7 @@ import type {
   RankingProfile,
   RecommendationRequest,
   ReactionContextResult,
+  ExactExperimentResult,
   StepEvidenceResult,
   ResolvedRecipe,
   RecommendationApiResult,
@@ -112,6 +114,10 @@ export const api = {
   stepEvidence: (reaction: string, libraryMode: 'full' | 'compact', signal: AbortSignal, recipe?: ResolvedRecipe) =>
     jsonRequest<StepEvidenceResult>('/steps/evidence', {
       method: 'POST', body: JSON.stringify({ reaction_smiles: reaction, library_mode: libraryMode, recipe }), signal,
+    }),
+  exactExperiments: (reaction: string, libraryMode: 'full' | 'compact', signal: AbortSignal, limit?: number, completionChoices?: CompletionChoice[]) =>
+    jsonRequest<ExactExperimentResult>('/steps/exact-experiments', {
+      method: 'POST', body: JSON.stringify({ reaction_smiles: reaction, library_mode: libraryMode, limit, completion_choices: completionChoices }), signal,
     }),
   capabilities: () => jsonRequest<Capabilities>('/capabilities'),
 

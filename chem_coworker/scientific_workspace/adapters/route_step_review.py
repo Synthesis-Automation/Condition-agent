@@ -16,6 +16,20 @@ if TYPE_CHECKING:
     from .operations import ScientificOperations
 
 
+def compact_reported_experiments(lookup: Mapping[str, Any]) -> dict[str, Any]:
+    """Keep source occurrences inspectable by ID without copying procedures into each route."""
+    return {
+        **{key: value for key, value in lookup.items() if key != "records"},
+        "records": [
+            {key: row[key] for key in (
+                "observation_id", "reference_id", "outcome_status", "yield_pct",
+                "measurement_bases", "declared_stage_count",
+            )}
+            for row in lookup["records"]
+        ],
+    }
+
+
 def compact_precedent(match: Mapping[str, Any]) -> dict[str, Any]:
     """Keep the source identity, measurement and substrate differences for one observation."""
     row, context = match["precedent"], match["context"]
@@ -125,6 +139,9 @@ def review_steps(
                     alerts.append({"code": geometry.audit_id, "message": geometry.summary})
         reviews.append({
             "step_id": step_id, "structural_status": assessment.status,
+            "exact_experiments": compact_reported_experiments(operations._reported_experiments(
+                f"{proposal.precursor_smiles}>>{proposal.target_smiles}"
+            )),
             "compatibility": {"checks": checks, "alerts": alerts},
             "recipe_status": recipe.status if recipe is not None else "not_supplied",
             "recipe_conflicts": list(recipe.hard_conflicts) if recipe is not None else [],
