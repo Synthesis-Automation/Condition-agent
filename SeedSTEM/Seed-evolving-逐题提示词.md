@@ -1,6 +1,6 @@
 # Seed evolving 逐题提示词
 
-在本人赛事 Managed Agent 中选择 Seed evolving，启用 `seed-stem-retrosynthesis` 技能。若赛事界面仅支持会话附件，可上传 `SKILL-v3.md`，让 Seed 按附件执行。打开对应题目，附上该题预填的官方答卷模板，并确保本会话可访问题图和官方原料库。
+在本人赛事 Managed Agent 中选择 Seed evolving，启用 `seed-stem-retrosynthesis` 技能。若赛事界面仅支持会话附件，可上传 `SKILL-v4.md`，让 Seed 按附件执行。打开对应题目，附上该题预填的官方答卷模板，并确保本会话可访问题图和官方原料库。
 
 ## 开始一道题时
 
