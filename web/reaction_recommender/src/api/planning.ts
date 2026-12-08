@@ -1,4 +1,4 @@
-import type { CanonicalRouteTree, RetrosynthesisConditionEvidence, RetrosynthesisRequest, RetrosynthesisResult } from './types'
+import type { CanonicalRouteTree, RetrosynthesisConditionEvidence, RetrosynthesisRequest, RetrosynthesisResult, StockCheck } from './types'
 
 export type PlanningSettings = Omit<RetrosynthesisRequest, 'target_smiles'>
 export interface PlanningChoice { search_id: string; strategy_index: number; realization_index: number }
@@ -27,7 +27,11 @@ export interface PlanningSession {
   future: PlanningNode[]
   searches: PlanningSearch[]
   conditions: Record<string, RetrosynthesisConditionEvidence>
-  stock: Record<string, { status: string; checked_at: string; source_records: Array<Record<string, string>> }>
+  stock: Record<string, (StockCheck | {
+    schema_version?: undefined
+    status: string
+    source_records: Array<Record<string, string>>
+  }) & { checked_at: string }>
 }
 export interface PlanningResponse {
   session: PlanningSession

@@ -87,7 +87,8 @@ def test_long_source_search_pages_interleaved_terms_without_losing_counts(worksp
     assert all(len(item["text"]) <= 607 for item in result["matches"])
 
 
-def test_route_leaf_report_retains_assumed_terminal_and_unsearched_leaves(workspace):
+def test_route_leaf_report_retains_stock_checks_and_unsearched_leaves(workspace, monkeypatch):
+    monkeypatch.setenv("RETROSYNTHESIS_LOCAL_STOCK_INDEX", str(workspace.store.root / "missing.sqlite"))
     source = workspace.capture_source("Preparation of acetaldehyde: oxidation of ethanol.", url="https://example.org/patent")
     route, _ = call(workspace, "assess_route_proposal", proposal={"target_smiles": "CCN", "steps": [
         {"external_step_id": "s1", "target_smiles": "CCN", "precursor_smiles": "CC=O.N"}]})
@@ -95,7 +96,8 @@ def test_route_leaf_report_retains_assumed_terminal_and_unsearched_leaves(worksp
                          leaf_queries=[{"smiles": "CC=O", "terms": ["acetaldehyde"]}])
     aldehyde = next(item for item in result["leaves"] if item["smiles"] == "CC=O")
     assert aldehyde["captured_source_search"]["total"] == 1
-    assert aldehyde["starting_material_assessment"]["status"] == "assumed_terminal"
+    assert aldehyde["starting_material_assessment"]["status"] == "unresolved"
+    assert aldehyde["starting_material_assessment"]["stock_check"]["sources"][0]["status"] == "missing"
     assert any(item["source_search_status"] == "terms_not_supplied" for item in result["leaves"])
     assert source.artifact_ref in event.evidence_refs
     invalid = workspace.run("inspect_route_inputs", {"source_ref": route.artifact_ref,
@@ -218,7 +220,7 @@ def test_resolution_tracks_the_trans_pair_as_a_distinct_route_leaf(workspace):
                      leaf_queries=[{"smiles": trans, "terms": ["resolved bromide"]}])
     leaf, = inputs["leaves"]
     assert leaf["smiles"] == leaf["starting_material_assessment"]["canonical_smiles"] == trans
-    assert leaf["starting_material_assessment"]["registry"]["reason"] == "enhanced_stereo_identity_not_indexed"
+    assert leaf["starting_material_assessment"]["stock_check"]["reason"] == "enhanced_stereo_not_indexed"
     failed = workspace.run("inspect_route_inputs", {"source_ref": route.artifact_ref,
                            "leaf_queries": [{"smiles": pure, "terms": ["resolved bromide"]}]})
     assert workspace.store.read_artifact(failed.artifact_ref)["execution_status"] == "error"

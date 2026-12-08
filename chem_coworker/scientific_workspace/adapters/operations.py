@@ -77,7 +77,7 @@ class ScientificOperations:
                             required_artifacts=("weak_label_records", "weak_label_recipe_catalog")),
         OperationDefinition("compare_molecules"),
         OperationDefinition("inspect_reactive_sites"),
-        OperationDefinition("assess_starting_material"),
+        OperationDefinition("assess_starting_material", contract_version="3"),
         OperationDefinition("get_precedents", contract_version="2", required_artifacts=("condition_index", "shared_core_index")),
         OperationDefinition("get_observations", required_artifacts=("evidence_catalog",)),
         OperationDefinition("get_routes", contract_version="2", required_artifacts=("route_catalog",)),
@@ -87,7 +87,7 @@ class ScientificOperations:
         OperationDefinition("assess_proposed_recipe", contract_version="2", evidence_arguments=("evidence_refs",)),
         OperationDefinition("search_captured_sources", evidence_arguments=("source_refs",),
                             result_evidence_field="evidence_refs"),
-        OperationDefinition("inspect_route_inputs", contract_version="3", evidence_arguments=("source_ref", "source_refs"),
+        OperationDefinition("inspect_route_inputs", contract_version="4", evidence_arguments=("source_ref", "source_refs"),
                             result_evidence_field="evidence_refs"),
         OperationDefinition("search_fragment_precedents", required_artifacts=("fragment_index",),
                             evidence_arguments=("query_variant_ref",),
@@ -265,23 +265,30 @@ class ScientificOperations:
 
     def assess_starting_material(
         self, smiles: str, mw_threshold: float | None = None,
-        allow_registry_stop: bool = True, allow_literature_stop: bool = True,
-        allow_mw_stop: bool = True, unavailable_starting_materials: list[str] | None = None,
+        allow_registry_stop: bool = False, allow_literature_stop: bool = False,
+        allow_mw_stop: bool = False, unavailable_starting_materials: list[str] | None = None,
+        allow_supplier_purchase: bool = False,
+        allow_common_commercial: bool = True,
     ) -> Any:
-        """Assess a route leaf through registry, exact product lookup, then MW.
-
-        Default MW cutoff is 200 g/mol (strictly below), from the versioned policy.
-        fragment_index is optional; unavailable/error checks remain explicit.
-        Stops are planning assumptions, never verified commercial availability.
-        Pass explicit unavailable materials; preserve leaf assumptions in answers.
-        """
+        """Check exact stock and apply user exclusions before stopping a route leaf."""
+        from cas_tools.stock_check import StockSources, check_stock
         from condition_recommender.starting_materials import assess_starting_material
 
-        entry = self.store.manifest["baseline"]["artifacts"].get("fragment_index")
+        artifacts = self.store.manifest["baseline"]["artifacts"]
+        entry = artifacts.get("fragment_index")
+        defaults = StockSources.configured()
+        sources = StockSources(
+            local=Path(artifacts.get("local_stock_index", {}).get("path", defaults.local)),
+            supplier=Path(artifacts.get("stock_portfolio", {}).get("path", defaults.supplier)),
+            literature=Path(artifacts.get("literature_molecule_index", {}).get("path", defaults.literature)),
+        )
         return assess_starting_material(
             smiles, fragment_index=entry["path"] if entry else None,
             mw_threshold=mw_threshold, allow_registry_stop=allow_registry_stop,
             allow_literature_stop=allow_literature_stop, allow_mw_stop=allow_mw_stop,
+            stock_check=check_stock(smiles, sources=sources),
+            allow_supplier_purchase=allow_supplier_purchase,
+            allow_common_commercial=allow_common_commercial,
             unavailable_starting_materials=(
                 [] if unavailable_starting_materials is None else unavailable_starting_materials
             ),

@@ -27,7 +27,7 @@ class BrowserPlanningRuntime(FakeRuntime):
         return {
             **super().capabilities(),
             "planner_fixture": True,
-            "stock_portfolio_available": True,
+            "starting_material_stock_check": True,
             "retrosynthesis_library_modes": {
                 "full": {"library_available": True},
                 "compact": {"library_available": True},
@@ -92,10 +92,17 @@ class BrowserPlanningRuntime(FakeRuntime):
         """Provide explicit saved-stock evidence for the browser interaction."""
         return dict(
             smiles=smiles,
-            status="verified_stock_match",
+            canonical_smiles=smiles,
+            status="readily_available",
+            level=1,
+            supplier_in_stock=False,
+            schema_version="stock_check.v2",
             checked_at="2026-10-07T00:00:00+00:00",
-            source_records=[
-                {"supplier": "Fixture supplier", "terminal_eligible": "true"}
+            sources=[
+                {"source": "local", "status": "matched", "occurrence_count": 1,
+                 "records": [{"name": "Fixture chemical", "material_id": "42"}]},
+                {"source": "registry", "status": "matched", "occurrence_count": 1,
+                 "records": [{"name": "Fixture registry compound", "substance_id": "fixture:42"}]},
             ],
         )
 

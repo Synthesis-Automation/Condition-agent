@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PlanningChoice, PlanningNode, PlanningSession } from '../api/planning'
 import { ReactionImage } from './ReactionImage'
+import { stockAvailabilityLabel } from './StockEvidence'
 
 export function planningChoiceKey(choice: PlanningChoice): string {
   return `${choice.search_id}:${choice.strategy_index}:${choice.realization_index}`
@@ -19,13 +20,14 @@ function MoleculeNode({ node, path, active, ...props }: TreeProps & {
 }) {
   const [collapsed, setCollapsed] = useState(false)
   const title = path ? `Molecule ${path}` : 'Target'
+  const stockStatus = props.session.stock[node.smiles]?.status
   return <li className={`planner-branch molecule-branch ${active ? 'on-route' : ''}`}>
     <div className={`planner-molecule ${node.node_id === props.selectedId ? 'selected' : ''} ${node.stopped ? 'stopped' : ''}`} data-node-id={node.node_id}>
       <button className="planner-molecule-select" type="button" aria-label={`Select ${title.toLowerCase()}`} aria-pressed={node.node_id === props.selectedId} onClick={() => props.onSelect(node.node_id)}>
         <strong>{title}</strong>
         <ReactionImage smiles={node.smiles} kind="molecule" label={`${title} structure`} focusable={false} />
         <span className={`planner-status ${node.stopped ? 'stopped' : ''}`}>{node.stopped ? 'User-designated starting material' : node.choice ? 'Step selected' : node.alternatives.length ? 'Choose a reaction' : 'Needs expansion'}</span>
-        {props.session.stock[node.smiles]?.status === 'verified_stock_match' && <span className="planner-status stopped">Stock match · last check</span>}
+        {stockStatus && <span className="planner-status">{stockAvailabilityLabel(stockStatus)} · last check</span>}
         <code>{node.smiles}</code>
       </button>
       {node.alternatives.length > 0 && <button className="button quiet" type="button" aria-expanded={!collapsed} onClick={() => setCollapsed(value => !value)}>{collapsed ? `Expand ${node.alternatives.length} alternatives` : 'Collapse alternatives'}</button>}

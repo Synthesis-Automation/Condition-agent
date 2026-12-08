@@ -35,10 +35,11 @@ ends the selected route at that molecule. **Reopen for planning** reverses it.
 Empty search results never terminate a branch.
 
 **Find step conditions** calls the existing condition service for the selected
-reaction only. **Check supplier stock** is available when a local supplier
-portfolio is configured. It retains exact matches, source snapshot provenance,
-and check time separately from the user's stopping choice. Saved stock checks
-are not live inventory. Stock matches do not automatically change the route.
+reaction only. **Check starting material** looks up the selected molecule in
+the local stocking list, common commercial registry, supplier snapshot and literature index. It records the
+availability level, exact matches and check time. Expand the result to see
+material IDs, supplier record dates and literature citations. To end the branch,
+use **Use as starting material**.
 
 The tree runs from top to bottom, alternating molecule and reaction nodes.
 Reaction alternatives are choices; precursors under one reaction are all

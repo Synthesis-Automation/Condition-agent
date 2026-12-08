@@ -24,6 +24,7 @@ import type {
 import { ReactionImage } from './ReactionImage'
 import { ReactionContext } from './ReactionContext'
 import { StepEvidence } from './StepEvidence'
+import { StockEvidence } from './StockEvidence'
 import { ProposalExperiments, StepReportedExperiments } from './ReportedExperiments'
 
 const ROLE_FIELDS: Array<[keyof ResolvedRecipe, string]> = [
@@ -1197,13 +1198,16 @@ function MultistepRouteDetails({
   route: MultistepRetrosynthesisRoute
   libraryMode: 'full' | 'compact'
 }) {
+  const purchaseCount = route.leaves.filter(leaf => leaf.terminal_evidence === 'supplier_purchase_required').length
   return (
     <article className="result-detail multistep-route-detail">
       <div className="detail-title-row">
         <div>
-          <span className="eyebrow">{route.solved ? 'SOLVED ROUTE' : 'PARTIAL ROUTE'}</span>
+          <span className="eyebrow">{route.solved ? (purchaseCount ? 'PURCHASE REQUIRED' : 'SOLVED ROUTE') : 'PARTIAL ROUTE'}</span>
           <h3>{route.reaction_count} reaction{route.reaction_count === 1 ? '' : 's'} · depth {route.maximum_depth}</h3>
-          <p>{route.solved ? 'Every leaf satisfies the configured terminal rule.' : 'At least one branch remains unresolved within the search limits.'}</p>
+          <p>{purchaseCount > 0
+            ? `Confirm supplier availability for ${purchaseCount} starting material${purchaseCount === 1 ? '' : 's'}.`
+            : route.solved ? 'Every leaf satisfies the configured terminal rule.' : 'At least one branch remains unresolved within the search limits.'}</p>
         </div>
         <div className="score-orbit"><strong>{route.route_cost.toFixed(3)}</strong><span>cost</span></div>
       </div>
@@ -1306,11 +1310,15 @@ function MultistepRouteDetails({
             <article className={leaf.terminal ? 'route-leaf terminal' : 'route-leaf unresolved'} key={`${leaf.canonical_smiles}:${leaf.depth}:${index}`}>
               <div className="route-leaf-heading">
                 <strong>{leaf.canonical_smiles}</strong>
-                <span>{leaf.terminal ? 'Terminal' : 'Unresolved'}</span>
+                <span>{leaf.terminal_evidence === 'common_commercial_registry' ? 'Common commercial'
+                  : leaf.terminal_evidence === 'local_stock_list' ? 'Local list'
+                  : leaf.terminal_evidence === 'supplier_purchase_required' ? 'Purchase required'
+                  : leaf.terminal ? 'Terminal' : 'Unresolved'}</span>
               </div>
               <small>MW {leaf.molecular_weight == null ? '—' : leaf.molecular_weight.toFixed(2)} · depth {leaf.depth}</small>
-              <p>{displayName(leaf.terminal_evidence)} · {displayName(leaf.catalog_role_status)}</p>
-              {leaf.terminal_reasons.length > 0 && <p>{leaf.terminal_reasons.map(displayName).join(' · ')}</p>}
+              {leaf.stock_check
+                ? <StockEvidence stock={leaf.stock_check} />
+                : <p>{displayName(leaf.terminal_evidence)} · {displayName(leaf.catalog_role_status)}</p>}
               {leaf.unresolved_reason && <p>{displayName(leaf.unresolved_reason)}</p>}
               {(leaf.literature_match?.source_records ?? []).map((record, recordIndex) => (
                 <div className="route-leaf-source" key={`${record.supplier_record_id ?? record.reaction_id ?? 'source'}:${recordIndex}`}>

@@ -6,6 +6,7 @@ import { ReactionEditor } from './ReactionEditor'
 import { ReactionImage } from './ReactionImage'
 import { PlanningTree, planningChoiceKey as choiceKey } from './PlanningTree'
 import { StepEvidence } from './StepEvidence'
+import { StockEvidence, stockAvailabilityLabel } from './StockEvidence'
 import { StepReportedExperiments } from './ReportedExperiments'
 import { compactRecipeSummary, displayName } from './Results'
 import './interactive-planner.css'
@@ -232,7 +233,12 @@ export function InteractivePlanner({ state, capabilities }: { state: State; capa
             {selected.choice ? <><button className="button quiet" type="button" disabled={Boolean(busy)} onClick={() => void state.act('clear')}>Clear route choice</button><button className="button quiet" type="button" disabled={Boolean(busy)} onClick={() => void state.act('remove')}>Remove selected alternative</button></> : <button className="button quiet" type="button" disabled={Boolean(busy)} onClick={() => void state.act(selected.stopped ? 'reopen' : 'stop')}>{selected.stopped ? 'Reopen for planning' : 'Use as starting material'}</button>}
           </div>
           {!available && capabilities && <p className="alert caution">The selected operator library is unavailable. You can inspect, save, and revise existing choices.</p>}
-          {(capabilities?.stock_portfolio_available || stock) && <div className="planner-stock"><button className="button quiet" type="button" disabled={Boolean(busy)} onClick={() => void state.act('stock')}>{stock ? 'Refresh stock check' : 'Check supplier stock'}</button>{stock && <details className="planner-evidence"><summary>{displayName(stock.status)} · last check</summary><p>{stock.status === 'verified_stock_match' ? 'Exact match in the local supplier snapshot. See dates and availability evidence below; a saved check is not live inventory.' : 'No verified availability established by this lookup. See the retained source evidence below.'}</p><pre>{JSON.stringify(stock, null, 2)}</pre></details>}</div>}
+          {(capabilities?.starting_material_stock_check || capabilities?.stock_portfolio_available || stock) && <div className="planner-stock">
+            <button className="button quiet" type="button" disabled={Boolean(busy)} onClick={() => void state.act('stock')}>{stock ? 'Refresh stock check' : 'Check starting material'}</button>
+            {stock && ('sources' in stock
+              ? <StockEvidence stock={stock} checkedAt={stock.checked_at} />
+              : <details className="planner-evidence"><summary>{stockAvailabilityLabel(stock.status)} · last check</summary><pre>{JSON.stringify(stock, null, 2)}</pre></details>)}
+          </div>}
           {selected.stopped && <p className="planner-note">You designated this molecule as a starting material. This is not a verified stock match. Reopen it to search further.</p>}
           {selected.expansion_warnings.length > 0 && <details className="planner-evidence planner-expansion-warnings"><summary>Earlier expansion notes</summary><ul>{selected.expansion_warnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul></details>}
           {candidate && <details className="planner-chosen" open><summary>Chosen step and conditions</summary>

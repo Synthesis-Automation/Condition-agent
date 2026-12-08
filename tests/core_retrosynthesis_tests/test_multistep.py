@@ -17,6 +17,9 @@ from cas_tools import (
     MoleculeIndexMatch,
     build_canonical_molecule_index,
 )
+from cas_tools.local_stock import build_local_stock
+from cas_tools.stock_check import StockChecker, StockSources
+from cas_tools.stock_portfolio import StockSourceDefinition, build_stock_portfolio
 from reactive_taxonomy import assess_retrosynthetic_complexity_reduction
 
 
@@ -240,6 +243,56 @@ def test_supplier_stock_match_is_a_strong_terminal() -> None:
     )
     assert matched.terminal_reasons == ("supplier_stock_match",)
     assert matched.terminal_evidence == "supplier_stock_portfolio"
+
+
+def test_shared_stock_requires_local_materials_or_explicit_supplier_purchase(tmp_path) -> None:
+    source = tmp_path / "local.csv"
+    source.write_text("序号,名称,物料.规格型号,CAS,SMILES\n1,Ethanol,,64-17-5,CCO\n", encoding="utf-8")
+    local = tmp_path / "local.sqlite"
+    build_local_stock(source, local, tmp_path / "cleaned.csv")
+    supplier_source = tmp_path / "supplier.smi"
+    supplier_source.write_text("CO\tstock-1\n", encoding="utf-8")
+    supplier = tmp_path / "supplier.sqlite"
+    build_stock_portfolio((StockSourceDefinition(
+        path=str(supplier_source), supplier="Supplier", collection="In stock",
+        snapshot_date="2026-08-02", availability_status="in_stock",
+        evidence_level="supplier_in_stock", terminal_eligible=True,
+        source_url="https://example.test", terms_url="https://example.test",
+    ),), supplier)
+    literature_source = tmp_path / "literature.csv"
+    literature_source.write_text("compound_smiles,source_role\nCO,reactant\nN,reactant\n", encoding="utf-8")
+    literature = tmp_path / "literature.sqlite"
+    build_canonical_molecule_index(literature_source, literature, provenance_columns=("source_role",))
+    expander = _expander({
+        "CCOC": (_candidate("CCOC", "CCO.CO"),),
+        "CCN": (_candidate("CCN", "CCO.N"),),
+    })
+
+    with StockChecker(StockSources(local, supplier, literature)) as checker:
+        standard = plan_multistep_routes("CCOC", object(), checker, expander=expander)
+        strict = plan_multistep_routes("CCOC", object(), checker, expander=expander,
+                                       allow_common_commercial=False)
+        purchase = plan_multistep_routes(
+            "CCOC", object(), checker, expander=expander, allow_supplier_purchase=True,
+            allow_common_commercial=False,
+        )
+        literature_only = plan_multistep_routes(
+            "CCN", object(), checker, expander=expander, allow_supplier_purchase=True,
+        )
+
+    assert not strict.routes
+    leaves = {leaf.canonical_smiles: leaf for leaf in strict.partial_routes[0].leaves}
+    assert leaves["CCO"].terminal_evidence == "local_stock_list"
+    assert leaves["CO"].terminal_evidence == "none"
+    assert leaves["CO"].stock_check.level == 1
+    assert {leaf.terminal_evidence for leaf in standard.routes[0].leaves} == {
+        "local_stock_list", "common_commercial_registry",
+    }
+    assert {leaf.terminal_evidence for leaf in purchase.routes[0].leaves} == {
+        "local_stock_list", "supplier_purchase_required",
+    }
+    assert not literature_only.routes
+    assert any(leaf.canonical_smiles == "N" and not leaf.terminal for leaf in literature_only.partial_routes[0].leaves)
 
 
 def test_route_verification_distinguishes_partial_conditions_and_leaf_access() -> None:

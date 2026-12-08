@@ -5,6 +5,8 @@ from pathlib import Path
 
 import pytest
 
+from cas_tools.local_stock import build_local_stock
+from cas_tools.molecule_index import build_canonical_molecule_index
 from chem_coworker.scientific_workspace import InvestigationStore, ScientificWorkspace
 from chem_coworker.scientific_workspace.core.baseline import (
     artifact_identity, code_manifest, environment_versions,
@@ -20,25 +22,36 @@ def workspace(tmp_path):
                                   "reference_id": "ref-1", "reaction_smiles": "CC=O>>CCO"}), "utf-8")
     index = tmp_path / "index.sqlite"
     build_fragment_index(source, index)
+    local_csv = tmp_path / "local.csv"
+    local_csv.write_text("序号,名称,物料.规格型号,CAS,SMILES\n1,Water,,7732-18-5,O\n", "utf-8")
+    local = tmp_path / "local.sqlite"
+    build_local_stock(local_csv, local, tmp_path / "cleaned.csv")
+    literature_csv = tmp_path / "literature.csv"
+    literature_csv.write_text("compound_smiles,citation\nCCO,Literature citation\n", "utf-8")
+    literature = tmp_path / "literature.sqlite"
+    build_canonical_molecule_index(literature_csv, literature, provenance_columns=("citation",))
     root = Path(__file__).resolve().parents[2]
     baseline = {"repository": str(root), "code_files": code_manifest(root),
                 "environment": environment_versions(),
-                "artifacts": {"fragment_index": artifact_identity(index)}}
+                "artifacts": {"fragment_index": artifact_identity(index),
+                              "local_stock_index": artifact_identity(local),
+                              "stock_portfolio": artifact_identity(tmp_path / "missing.sqlite"),
+                              "literature_molecule_index": artifact_identity(literature)}}
     InvestigationStore.create(tmp_path / "workspace", objective="Assess route leaves", baseline=baseline)
     return ScientificWorkspace(tmp_path / "workspace")
 
 
-@pytest.mark.parametrize("options,reason", [
-    ({}, "registry_match"),
-    ({"allow_registry_stop": False}, "exact_literature_match"),
-    ({"allow_registry_stop": False, "allow_literature_stop": False}, "low_molecular_weight"),
-    ({"unavailable_starting_materials": ["OCC"]}, "explicitly_unavailable"),
+@pytest.mark.parametrize("smiles,options,reason,availability", [
+    ("O", {}, "local_stock_list", "readily_available"),
+    ("CCO", {"allow_literature_stop": True}, "common_commercial_registry", "readily_available"),
+    ("CO", {"allow_common_commercial": False}, "no_eligible_stock", "readily_available"),
+    ("O", {"unavailable_starting_materials": ["O"]}, "explicitly_unavailable", "unknown"),
 ])
-def test_recorded_decisions_summary_and_replay(workspace, options, reason):
+def test_recorded_decisions_summary_and_replay(workspace, smiles, options, reason, availability):
     catalog = {item["name"]: item for item in workspace.operations.catalog()}
     assert catalog["assess_starting_material"]["required_artifacts"] == []
     assert workspace.capabilities()["starting_material_assessment"]["availability_verified"] is False
-    event = workspace.run("assess_starting_material", {"smiles": "CCO", **options})
+    event = workspace.run("assess_starting_material", {"smiles": smiles, **options})
     payload = workspace.store.read_artifact(event.artifact_ref)
     assert payload["execution_status"] == "completed", payload
     assert payload["result"]["stop_reason"] == reason
@@ -46,10 +59,10 @@ def test_recorded_decisions_summary_and_replay(workspace, options, reason):
     brief = summarize_call_brief(payload)["result_summary"]
     for summary in (detailed, brief):
         assert summary["stop_reason"] == reason
-        assert summary["availability"] == "unknown"
-        assert summary["warnings"]
-        assert "stop_expansion" in summary
-        if reason == "exact_literature_match":
+        assert summary["availability"] == availability
+        assert summary["stock_check"]["schema_version"] == "stock_check.v2"
+        assert summary["stop_expansion"] == (reason in {"local_stock_list", "common_commercial_registry"})
+        if options.get("allow_literature_stop"):
             assert summary["literature"]["precedents"][0]["observation_id"] == "obs-1"
     replay = workspace.replay(event.artifact_ref)
     assert workspace.store.read_artifact(replay.artifact_ref)["matches"] is True

@@ -268,6 +268,8 @@ class MultistepRetrosynthesisRequest(StrictRequest):
     top_k_routes: int = Field(default=5, ge=1, le=10)
     max_depth: Literal[2, 3] = 3
     molecular_weight_threshold: float = Field(default=150.0, gt=0, le=500)
+    allow_supplier_purchase: bool = False
+    allow_common_commercial: bool = True
     include_l0: bool = True
     use_context: bool = True
     diversify: bool = True

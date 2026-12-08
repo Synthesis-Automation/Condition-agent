@@ -81,6 +81,8 @@ class InteractiveSettings:
     include_retro_conditions: bool = True
     retro_condition_top_k: int = 3
     multistep_max_depth: int = 3
+    multistep_allow_supplier_purchase: bool = False
+    multistep_allow_common_commercial: bool = True
     multistep_per_step_top_k: int = 5
     multistep_beam_width: int = 20
     multistep_max_expansions: int = 12
@@ -233,6 +235,8 @@ class InteractiveSession:
             with self.status(status):
                 response = self.multistep_coworker.plan(
                     MultistepRetrosynthesisRequest(
+                        allow_supplier_purchase=self.settings.multistep_allow_supplier_purchase,
+                        allow_common_commercial=self.settings.multistep_allow_common_commercial,
                         target_smiles=target_smiles,
                         top_k=min(10, self.settings.top_k),
                         max_depth=self.settings.multistep_max_depth,  # type: ignore[arg-type]

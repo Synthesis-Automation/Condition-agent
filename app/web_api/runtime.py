@@ -18,6 +18,7 @@ from cas_tools import (
     assess_precursor_components,
     molecule_identity,
 )
+from cas_tools.stock_check import StockChecker, StockSources, check_stock
 from condition_registry.loader import load_substances
 from condition_recommender import (
     ChemistRankingPreferences,
@@ -287,6 +288,7 @@ class LocalRecommendationRuntime:
         retrosynthesis_library_root: str | Path | None = None,
         literature_index_path: str | Path | None = None,
         stock_portfolio_path: str | Path | None = None,
+        local_stock_index_path: str | Path | None = None,
         weak_label_records_path: str | Path | None = None,
         coupled_strategy_library_path: str | Path | None = None,
         coupled_strategy_catalog_path: str | Path | None = None,
@@ -358,6 +360,11 @@ class LocalRecommendationRuntime:
         )
         self.stock_portfolio_path = Path(
             configured_stock_portfolio or DEFAULT_STOCK_PORTFOLIO
+        )
+        self.stock_sources = StockSources(
+            local=Path(local_stock_index_path or StockSources.configured().local),
+            supplier=self.stock_portfolio_path,
+            literature=self.literature_index_path,
         )
         configured_weak_labels = weak_label_records_path or os.environ.get(
             "CONDITION_RECOMMENDER_WEAK_LABEL_RECORDS"
@@ -715,32 +722,14 @@ class LocalRecommendationRuntime:
         )
 
     def planning_stock(self, smiles: str) -> Dict[str, Any]:
-        """Look up exact local supplier evidence without deciding to stop a route."""
+        """Check starting-material availability for the selected molecule."""
         from datetime import datetime, timezone
 
-        identity = molecule_identity(smiles)
-        if identity is None:
-            raise ValueError("Invalid molecule for stock lookup")
-        result = {
-            "smiles": identity.canonical_smiles,
-            "status": "unavailable",
+        return {
+            **check_stock(smiles, sources=self.stock_sources).to_dict(),
+            "smiles": smiles,
             "checked_at": datetime.now(timezone.utc).isoformat(),
-            "source_records": [],
         }
-        if not (self._prefer_stock_portfolio and self.stock_portfolio_path.is_file()):
-            return result
-        portfolio = StockPortfolio(self.stock_portfolio_path)
-        try:
-            match = portfolio.lookup(identity)
-            result.update(
-                status="verified_stock_match" if self._is_terminal_stock_match(match) else "no_verified_match",
-                source_records=list(match.source_records) if match else [],
-                occurrence_count=match.occurrence_count if match else 0,
-                portfolio_name=self.stock_portfolio_path.name,
-            )
-            return result
-        finally:
-            portfolio.close()
 
     def _precursor_realism_scorer(self):
         """Open configured evidence stores and return a scorer plus close hook."""
@@ -1125,16 +1114,9 @@ class LocalRecommendationRuntime:
             "retrosynthesis": any(
                 path.is_file() for path in retrosynthesis_paths.values()
             ),
-            "multistep_retrosynthesis": (
-                (
-                    (
-                        self._prefer_stock_portfolio
-                        and self.stock_portfolio_path.is_file()
-                    )
-                    or self.literature_index_path.is_file()
-                )
-                and any(path.is_file() for path in retrosynthesis_paths.values())
-            ),
+            "multistep_retrosynthesis": any(path.is_file() for path in retrosynthesis_paths.values()),
+            "starting_material_stock_check": True,
+            "local_stock_index_available": self.stock_sources.local.is_file(),
             "coupled_strategy_retrosynthesis": coupled_strategy_available,
             "coupled_strategy_catalog_size": coupled_strategy_count,
             "coupled_strategy_library_name": (self.coupled_strategy_library_path.name),
@@ -1769,25 +1751,10 @@ class LocalRecommendationRuntime:
         self,
         request: MultistepRetrosynthesisRequest,
     ) -> Dict[str, Any]:
-        """Search short routes using explicit stock and MW terminal rules."""
+        """Search short routes using the shared starting-material stock policy."""
 
         library = self._get_retrosynthesis_library(request.library_mode)
         started_at = time.perf_counter()
-        stock_path = (
-            self.stock_portfolio_path
-            if (self._prefer_stock_portfolio and self.stock_portfolio_path.is_file())
-            else self.literature_index_path
-        )
-        stock_type = (
-            "supplier_stock_portfolio"
-            if (self._prefer_stock_portfolio and self.stock_portfolio_path.is_file())
-            else "literature_molecule_index"
-        )
-        stock_context = (
-            StockPortfolio(stock_path)
-            if stock_type == "supplier_stock_portfolio"
-            else CanonicalMoleculeIndex(stock_path)
-        )
         realism_scorer = None
 
         def close_realism_sources() -> None:
@@ -1817,13 +1784,15 @@ class LocalRecommendationRuntime:
             )
 
         try:
-            with stock_context as stock_index:
+            with StockChecker(self.stock_sources) as stock_index:
                 result = plan_multistep_routes(
                     request.target_smiles.strip(),
                     library,
                     stock_index,
                     max_depth=request.max_depth,
                     molecular_weight_threshold=(request.molecular_weight_threshold),
+                    allow_supplier_purchase=request.allow_supplier_purchase,
+                    allow_common_commercial=request.allow_common_commercial,
                     top_k_routes=request.top_k_routes,
                     per_step_top_k=5,
                     beam_width=max(12, request.top_k_routes * 3),
@@ -1977,9 +1946,11 @@ class LocalRecommendationRuntime:
                     "literature": self.literature_index_path.is_file(),
                 },
                 "terminal_stock_source": {
-                    "type": stock_type,
-                    "name": stock_path.name,
+                    "type": "starting_material_stock",
+                    "name": self.stock_sources.local.name,
                 },
+                "allow_supplier_purchase": request.allow_supplier_purchase,
+                "allow_common_commercial": request.allow_common_commercial,
                 "search_budget": {
                     "per_step_top_k": 5,
                     "beam_width": max(12, request.top_k_routes * 3),

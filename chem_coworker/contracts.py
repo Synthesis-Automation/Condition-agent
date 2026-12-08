@@ -373,6 +373,8 @@ class MultistepRetrosynthesisRequest:
     condition_top_k: int = 3
     strategic_guidance: str = ""
     review: ConditionReviewSettings = field(default_factory=ConditionReviewSettings)
+    allow_supplier_purchase: bool = False
+    allow_common_commercial: bool = True
 
     def __post_init__(self) -> None:
         if not self.target_smiles.strip():

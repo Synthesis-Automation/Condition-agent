@@ -84,9 +84,10 @@ python -m cas_tools.molecule_index_cli `
   results/literature_molecule_index.sqlite `
   --provenance-column cas_no `
   --provenance-column reaction_id `
-  --provenance-column citation `
-  --provenance-column source_role
+  --provenance-column citation
 ```
+
+Add `--provenance-column source_role` for exports that include that column.
 
 The builder writes through a temporary database and atomically replaces the
 requested output only after a successful build. Other CSV catalogs can select
@@ -125,15 +126,53 @@ python -m cas_tools.stock_cli build `
   --chunk-size 5000
 ```
 
-The web runtime automatically prefers this portfolio and falls back to the
-legacy literature index only when it is absent. Override its location with
-`RETROSYNTHESIS_STOCK_PORTFOLIO`.
+Override the supplier portfolio location with `RETROSYNTHESIS_STOCK_PORTFOLIO`.
 
 Additional authorized supplier exports can be appended to the manifest using
 `smi`, `csv`, or `sdf` format. For example, an Enamine export requires explicit
 written authorization under Enamine's current terms before it may be processed
 by this computational system. The importer never signs in, scrapes, bypasses
 access controls, or calls a supplier API during route search.
+
+## Starting-material availability
+
+```powershell
+python -m cas_tools.stock_cli build-local
+python -m cas_tools.stock_cli check "CCO"
+```
+
+The local build reads `cas_tools/data/stocking_list.csv` and produces
+`stocking_list_cleaned.csv` and `stocking_list.sqlite` beside it. The original
+CSV is retained. The cleaned CSV includes the original name, display name,
+review status, material ID, CAS, and specification. A missing, generic or shared
+name can be recovered when one unambiguous name exists for the exact structure
+and CAS. Filter `name_status` for `needs_review` to find records using their
+material IDs as display labels. Edit the raw list and rebuild to apply corrections.
+
+The availability check reports each of the following sources independently.
+
+| Level | Source | Planning use |
+|---|---|---|
+| 1 · Readily available | Local stocking list | Default endpoint. Shows material IDs and specifications. Quantities are unspecified. |
+| 1 · Readily available | Common commercial registry | Default endpoint based on assumed commercial availability. Shows the approved registry ID and exact form. |
+| 2 · Maybe available | Supplier stock portfolio | An exact dated in-stock record can be a conditional endpoint in purchasing mode. Confirm availability with the supplier. |
+| 2 · Maybe available | Literature molecule index | Shows the reaction ID and citation for further investigation. |
+| Unknown | No positive evidence | Per-source results distinguish no match, missing index, and lookup error. |
+
+The Level 1 index stores each exact structure once and keeps every matching local
+and registry record. The cleaned CSV contains only local materials. To extend
+commercial coverage, add the registry ID and expected full SMILES to
+`cas_tools/definitions/common_commercial.v1.json` and rerun `build-local`.
+The build reports approved entries held for missing or conflicting identity and
+counts overlap with local stock. For a route that requires a local material ID
+at every endpoint, select **Local list only** or pass `--local-stock-only`.
+
+Set `RETROSYNTHESIS_LOCAL_STOCK_INDEX`, `RETROSYNTHESIS_STOCK_PORTFOLIO`, or
+`CORE_RETROSYNTHESIS_LITERATURE_INDEX` to override the corresponding index.
+The Workbench and CLI use the same exact structure matching and report all
+matching source types. Canonical SMILES preserve individual stereoisomers,
+isotopes, charges and salts. Relative enhanced stereo requires a separate
+identity representation and is reported as unindexed by these sources.
 
 ## Compound lookup
 

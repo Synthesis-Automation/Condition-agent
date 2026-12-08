@@ -103,6 +103,7 @@ def local_capabilities(baseline: Mapping[str, Any]) -> dict[str, Any]:
         "starting_material_assessment": {
             "status": "implemented", "operation": "assess_starting_material",
             "optional_artifact": "fragment_index", "exact_product_lookup": True,
+            "stock_check": True, "default_terminal_evidence": ["local_stock_list", "common_commercial_registry"],
             "availability_verified": False, "stops_are_planning_assumptions": True,
         },
         "weak_label_screening": {

@@ -148,7 +148,9 @@ def answer_preflight(
         else:
             review_ref, review = input_reviews[ref]
             unresolved = [item["smiles"] for item in review["leaves"]
-                          if item["starting_material_assessment"].get("status") in {"unresolved", "assumed_terminal"}
+                          if item["starting_material_assessment"].get("status") in {
+                              "unresolved", "assumed_terminal", "conditional_terminal", "excluded",
+                          }
                           or item["source_search_status"] != "searched"]
             if unresolved:
                 warnings.append({"gap": "route_inputs_remain_assumed_or_unsearched", "artifact_ref": review_ref,

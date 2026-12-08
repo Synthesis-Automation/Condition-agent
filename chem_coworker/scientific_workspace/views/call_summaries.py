@@ -49,7 +49,7 @@ def _result_summary(operation: str, value: Mapping[str, Any], view: _Projection)
         summary.update(view.pick(value, (
             "canonical_smiles", "stop_expansion", "stop_reason", "availability",
             "molecular_weight", "mw_threshold", "definition_version", "policy",
-            "unavailable_starting_materials",
+            "unavailable_starting_materials", "stock_check",
         ), path))
         view.add_nested(summary, value, "registry", (
             "status", "source", "candidates", "matched_identifier", "warnings", "reason",

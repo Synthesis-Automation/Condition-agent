@@ -129,13 +129,17 @@ def inspect_route_inputs(
         queries[identity] = query.terms
     results, refs = [], [source_ref]
     unavailable = route.get("material_constraints", {}).get("unavailable_starting_materials", [])
+    stock_artifacts = {"local_stock_index", "stock_portfolio", "literature_molecule_index"}
+    pinned_stock = stock_artifacts.issubset(operations.store.manifest["baseline"]["artifacts"])
+    events = operations.store.events() if pinned_stock else ()
     for identity, smiles in identities.items():
         previous = None
-        for event in reversed(operations.store.events()):
+        for event in reversed(events):
             if event.kind != "call":
                 continue
             call = operations.store.read_artifact(event.artifact_ref)
             if (call.get("operation") == "assess_starting_material" and call.get("execution_status") == "completed"
+                    and call.get("operation_contract_version") == "3"
                     and set(call["arguments"]) <= {"smiles", "unavailable_starting_materials"}
                     and call["arguments"].get("unavailable_starting_materials", []) == unavailable
                     and canonical_material_side(call["arguments"]["smiles"]) == identity):
@@ -155,7 +159,7 @@ def inspect_route_inputs(
     return {"schema_version": "route_input_inspection.v1", "source_ref": source_ref,
             "leaves": results, "scope": "route_from_stated_inputs",
             "evidence_refs": list(dict.fromkeys(refs)),
-            "limitations": ["Molecular-weight stopping and registry membership do not establish availability.",
+            "limitations": ["Supplier snapshot matches require confirmation before purchase.",
                             "Source matches require graph assignment and step assessment before route extension.",
                             "This operation does not automatically expand, admit or rank the route."]}
 

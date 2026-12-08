@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from contextlib import nullcontext
 from types import SimpleNamespace
 
 import pytest
@@ -311,12 +310,8 @@ def test_aliyun_multistep_message_explicitly_requests_json(monkeypatch) -> None:
     assert "json" in message_text.casefold()
 
 
-def test_coworker_preserves_search_result_and_applies_review_order(
-    monkeypatch, tmp_path
-) -> None:
+def test_coworker_preserves_search_result_and_applies_review_order(monkeypatch) -> None:
     result = _routes()
-    stock_path = tmp_path / "stock.sqlite"
-    stock_path.touch()
     captured = {}
 
     def fake_plan(*args, **kwargs):
@@ -347,11 +342,9 @@ def test_coworker_preserves_search_result_and_applies_review_order(
                 routes, route_kind, settings, guidance
             )
 
-    monkeypatch.setattr("chem_coworker.multistep.open_stock_lookup", lambda _: nullcontext(_Stock()))
     monkeypatch.setattr("chem_coworker.multistep.plan_multistep_routes", fake_plan)
     coworker = MultistepRetrosynthesisCoworker(
         library=object(),  # type: ignore[arg-type]
-        stock_path=stock_path,
         reviewer=_Reviewer(),
     )
     response = coworker.plan(

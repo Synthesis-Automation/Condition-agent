@@ -960,14 +960,11 @@ application controller may retain a lower-issue alternative.
 
 The initial multistep planner recursively composes the existing validated
 L2-to-L1-to-L0 operator ladder without changing single-step chemistry. Search
-depth is restricted to two or three reactions along the longest branch. A
-route is solved only after at least one disconnection and when every leaf:
-
-- has RDKit molecular weight at or below the configured threshold (150 by
-  default); or
-- exactly matches the configured local stock portfolio with physical or
-  supplier-in-stock evidence; or, as a legacy fallback, matches the canonical
-  literature-molecule index with reactant-like source-role provenance.
+depth is configurable. The standard planner completes a route after at least
+one disconnection when every leaf matches local stock or an approved common commercial compound.
+Use `--local-stock-only` to require local records at every leaf. Enable
+`--allow-supplier-purchase` to allow dated in-stock supplier records as
+conditional endpoints. Literature hits provide provenance for open branches.
 
 Build the reusable SQLite index as documented in `cas_tools/README.md`, then
 run:
@@ -975,20 +972,13 @@ run:
 ```powershell
 python -m core_retrosynthesis plan-routes `
   results/operator_retrosynthesis_poc/full_scale_v3/compact/operator_library_v3.json.gz `
-  cas_tools/data/stock_portfolio.sqlite `
   "TARGET_SMILES" `
   --max-depth 3 `
   --top-k-routes 5
 ```
 
-Catalyst, solvent, reagent, product, and untyped legacy-index matches are not
-strong literature terminals. Rebuild the index with `source_role` provenance;
-the planner exposes an explicit compatibility switch for legacy untyped
-catalogs but does not enable it by default. Low-molecular-weight leaves remain
-labelled heuristic terminals and add a declarative route-cost penalty.
-
-The target itself is never accepted as a zero-step stock, literature, or
-molecular-weight terminal. The deterministic best-first beam expands the
+Pass an explicit stock index between the library and target arguments to
+override its matching configured source. The deterministic best-first beam expands the
 largest unresolved leaf first, caches repeated molecule expansions, reserves
 specificity-first L2 candidates and widens to L1/L0 only when a narrower tier
 cannot fill the candidate quota, rejects ancestor cycles, and reports

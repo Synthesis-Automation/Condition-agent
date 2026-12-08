@@ -817,18 +817,6 @@ def test_local_runtime_runs_multistep_planner_with_web_limits(
         lambda mode: library,
     )
 
-    opened_paths = []
-
-    class FakeMoleculeIndex:
-        def __init__(self, path) -> None:
-            opened_paths.append(path)
-
-        def __enter__(self):
-            return self
-
-        def __exit__(self, exc_type, exc, traceback) -> None:
-            return None
-
     captured = {}
 
     def fake_plan(target_smiles, selected_library, stock_index, **options):
@@ -837,6 +825,7 @@ def test_local_runtime_runs_multistep_planner_with_web_limits(
                 "target_smiles": target_smiles,
                 "library": selected_library,
                 "stock_index": stock_index,
+                "stock_check": stock_index.check(target_smiles),
                 **options,
             }
         )
@@ -852,7 +841,6 @@ def test_local_runtime_runs_multistep_planner_with_web_limits(
             },
         )
 
-    monkeypatch.setattr(runtime_module, "CanonicalMoleculeIndex", FakeMoleculeIndex)
     monkeypatch.setattr(runtime_module, "plan_multistep_routes", fake_plan)
 
     payload = runtime.multistep_retrosynthesize(
@@ -862,13 +850,16 @@ def test_local_runtime_runs_multistep_planner_with_web_limits(
             top_k_routes=3,
             max_depth=2,
             molecular_weight_threshold=140.0,
+            allow_supplier_purchase=True,
             include_l0=False,
             use_context=True,
             diversify=False,
         )
     )
 
-    assert opened_paths == [literature_index]
+    assert captured["stock_check"].sources[2].index_name == literature_index.name
+    assert captured["stock_check"].sources[2].status == "error"
+    assert captured["allow_supplier_purchase"] is True
     assert captured["target_smiles"] == "Cc1ccccc1"
     assert captured["library"] is library
     assert captured["max_depth"] == 2

@@ -9,6 +9,7 @@ from pathlib import Path
 import sqlite3
 from typing import Any
 
+from cas_tools.stock_check import StockCheck
 from condition_registry.api import get_registry
 from condition_registry.resolver import ConditionRegistry
 from condition_registry.vocabulary import condition_registry_definition_versions
@@ -84,6 +85,7 @@ class StartingMaterialAssessment:
     unavailable_starting_materials: tuple[str, ...]
     warnings: tuple[str, ...]
     schema_version: str = "starting_material_assessment.v1"
+    stock_check: StockCheck | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize all checks, including skipped and failed checks."""
@@ -125,13 +127,16 @@ def assess_starting_material(
     allow_literature_stop: bool = True, allow_mw_stop: bool = True,
     unavailable_starting_materials: list[str] | tuple[str, ...] = (),
     registry: ConditionRegistry | None = None,
+    stock_check: StockCheck | None = None,
+    allow_supplier_purchase: bool = False,
+    allow_common_commercial: bool = True,
 ) -> StartingMaterialAssessment:
     """Check registry identity, exact reported products, then a strict MW cutoff.
 
     Disabled stages are skipped. Explicit exclusions override all stopping rules.
     Ambiguous/inactive registry identities cannot trigger the registry stop.
     Lookup failures remain visible even when a later heuristic permits stopping.
-    Every accepted leaf is an assumption requiring availability confirmation.
+    Fallback assessments without a stock check are planning assumptions.
     """
     policy = load_starting_material_policy()
     threshold = _positive_number(
@@ -141,6 +146,10 @@ def assess_starting_material(
              "allow_literature_stop": allow_literature_stop, "allow_mw_stop": allow_mw_stop}
     if any(type(value) is not bool for value in flags.values()):
         raise ValueError("Stopping options must be booleans")
+    if type(allow_common_commercial) is not bool:
+        raise ValueError("allow_common_commercial must be a boolean")
+    if type(allow_supplier_purchase) is not bool:
+        raise ValueError("allow_supplier_purchase must be a boolean")
     if not isinstance(unavailable_starting_materials, (list, tuple)):
         raise ValueError("unavailable_starting_materials must be a list or tuple of SMILES")
     material = identify_material(smiles)
@@ -151,6 +160,50 @@ def assess_starting_material(
     warnings = list(material.warnings)
     stop = False
     reason = "no_stopping_criterion"
+
+    if stock_check is not None:
+        if stock_check.canonical_smiles is not None and stock_check.canonical_smiles != material.canonical_smiles:
+            raise ValueError("Stock check belongs to another molecular form")
+        registry_evidence = {"status": "not_run", "reason": "disabled_by_policy"}
+        literature_evidence = {"status": "not_run", "reason": "disabled_by_policy"}
+        is_excluded = material.canonical_smiles in excluded
+        terminal = None if is_excluded else stock_check.terminal_evidence(
+            allow_supplier_purchase=allow_supplier_purchase,
+            allow_common_commercial=allow_common_commercial,
+        )
+        if is_excluded:
+            warnings.append("Explicitly unavailable material overrides the stock result.")
+        elif terminal == "common_commercial_registry":
+            warnings.append("Availability is assumed from the common-commercial registry list.")
+        elif terminal == "supplier_purchase_required":
+            warnings.append("Confirm the exact material with the supplier before using this route.")
+        if allow_registry_stop and not is_excluded:
+            registry_evidence = _registry_lookup(material.canonical_smiles, registry)
+        if allow_literature_stop and not is_excluded:
+            literature_evidence = _literature_lookup(
+                material.canonical_smiles, fragment_index, policy.precedent_limit
+            )
+        status = "excluded" if is_excluded else {
+            "local_stock_list": "stocked_terminal",
+            "common_commercial_registry": "conditional_terminal",
+            "supplier_purchase_required": "conditional_terminal",
+        }.get(terminal, "unresolved")
+        return StartingMaterialAssessment(
+            input_smiles=smiles, canonical_smiles=material.canonical_smiles, material=material,
+            molecular_weight=material.molecular_weight, mw_threshold=threshold,
+            stop_expansion=terminal is not None,
+            stop_reason="explicitly_unavailable" if is_excluded else terminal or "no_eligible_stock",
+            status=status, availability="unknown" if is_excluded else stock_check.status,
+            registry=registry_evidence, literature=literature_evidence,
+            policy={
+                "schema_version": stock_check.schema_version,
+                "allow_supplier_purchase": allow_supplier_purchase,
+                "allow_common_commercial": allow_common_commercial,
+            },
+            definition_version=stock_check.schema_version,
+            unavailable_starting_materials=excluded, warnings=tuple(warnings),
+            stock_check=stock_check, schema_version="starting_material_assessment.v2",
+        )
 
     if material.canonical_smiles in excluded:
         reason = "explicitly_unavailable"

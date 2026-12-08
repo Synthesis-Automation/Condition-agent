@@ -156,7 +156,7 @@ def summarize_call_brief(payload: Mapping[str, Any]) -> dict[str, Any]:
     elif operation == "assess_starting_material":
         overview.update(_brief_fields(source, (
             "stop_expansion", "availability", "molecular_weight", "mw_threshold",
-            "unavailable_starting_materials",
+            "unavailable_starting_materials", "stock_check",
         )))
         for key in ("registry", "literature"):
             overview[key] = _brief_fields(source.get(key, {}), (

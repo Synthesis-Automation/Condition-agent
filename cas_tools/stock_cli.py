@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from dataclasses import asdict
 import hashlib
 import json
 import shutil
@@ -17,6 +18,8 @@ from .stock_portfolio import (
     build_stock_portfolio,
     load_stock_source_manifest,
 )
+from .local_stock import build_local_stock
+from .stock_check import DEFAULT_STOCKING_CSV, StockSources, check_stock
 
 
 MCULE_DATABASE_FILES_URL = "https://mcule.com/api/v1/database-files/"
@@ -133,6 +136,12 @@ def _parser() -> argparse.ArgumentParser:
     inspect = commands.add_parser("inspect")
     inspect.add_argument("portfolio")
     inspect.add_argument("smiles", nargs="?")
+    local = commands.add_parser("build-local")
+    local.add_argument("--source", type=Path, default=DEFAULT_STOCKING_CSV)
+    local.add_argument("--output", type=Path, default=StockSources.configured().local)
+    local.add_argument("--cleaned-csv", type=Path)
+    check = commands.add_parser("check")
+    check.add_argument("smiles")
     return parser
 
 
@@ -140,6 +149,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     """Run stock synchronization, compilation, or inspection."""
 
     arguments = _parser().parse_args(argv)
+    if arguments.command == "build-local":
+        cleaned_csv = arguments.cleaned_csv or arguments.source.with_name(
+            arguments.source.stem + "_cleaned.csv"
+        )
+        report = build_local_stock(arguments.source, arguments.output, cleaned_csv)
+        print(json.dumps(asdict(report), indent=2, sort_keys=True))
+        return 0
+    if arguments.command == "check":
+        print(json.dumps(check_stock(arguments.smiles).to_dict(), indent=2))
+        return 0
     if arguments.command == "download-mcule":
         source, manifest = download_mcule_collection(
             arguments.output_directory,

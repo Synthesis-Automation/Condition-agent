@@ -173,13 +173,17 @@ def test_stock_check_uses_exact_supplier_evidence_without_automatically_stopping
         ),
         stock_path,
     )
-    runtime = LocalRecommendationRuntime(stock_portfolio_path=stock_path)
-    assert runtime.planning_stock("OCC")["status"] == "verified_stock_match"
-    assert runtime.planning_stock("CCN")["status"] == "no_verified_match"
+    other_sources = {
+        "local_stock_index_path": tmp_path / "missing-local.sqlite",
+        "literature_index_path": tmp_path / "missing-literature.sqlite",
+    }
+    runtime = LocalRecommendationRuntime(stock_portfolio_path=stock_path, **other_sources)
+    assert runtime.planning_stock("OCC")["status"] == "maybe_available"
+    assert runtime.planning_stock("CCN")["status"] == "unknown"
     unavailable = LocalRecommendationRuntime(
-        stock_portfolio_path=tmp_path / "missing.sqlite"
+        stock_portfolio_path=tmp_path / "missing.sqlite", **other_sources
     )
-    assert unavailable.planning_stock("CCO")["status"] == "unavailable"
+    assert all(item["status"] == "missing" for item in unavailable.planning_stock("CCO")["sources"])
     client = TestClient(create_app(runtime=runtime, recommendation_only=False))
     url = "/api/v1/retrosynthesis/planner"
     session = client.post(url, json={"action": "start", "target_smiles": "OCC"}).json()[
@@ -188,9 +192,8 @@ def test_stock_check_uses_exact_supplier_evidence_without_automatically_stopping
     checked = client.post(url, json={"action": "stock", "session": session})
     assert checked.status_code == 200
     result = checked.json()["data"]
-    assert (
-        result["session"]["stock"]["CCO"]["source_records"][0]["supplier"]
-        == "Test supplier"
-    )
+    stock = result["session"]["stock"]["CCO"]
+    supplier = next(item for item in stock["sources"] if item["source"] == "supplier")
+    assert stock["level"] == 2 and supplier["records"][0]["supplier"] == "Test supplier"
     assert result["summary"]["unresolved_count"] == 1
     assert not result["session"]["root"]["stopped"]

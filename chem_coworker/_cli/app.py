@@ -83,9 +83,16 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--stock-index",
         type=Path,
-        help="Supplier stock portfolio or literature molecule index",
+        help="Override the local, supplier or literature stock index",
     )
     parser.add_argument("--max-depth", type=int, choices=(2, 3), default=3)
+    stock_mode = parser.add_mutually_exclusive_group()
+    stock_mode.add_argument("--local-stock-only", dest="allow_common_commercial", action="store_false",
+                           help="Require a local stocking-list match for every endpoint")
+    stock_mode.add_argument(
+        "--allow-supplier-purchase", action="store_true",
+        help="Allow dated in-stock supplier records as conditional route endpoints",
+    )
     parser.add_argument("--per-step-top-k", type=int, default=5)
     parser.add_argument("--beam-width", type=int, default=20)
     parser.add_argument("--max-expansions", type=int, default=12)
@@ -469,6 +476,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 include_retro_conditions=args.retro_conditions,
                 retro_condition_top_k=args.retro_condition_top_k,
                 multistep_max_depth=args.max_depth,
+                multistep_allow_supplier_purchase=args.allow_supplier_purchase,
+                multistep_allow_common_commercial=args.allow_common_commercial,
                 multistep_per_step_top_k=args.per_step_top_k,
                 multistep_beam_width=args.beam_width,
                 multistep_max_expansions=args.max_expansions,
@@ -544,6 +553,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         ) as progress:
             response = multistep_coworker.plan(
                 MultistepRetrosynthesisRequest(
+                    allow_supplier_purchase=args.allow_supplier_purchase,
+                    allow_common_commercial=args.allow_common_commercial,
                     target_smiles=args.reaction_smiles,
                     top_k=args.top_k,
                     max_depth=args.max_depth,

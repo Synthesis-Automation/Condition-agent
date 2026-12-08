@@ -181,7 +181,6 @@ def test_exploration_policy_and_invalid_widening() -> None:
 def test_plan_routes_cli_passes_widening_to_canonical_planner(
     monkeypatch, capsys
 ) -> None:
-    from contextlib import nullcontext
     from core_retrosynthesis import cli
 
     received = {}
@@ -191,14 +190,12 @@ def test_plan_routes_cli_passes_widening_to_canonical_planner(
         return NS(to_dict=lambda: {"ok": True})
 
     monkeypatch.setattr(cli, "load_generic_library", lambda path: object())
-    monkeypatch.setattr(cli, "open_stock_lookup", lambda path: nullcontext(object()))
     monkeypatch.setattr(cli, "plan_multistep_routes", planner)
     assert (
         cli.main(
             [
                 "plan-routes",
                 "library",
-                "stock",
                 "CC",
                 "--max-depth",
                 "6",

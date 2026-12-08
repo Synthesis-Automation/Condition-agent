@@ -37,7 +37,7 @@ RetrosynthesisRequest
 
 MultistepRetrosynthesisRequest
   -> bounded core_retrosynthesis search over validated one-step operators
-  -> explicit supplier-stock/literature or molecular-weight terminal decisions
+  -> exact local and common commercial stock checks and optional purchasing endpoints
   -> deterministic beam search, route scoring, and solved/partial separation
   -> optional deterministic condition evidence for every retained step
   -> optional assistance inspection of typed route issues
@@ -150,9 +150,10 @@ The retrosynthesis controls are:
 
 Switch to multistep retrosynthesis with `/mode multistep`. The deterministic
 planner searches only to depth 2 or 3 and stops at an explicit expansion budget.
-It never treats a partial route as solved. Supplier-stock provenance is preferred
-for terminal starting materials; the literature molecule index is a fallback,
-and low molecular weight remains a clearly labeled heuristic.
+The shared stock check uses local stock and approved common commercial compounds for terminal starting
+materials. Pass `--local-stock-only` to require local evidence at every leaf. Pass `--allow-supplier-purchase` to include exact, dated in-stock
+supplier matches as endpoints requiring purchase. Literature matches retain
+their source evidence for review.
 
 The older single-pass route-review contract remains outside the search loop and
 can only annotate fixed candidates. The assistance controller adds a separate,
@@ -328,8 +329,8 @@ python -m chem_coworker --mode multistep --review always --guidance "prefer conv
 ```
 
 Additional one-shot bounds are `--per-step-top-k`, `--beam-width`, and
-`--max-expansions`. Use `--stock-index PATH` to select a compatible supplier
-portfolio or literature molecule index. `--json` includes every route, partial
+`--max-expansions`. Use `--stock-index PATH` to override one configured local,
+supplier or literature index. `--json` includes every route, partial
 route, leaf decision, step-level condition result, diagnostic counter, and LLM
 evidence citation.
 

@@ -8,6 +8,7 @@ from functools import lru_cache
 from typing import Any, Callable, Optional, Protocol
 
 from cas_tools import PrecursorRealismAssessment
+from cas_tools.stock_check import StockCheck, StockChecker
 from reactive_taxonomy import assess_molecule_complexity
 from .chemistry import digest
 
@@ -158,6 +159,7 @@ class StartingMaterialAssessment:
     unresolved_reason: Optional[str] = None
     literature_match: Optional[MoleculeIndexMatch] = None
     route_node_id: str = ""
+    stock_check: StockCheck | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """Return a JSON-compatible assessment."""
@@ -556,13 +558,34 @@ def _assess_starting_material(
     smiles: str,
     *,
     depth: int,
-    literature_index: LiteratureLookup,
+    literature_index: LiteratureLookup | StockChecker,
     molecular_weight_threshold: float,
     allow_terminal: bool = True,
     allow_untyped_literature_terminal: bool = False,
+    allow_supplier_purchase: bool = False,
+    allow_common_commercial: bool = True,
     unresolved_reason: str | None = None,
 ) -> StartingMaterialAssessment:
     identity = molecule_identity(smiles)
+    if isinstance(literature_index, StockChecker):
+        stock = literature_index.check(smiles)
+        evidence = (
+            stock.terminal_evidence(allow_common_commercial=allow_common_commercial,
+                                    allow_supplier_purchase=allow_supplier_purchase)
+            if allow_terminal else None
+        )
+        return StartingMaterialAssessment(
+            smiles=smiles,
+            canonical_smiles=stock.canonical_smiles or smiles,
+            depth=depth,
+            molecular_weight=identity.molecular_weight if identity else None,
+            terminal=evidence is not None,
+            terminal_reasons=(evidence,) if evidence else (),
+            terminal_evidence=evidence or "none",
+            catalog_role_status=stock.status,
+            unresolved_reason=None if evidence else unresolved_reason or stock.reason,
+            stock_check=stock,
+        )
     if identity is None:
         return StartingMaterialAssessment(
             smiles=smiles,
@@ -1132,7 +1155,7 @@ def _route_from_state(
 def plan_multistep_routes(
     target_smiles: str,
     library: GenericTemplateLibrary,
-    literature_index: LiteratureLookup,
+    literature_index: LiteratureLookup | StockChecker,
     *,
     max_depth: int = 3,
     molecular_weight_threshold: float = 150.0,
@@ -1147,6 +1170,8 @@ def plan_multistep_routes(
     diversify: bool = True,
     use_hierarchical_ranking: bool = True,
     allow_untyped_literature_terminals: bool = False,
+    allow_supplier_purchase: bool = False,
+    allow_common_commercial: bool = True,
     max_paths_per_state: int | None = None,
     minimum_candidates_per_level: int | None = None,
     precursor_realism_scorer: PrecursorRealismScorer | None = None,
@@ -1241,6 +1266,8 @@ def plan_multistep_routes(
             literature_index=literature_index,
             molecular_weight_threshold=molecular_weight_threshold,
             allow_terminal=False,
+            allow_supplier_purchase=allow_supplier_purchase,
+            allow_common_commercial=allow_common_commercial,
             allow_untyped_literature_terminal=(allow_untyped_literature_terminals),
             ),
             route_node_id=root_node_id,
@@ -1455,6 +1482,8 @@ def plan_multistep_routes(
                         depth=leaf.assessment.depth,
                         literature_index=literature_index,
                         molecular_weight_threshold=molecular_weight_threshold,
+                        allow_supplier_purchase=allow_supplier_purchase,
+                        allow_common_commercial=allow_common_commercial,
                         allow_untyped_literature_terminal=(
                             allow_untyped_literature_terminals
                         ),
@@ -1542,6 +1571,8 @@ def plan_multistep_routes(
                     depth=child_depth,
                     literature_index=literature_index,
                     molecular_weight_threshold=molecular_weight_threshold,
+                    allow_supplier_purchase=allow_supplier_purchase,
+                    allow_common_commercial=allow_common_commercial,
                     allow_untyped_literature_terminal=(
                         allow_untyped_literature_terminals
                     ),
@@ -1685,6 +1716,8 @@ def plan_multistep_routes(
                                 leaf.assessment.canonical_smiles,
                                 depth=leaf.assessment.depth,
                                 literature_index=literature_index,
+                                allow_supplier_purchase=allow_supplier_purchase,
+                                allow_common_commercial=allow_common_commercial,
                                 molecular_weight_threshold=(
                                     molecular_weight_threshold
                                 ),

@@ -128,10 +128,12 @@ def build_canonical_molecule_index(
     *,
     smiles_column: str = "compound_smiles",
     provenance_columns: Sequence[str] = (),
+    source_provenance: str | Path | None = None,
 ) -> MoleculeIndexBuildReport:
     """Build an atomic reusable identity index from one CSV SMILES column."""
 
     source = Path(source_csv)
+    provenance_source = Path(source_provenance) if source_provenance is not None else source
     output = Path(output_path)
     if not source.is_file():
         raise FileNotFoundError(f"molecule catalog is unavailable: {source}")
@@ -222,7 +224,7 @@ def build_canonical_molecule_index(
         )
         metadata = {
             "schema_version": MOLECULE_INDEX_SCHEMA_VERSION,
-            "source_path": str(source.resolve()),
+            "source_path": str(provenance_source.resolve()),
             "smiles_column": smiles_column,
             "provenance_columns": selected_provenance,
             "source_rows": source_rows,
@@ -250,7 +252,7 @@ def build_canonical_molecule_index(
         connection.close()
     temporary.replace(output)
     return MoleculeIndexBuildReport(
-        source_path=str(source.resolve()),
+        source_path=str(provenance_source.resolve()),
         output_path=str(output.resolve()),
         smiles_column=smiles_column,
         provenance_columns=selected_provenance,
@@ -295,16 +297,25 @@ class CanonicalMoleculeIndex:
     def __exit__(self, *args: object) -> None:
         self.close()
 
+    def provenance_columns(self) -> tuple[str, ...]:
+        """Return the fields stored with source records."""
+        if self._connection is None:
+            raise RuntimeError("molecule index is closed")
+        row = self._connection.execute(
+            "SELECT value FROM metadata WHERE key = 'provenance_columns'"
+        ).fetchone()
+        return tuple(json.loads(row[0])) if row else ()
+
     def lookup(
         self,
         identity: MoleculeIdentity | str,
         *,
-        provenance_limit: int = 5,
+        provenance_limit: int | None = 5,
         exact_smiles_only: bool = False,
     ) -> Optional[MoleculeIndexMatch]:
         """Return a canonical-SMILES match, optionally falling back to InChIKey."""
 
-        if provenance_limit < 1:
+        if provenance_limit is not None and provenance_limit < 1:
             raise ValueError("provenance limit must be positive")
         resolved = (
             molecule_identity(identity) if isinstance(identity, str) else identity
@@ -338,7 +349,7 @@ class CanonicalMoleculeIndex:
             ORDER BY source_row
             LIMIT ?
             """,
-            (row[0], provenance_limit),
+            (row[0], -1 if provenance_limit is None else provenance_limit),
         ).fetchall()
         return MoleculeIndexMatch(
             canonical_smiles=str(row[0]),

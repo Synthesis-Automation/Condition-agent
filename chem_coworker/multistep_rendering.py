@@ -82,6 +82,19 @@ def render_multistep_retrosynthesis(
                 f">> {step.product_smiles} [{condition_text}]"
             )
         unresolved = [leaf.canonical_smiles for leaf in route.leaves if not leaf.terminal]
+        for leaf in route.leaves:
+            if leaf.stock_check:
+                status = (
+                    "Confirm with supplier" if leaf.stock_check.supplier_in_stock and leaf.stock_check.level == 2
+                    else leaf.stock_check.status.replace("_", " ").capitalize()
+                )
+                if leaf.stock_check.level == 1:
+                    labels = {"local": "local list", "registry": "assumed common commercial"}
+                    status += " (" + ", ".join(
+                        labels[item.source] for item in leaf.stock_check.sources
+                        if item.source in labels and item.status == "matched"
+                    ) + ")"
+                lines.append(f"   Stock · {leaf.canonical_smiles} · {status}")
         if unresolved:
             lines.append("   Unresolved leaves: " + ", ".join(unresolved))
         issues = collect_route_refinement_issues(route)

@@ -163,14 +163,17 @@ def verify_planned_route(
             details=unresolved,
         )
     )
+    uses_stock_check = any(leaf.stock_check for leaf in route.leaves)
+    ready_evidence = "local_stock_list" if uses_stock_check else "supplier_stock_portfolio"
     access_gaps = tuple(
         f"{leaf.route_node_id}: {leaf.terminal_evidence}"
-        for leaf in route.leaves if leaf.terminal_evidence != "supplier_stock_portfolio"
+        for leaf in route.leaves if leaf.terminal_evidence != ready_evidence
     )
+    source_label = "local stocking-list matches" if uses_stock_check else "supplier stock evidence"
     gates.append(RouteVerificationGate(
         gate="starting_material_access",
         status="warn" if access_gaps or not route.leaves else "pass",
-        message=f"{len(route.leaves) - len(access_gaps)} of {len(route.leaves)} starting materials have supplier stock evidence.",
+        message=f"{len(route.leaves) - len(access_gaps)} of {len(route.leaves)} starting materials have {source_label}.",
         details=access_gaps,
     ))
     issues = collect_route_refinement_issues(route)

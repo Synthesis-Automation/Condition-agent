@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any, Dict, Iterable, Iterator, Optional, Sequence
 
 from cas_tools import open_stock_lookup
+from cas_tools.stock_check import StockChecker, StockSources
 from .baselines.cx_rdchiral import load_library as load_baseline_library
 
 from .comparison import run_comparison
@@ -696,10 +697,13 @@ def _parser() -> argparse.ArgumentParser:
         help="search deterministic bounded retrosynthesis routes",
     )
     route_search.add_argument("library")
-    route_search.add_argument("stock_index")
+    route_search.add_argument("stock_index", nargs="?", help="Override one configured stock source")
     route_search.add_argument("target")
     route_search.add_argument("--max-depth", type=int, choices=tuple(range(1, 7)), default=3)
-    route_search.add_argument("--molecular-weight-threshold", type=float, default=150.0)
+    stock_mode = route_search.add_mutually_exclusive_group()
+    stock_mode.add_argument("--allow-supplier-purchase", action="store_true")
+    stock_mode.add_argument("--local-stock-only", dest="allow_common_commercial", action="store_false",
+                           help="Require a local stocking-list match for every endpoint")
     route_search.add_argument("--top-k-routes", type=int, default=5)
     route_search.add_argument("--per-step-top-k", type=int, default=5)
     route_search.add_argument("--widening-factor", type=int, default=1)
@@ -728,14 +732,6 @@ def _parser() -> argparse.ArgumentParser:
         help=(
             "experimentally order valid states by learned operator sequences; "
             "requires --route-state-catalog"
-        ),
-    )
-    route_search.add_argument(
-        "--allow-untyped-literature-terminals",
-        action="store_true",
-        help=(
-            "temporarily accept legacy catalog matches without source-role "
-            "provenance"
         ),
     )
 
@@ -2206,15 +2202,17 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             if arguments.route_state_catalog
             else None
         )
-        with open_stock_lookup(arguments.stock_index) as stock_index:
+        sources = StockSources.configured()
+        if arguments.stock_index:
+            sources = sources.with_index_override(arguments.stock_index)
+        with StockChecker(sources) as stock_index:
             result = plan_multistep_routes(
                 arguments.target,
                 loaded_library,
                 stock_index,
                 max_depth=arguments.max_depth,
-                molecular_weight_threshold=(
-                    arguments.molecular_weight_threshold
-                ),
+                allow_supplier_purchase=arguments.allow_supplier_purchase,
+                allow_common_commercial=arguments.allow_common_commercial,
                 top_k_routes=arguments.top_k_routes,
                 per_step_top_k=arguments.per_step_top_k,
                 beam_width=arguments.beam_width,
@@ -2227,9 +2225,6 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 include_l0=not arguments.skip_l0,
                 diversify=not arguments.no_diversity,
                 use_hierarchical_ranking=not arguments.no_hierarchical_ranking,
-                allow_untyped_literature_terminals=(
-                    arguments.allow_untyped_literature_terminals
-                ),
                 route_action_policy=(
                     load_route_action_policy(arguments.route_action_policy)
                     if arguments.route_action_policy

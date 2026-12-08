@@ -6,7 +6,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Optional, Protocol, Sequence
 
-from cas_tools import open_stock_lookup
+from cas_tools.stock_check import StockChecker, StockSources
 from core_retrosynthesis import (
     GenericTemplateLibrary,
     MultistepRetrosynthesisRoute,
@@ -22,15 +22,6 @@ from .contracts import (
     MultistepReview,
 )
 from .multistep_rendering import render_multistep_retrosynthesis
-
-
-_REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_STOCK_PORTFOLIO_PATH = (
-    _REPOSITORY_ROOT / "cas_tools" / "data" / "stock_portfolio.sqlite"
-)
-DEFAULT_LITERATURE_INDEX_PATH = (
-    _REPOSITORY_ROOT / "results" / "literature_molecule_index.sqlite"
-)
 
 
 class _ConditionRecommender(Protocol):
@@ -54,7 +45,7 @@ class MultistepRetrosynthesisCoworker:
     """Compose deterministic route search, conditions, and advisory review."""
 
     library: GenericTemplateLibrary
-    stock_path: Path
+    stock_path: Path | None = None
     library_path: Optional[Path] = None
     condition_recommender: Optional[_ConditionRecommender] = None
     reviewer: Optional[_MultistepReviewer] = None
@@ -69,9 +60,8 @@ class MultistepRetrosynthesisCoworker:
     ) -> "MultistepRetrosynthesisCoworker":
         """Reuse the already loaded one-step operator library."""
 
-        selected_stock = cls.default_stock_path() if stock_path is None else Path(stock_path)
-        selected_stock = selected_stock.expanduser().resolve()
-        if not selected_stock.is_file():
+        selected_stock = Path(stock_path).expanduser().resolve() if stock_path is not None else None
+        if selected_stock is not None and not selected_stock.is_file():
             raise FileNotFoundError(f"stock lookup is unavailable: {selected_stock}")
         return cls(
             library=coworker.library,
@@ -79,21 +69,6 @@ class MultistepRetrosynthesisCoworker:
             stock_path=selected_stock,
             condition_recommender=coworker.condition_recommender,
             reviewer=reviewer,
-        )
-
-    @staticmethod
-    def default_stock_path() -> Path:
-        """Return the strongest available explicit terminal-evidence index."""
-
-        for candidate in (
-            DEFAULT_STOCK_PORTFOLIO_PATH,
-            DEFAULT_LITERATURE_INDEX_PATH,
-        ):
-            if candidate.is_file():
-                return candidate
-        raise FileNotFoundError(
-            "No stock lookup is available; expected "
-            f"{DEFAULT_STOCK_PORTFOLIO_PATH} or {DEFAULT_LITERATURE_INDEX_PATH}"
         )
 
     def plan(
@@ -128,14 +103,19 @@ class MultistepRetrosynthesisCoworker:
                         condition_top_k=request.condition_top_k,
                     )
 
+        sources = StockSources.configured()
         try:
-            with open_stock_lookup(self.stock_path) as stock_index:
+            if self.stock_path is not None:
+                sources = sources.with_index_override(self.stock_path)
+            with StockChecker(sources) as stock_index:
                 result = plan_multistep_routes(
                     request.target_smiles.strip(),
                     self.library,
                     stock_index,
                     max_depth=request.max_depth,
                     molecular_weight_threshold=request.molecular_weight_threshold,
+                    allow_supplier_purchase=request.allow_supplier_purchase,
+                    allow_common_commercial=request.allow_common_commercial,
                     top_k_routes=search_top_k,
                     per_step_top_k=request.per_step_top_k,
                     beam_width=request.beam_width,
@@ -154,7 +134,7 @@ class MultistepRetrosynthesisCoworker:
                 error=str(exc),
                 warnings=tuple(warnings),
                 library_path=str(self.library_path) if self.library_path else None,
-                stock_path=str(self.stock_path),
+                stock_path=str(sources.local),
             )
             return replace(response, answer=render_multistep_retrosynthesis(response))
 
@@ -182,13 +162,11 @@ class MultistepRetrosynthesisCoworker:
             review=review,
             warnings=tuple(warnings),
             library_path=str(self.library_path) if self.library_path else None,
-            stock_path=str(self.stock_path),
+            stock_path=str(sources.local),
         )
         return replace(response, answer=render_multistep_retrosynthesis(response))
 
 
 __all__ = [
-    "DEFAULT_LITERATURE_INDEX_PATH",
-    "DEFAULT_STOCK_PORTFOLIO_PATH",
     "MultistepRetrosynthesisCoworker",
 ]

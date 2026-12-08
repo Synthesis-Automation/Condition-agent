@@ -92,7 +92,7 @@ function App() {
   const [useForwardValidation, setUseForwardValidation] = useState(true)
   const [useConditionAvailability, setUseConditionAvailability] = useState(true)
   const [multistepDepth, setMultistepDepth] = useState<2 | 3>(3)
-  const [molecularWeightThreshold, setMolecularWeightThreshold] = useState(150)
+  const [stockMode, setStockMode] = useState('commercial')
   const [forwardRecipeText, setForwardRecipeText] = useState('')
   const [includeSelfReactions, setIncludeSelfReactions] = useState(true)
   const [forwardConditionCatalog, setForwardConditionCatalog] = useState<ForwardConditionProfileCatalog | null>(null)
@@ -405,7 +405,8 @@ function App() {
         library_mode: libraryMode,
         top_k_routes: Math.min(10, topK),
         max_depth: multistepDepth,
-        molecular_weight_threshold: molecularWeightThreshold,
+        allow_supplier_purchase: stockMode === 'supplier',
+        allow_common_commercial: stockMode !== 'local',
         include_l0: includeL0,
         use_context: useRetrosynthesisContext,
         diversify: diversifyRetrosynthesis,
@@ -535,10 +536,7 @@ function App() {
     : mode === 'coupled_strategy'
     ? capabilities?.coupled_strategy_retrosynthesis ?? false
     : isRetrosynthesisMode
-    ? (capabilities?.retrosynthesis_library_modes?.[libraryMode]?.library_available ?? false)
-      && (mode !== 'multistep_retrosynthesis'
-        || capabilities?.stock_portfolio_available === true
-        || capabilities?.literature_molecule_index_available === true)
+    ? capabilities?.retrosynthesis_library_modes?.[libraryMode]?.library_available ?? false
     : capabilities?.library_modes?.[libraryMode]?.index_available
       ?? capabilities?.index_available
       ?? false
@@ -608,7 +606,10 @@ function App() {
               ) : mode === 'retrosynthesis' ? (
                 <div className="feature-mode-note"><strong>Single-step operator search</strong><span>Structure-derived operators propose and forward-validate precursor sets.</span></div>
               ) : mode === 'multistep_retrosynthesis' ? (
-                <div className="multistep-primary-options"><label><span>Maximum depth</span><select value={multistepDepth} onChange={(event) => setMultistepDepth(Number(event.target.value) as 2 | 3)}><option value={2}>2 steps</option><option value={3}>3 steps</option></select></label><label><span>Terminal MW threshold</span><input type="number" min="1" max="500" value={molecularWeightThreshold} onChange={(event) => setMolecularWeightThreshold(Math.min(500, Math.max(1, Number(event.target.value))))} /></label></div>
+                <div className="multistep-primary-options">
+                  <label><span>Maximum depth</span><select value={multistepDepth} onChange={(event) => setMultistepDepth(Number(event.target.value) as 2 | 3)}><option value={2}>2 steps</option><option value={3}>3 steps</option></select></label>
+                  <label><span>Starting materials</span><select value={stockMode} onChange={(event) => setStockMode(event.target.value)}><option value="commercial">Local list and common commercial compounds</option><option value="local">Local list only</option><option value="supplier">Include supplier purchases</option></select></label>
+                </div>
               ) : mode === 'coupled_strategy' ? (
                 <div className="feature-mode-note"><strong>Experimental composite-action search</strong><span>Returns one planning action with two physical steps, checked target-site dependency, and ordinary one-step fallbacks. {capabilities?.coupled_strategy_catalog_size ?? 0} promoted pairs are loaded.</span></div>
               ) : (

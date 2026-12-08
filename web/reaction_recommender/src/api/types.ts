@@ -30,6 +30,8 @@ export interface Capabilities {
   literature_molecule_index_available?: boolean
   literature_molecule_index_name?: string
   stock_portfolio_available?: boolean
+  starting_material_stock_check?: boolean
+  local_stock_index_available?: boolean
   stock_portfolio_name?: string
   local_only: boolean
   default_library_mode?: 'full' | 'compact'
@@ -840,7 +842,9 @@ export interface MultistepRetrosynthesisRequest {
   library_mode: 'full' | 'compact'
   top_k_routes: number
   max_depth: 2 | 3
-  molecular_weight_threshold: number
+  molecular_weight_threshold?: number
+  allow_common_commercial?: boolean
+  allow_supplier_purchase?: boolean
   include_l0: boolean
   use_context: boolean
   diversify: boolean
@@ -1145,6 +1149,24 @@ export interface StartingMaterialAssessment {
   catalog_role_status: string
   unresolved_reason?: string | null
   literature_match?: MoleculeIndexMatch | null
+  stock_check?: StockCheck | null
+}
+
+export interface StockCheck {
+  schema_version: 'stock_check.v1' | 'stock_check.v2'
+  canonical_smiles: string | null
+  status: 'readily_available' | 'maybe_available' | 'unknown' | 'invalid_structure'
+  level: 1 | 2 | null
+  supplier_in_stock: boolean
+  reason?: string | null
+  sources: Array<{
+    source: 'local' | 'supplier' | 'literature' | 'registry'
+    index_name: string
+    status: 'matched' | 'no_match' | 'missing' | 'error' | 'not_checked'
+    occurrence_count: number
+    records: Array<Record<string, string>>
+    error?: string | null
+  }>
 }
 
 export interface MultistepRouteCandidate {
@@ -1305,7 +1327,7 @@ export interface MultistepRetrosynthesisResult {
   library_template_count: number
   search_elapsed_seconds: number
   terminal_stock_source: {
-    type: 'supplier_stock_portfolio' | 'literature_molecule_index'
+    type: 'starting_material_stock' | 'supplier_stock_portfolio' | 'literature_molecule_index'
     name: string
   }
   search_budget: Record<string, number>

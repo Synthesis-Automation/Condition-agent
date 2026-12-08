@@ -146,16 +146,14 @@ be presented as impossibility or silently broadened. Broaden explicitly only
 when another question could change the plan. Template retrieval is unchanged;
 the ladder keeps per-level budgets and may try more levels when focus is narrow.
 
-Use `assess_starting_material` when deciding whether to expand a route leaf. It
-checks exact registry identity, then exact product occurrence in the optional
-fragment index, then a configurable molecular-weight cutoff (default <200 g/mol).
-Pass the user's `unavailable_starting_materials`; exclusions override all stops.
-Registry membership permits assumed obtainability, literature occurrence needs
-preparation inspection, and the MW fallback is only a planning heuristic. Each
-stage can be disabled. Preserve the call ref, stop reason, failed lookups and
-availability assumptions in notes and the final answer. A stopped branch is not
-verified supply; literature/MW leaves leave the route partially resolved. This
-operation does not upgrade route admission or automatically expand any branch.
+Use `assess_starting_material` when deciding whether to expand a route leaf.
+Exact local and approved common commercial matches permit a stop. Set
+`allow_common_commercial=False` to require local evidence with purchasing disabled. Enable
+`allow_supplier_purchase` for a purchasing plan and mark each supplier endpoint
+as requiring confirmation. Use literature matches to investigate a preparation
+and keep those branches open. Pass the user's `unavailable_starting_materials`
+to override stopping decisions. Cite the call reference and retain the stop
+reason and source coverage in the route answer.
 
 Read supporting advice only when relevant:
 
