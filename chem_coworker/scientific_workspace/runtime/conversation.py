@@ -517,10 +517,12 @@ class ConversationService:
                     "message": "This server does not own the previous worker. Start a new investigation, or inspect the saved worker PID and conversation lock before resuming.",
                 }
             if (turn.get("answer") or {}).get("schema_version") == "scientific_answer.v2":
+                from ..answers.route_scope import cited_comparison_summary
                 from ..views.precedents import answer_step_precedents
                 from ..views.step_assessments import answer_step_assessments
 
                 store = ScientificWorkspace(directory).store
+                turn["route_comparison"] = cited_comparison_summary(store, turn["answer"])
                 turn["step_precedent_evidence"] = answer_step_precedents(
                     store, turn["answer"],
                 )

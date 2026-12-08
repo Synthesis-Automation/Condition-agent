@@ -15,7 +15,7 @@ def _write_rows(path, rows):
         csv.writer(handle).writerows(rows)
 
 
-def test_local_stock_audit_recovers_only_a_unique_exact_peer(tmp_path):
+def test_local_stock_audit_recovers_only_a_unique_exact_peer(tmp_path, monkeypatch):
     source = tmp_path / "stocking_list.csv"
     local = tmp_path / "local.sqlite"
     cleaned = tmp_path / "cleaned.csv"
@@ -29,6 +29,13 @@ def test_local_stock_audit_recovers_only_a_unique_exact_peer(tmp_path):
         ("6", "Invalid", "", "", "bad"),
     ))
     original = source.read_bytes()
+    def build_in_destination_directory(combined, staged, **kwargs):
+        # Windows moves retain permissions from the original directory.
+        assert staged.parent == local.parent
+        assert combined.parent != local.parent
+        return build_canonical_molecule_index(combined, staged, **kwargs)
+
+    monkeypatch.setattr("cas_tools.local_stock.build_canonical_molecule_index", build_in_destination_directory)
     report = build_local_stock(source, local, cleaned)
     assert source.read_bytes() == original
     assert report.name_status_counts == {

@@ -58,6 +58,7 @@ class RouteStepInput(AnswerObject):
     support: list[RouteSupport] = Field(default_factory=list, max_length=30)
     limitations: list[str] = Field(default_factory=list, max_length=30)
     after_steps: list[int] | None = Field(default=None, max_length=20)
+    operation_count: int = Field(default=1, ge=1)
 
 
 class RouteInput(AnswerObject):
@@ -66,6 +67,7 @@ class RouteInput(AnswerObject):
     title: str = Field(default="", max_length=300)
     steps: list[RouteStepInput] = Field(min_length=1, max_length=30)
     limitations: list[str] = Field(default_factory=list, max_length=30)
+    final_isolation_operations: int | None = Field(default=None, ge=0)
 
 
 class RouteAnswerInput(AnswerObject):
@@ -75,6 +77,7 @@ class RouteAnswerInput(AnswerObject):
     target_smiles: str = Field(min_length=1, max_length=4000)
     routes: list[RouteInput] = Field(min_length=1, max_length=10)
     comparison_ref: str | None = Field(default=None, pattern=r"^sha256:[0-9a-f]{64}$")
+    operation_limit: int | None = Field(default=None, ge=1)
     summary: str = Field(default="Proposed routes and precedent support.", min_length=1)
     limitations: list[str] = Field(default_factory=list, max_length=30)
 
@@ -196,6 +199,7 @@ def route_answer(store: InvestigationStore, proposal: Mapping[str, Any]) -> dict
                 "id": identity, "title": step.title or f"Step {step_number}",
                 "basis": step.basis, "source_ids": citations, "limitations": notes,
                 "reactant_ids": reactants, "product_ids": products,
+                "operation_count": step.operation_count,
                 "after_step_ids": [f"{route_id}_s{number}" for number in parents],
                 "conditions": [{"text": step.conditions, **condition_fields}] if step.conditions else [],
                 "yield_info": {"text": step.yield_info, "basis": step.yield_basis,
@@ -208,7 +212,9 @@ def route_answer(store: InvestigationStore, proposal: Mapping[str, Any]) -> dict
             for part in set(right):
                 producers.setdefault(part, []).append(step_number)
         draft["routes"].append({"id": route_id, "title": route.title or f"Route {route_number}",
-                                 "step_ids": step_ids, "limitations": route.limitations})
+                                 "step_ids": step_ids, "limitations": route.limitations,
+                                 "operation_limit": request.operation_limit,
+                                 "final_isolation_operations": route.final_isolation_operations})
     answer = ScientificAnswer.model_validate(_complete_empty_fields(draft))
     molecules = {item.id: item.smiles for item in answer.molecules}
     sources = {item.id: item for item in answer.sources}

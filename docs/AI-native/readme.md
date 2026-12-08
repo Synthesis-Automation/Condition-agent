@@ -4,6 +4,17 @@ Status: local development implementation; independent chemistry review remains p
 
 ### Reviewing competing retrosynthesis routes
 
+For a Level 1 requirement, call `w.run("check_level1_stock_access", {})` in the
+investigation worker. The recorded result gives the configured SQLite path and
+its read status. Use `assess_starting_material` and `inspect_route_inputs` for
+actual structures. For a total operation budget, pass `operation_limit` to
+`route_answer`. Each step counts as one operation unless its `operation_count`
+specifies more. Set each route's `final_isolation_operations` to the number of
+additional final separations, or omit it when unknown. At route selection run
+`w.answer_preflight(w.route_answer(proposal))`. Inspect `route_operations`
+and use `pending_inspections` to review available precedents before final prose.
+The saved comparison's target-bond coverage appears beside the route preference.
+
 Use `compare_route_proposals` to see which proposed steps form the same bond in
 the target, even when their intermediates differ. Each shared bond identifies
 its steps. A mapped path follows validated atom correspondences. A local match

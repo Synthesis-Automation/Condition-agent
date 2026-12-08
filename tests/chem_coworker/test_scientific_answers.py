@@ -330,7 +330,11 @@ def test_optional_source_drawings_preserve_old_review_hashes_and_bind_new_drawin
     _, payload = example
     old = ScientificAnswer.model_validate(payload).model_dump()
     old["evidence_refs"] = sorted(set(old["evidence_refs"]))
+    for route in old["routes"]:
+        route.pop("operation_limit")
+        route.pop("final_isolation_operations")
     for step in old["steps"]:
+        step.pop("operation_count")
         step.pop("literature_reactions")
         # Historical drafts predate both optional evidence extensions.
         step.pop("recipe_assessment_refs")

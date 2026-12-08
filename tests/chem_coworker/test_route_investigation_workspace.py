@@ -85,6 +85,11 @@ def test_handoff_uses_the_published_branch_for_comparison_and_input_evidence(wor
     full, _ = call(workspace, "assess_route_proposal", proposal=original)
     other, _ = call(workspace, "assess_route_proposal", proposal={"target_smiles": target, "steps": [alternative]})
     old, _ = call(workspace, "compare_route_proposals", source_refs=[full.artifact_ref, other.artifact_ref])
+    skeleton = workspace.route_answer({"target_smiles": target, "routes": [
+        {"steps": [{"reaction_smiles": SECOND_REACTION}]}]})
+    pending = workspace.answer_preflight(skeleton)["pending_inspections"]
+    assert pending == [{"step_id": "r1_s1", "operation": "inspect_step_precedents",
+                        "arguments": {"source_ref": full.artifact_ref, "step_id": "step-2", "limit": 3}}]
     old_inputs, _ = call(workspace, "inspect_route_inputs", source_ref=full.artifact_ref)
     for route, step in ((full, "step-2"), (other, "other")):
         call(workspace, "inspect_step_precedents", source_ref=route.artifact_ref, step_id=step)
@@ -106,9 +111,14 @@ def test_handoff_uses_the_published_branch_for_comparison_and_input_evidence(wor
                      risks=["Supply of the new starting material requires verification."])
     matching, _ = call(workspace, "compare_route_proposals", source_refs=[suffix.artifact_ref, other.artifact_ref])
     correct = workspace.route_answer({**request, "comparison_ref": matching.artifact_ref})
+    from chem_coworker.scientific_workspace.answers.route_scope import cited_comparison_summary
+
+    assert cited_comparison_summary(workspace.store, correct)["artifact_ref"] == matching.artifact_ref
+    assert cited_comparison_summary(workspace.store, {**correct, "evidence_refs": [old.artifact_ref]}) is None
     assert matching.artifact_ref in correct["evidence_refs"]
     reviewed = workspace.answer_preflight(correct)
     assert reviewed["valid"]
+    assert reviewed["pending_inspections"] == []
     assert all(w["gap"] != "route_comparison_scope_changed" for w in reviewed["warnings"])
     assert {w["source_ref"] for w in reviewed["warnings"] if w["gap"] == "route_inputs_not_inspected"} == {
         suffix.artifact_ref, other.artifact_ref,

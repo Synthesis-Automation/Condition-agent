@@ -307,7 +307,9 @@ def _structured_view(
             for participant in [*reaction["reactants"], *reaction["products"]]:
                 if participant.get("evidence_ref"):
                     participant["evidence_artifact_url"] = prefix + participant["evidence_ref"]
-    for route in view["routes"]:
+    answer_steps = {step.id: step for step in answer.steps}
+    for route, declared in zip(view["routes"], answer.routes):
+        route["operation_counts"] = declared.operation_counts(answer_steps)
         route_steps = [steps[key] for key in route["step_ids"]]
         try:
             linear = all(

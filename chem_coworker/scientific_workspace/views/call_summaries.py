@@ -45,6 +45,8 @@ def _result_summary(operation: str, value: Mapping[str, Any], view: _Projection)
             ("reactive_sites", ("site_type", "chemist_label", "availability", "warnings")),
         ):
             view.add_list(summary, value, key, fields, path)
+    elif operation == "check_level1_stock_access":
+        summary.update(view.pick(value, ("path", "scope", "registry_included", "error", "status"), path))
     elif operation == "assess_starting_material":
         summary.update(view.pick(value, (
             "canonical_smiles", "stop_expansion", "stop_reason", "availability",

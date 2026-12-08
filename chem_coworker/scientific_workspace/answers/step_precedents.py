@@ -86,6 +86,22 @@ def _saved_support(store: InvestigationStore) -> dict[tuple[str, str], list[dict
             continue
     return support
 
+class MissingStepPrecedents(ValueError):
+    """Keep repair arguments available to preflight and human-readable at publication."""
+
+    def __init__(self, actions: list[dict[str, Any]]) -> None:
+        self.actions = actions
+        messages = []
+        for item in actions:
+            if "inspection_ref" in item:
+                action = f"attach existing inspection {item['inspection_ref']} in precedent_refs"
+            else:
+                action = (f"run inspect_step_precedents with {json.dumps(item['arguments'])}, "
+                          "review it, and attach its artifact_ref in precedent_refs")
+            messages.append(f"{item['step_id']}: {action}")
+        super().__init__("Available supporting reactions must accompany the final presented steps. " + "; ".join(messages))
+
+
 def require_available_step_precedents(store: InvestigationStore, answer: dict[str, Any]) -> None:
     """Reject publication that silently omits available evidence for a final step."""
     if not answer.get("steps"):
@@ -104,11 +120,10 @@ def require_available_step_precedents(store: InvestigationStore, answer: dict[st
             continue
         existing = next((item for item in candidates if item["inspection"]), None)
         if existing:
-            action = f"attach existing inspection {existing['source_ref']} in precedent_refs"
+            missing.append({"step_id": step["id"], "inspection_ref": existing["source_ref"]})
         else:
             candidate = candidates[0]
             arguments = {"source_ref": candidate["source_ref"], **candidate["selector"], "limit": 3}
-            action = f"run inspect_step_precedents with {json.dumps(arguments)}, review it, and attach its artifact_ref in precedent_refs"
-        missing.append(f"{step['id']}: {action}")
+            missing.append({"step_id": step["id"], "operation": "inspect_step_precedents", "arguments": arguments})
     if missing:
-        raise ValueError("Available supporting reactions must accompany the final presented steps. " + "; ".join(missing))
+        raise MissingStepPrecedents(missing)

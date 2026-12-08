@@ -113,6 +113,28 @@ def stock_identity(smiles: str) -> tuple[MoleculeIdentity | None, str | None]:
     return identity, None
 
 
+def _level_one_columns(index: CanonicalMoleculeIndex) -> tuple[str, ...]:
+    columns = index.provenance_columns()
+    if "material_id" not in columns:
+        raise ValueError("Expected an index built from the local stocking list")
+    return columns
+
+
+def check_level1_stock_access(path: Path) -> dict[str, Any]:
+    """Exercise a read-only exact lookup in this process without asserting supply."""
+    result = {"schema_version": "level1_stock_access.v1", "path": str(path.resolve()),
+              "scope": "index_read_access", "registry_included": None}
+    try:
+        with CanonicalMoleculeIndex(path) as index:
+            columns = _level_one_columns(index)
+            index.lookup("O", exact_smiles_only=True, provenance_limit=1)
+    except FileNotFoundError as exc:
+        return {**result, "status": "missing", "error": str(exc)}
+    except (OSError, sqlite3.Error, ValueError) as exc:
+        return {**result, "status": "unavailable", "error": str(exc)}
+    return {**result, "status": "readable", "registry_included": "source_kind" in columns}
+
+
 class StockChecker:
     """Open each index once per lookup session and reuse exact-match results."""
 
@@ -132,10 +154,7 @@ class StockChecker:
             try:
                 index = self._stack.enter_context(index_type(path))
                 if name == "local" and isinstance(index, CanonicalMoleculeIndex):
-                    columns = index.provenance_columns()
-                    if "material_id" not in columns:
-                        raise ValueError("Expected an index built from the local stocking list")
-                    self._has_registry = "source_kind" in columns
+                    self._has_registry = "source_kind" in _level_one_columns(index)
                 self._indexes[name] = index
             except FileNotFoundError:
                 self._indexes[name] = StockSourceCheck(name, path.name, "missing")

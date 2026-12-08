@@ -1,4 +1,4 @@
-# Retrosynthesis investigation adviser v16
+# Retrosynthesis investigation adviser v17
 
 This is an optional menu. Choose the questions that matter to the user's decision;
 skip, reorder, repeat or replace suggestions. Shared scientific contracts still apply.
@@ -9,6 +9,12 @@ Help the user assess a route, a useful next disconnection, or a bounded partial 
 Establish the target's connectivity, chemical form, protecting groups and specified
 stereochemistry. Consider material, condition and scope constraints. Define what makes
 a terminal material acceptable; a vendor listing does not confirm stock.
+For Level 1 constraints, start with the worker's `check_level1_stock_access` and
+check each candidate entry by exact structure. Count all preparative operations,
+the longest reaction branch, and any final stereoisomer isolation separately.
+Investigate the route-defining competing product and adverse substrate examples
+before routine transformations. At route selection use `answer_preflight` on
+the compact route draft to find pending precedent inspections and budget gaps.
 
 ## Scientific questions
 

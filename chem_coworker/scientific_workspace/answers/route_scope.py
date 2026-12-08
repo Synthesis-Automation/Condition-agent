@@ -72,6 +72,35 @@ def assessed_scope(result: Mapping[str, Any]) -> RouteScope | None:
     return RouteScope(tuple(sorted(pairs)), tuple(sorted(set(_side(assessment["leaf_smiles"])))))
 
 
+def cited_comparison_summary(store: InvestigationStore, saved: dict[str, Any]) -> dict[str, Any] | None:
+    """Project the cited comparison for the exact published routes, including historical turns."""
+    from .answer_contracts import ScientificAnswer
+    from core_retrosynthesis.route_constructions import shared_construction_coverage
+
+    if len(saved.get("routes", [])) < 2:
+        return None
+    refs = set(saved.get("evidence_refs", []))
+    for event in reversed(store.events(verify_artifacts=False)):
+        if event.kind != "call" or event.artifact_ref not in refs:
+            continue
+        try:
+            call = store.read_artifact(event.artifact_ref)
+            if call.get("operation") != "compare_route_proposals":
+                continue
+            answer = ScientificAnswer.model_validate({k: saved[k] for k in ScientificAnswer.model_fields if k in saved})
+            check_route_evidence(store, answer, call, event.artifact_ref)
+            result = call["result"]
+            if "shared_constructions" not in result:
+                continue
+            bonds = result["shared_constructions"]
+            coverage = result.get("shared_construction_coverage") or shared_construction_coverage(result["alternatives"], bonds)
+            return {"coverage": coverage, "shared_bond_count": len(bonds) if coverage != "indeterminate" else None,
+                    "artifact_ref": event.artifact_ref}
+        except (ValueError, KeyError, TypeError, OSError):
+            continue
+    return None
+
+
 def check_route_evidence(
     store: InvestigationStore, answer: ScientificAnswer, record: Mapping[str, Any], reference: str,
 ) -> None:

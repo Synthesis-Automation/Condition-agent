@@ -13,6 +13,7 @@ from ..core.operation_contracts import OperationDefinition
 from ..core.store import InvestigationStore
 
 if TYPE_CHECKING:
+    from cas_tools.stock_check import StockSources
     from .fragment_search import FragmentWorker
     from .retrochimera import RetroChimeraWorker
 
@@ -77,6 +78,7 @@ class ScientificOperations:
                             required_artifacts=("weak_label_records", "weak_label_recipe_catalog")),
         OperationDefinition("compare_molecules"),
         OperationDefinition("inspect_reactive_sites"),
+        OperationDefinition("check_level1_stock_access"),
         OperationDefinition("assess_starting_material", contract_version="3"),
         OperationDefinition("get_precedents", contract_version="2", required_artifacts=("condition_index", "shared_core_index")),
         OperationDefinition("get_observations", required_artifacts=("evidence_catalog",)),
@@ -263,6 +265,23 @@ class ScientificOperations:
 
         return audit_target(smiles)
 
+    def _stock_sources(self) -> StockSources:
+        from cas_tools.stock_check import StockSources
+
+        artifacts = self.store.manifest["baseline"]["artifacts"]
+        defaults = StockSources.configured()
+        return StockSources(
+            local=Path(artifacts.get("local_stock_index", {}).get("path", defaults.local)),
+            supplier=Path(artifacts.get("stock_portfolio", {}).get("path", defaults.supplier)),
+            literature=Path(artifacts.get("literature_molecule_index", {}).get("path", defaults.literature)),
+        )
+
+    def check_level1_stock_access(self) -> dict[str, Any]:
+        """Check Level 1 index access from the calling worker before a stock-constrained search."""
+        from cas_tools.stock_check import check_level1_stock_access
+
+        return check_level1_stock_access(self._stock_sources().local)
+
     def assess_starting_material(
         self, smiles: str, mw_threshold: float | None = None,
         allow_registry_stop: bool = False, allow_literature_stop: bool = False,
@@ -271,22 +290,16 @@ class ScientificOperations:
         allow_common_commercial: bool = True,
     ) -> Any:
         """Check exact stock and apply user exclusions before stopping a route leaf."""
-        from cas_tools.stock_check import StockSources, check_stock
+        from cas_tools.stock_check import check_stock
         from condition_recommender.starting_materials import assess_starting_material
 
         artifacts = self.store.manifest["baseline"]["artifacts"]
         entry = artifacts.get("fragment_index")
-        defaults = StockSources.configured()
-        sources = StockSources(
-            local=Path(artifacts.get("local_stock_index", {}).get("path", defaults.local)),
-            supplier=Path(artifacts.get("stock_portfolio", {}).get("path", defaults.supplier)),
-            literature=Path(artifacts.get("literature_molecule_index", {}).get("path", defaults.literature)),
-        )
         return assess_starting_material(
             smiles, fragment_index=entry["path"] if entry else None,
             mw_threshold=mw_threshold, allow_registry_stop=allow_registry_stop,
             allow_literature_stop=allow_literature_stop, allow_mw_stop=allow_mw_stop,
-            stock_check=check_stock(smiles, sources=sources),
+            stock_check=check_stock(smiles, sources=self._stock_sources()),
             allow_supplier_purchase=allow_supplier_purchase,
             allow_common_commercial=allow_common_commercial,
             unavailable_starting_materials=(

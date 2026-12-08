@@ -851,6 +851,7 @@ test('retrosynthesis leads with chemistry, shows its summary once, and retains c
   const claim = {basis:'proposed',source_ids:['paper'],limitations:[]};
   context.chemistryTurn = {id:'retro',status:'completed',progress:[{kind:'agent_update',detail:'Research log'}],
     answer:{answer_markdown:'Prefer route A; starting-material access remains unresolved.',uncertainties:['Select a solvent'],evidence_refs:[]},
+    route_comparison:{coverage:'indeterminate',shared_bond_count:null},
     structured_presentation:{sources:[{id:'paper',kind:'external_source',title:'Paper Example 3',url:'https://example.org/paper',locator:'Example 3'}],
       molecules:[{id:'a',name:'A',limitations:[]},{id:'b',name:'B',limitations:[]}],claims:[],
       routes:[{id:'route',title:'Route',step_ids:['s'],image_url:'route.svg',drawing_status:'linear_scheme',limitations:[],unreached_target_ids:[]}],
@@ -874,6 +875,8 @@ test('retrosynthesis leads with chemistry, shows its summary once, and retains c
   assert.equal(card.children[0].className, 'scientific-view');
   const summary = context.chemistryTurn.answer.answer_markdown;
   assert.equal(card.children.filter(n=>n.textContent===summary).length, 1);
+  const position = card.children.findIndex(node => node.textContent === summary);
+  assert.match(card.children[position + 1].textContent, /extent of overlap between routes is unresolved/);
   assert.ok(card.children.some(n=>n.textContent===summary && !inClosedDetails(n)));
   for (const text of ['Research log']) {
     const nodes = card.descendants().filter(n=>n.textContent===text);

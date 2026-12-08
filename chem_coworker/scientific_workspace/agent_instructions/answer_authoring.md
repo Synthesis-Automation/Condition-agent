@@ -2,7 +2,7 @@ Saved answer contract and handoff:
 
 For synthesis routes, spend the investigation on route generation and precedent
 inspection. The answer needs only route SVGs, reaction SMILES and precedent support.
-Use w.route_answer once; the application assembles IDs, shared intermediates,
+Use w.route_answer to assemble IDs, shared intermediates,
 citations and scientific_answer.v2, and draws the SVGs. Do not write SVG, a custom
 builder or diagnostic-panel text. A short summary may explain the preferred route,
 its shared bottleneck and why an alternative changes that risk; do not duplicate
@@ -17,8 +17,20 @@ draft = w.route_answer({
          'support': [{'ref': saved_ref, 'locator': 'Example 1'}]}
     ]}]
 })
-print(w.finalize_answer(draft_path, draft))
+check = w.answer_preflight(draft)
+print(check.get('pending_inspections'), check.get('route_operations'), check.get('error'))
 ```
+
+Run this preflight immediately after selecting the routes, using the proposed steps
+before writing detailed support notes. Review pending inspections using their
+saved refs or supplied operation arguments. Rebuild the draft with the reviewed
+evidence, preflight the final scope and call w.finalize_answer(draft_path, draft).
+If a total operation ceiling applies, set operation_limit on the proposal.
+Use operation_count on a step that bundles several preparative operations.
+Set final_isolation_operations on each route for additional final stereoisomer
+separation (0 for explicitly unnecessary, omit if unresolved). Count each operation once.
+With competing routes, cite the matching comparison_ref and explain the evidence
+for their defining constructions next to the route preference.
 
 Steps default to proposed. Keep missing support missing. Do not invent structures,
 conditions, source identities or yields. Use reported basis only for the actual
@@ -75,4 +87,4 @@ Use w.help('route_answer') only if needed. Do not read answer-schema.json at sta
 Other tasks can use w.answer_template(answer_markdown). Finalize once to
 the exact runtime-provided answer-draft.json path and return only the handoff receipt.
 On validation failure, fix the indicated fields using saved evidence; do not weaken
-validators or rewrite evidence. w.answer_preflight is optional for debugging.
+validators or rewrite evidence.

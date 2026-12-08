@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import re
 import tempfile
+from uuid import uuid4
 from collections import Counter, defaultdict
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -119,6 +120,9 @@ def build_local_stock(
         mode="w", encoding="utf-8-sig", newline="",
     ) as handle:
         temporary = Path(handle.name)
+    # Windows retains the creating directory's ACL on rename. Publish an index
+    # built beside its destination; keep intermediate source rows in private staging.
+    staged_index = destination.with_name(f".{destination.name}.{uuid4().hex}.tmp")
     try:
         with temporary.open("w", encoding="utf-8-sig", newline="") as handle:
             writer = csv.DictWriter(handle, fieldnames=(
@@ -127,7 +131,6 @@ def build_local_stock(
             writer.writeheader()
             writer.writerows(rows)
         with tempfile.TemporaryDirectory(dir=destination.parent) as staging:
-            staged_index = Path(staging) / destination.name
             commercial, held = commercial_stock_rows()
             local_forms = {row["canonical_smiles"] for row in rows if row["canonical_smiles"]}
             commercial_forms = {row["canonical_smiles"] for row in commercial}
@@ -148,6 +151,7 @@ def build_local_stock(
             staged_index.replace(destination)
     finally:
         temporary.unlink(missing_ok=True)
+        staged_index.unlink(missing_ok=True)
     return LocalStockBuildReport(
         replace(index, output_path=str(destination.resolve())), str(cleaned_csv.resolve()),
         dict(Counter(row["name_status"] for row in rows)),

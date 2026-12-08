@@ -41,9 +41,15 @@ def answer_digest(draft: Mapping[str, Any]) -> str:
     """Identify the exact typed draft without depending on citation list ordering."""
     normalized = ScientificAnswer.model_validate(dict(draft)).model_dump()
     normalized["evidence_refs"] = sorted(set(normalized["evidence_refs"]))
+    for route in normalized["routes"]:
+        for field in ("operation_limit", "final_isolation_operations"):
+            if route[field] is None:
+                route.pop(field)
     # The optional display extension must not invalidate pre-extension reviews.
     # Supplied source reconstructions remain part of the exact reviewed draft.
     for step in normalized["steps"]:
+        if step["operation_count"] == 1:
+            step.pop("operation_count")
         if not step["recipe_assessment_refs"]:
             step.pop("recipe_assessment_refs")
         if not step["literature_reactions"]:

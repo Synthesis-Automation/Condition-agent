@@ -91,7 +91,9 @@ def summarize_call_brief(payload: Mapping[str, Any]) -> dict[str, Any]:
     if "warnings" in source and source["warnings"] in ([], ()):
         # Keep the existing root-level warning contract for workspace clients.
         overview["warnings"] = []
-    if operation == "search_captured_sources":
+    if operation == "check_level1_stock_access":
+        overview.update(_brief_fields(source, ("path", "scope", "registry_included")))
+    elif operation == "search_captured_sources":
         overview.update({key: source.get(key) for key in ("total", "offset", "next_offset", "scope")})
         overview["matches"] = [{**_brief_fields(item, ("source_ref", "query", "start", "end", "claim_support")),
                                 "text": item["text"][:800], "text_truncated": len(item["text"]) > 800}

@@ -137,6 +137,7 @@ class AnswerStep(AttributedObject):
     reactant_ids: list[str] = Field(min_length=1, max_length=20)
     product_ids: list[str] = Field(min_length=1, max_length=20)
     after_step_ids: list[str] = Field(max_length=20)
+    operation_count: int = Field(default=1, ge=1)
     conditions: list[AnswerClaim] = Field(max_length=30)
     reagents: list[AnswerClaim] = Field(default_factory=list, max_length=30)
     yield_info: AnswerClaim | None
@@ -154,6 +155,30 @@ class AnswerRoute(AnswerObject):
     title: str = Field(min_length=1, max_length=300)
     step_ids: list[str] = Field(min_length=1, max_length=30)
     limitations: list[str] = Field(max_length=30)
+    operation_limit: int | None = Field(default=None, ge=1)
+    final_isolation_operations: int | None = Field(default=None, ge=0)
+
+    def operation_counts(self, steps: dict[str, AnswerStep]) -> dict[str, Any]:
+        """Count declared operations on all branches and the longest dependency path."""
+        depths: dict[str, int] = {}
+        reaction_operations = 0
+        for key in self.step_ids:
+            step = steps[key]
+            reaction_operations += step.operation_count
+            depths[key] = step.operation_count + max((depths[parent] for parent in step.after_step_ids), default=0)
+        isolation = self.final_isolation_operations
+        minimum = reaction_operations + (isolation or 0)
+        status = "no_limit"
+        if self.operation_limit is not None:
+            if minimum > self.operation_limit:
+                status = "over_limit"
+            elif isolation is None:
+                status = "isolation_unassessed"
+            else:
+                status = "within_limit"
+        return {"reaction_operations": reaction_operations, "longest_reaction_branch": max(depths.values()),
+                "final_isolation_operations": isolation, "total_operations": minimum if isolation is not None else None,
+                "operation_limit": self.operation_limit, "budget_status": status}
 
 
 class ScientificAnswer(AnswerObject):

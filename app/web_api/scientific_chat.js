@@ -450,6 +450,21 @@ function showStructured(view, key = 'science') {
       title += unavailable ? ' with confirmed structural checks · ' + unavailable + ' unavailable' : ' structurally assessed';
     }
     if (route.unreached_target_ids.length) box.append(element('p', 'Incomplete route: does not reach ' + route.unreached_target_ids.map(id => molecules.get(id).name).join(', ') + '.', 'scientific-note'));
+    const counts = route.operation_counts;
+    if (counts && (counts.operation_limit != null || counts.final_isolation_operations != null ||
+                   counts.longest_reaction_branch < counts.reaction_operations || counts.reaction_operations !== route.step_ids.length)) {
+      const parts = [counts.reaction_operations + ' reaction operations', counts.longest_reaction_branch + ' on the longest reaction branch'];
+      if (counts.final_isolation_operations != null) {
+        parts.push(counts.final_isolation_operations + ' additional final isolation operations', counts.total_operations + ' total');
+      } else if (counts.operation_limit != null) {
+        parts.push('additional final isolation operations unassessed');
+      }
+      if (counts.operation_limit != null) {
+        const status = {over_limit:'exceeded', within_limit:'within the declared budget', isolation_unassessed:'conditional on isolation'};
+        parts.push('limit ' + counts.operation_limit + ' (' + status[counts.budget_status] + ')');
+      }
+      box.append(element('p', parts.join(' · '), 'scientific-note'));
+    }
     const hasRouteScheme = ['linear_scheme', 'branched_scheme'].includes(route.drawing_status);
     if (route.image_url) {
       const label = route.drawing_status === 'branched_scheme'
@@ -613,6 +628,13 @@ function answerCard(turn) {
       card.append(showStructured(view, turn.id + ':science'));
     }
     if (routeFirst) card.append(formattedMessage(answer.answer_markdown, turn.answer_presentation));
+    if (retrospective && turn.route_comparison) {
+      const {coverage, shared_bond_count:count} = turn.route_comparison;
+      const label = coverage === 'indeterminate' ? 'Target-bond tracing was incomplete. The extent of overlap between routes is unresolved.'
+        : (coverage === 'partial' ? 'Partial target-bond tracing found at least ' : 'Complete target-bond tracing found ') +
+          count + ' shared target-bond construction' + (count === 1 ? '.' : 's.');
+      card.append(element('p', label, 'scientific-note'));
+    }
     if (answer.uncertainties?.length) {
       const questions = element('section', '', 'answer-uncertainties');
       questions.append(element('h5', 'Open questions')); scientificNotes(questions, answer.uncertainties);

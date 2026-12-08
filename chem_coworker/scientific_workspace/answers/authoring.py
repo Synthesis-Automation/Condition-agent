@@ -14,6 +14,7 @@ from ..core.store import InvestigationStore
 from .answer_contracts import ScientificAnswer, validate_answer_evidence
 from .answer_finalization import _complete_empty_fields
 from .route_scope import assessed_scope, published_scopes, published_targets
+from .step_precedents import MissingStepPrecedents
 
 
 def attach_literature_reaction(
@@ -67,14 +68,21 @@ def answer_preflight(
 ) -> dict[str, Any]:
     """Report validation errors and missing recorded checks without running science."""
     warnings = []
+    route_operations = {}
     if type(offset) is not int or offset < 0 or type(limit) is not int or not 1 <= limit <= 10:
         raise ValueError("offset must be nonnegative; limit must be 1..10")
     try:
         answer = ScientificAnswer.model_validate(_complete_empty_fields(draft))
+        steps = {step.id: step for step in answer.steps}
+        route_operations = {route.id: route.operation_counts(steps) for route in answer.routes}
         refs = validate_answer_evidence(answer, store)
+    except MissingStepPrecedents as exc:
+        return {"schema_version": "answer_preflight.v1", "valid": False, "error": str(exc)[:3000],
+                "pending_inspections": exc.actions, "route_operations": route_operations,
+                "warnings": [], "science_rerun": False}
     except (ValueError, TypeError, OSError, KeyError) as exc:
         return {"schema_version": "answer_preflight.v1", "valid": False,
-                "error": str(exc)[:3000], "warnings": [], "science_rerun": False}
+                "error": str(exc)[:3000], "route_operations": route_operations, "warnings": [], "science_rerun": False}
     for step in answer.steps:
         for reaction in step.literature_reactions:
             if reaction.preparation_ref:
@@ -159,6 +167,7 @@ def answer_preflight(
     if offset > len(warnings):
         raise ValueError("offset exceeds the preflight warning count")
     return {"schema_version": "answer_preflight.v1", "valid": True, "evidence_count": len(refs),
+            "route_operations": route_operations, "pending_inspections": [],
             "warnings": warnings[offset:offset + limit], "warning_count": len(warnings),
             "next_offset": offset + limit if offset + limit < len(warnings) else None, "science_rerun": False,
             "limitations": ["Validation checks citations and structure association, not scientific truth or experimental feasibility."]}

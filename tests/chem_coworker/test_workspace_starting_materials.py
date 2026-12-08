@@ -72,3 +72,14 @@ def test_invalid_material_remains_recorded_error(workspace):
     event = workspace.run("assess_starting_material", {"smiles": "not_smiles"})
     payload = workspace.store.read_artifact(event.artifact_ref)
     assert payload["execution_status"] == "error"
+
+
+def test_worker_checks_the_configured_level1_index(workspace):
+    local = Path(workspace.store.manifest["baseline"]["artifacts"]["local_stock_index"]["path"])
+    result = workspace.operations.check_level1_stock_access()
+    assert result["status"] == "readable" and result["registry_included"] is True
+    assert Path(result["path"]) == local
+    local.unlink()
+    assert workspace.operations.check_level1_stock_access()["status"] == "missing"
+    local.write_bytes(b"invalid index")
+    assert workspace.operations.check_level1_stock_access()["status"] == "unavailable"

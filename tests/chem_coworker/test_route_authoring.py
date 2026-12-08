@@ -55,6 +55,27 @@ def test_minimal_route_finalizes_without_review_or_scientific_calls_and_draws_sv
     assert svg.tag.endswith("svg")
 
 
+@pytest.mark.parametrize("limit,isolation,status,total", [
+    (4, None, "isolation_unassessed", None), (3, None, "over_limit", None),
+    (4, 0, "within_limit", 4), (4, 1, "over_limit", 5),
+])
+def test_operation_budget_counts_branches_and_separate_final_isolation(workspace, limit, isolation, status, total):
+    w, _ = workspace
+    draft = w.route_answer({"target_smiles": "CCN", "operation_limit": limit,
+                            "routes": [{"final_isolation_operations": isolation, "steps": [
+                                {"reaction_smiles": "CCO>>CCBr", "operation_count": 2},
+                                {"reaction_smiles": "[NH4+]>>N"},
+                                {"reaction_smiles": "CCBr.N>>CCN"},
+                            ]}]})
+    counts = w.answer_preflight(draft)["route_operations"]["r1"]
+    assert counts == {"reaction_operations": 4, "longest_reaction_branch": 3,
+                      "final_isolation_operations": isolation, "total_operations": total,
+                      "operation_limit": limit, "budget_status": status}
+    turn = {"answer": draft, "question": "Routes"}
+    view = present_conversation({"id": "a" * 32, "turns": [turn]})["turns"][0]["structured_presentation"]
+    assert view["routes"][0]["operation_counts"] == counts
+
+
 def test_literature_metadata_and_cautions_are_reused_without_source_drawings(workspace):
     w, path = workspace
     source = w.capture_source("Example 7: reported on an analogue, not the proposed target.",

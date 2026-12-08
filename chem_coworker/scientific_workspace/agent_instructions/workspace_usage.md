@@ -129,11 +129,23 @@ For route-finding tasks, apply these decision checks without needing to load a g
   Inspect compatibility.coverage and missing procedures/operating fields; do not
   turn not_covered into a positive feasibility judgment. Reconcile formula, chemical
   form and source quantities before converting them into a proposed protocol.
+- For a Level 1 stock constraint, run check_level1_stock_access in the investigation
+  worker before route search. Use assess_starting_material on candidate entries and
+  inspect_route_inputs on the selected routes. Check the local and registry source
+  outcomes explicitly. If the index is unavailable, record the error and the provenance
+  of any alternative exact-structure stock evidence. List membership leaves quantity open.
+- For a step limit, count preparations on every branch and any separate isolation of
+  the target stereoisomer. Track the longest branch separately. Carry unknown separation
+  requirements forward when choosing a route.
 - Identify the shared synthesis bottleneck and a credible starting-material entry
   before expanding finishing variants. In compare_route_proposals, check shared
   target bonds across steps and the entry fragments each route assumes. Read
   weakest_steps and the individual step_reviews for conflicts, detector coverage
   and the closest precedent's substrate differences and measured outcome.
+  Before filling in routine steps, draw the proposed core-forming reaction and its
+  plausible competing site, product or stereoisomer. Seek an experiment on that
+  competition, including adverse outcomes. When useful, assess the competing
+  proposal explicitly. State which unresolved result would change the preference.
   For a separate or expanded precedent check, give assess_step_plausibility the
   proposed reaction SMILES directly or select a saved route step by ID.
   If the final answer starts at a later intermediate, use revise_route_branch to
