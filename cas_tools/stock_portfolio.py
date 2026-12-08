@@ -495,14 +495,19 @@ class StockPortfolio:
         self.path = Path(path)
         if not self.path.is_file():
             raise FileNotFoundError(f"stock portfolio is unavailable: {self.path}")
-        self._connection: sqlite3.Connection | None = sqlite3.connect(self.path)
-        raw = self._connection.execute(
-            "SELECT value FROM metadata WHERE key = 'schema_version'"
-        ).fetchone()
-        version = json.loads(raw[0]) if raw else None
-        if version != STOCK_PORTFOLIO_SCHEMA_VERSION:
+        self._connection: sqlite3.Connection | None = sqlite3.connect(
+            self.path.resolve().as_uri() + "?mode=ro", uri=True
+        )
+        try:
+            raw = self._connection.execute(
+                "SELECT value FROM metadata WHERE key = 'schema_version'"
+            ).fetchone()
+            version = json.loads(raw[0]) if raw else None
+            if version != STOCK_PORTFOLIO_SCHEMA_VERSION:
+                raise ValueError("unsupported stock portfolio schema")
+        except (sqlite3.Error, ValueError):
             self.close()
-            raise ValueError("unsupported stock portfolio schema")
+            raise
 
     def close(self) -> None:
         """Close the SQLite connection."""
@@ -534,6 +539,7 @@ class StockPortfolio:
         identity: MoleculeIdentity | str,
         *,
         provenance_limit: int = 5,
+        prefer_in_stock: bool = False,
     ) -> Optional[MoleculeIndexMatch]:
         """Return exact stock offers with explicit terminal evidence."""
 
@@ -571,12 +577,15 @@ class StockPortfolio:
             FROM offers
             JOIN sources USING(source_id)
             WHERE offers.molecule_id = ?
-            ORDER BY sources.terminal_eligible DESC,
+            ORDER BY CASE WHEN ? AND sources.availability_status = 'in_stock'
+                               AND sources.evidence_level IN ('supplier_in_stock', 'physically_available')
+                          THEN 0 ELSE 1 END,
+                     sources.terminal_eligible DESC,
                      sources.evidence_level, sources.supplier,
                      sources.collection_name, offers.record_id
             LIMIT ?
             """,
-            (molecule[0], provenance_limit),
+            (molecule[0], prefer_in_stock, provenance_limit),
         ).fetchall()
         records = tuple(
             {

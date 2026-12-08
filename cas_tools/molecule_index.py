@@ -268,14 +268,19 @@ class CanonicalMoleculeIndex:
         self.path = Path(path)
         if not self.path.is_file():
             raise FileNotFoundError(f"molecule index is unavailable: {self.path}")
-        self._connection: sqlite3.Connection | None = sqlite3.connect(self.path)
-        raw_version = self._connection.execute(
-            "SELECT value FROM metadata WHERE key = 'schema_version'"
-        ).fetchone()
-        version = json.loads(raw_version[0]) if raw_version else None
-        if version != MOLECULE_INDEX_SCHEMA_VERSION:
+        self._connection: sqlite3.Connection | None = sqlite3.connect(
+            self.path.resolve().as_uri() + "?mode=ro", uri=True
+        )
+        try:
+            raw_version = self._connection.execute(
+                "SELECT value FROM metadata WHERE key = 'schema_version'"
+            ).fetchone()
+            version = json.loads(raw_version[0]) if raw_version else None
+            if version != MOLECULE_INDEX_SCHEMA_VERSION:
+                raise ValueError("unsupported molecule index schema")
+        except (sqlite3.Error, ValueError):
             self.close()
-            raise ValueError("unsupported molecule index schema")
+            raise
 
     def close(self) -> None:
         """Close the underlying SQLite connection."""
@@ -295,8 +300,9 @@ class CanonicalMoleculeIndex:
         identity: MoleculeIdentity | str,
         *,
         provenance_limit: int = 5,
+        exact_smiles_only: bool = False,
     ) -> Optional[MoleculeIndexMatch]:
-        """Return an exact canonical-SMILES or full-InChIKey match."""
+        """Return a canonical-SMILES match, optionally falling back to InChIKey."""
 
         if provenance_limit < 1:
             raise ValueError("provenance limit must be positive")
@@ -318,7 +324,7 @@ class CanonicalMoleculeIndex:
             """,
             (
                 resolved.canonical_smiles,
-                resolved.inchi_key,
+                None if exact_smiles_only else resolved.inchi_key,
                 resolved.canonical_smiles,
             ),
         ).fetchone()
