@@ -235,7 +235,7 @@ def _route_overview(steps: list[dict[str, Any]]) -> str:
             })
             ET.SubElement(root, "path", {"d": f"M 32 {y + 19} L 40 {y + 24} L 32 {y + 29}", "fill": "#668477"})
         ET.SubElement(root, "rect", {"x": "40", "y": str(y), "width": "600", "height": "48", "rx": "7", "fill": "#edf3eb", "stroke": "#a8bfae"})
-        ET.SubElement(root, "text", {"x": "55", "y": str(y + 29), "font-family": "sans-serif", "font-size": "15", "fill": "#16342f"}).text = f"{step['id']}: {step['title'][:55]} · {step['basis']}"
+        ET.SubElement(root, "text", {"x": "55", "y": str(y + 29), "font-family": "sans-serif", "font-size": "15", "fill": "#16342f"}).text = f"Step {index + 1} · {step['title'][:55]} · {step['basis']}"
     return _svg_url(ET.tostring(root, encoding="utf-8"))
 
 
@@ -322,7 +322,7 @@ def _structured_view(
                         above=tuple(SchemeAnnotation(item["text"], item["basis"]) for item in step["conditions"]),
                         reagents=tuple(SchemeAnnotation(item["text"], item["basis"]) for item in step["reagents"]),
                         yield_info=SchemeAnnotation(step["yield_info"]["text"], step["yield_info"]["basis"]) if step["yield_info"] else None,
-                    ) for step in route_steps), title=route["title"], reagents_only=True)
+                    ) for step in route_steps), title=route["title"], compact_conditions=True)
                 else:
                     svg = render_branched_route_scheme_svg(tuple(BranchedRouteStep(
                         id=step["id"], title=step["title"], basis=step["basis"],
@@ -336,7 +336,7 @@ def _structured_view(
                         conditions=tuple(SchemeAnnotation(item["text"], item["basis"]) for item in step["conditions"]),
                         reagents=tuple(SchemeAnnotation(item["text"], item["basis"]) for item in step["reagents"]),
                         yield_info=SchemeAnnotation(step["yield_info"]["text"], step["yield_info"]["basis"]) if step["yield_info"] else None,
-                    ) for step in route_steps), title=route["title"], reagents_only=True)
+                    ) for step in route_steps), title=route["title"], compact_conditions=True)
             route["image_url"] = _svg_url(svg)
             route["scheme_width"] = float(ET.fromstring(svg).get("width"))
             route["drawing_status"] = "linear_scheme" if linear else "branched_scheme"

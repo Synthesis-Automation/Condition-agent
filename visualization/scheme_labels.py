@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 import re
+import textwrap
 
 
 _NUMBER = r"(?:\d+(?:\.\d+)?|\.\d+)"
@@ -21,11 +22,14 @@ _OPERATING = re.compile(
     r"(?:°\s*[CF]|℃|K|hours?|hrs?|h|minutes?|mins?|min|seconds?|sec|s|atm|bar))(?![A-Za-z0-9])",
     re.IGNORECASE,
 )
+_OPERATING_WORDS = r"reflux|overnight|room\s+temperature|ambient\s+temperature|r\.?t\.?"
 _OPERATING_SUFFIX = re.compile(
     r"\s+(?:at\s+)?(?:reflux|overnight|room\s+temperature|ambient\s+temperature)\s*\.?$", re.I,
 )
+_OPERATING_LABEL = re.compile(rf"(?:(?:at|for)\s+)?(?:{_OPERATING.pattern}|{_OPERATING_WORDS})", re.I)
 _LOCANTS = re.compile(r"\b(?:\d+|[NOPS])['′]*(?:,(?:\d+|[NOPS])['′]*)+(?=-)")
 _HEADING = re.compile(r"^(?:initial screen|screening|reagents?|catalysts?|solvents?|conditions?)\s*:\s*", re.I)
+_INGREDIENT_PREFIX = re.compile(r"^(?:(?:add(?:ed)?|in|with|using)\s+)+", re.I)
 _PREFIX = re.compile(r"^(?:(?:add(?:ed)?|in|with|using|dry|anhydrous|aqueous|aq\.)\s+)+", re.I)
 _WORKUP = re.compile(
     r"\b(?:work[ -]?up|quench(?:ed)?|brine|ice|extract(?:ion|ed|ing)?|wash(?:ed|ing)?|"
@@ -76,8 +80,13 @@ def _clauses(text: str) -> Iterable[str]:
         yield text[start:]
 
 
-def compact_condition_labels(texts: Iterable[str], reactant_names: Iterable[str] = ()) -> tuple[str, ...]:
-    """Keep short explicit ingredient labels, omitting amounts and procedural prose.
+def compact_condition_labels(
+    texts: Iterable[str],
+    reactant_names: Iterable[str] = (),
+    *,
+    include_operating_conditions: bool = False,
+) -> tuple[str, ...]:
+    """Keep short supplied labels, omitting amounts and procedural prose.
 
     Exact reactant names, generic substrate identifiers, workup clauses and unknown
     conditions are omitted. Spelling and ligand/formula numerals are preserved;
@@ -95,6 +104,7 @@ def compact_condition_labels(texts: Iterable[str], reactant_names: Iterable[str]
             reactants.update(alias.groups())
     labels: list[str] = []
     seen: set[str] = set()
+    prefix = _INGREDIENT_PREFIX if include_operating_conditions else _PREFIX
     for text in texts:
         supplied = _HEADING.sub("", text.strip())
         # Do not detach an ingredient fragment from a negated or tentative sentence.
@@ -103,23 +113,49 @@ def compact_condition_labels(texts: Iterable[str], reactant_names: Iterable[str]
         for raw in _clauses(supplied):
             if _WORKUP.search(raw) or _PROSE.search(raw):
                 continue
-            label = _PREFIX.sub("", raw.strip())
-            label = _OPERATING_SUFFIX.sub("", label)
+            label = prefix.sub("", raw.strip())
+            if not include_operating_conditions:
+                label = _OPERATING_SUFFIX.sub("", label)
             label = _AMOUNT.sub("", label)
-            label = _OPERATING.sub("", label)
+            if not include_operating_conditions:
+                label = _OPERATING.sub("", label)
             label = re.sub(r"\(\s*[,;]*\s*\)", "", label)
             label = " ".join(label.strip(" \t\r\n,;.").split())
             # After removing a concentration, an explicit wrapper may be exposed.
-            label = _PREFIX.sub("", label).strip()
+            label = prefix.sub("", label).strip()
             identity = label.casefold()
-            if (not label or identity in reactants or identity in seen or _GENERIC.fullmatch(label)
+            operating = include_operating_conditions and _OPERATING_LABEL.fullmatch(label)
+            if (not label or identity in reactants or identity in seen
+                    or (not operating and (_GENERIC.fullmatch(label)
+                                           or not any(character.isalpha() for character in label)))
                     or len(label) > 72 or len(label.split()) > 4
-                    or not any(character.isalpha() for character in label)
                     or any(character in label for character in ":%=<>!?\n")):
                 continue
             labels.append(label)
             seen.add(identity)
     return tuple(labels)
+
+
+def wrap_condition_labels(labels: tuple[str, ...], width: int, max_lines: int) -> list[str]:
+    """Fit compact labels in a fixed space, wrapping between labels when possible."""
+    lines: list[str] = []
+    current = ""
+    for index, label in enumerate(labels):
+        part = label + ("," if index < len(labels) - 1 else "")
+        if current and len(current) + len(part) + 1 <= width:
+            current += " " + part
+            continue
+        if current:
+            lines.append(current)
+        wrapped = textwrap.wrap(part, width=width, break_on_hyphens=False)
+        lines.extend(wrapped[:-1])
+        current = wrapped[-1]
+    if current:
+        lines.append(current)
+    if len(lines) > max_lines:
+        lines = lines[:max_lines]
+        lines[-1] = lines[-1][:width - 1].rstrip(" ,;.") + "…"
+    return lines
 
 
 def compact_yield_label(text: str | None) -> str | None:

@@ -13,6 +13,7 @@ from reactive_taxonomy.reaction_sequence import connect_reaction_sequence
 
 from .annotated_scheme import SchemeAnnotation
 from .rendering import load_render_style_definitions, render_molecule_image_bytes
+from .scheme_labels import compact_condition_labels, wrap_condition_labels
 
 
 @dataclass(frozen=True)
@@ -51,6 +52,7 @@ class RouteSchemeStyle:
     font_size: int
     line_height: int
     annotation_characters: int
+    max_compact_condition_lines: int
     character_width_em: float
     arrow_length_scale: float
     arrow_head_length: int
@@ -66,7 +68,7 @@ def load_route_scheme_style() -> RouteSchemeStyle:
         RouteSchemeStyle.__dataclass_fields__
     ):
         raise ValueError("Invalid route scheme definition fields")
-    if raw["schema_version"] != "1.2" or raw["definition_id"] != "route_scheme.v1":
+    if raw["schema_version"] != "1.3" or raw["definition_id"] != "route_scheme.v1":
         raise ValueError("Unsupported route scheme definition")
     for key in RouteSchemeStyle.__dataclass_fields__:
         if key not in {
@@ -149,7 +151,7 @@ def _text(text: str, style: RouteSchemeStyle, role: str) -> _Block:
         * style.character_width_em
     )
     for i, line in enumerate(lines):
-        ET.SubElement(
+        label = ET.SubElement(
             node,
             "text",
             {
@@ -160,7 +162,10 @@ def _text(text: str, style: RouteSchemeStyle, role: str) -> _Block:
                 "font-size": str(style.font_size),
                 "fill": "#111111",
             },
-        ).text = line
+        )
+        label.text = line
+        if role == "step-number":
+            label.set("font-weight", "bold")
     return _Block(node, width, 0, len(lines) * style.line_height)
 
 
@@ -254,6 +259,7 @@ def render_route_scheme_svg(
     title: str = "Reaction route",
     main_reactant_index: int | None = None,
     reagents_only: bool = False,
+    compact_conditions: bool = False,
 ) -> bytes:
     """Draw a linear route in three columns, reading left-to-right then down.
 
@@ -263,6 +269,8 @@ def render_route_scheme_svg(
     This is a depiction of supplied chemistry, not a feasibility assessment.
     With reagents_only, display explicit reagent annotations and structures;
     procedure annotations and yield remain in metadata rather than on arrows.
+    Compact conditions show a bounded summary of supplied labels and settings,
+    with full attribution and yield retained in metadata.
     """
     if isinstance(steps, str) or not steps:
         raise ValueError("Supply a nonempty ordered sequence of route steps")
@@ -277,6 +285,7 @@ def render_route_scheme_svg(
         product_indices=tuple(step.product_index for step in supplied),
     )
     style = load_route_scheme_style()
+    compact = compact_conditions and not reagents_only
     first = connected[0]
     start = (
         first.reactants
@@ -297,22 +306,36 @@ def render_route_scheme_svg(
             upper.append(_molecules(partners, style, "partners"))
         if connection.agents:
             upper.append(_molecules(connection.agents, style, "agents"))
-        upper.extend(
-            _text(item.text, style, "reagents")
-            for item in step.reagents
-            if item.text.strip()
-        )
-        upper.extend(
-            _text(item.text, style, "conditions-above")
-            for item in step.above
-            if not reagents_only and item.text.strip()
-        )
+        upper.append(_text(f"Step {number}", style, "step-number"))
+        if compact:
+            labels = compact_condition_labels(
+                (item.text for item in (*step.reagents, *step.above, *step.below)
+                 if item.basis != "unknown"),
+                include_operating_conditions=True,
+            )
+            lines = wrap_condition_labels(
+                labels, style.annotation_characters, style.max_compact_condition_lines,
+            )
+            if lines:
+                upper.append(_text("\n".join(lines), style, "conditions-above"))
+        else:
+            upper.extend(
+                _text(item.text, style, "reagents")
+                for item in step.reagents
+                if item.text.strip()
+            )
+            if not reagents_only:
+                upper.extend(
+                    _text(item.text, style, "conditions-above")
+                    for item in step.above
+                    if item.text.strip()
+                )
         lower = [
             _text(item.text, style, "conditions-below")
             for item in step.below
-            if not reagents_only and item.text.strip()
+            if not (compact or reagents_only) and item.text.strip()
         ]
-        if not reagents_only and step.yield_info and step.yield_info.text.strip():
+        if not (compact or reagents_only) and step.yield_info and step.yield_info.text.strip():
             lower.append(_text(step.yield_info.text, style, "yield"))
         other = tuple(
             value
@@ -396,6 +419,8 @@ def render_route_scheme_svg(
         description += (
             " Only reagents label arrows; full procedures and yields are in metadata."
         )
+    elif compact:
+        description += " Arrows show compact summaries. Full annotations and yields are in metadata."
     ET.SubElement(root, "desc").text = description
     ET.SubElement(root, "metadata").text = json.dumps(
         {
@@ -405,6 +430,7 @@ def render_route_scheme_svg(
             "connections": [asdict(step) for step in connected],
             "main_reactant_index": main_reactant_index,
             "reagents_only": reagents_only,
+            "compact_conditions": compact,
         },
         ensure_ascii=False,
         sort_keys=True,

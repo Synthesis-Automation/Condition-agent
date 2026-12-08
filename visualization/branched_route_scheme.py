@@ -111,6 +111,7 @@ def render_branched_route_scheme_svg(
     *,
     title: str = "Branched reaction route",
     reagents_only: bool = False,
+    compact_conditions: bool = False,
 ) -> bytes:
     """Draw supplied reactions in top-to-bottom layers with dependency arrows.
 
@@ -118,7 +119,8 @@ def render_branched_route_scheme_svg(
     and products. Intermediates repeat at consuming steps so convergent inputs
     remain explicit. Long dependencies use exterior lanes, never crossing a
     reaction panel. Supplied order breaks ties and defines displayed step numbers.
-    Procedure annotations and yields remain in metadata when reagents_only is set.
+    Compact conditions include supplied operating conditions on panels. Original
+    annotations and yields are retained in metadata.
     No input objects are mutated and no scientific assessment is performed.
     """
     supplied = tuple(steps)
@@ -126,6 +128,7 @@ def render_branched_route_scheme_svg(
         raise ValueError("Supply a nonempty sequence of BranchedRouteStep objects")
     depths = _layers(supplied)
     style = load_branched_route_style()
+    compact = compact_conditions and not reagents_only
     drawings: dict[str, ET.Element] = {}
     sizes: dict[str, tuple[float, float]] = {}
     headers: dict[str, list[str]] = {}
@@ -133,11 +136,12 @@ def render_branched_route_scheme_svg(
         drawing = ET.fromstring(render_annotated_scheme_svg(
             step.reactants, step.products, title=step.title, basis=step.basis,
             conditions=step.reagents + (() if reagents_only else step.conditions),
-            yield_info=None if reagents_only else step.yield_info,
+            yield_info=None if compact or reagents_only else step.yield_info,
+            include_operating_conditions=compact,
         ))
         width = float(drawing.get("width"))
         lines = textwrap.wrap(
-            f"{number}. {step.title} ({step.basis})", style.title_characters,
+            f"Step {number} · {step.title} ({step.basis})", style.title_characters,
             break_long_words=True, break_on_hyphens=False,
         )
         width = max(width, max(map(len, lines)) * style.font_size + 2 * style.padding)
@@ -194,6 +198,7 @@ def render_branched_route_scheme_svg(
     ET.SubElement(root, "metadata").text = json.dumps({
         "schema_version": "branched_route_scheme.v1", "style": asdict(style),
         "steps": [asdict(s) for s in supplied], "reagents_only": reagents_only,
+        "compact_conditions": compact,
     }, ensure_ascii=False, sort_keys=True)
     ET.SubElement(root, "rect", {"width": "100%", "height": "100%", "fill": "white"})
     for parent, child in edges:
@@ -239,12 +244,12 @@ def render_branched_route_scheme_svg(
             "d": f"M {end_x - half:g} {cy - head:g} L {end_x:g} {cy:g} "
                  f"L {end_x + half:g} {cy - head:g} Z", "fill": "#668477",
         })
-    for step in supplied:
+    for number, step in enumerate(supplied, 1):
         x, y = positions[step.id]
         w, h = sizes[step.id]
         panel = ET.SubElement(root, "g", {
             "transform": f"translate({x:g},{y:g})", "data-role": "route-step",
-            "data-step-id": step.id, "data-depth": str(depths[step.id]),
+            "data-step-id": step.id, "data-step": str(number), "data-depth": str(depths[step.id]),
             "data-width": f"{w:g}", "data-height": f"{h:g}",
         })
         ET.SubElement(panel, "rect", {

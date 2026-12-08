@@ -14,7 +14,7 @@ from typing import TypedDict, cast
 import xml.etree.ElementTree as ET
 
 from .rendering import load_render_style_definitions, render_molecule_image_bytes
-from .scheme_labels import compact_condition_labels, compact_yield_label
+from .scheme_labels import compact_condition_labels, compact_yield_label, wrap_condition_labels
 
 
 class AnnotatedSchemeStyle(TypedDict):
@@ -86,6 +86,7 @@ def render_annotated_scheme_svg(
     basis: str,
     conditions: tuple[SchemeAnnotation, ...] = (),
     yield_info: SchemeAnnotation | None = None,
+    include_operating_conditions: bool = False,
 ) -> bytes:
     """Draw a forward reaction with compact supplied labels and full metadata.
 
@@ -94,6 +95,7 @@ def render_annotated_scheme_svg(
     complete original annotations, molecule names and attribution remain in the
     SVG description. Structures have no visible name captions.
     Molecule panels are minimums; larger graphs grow at the preset bond scale.
+    Route panels can include supplied temperatures, durations and settings.
     """
     if not reactants or not products:
         raise ValueError("A scheme requires explicit reactants and products")
@@ -112,16 +114,21 @@ def render_annotated_scheme_svg(
             rows[-1] = rows[-1][:characters - 1].rstrip(" ,;.") + "…"
         return rows
 
-    condition_text = ", ".join(compact_condition_labels(
-        (item.text for item in conditions),
+    condition_labels = compact_condition_labels(
+        (item.text for item in conditions
+         if not include_operating_conditions or item.basis != "unknown"),
         (label for item in reactants for label in (item.name, item.identifier) if label),
-    ))
+        include_operating_conditions=include_operating_conditions,
+    )
     # Estimate Arial label width while keeping ordinary ligand formulas intact;
     # only overlong individual tokens are split. Full text remains in metadata.
     character_width = font * style["character_width_em"]
     annotation_characters = min(style["annotation_characters"], max(1, int(aw / character_width)))
-    condition_lines = bounded_lines(
-        condition_text, annotation_characters, style["max_annotation_lines"],
+    max_lines = style["max_annotation_lines"]
+    condition_lines = (
+        wrap_condition_labels(condition_labels, annotation_characters, max_lines)
+        if include_operating_conditions else
+        bounded_lines(", ".join(condition_labels), annotation_characters, max_lines)
     )
     yield_text = compact_yield_label(yield_info.text if yield_info else None)
     yield_lines = bounded_lines(yield_text or "", annotation_characters, 1)

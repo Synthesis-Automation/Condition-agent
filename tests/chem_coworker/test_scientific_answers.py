@@ -108,6 +108,11 @@ def test_route_scheme_fallback_preserves_steps_and_explains_reason(example, case
     assert route["drawing_status"] == "dependency_overview"
     assert route["drawing_warning"]
     assert "scheme_width" not in route
+    root = ET.fromstring(base64.b64decode(route["image_url"].split(",", 1)[1]))
+    ns = "{http://www.w3.org/2000/svg}"
+    assert [node.text.split(" · ", 1)[0] for node in root.iter(ns + "text")] == [
+        "Step 1", "Step 2",
+    ]
     assert len(view["steps"]) == len(payload["steps"])
     assert payload == original
 
@@ -150,10 +155,20 @@ def test_saved_answer_uses_source_title_and_real_url_without_mutation(example) -
     assert payload == original
 
 
-def test_route_labels_use_explicit_reagents_and_keep_full_conditions(example) -> None:
+@pytest.mark.parametrize("branched", [False, True])
+def test_route_labels_show_numbered_compact_conditions_and_keep_full_details(example, branched) -> None:
     _, payload = example
     step = payload["steps"][0]
     step["reagents"] = [{**step["conditions"][0], "text": "NaHCO3"}]
+    step["conditions"] += [
+        {**step["conditions"][0], "text": "Quench with ice and extract with EtOAc."},
+        {**proposed(), "basis": "unknown", "text": "80 °C"},
+    ]
+    if branched:
+        branch = deepcopy(payload["steps"][1])
+        branch.update(id="other", conditions=[], yield_info=None)
+        payload["steps"].append(branch)
+        payload["routes"][0]["step_ids"].append(branch["id"])
     original = deepcopy(payload)
     view = present_conversation({"id": "a" * 32, "turns": [
         {"question": "Q", "answer": payload},
@@ -161,9 +176,15 @@ def test_route_labels_use_explicit_reagents_and_keep_full_conditions(example) ->
     root = ET.fromstring(base64.b64decode(view["routes"][0]["image_url"].split(",", 1)[1]))
     ns = "{http://www.w3.org/2000/svg}"
     visible = " ".join(node.text or "" for node in root.iter(ns + "text"))
-    assert "NaHCO3" in visible
-    assert "THF" not in visible and "16 h" not in visible and "91.8%" not in visible
-    assert "p-TsOH" not in visible  # No reagent names guessed from old procedure text.
+    assert "Step 1" in visible and "Step 2" in visible
+    if branched:
+        assert "Step 3" in visible
+        last = root.find(f"{ns}g[@data-step='3']")
+        assert last.find(f".//{ns}text[@data-role='conditions']") is None
+    assert visible.count("NaHCO3") == 1
+    assert "dry THF" in visible and "16 h" in visible
+    assert "p-TsOH" in visible and "reflux" in visible
+    assert "80 °C" not in visible and "91.8%" not in visible and "EtOAc" not in visible
     assert view["steps"][0]["conditions"] == step["conditions"]
     assert view["steps"][0]["yield_info"] == step["yield_info"]
     assert payload == original

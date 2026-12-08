@@ -5,8 +5,8 @@ reaction-feasibility assessment or a chemistry-release gate.
 
 The reusable `visualization.render_route_scheme_svg` returns standalone SVG bytes.
 It lays out the sequence `starting material, arrow, intermediate, arrow, ...`
-in three columns, reading left to right and then down. Intermediates appear once;
-the final row may be incomplete. Compound names and numbers are omitted.
+in three columns, reading left to right and then down. Intermediates appear once.
+Arrows are labeled “Step 1”, “Step 2”, and so on. The final row may be incomplete.
 
 ## Usage
 
@@ -52,7 +52,7 @@ reaction SMILES and annotation attribution are retained in SVG JSON metadata.
 
 ## Geometry and component policy
 
-- Versioned geometry: `visualization/definitions/route_scheme.v1.json`, schema 1.2.
+- Versioned geometry uses `visualization/definitions/route_scheme.v1.json`, schema 1.3.
 - Arrows occupy 80% of their block width, centered under the annotations. This
   shortens their visible span without changing molecular scale. Arrow blocks start
   at 160 px; adjacent blocks have a 24 px gap. Long reagent names wrap at 20 characters.
@@ -64,10 +64,11 @@ reaction SMILES and annotation attribution are retained in SVG JSON metadata.
   `main_reactant_index` to move the remaining reactants above the first arrow.
   Subsequent carried intermediates are determined by exact connectivity.
 - Additional reactants and supplied middle-section agents are drawn above the
-  arrow. Text above/below and yield are optional. No annotation is truncated.
-  With `reagents_only=True`, only explicit `reagents` annotations are displayed;
-  above/below procedure text and yield remain in SVG metadata. No reagent names
-  are extracted or guessed from prose.
+  arrow. By default, supplied annotation text and yield wrap in full. With
+  `reagents_only=True`, the arrow shows explicit `reagents` annotations. With
+  `compact_conditions=True`, it shows up to four lines summarizing supplied
+  reagents, solvents, and short settings such as temperature and time.
+  Both modes retain full procedures and yields in SVG metadata.
 - Additional products are retained below their arrow under “Other products.”
   A unique next-step match selects the route product. Ambiguous selections,
   including a multiproduct last step, require `product_index`.
@@ -86,11 +87,11 @@ reaction edits, or chemical feasibility. It never forces a disconnected link.
 
 Structured scientific answers use this renderer for declared linear routes.
 The complete scheme precedes per-step evidence, rationale, limitations, and
-experimental details. A visible caption explains the row reading order. Only
-explicit reagent names and supplied partner structures appear on route arrows.
-Full conditions and yields remain in experimental details; reagent attribution
-is shown beside the step explanation and citations in the details. Structured
-answer steps add an attributed `reagents` list (default empty for saved v2 answers).
+experimental details. A caption explains the row reading order. Numbered arrows
+match the step cards and show compact summaries from the supplied annotations,
+such as “NaHCO3, dry THF, 16 h”. The summaries omit workup prose, unknown
+annotations, and yields. Full procedures, yields, and citations are available
+in the step details.
 Supporting source reaction drawings are expandable while observed conditions,
 source identity and cautions remain visible.
 Individual step drawings remain available in the response. Agent presentation
@@ -101,12 +102,9 @@ Invalid structures or ambiguous linear connections retain the dependency overvie
 and individual reaction drawings, with a display warning.
 The browser preserves the scheme scale using horizontal scrolling when needed.
 
-Restart the workspace server and reload saved conversations to use the updated
-presentation. Old procedure paragraphs no longer appear on route arrows; reagent
-names must be supplied explicitly in new or revised answers. Existing saved answers
-remain readable without inferred reagent labels. API routes are unchanged; route
-presentation objects add `drawing_status`, `scheme_width` when drawn, and
-`drawing_warning` on fallback. No corpus conversion or index rebuild is required.
+Restart the workspace server and reload saved conversations to render the
+new labels. The presentation includes `drawing_status`, `scheme_width` when
+drawn, and `drawing_warning` on fallback.
 
 This layout does not align common scaffolds across steps, abbreviate
 substructures, or combine operations under one arrow.
@@ -128,14 +126,11 @@ numbers match the supplied route order. Geometry is validated from
 `visualization/definitions/branched_route_scheme.v1.json`, schema 1.0; molecular
 drawings reuse the existing annotated-scheme renderer. Original structures,
 conditions, reagents, yields and their supplied attribution remain in metadata.
-As with linear routes, the workspace displays only explicit reagent labels on
-arrows, without inferring conditions or feasibility.
+The workspace shows compact condition summaries in each numbered panel, using
+the same supplied annotations as linear routes.
 
 The presentation API now returns `drawing_status="branched_scheme"` with SVG
 `image_url` and `scheme_width` for valid branched drawings. The browser shows one
 route SVG, its top-to-bottom reading caption, and the existing step evidence.
-Individual target reaction diagrams remain available in the response and are
-shown when route rendering falls back. Linear rendering is unchanged. There are
-no endpoint, scientific-answer schema, chemistry-definition, admission, or corpus
-changes. Restart the server and refresh the browser to render existing saved
-routes; a new investigation or index rebuild is unnecessary.
+The numbered dependency overview and individual reaction diagrams appear when
+chemical route rendering falls back.

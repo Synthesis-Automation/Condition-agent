@@ -34,6 +34,8 @@ def test_grid_order_each_intermediate_once_and_no_captions(count) -> None:
         assert int(block.get("data-column")) == i % 3
         assert block.get("data-role") == ("arrow-block" if i % 2 else "route-molecule")
     assert not root.findall(".//" + NS + "g[@data-role='molecule-name']")
+    numbers = root.findall(f".//{NS}g[@data-role='step-number']/{NS}text")
+    assert [node.text for node in numbers] == [f"Step {i}" for i in range(1, count + 1)]
     assert len(root.findall(".//" + NS + "path[@data-role='reaction-arrow']")) == count
     assert not root.findall(".//" + NS + "image")
     assert "scale(" not in svg.decode()
@@ -133,6 +135,7 @@ def test_large_structures_long_annotations_and_attribution_fit_without_truncatio
         ("schema_version", "2.0"),
         ("row_gap", 0),
         ("line_height", 1),
+        ("max_compact_condition_lines", 0),
         ("minimum_column_width", 1),
         ("minimum_arrow_width", 1),
         ("minimum_arrow_width", True),
@@ -190,7 +193,7 @@ def test_reagents_only_preserves_procedures_in_metadata() -> None:
     )
     root = ET.fromstring(render_route_scheme_svg((step,), reagents_only=True))
     visible = " ".join(node.text or "" for node in root.iter(NS + "text"))
-    assert visible == "+ K2CO3"
+    assert visible == "+ Step 1 K2CO3"
     assert root.findall(f".//{NS}g[@data-role='agents']")
     metadata = json.loads(root.find(NS + "metadata").text)
     assert metadata["steps"][0]["above"][0]["text"] == step.above[0].text
@@ -230,4 +233,28 @@ def test_cli_accepts_explicit_reagent_labels(tmp_path) -> None:
     }), encoding="utf-8")
     assert main([str(source), str(output)]) == 0
     root = ET.fromstring(output.read_bytes())
-    assert [node.text for node in root.iter(NS + "text")] == ["PCC"]
+    assert [node.text for node in root.iter(NS + "text")] == ["Step 1", "PCC"]
+
+
+def test_compact_conditions_are_bounded_and_keep_original_annotations() -> None:
+    step = RouteSchemeStep(
+        ROUTE[0],
+        above=(SchemeAnnotation(
+            "Pd/C, dry THF, reflux, 16 h, NaHCO3, ethyl acetate, "
+            "N,N-dimethylformamide, 1,4-dioxane, 2,6-lutidine", "proposed",
+        ),),
+        below=(SchemeAnnotation("Extract with EtOAc, then wash with brine.", "reported"),),
+        yield_info=SchemeAnnotation("70%", "reported"),
+    )
+    root = ET.fromstring(render_route_scheme_svg((step,), compact_conditions=True))
+    lines = root.findall(f".//{NS}g[@data-role='conditions-above']/{NS}text")
+    assert len(lines) == load_route_scheme_style().max_compact_condition_lines
+    text = " ".join(line.text for line in lines)
+    assert "Pd/C, dry THF" in text
+    assert "reflux, 16 h" in text
+    assert text.endswith("…")
+    assert "brine" not in text and "70%" not in text
+    metadata = json.loads(root.find(NS + "metadata").text)["steps"][0]
+    assert metadata["above"][0]["text"] == step.above[0].text
+    assert metadata["below"][0]["text"] == step.below[0].text
+    assert metadata["yield_info"]["text"] == "70%"

@@ -2,7 +2,7 @@
 
 import pytest
 
-from visualization.scheme_labels import compact_condition_labels, compact_yield_label
+from visualization.scheme_labels import compact_condition_labels, compact_yield_label, wrap_condition_labels
 
 
 @pytest.mark.parametrize(("texts", "reactants", "expected"), [
@@ -58,6 +58,26 @@ def test_exact_reactant_exclusion_does_not_guess_aliases_or_other_names() -> Non
     assert compact_condition_labels(["aniline; anisidine; PhNH2"], reactant_names=["aniline"]) == (
         "anisidine", "PhNH2",
     )
+
+
+def test_compact_route_conditions_retain_explicit_operating_details() -> None:
+    labels = compact_condition_labels(
+        ["Pd/C (5 mol%), dry THF, -20 °C, 16 h, 2 bar",
+         "toluene at reflux", "overnight", "25 ℃", "Pd/C",
+         "THF workup; extract with EtOAc", "Do not heat to 60 °C"],
+        include_operating_conditions=True,
+    )
+    assert labels == (
+        "Pd/C", "dry THF", "-20 °C", "16 h", "2 bar",
+        "toluene at reflux", "overnight", "25 ℃",
+    )
+
+
+def test_compact_wrapping_keeps_short_labels_and_units_together() -> None:
+    labels = ("NaHCO3", "dry THF", "16 h", "-20 °C", "overnight")
+    assert wrap_condition_labels(labels, width=20, max_lines=4) == [
+        "NaHCO3, dry THF,", "16 h, -20 °C,", "overnight",
+    ]
 
 
 @pytest.mark.parametrize(("text", "expected"), [
