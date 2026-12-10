@@ -1,0 +1,45 @@
+{
+  "problem": "001",
+  "round": 3,
+  "date": "2026-12-10",
+  "skill": "SKILL-v5",
+  "retained_round2": "5 步定稿、A 支 Claisen+Fe/PhIO、外消旋+末端 SFC(不计步)、门槛 22%/12% PASS、目标 IK ZJSUVXJZCAIJMK-MGBGTMOVSA-N 等全部保留",
+  "item1_iron_nitrate_unification": {
+    "conflict": "round-2 答卷 R2 投料表按九水合硝酸铁 MW404.00 记 1.293 g，但 route001.json/route_out 物料表的 SMILES 为无水 Fe(NO3)3(MW241.86)、自动算出 0.774 g，同一物料两处质量不一致",
+    "decision": "统一为九水合硝酸铁 Fe(NO3)3·9H2O（市售稳定形态，且 RSC 原文标准条件即用该九水合物），3.20 mmol(20 mol%) 对应 1.293 g",
+    "implementation": "route001.json 的 R2 输入 SMILES 显式补 9 个结晶水：[O-][N+](=O)[O-]×3.[Fe+3].O×9（RDKit 13 片段可解析，MW 403.99≈404.00），再生成 route_out：MW 403.99、3.2 mmol、质量 1.2928 g，与答卷 1.293 g 一致；删除答卷中‘衡算表按无水记 0.774 g’的冲突括注",
+    "rdkit_check": "无水 SMILES MW 241.86；九水 MW 403.99；3.2×403.99/1000=1.2928 g"
+  },
+  "item2_hmbc_itemized": {
+    "principle": "HMBC 仅检 ¹H→¹³C(常见 2J/3J，偶见弱 4J)；氮原子不能作 ¹³C 目标；无氢季碳/羰基/炔/ipso 碳可作目标但不能作质子源，须指明邻近带 H 碳",
+    "target": "CCOC(=O)[C@]1(c2ccc(-c3ccccc3)cc2)C(=O)OCCN1c1ccc(C#Cc2ccccc2)cc1，题面原子编号=RDKit 索引(已逐一对账)",
+    "observable_pairs": [
+      {"id": "①", "proton": "乙酯 OCH2 C1(H2)", "target_C": "乙酯羰基 C3", "H_to_C_bonds": 3, "type": "3J (H-C1-O2-C3)", "verdict": "可观测，保留"},
+      {"id": "②", "proton": "吗啉 O-CH2 C21(H2)", "target_C": "内酯羰基 C18", "H_to_C_bonds": 3, "type": "3J (H-C21-O20-C18)", "verdict": "可观测，保留"},
+      {"id": "③a", "proton": "N-CH2 C22(H2)", "target_C": "季碳 C5", "H_to_C_bonds": 3, "type": "3J (H-C22-N23-C5)", "verdict": "可观测，保留(证 N-CH2 经 N 连到 C3 季碳)"},
+      {"id": "③b", "proton": "N-CH2 C22(H2)", "target_C": "N23(氮)", "H_to_C_bonds": "-", "type": "非 ¹³C", "verdict": "错误，删除：HMBC 不能对氮出峰"},
+      {"id": "④a", "proton": "N-芳环邻位 H C25/C37(各 H1)", "target_C": "芳 ipso C24", "H_to_C_bonds": 2, "type": "2J (H-C25-C24)", "verdict": "可观测，改为对 C24，作 N-芳基落位判据"},
+      {"id": "④b", "proton": "N-芳环邻位 H C25/C37", "target_C": "N23(氮)", "H_to_C_bonds": "-", "type": "非 ¹³C", "verdict": "错误，删除：原‘→N4(23)’不成立"},
+      {"id": "⑤", "proton": "联苯邻位芳 H C7/C17(H1)", "target_C": "联苯 ipso C6(2J) 与季碳 C5(3J, H-C7-C6-C5)", "H_to_C_bonds": "2/3", "type": "2J/3J", "verdict": "改写：原‘C5↔C6’两端皆无氢不能直接相关，须以联苯邻位 H 为质子源"},
+      {"id": "⑥", "proton": "N-芳近端 H C26/C36；末端苯邻位 H C31/C35", "target_C": "C27/C28 与 C30/C29", "H_to_C_bonds": "2/3", "type": "芳H→ipso(2J)/炔碳(3J)", "verdict": "改写：炔碳 C28/C29 与 ipso C27/C30 均无氢，由相邻芳 H 的 2J/3J 相关确认苯乙炔落位"}
+    ],
+    "corrections": "删除 2 处把氮 N23 当 HMBC 目标的错误(③b/④b)；把 2 处无氢碳对碳的表述(⑤、⑥)改写为以实际带 H 芳碳为质子源的 2J/3J 相关"
+  },
+  "item3_oxidation_precedent_original": {
+    "citation": "Cui; Duan; Yu; Zhang, Iodosobenzene-mediated direct and efficient oxidation of β-dicarbonyls to vicinal tricarbonyls catalyzed by iron(III) salts, Org. Chem. Front. 2016, 3, 1686-1690, DOI 10.1039/c6qo00405a",
+    "access_upgrade": "RSC 官网 articlehtml 开放全文已取(原 references.csv 标‘全文实验段待取’本轮升级为全文已核)",
+    "located_experiment": "Table 1 entry 19（标准/最优条件）：0.5 mmol ethyl benzoylacetate (1a) + PhIO 1.5 eq + Fe(NO3)3·9H2O 0.2 eq(20 mol%)，EtOAc，室温 3 h → ethyl 2,3-dioxo-3-phenylpropanoate (2a)，91% 分离收率",
+    "supporting_detail": "entry 1(1.5eq Fe/DCM/2h)=80%、entry12(EtOAc)=82%、entry19(0.2eq Fe/EtOAc/3h)=91% 为优化轨迹；机理对照(Scheme4)：iodonium ylide A→卡宾 D→α-羟基中间体 4a→三羰基水合物，18O 标记示氧来自 PhIO 与水；底物范围 Scheme2 含 β-酮酯 2b-2o",
+    "application": "证实本题 R2 选 Fe(NO3)3·9H2O 20 mol% + PhIO 1.5 eq、EtOAc、室温与文献标准条件逐项一致；联苯 β-酮酯仍为外推(T2)，75% 为保守规划假设(模型 91%)"
+  },
+  "item4_targetcheck_semantics": {
+    "finding": "route001.json 末步(R5)在计步路线内产物为外消旋体，SMILES 不带立体标记 CCOC(=O)C1(...)...（round-2 备份 backup_v5r2/route001.json 同样无 @）",
+    "two_targets": "用题面真实含绝对构型目标 CCOC(=O)[C@]1(...)...(C3=R) 比对→targetcheck=warn(骨架连接一致、末步未指定构型)；用去立体连接层目标比对→ok。RDKit 同函数实测两种结果",
+    "decision": "按续接指令用真实含 [C@] 目标再生成 HTML，保留 warn 并在答卷 round-3 横幅第 4 条说明：warn 诚实反映‘末步外消旋＋R 经不计独立投料步的制备型手性 SFC 获得’，与第 5 步三段式一致；round-2 旧 HTML 的 ok 系去立体目标串比对所得，仅证连接一致。路线/步数(5)/收率/SFC 口径均未改变，非化学回退"
+  },
+  "regeneration_audit": {
+    "route001_json_change": "R2 输入 Fe SMILES 改显式九水(见 item1)；reactions[1].yield.ref 文案补 Table 1 entry 19 与 80/82/91% 优化轨迹，yield.value 保持 0.75 不变",
+    "route_out": "route_materials.py 重算：longest_linear=3、over_8_step_limit=false 保留；route_materials.csv 九水 Fe MW403.99/3.2mmol/1.2928g、无 241.86/0.774 残留，entry 19 文案 3 处",
+    "html": "route_html.py --target 真实含[C@]目标 再生成 review/ 与 html/ 两份 route001.review.html(同源 186341B)：19 个内嵌 SVG、零 src/href http 外链、targetcheck=warn(见 item4)"
+  }
+}

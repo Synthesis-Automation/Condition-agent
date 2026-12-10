@@ -1,0 +1,57 @@
+{
+  "problem": "002",
+  "round": 3,
+  "date": "2026-12-10",
+  "skill": "SKILL-v5",
+  "issue": "round-2 以‘溴酯端与 I3 端 CIP 同为 R’证明几何保持并据此要求定制 R 溴酯；round-3 用固定原子映射分别跑 R/S 两对映体，核验该结论是否成立",
+  "method": [
+    "方法A 同邻居书写序保留 @ 构造：以溴酯 canonical 的中心书写序（前=酯侧CH2(E)，分支=CH2Br侧(B)，后=OTBS(O)，隐H），仅把分支 CBr 替换为 C-Garner 醇链，@/@@ 不变即四面体几何物理保持，分别构造 P_R/P_S",
+    "方法B 真实 RWMol 图编辑：CombineMols 接入 Garner 片段(*-C7)，删末端 Br、在原 CH2Br 碳(B)与 C7 间加键，手性中心 idx5 的 atom 与 chiral tag 全程不触碰(实测 CW->CW)，再 AssignStereochemistry",
+    "两法独立，结果一致；并用 RDKit CIP 邻居指纹核验优先级互换，用 InChIKey 与目录 CAS 对账"
+  ],
+  "fixed_role_mapping": {
+    "center_idx": 5,
+    "roles": {
+      "E_ester_CH2": "酯侧亚甲基（通向 CO2Me）",
+      "O_OTBS": "O-TBS 氧",
+      "B_CH2Br_then_chain": "原 CH2Br 碳（Zn 插入位；成键后变 CH2-醇链）",
+      "H": "隐氢"
+    },
+    "note": "R3 中 Zn 插入末端非手性 CH2-Br，中心 idx5 四根键(E/O/B/H)均不断裂，四面体几何必然物理保持；变化的只是 B 端取代基(Br -> Garner 醇链)"
+  },
+  "enantiomer_results": [
+    {"start": "R-溴酯", "start_smiles": "COC(=O)C[C@@H](O[Si](C)(C)C(C)(C)C)CBr",
+     "start_CIP_idx5": "R", "start_inchikey": "RRSTXYQWLLMMTG-SECBINFHSA-N",
+     "after_retention_CIP_idx5": "S", "product_inchikey": "DJZZKOIXXQYABZ-YESZJQIVSA-N",
+     "equals_draft_I3": false, "verdict": "物理保持后中心变为 5S，是 I3 的差向体，错误起始对映体"},
+    {"start": "S-溴酯", "start_smiles": "COC(=O)C[C@H](O[Si](C)(C)C(C)(C)C)CBr",
+     "start_CIP_idx5": "S", "start_inchikey": "RRSTXYQWLLMMTG-VIFPVBQESA-N",
+     "after_retention_CIP_idx5": "R", "product_inchikey": "DJZZKOIXXQYABZ-IXDOHACOSA-N",
+     "equals_draft_I3": true, "verdict": "物理保持后为 I3 (5R,7R,9S)，InChIKey 与稿中 I3 完全相同，正确起始对映体"}
+  ],
+  "draft_I3": {
+    "smiles": "COC(=O)C[C@@H](C[C@@H](O)[C@@H]1COC(C)(C)N1C(=O)OC(C)(C)C)O[Si](C)(C)C(C)(C)C",
+    "CIP": {"5": "R", "7": "R", "9": "S"}, "inchikey": "DJZZKOIXXQYABZ-IXDOHACOSA-N"
+  },
+  "cip_priority_swap_mechanism": {
+    "bromoester_center5": "B=CH2Br 外一层含 Br(Z=35)，优先级高于 E=CH2CO2Me（外一层为羰基 C）；序 O > B(CH2Br) > E(CH2CO2Me) > H，CIP=R",
+    "product_center5": "去 Br 后 B'=CH2-CH(OH)（外一层 C 挂 O,C,H）；E 侧羰基碳挂 (O,O,O)；逐点比较 O=O 平、次点 羰基O(8)>醇链C(6)，E 反超 B'；序 O > E > B' > H",
+    "consequence": "B 与 E 两个碳取代基优先级位置互换(2/3 位对调)，四面体几何不变但 R/S 标签翻转；故 S 溴酯物理保持 -> R 产物，R 溴酯物理保持 -> S 产物",
+    "round2_error": "round-2 默认‘几何保持 => CIP 标签保持(R->R)’，忽略了去 Br 引起的 CIP 优先级互换；两端同 R 不能证明同一物理构型"
+  },
+  "catalog_tieout": {
+    "catalog_S_CAS": "101703-35-9",
+    "catalog_name": "methyl (S)-(-)-4-bromo-3-((tert-butyldimethylsilyl)oxy)butanoate",
+    "catalog_inchikey": "RRSTXYQWLLMMTG-VIFPVBQESA-N",
+    "rdkit_S_inchikey_match": true,
+    "sources_round2": "BOC Sciences/BenchChem/ChemicalBook/化源网/摩熵/LookChem 六源一致 (S)-(-)",
+    "MW": 311.29
+  },
+  "procurement_decision": {
+    "round2": "判定需定制 R、目录 S 不可替代（错误）",
+    "round3": "目录 S (CAS 101703-35-9) 即正确起始对映体，可直接采购；R 定制不需要且 R 溴酯会生成 5S 差向体",
+    "impact": "消除对映纯定制依赖、4-8 周交期与到货 ee 不合格即整条路线无法启动的最高供货风险；改为目录 S 常规采购+到货手性 HPLC/比旋度复测 ee",
+    "remaining_check": "仍须到货核对结构与 ee（目录品批次 ee 需 COA/复测），R3 的 sp3 有机锌 anti 选择性(新醇中心 idx7)无同底物实测的假设不变"
+  },
+  "new_stereocenter_idx7_unchanged": "P_R/P_S 的 idx7(醇,R)与 idx9(Garner,S)完全相同，仅 idx5 不同；Garner 醛非螯合 Felkin-Anh anti 决定 idx7 的逻辑与 55% 假设不受本修正影响"
+}

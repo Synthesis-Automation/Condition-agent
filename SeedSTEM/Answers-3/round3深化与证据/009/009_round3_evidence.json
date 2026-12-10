@@ -1,0 +1,40 @@
+{
+  "problem": "009",
+  "round": "round3-deepening",
+  "date": "2026-12-10",
+  "status": "downgraded (唯一降级题; 仍非可投定稿, 不产出终稿 HTML/答卷)",
+  "skill": "SKILL-v5",
+  "target": {"smiles": "COc1ccc2c3c(c1=O)CC[C@@]3(C)CCC2", "formula": "C15H18O2", "rings": [5, 6, 7], "IK": "GJVSJWFNVMTDMU-OAHLLOKOSA-N"},
+  "round3_asks": ["列 M1+M2 乐观八步每次独立投料", "指出被合并操作/支持/拆开后步数, 解释>=10", "写明最值得找的新实验先例", "旧七步正文归档"],
+  "optimistic_8_steps": [
+    {"n": 1, "transform": "1,3-环戊二酮(#2345)甲基化 -> 2-甲基-1,3-环戊二酮(C6)", "anchor": "E1 隐藏前置, 库外甲基二酮自制", "merged_or_assumed": "名义七节点未单列的支持前置"},
+    {"n": 2, "transform": "L-脯氨酸(#20510)催化 HP Robinson +MVK -> hydrindenedione", "anchor": "C10H12O2 [5,6] IK MLGZOEZDCPTPDI", "merged_or_assumed": "假设脯氨酸一次高 ee, 免末端 SFC"},
+    {"n": 3, "transform": "制烯丙醇+Johnson-Claisen(#9341) 建季碳植侧链", "anchor": "推进约 C13, 无预编 SMILES", "merged_or_assumed": "合并烯丙醇制备+重排 2 操作"},
+    {"n": 4, "transform": "Fe(acac)3/PhSiH3(#16937) MHAT 烯烃-烯酮关第三环 -> 角式[5,6,6]", "anchor": "C13 propellane, bespoke 无 SMILES", "merged_or_assumed": "最大闸门: 三交汇面选择假设一次正确"},
+    {"n": 5, "transform": "TIPSOTf(#12775)保护-氧化 -> phenol/p-quinol 前体", "anchor": "C13 含氧", "merged_or_assumed": "合并保护+氧化 2 操作"},
+    {"n": 6, "transform": "DDQ 氧化脱氢芳构 -> 芳香 phenol B0", "anchor": "芳香[5,6,6] 模型 C14H18 已验", "merged_or_assumed": "假设一轮(旧 R5 实测需>=2 轮)"},
+    {"n": 7, "transform": "TMSD(#20561) BCS 1C 插入 phenol->tropone", "anchor": "C14H16O [5,6,7] IK NZSAOXRBAFSYET; [5,6,6]->[5,6,7] +1C 已验", "merged_or_assumed": "bespoke: 角式区域选择假设正确"},
+    {"n": 8, "transform": "O-甲基化(碳酸二甲酯#1740) -> 2-甲氧基卓酮", "anchor": "C15H18O2 [5,6,7] IK GJVSJWFNVMTDMU =题面", "merged_or_assumed": "假设 O-/C-甲基化选择性"}
+  ],
+  "carbon_ledger": "C6 ->(+MVK 4) C10 ->(+3) C13 ->(BCS +1) C14 ->(OMe +1) C15; 净闭合无超碳(对照旧稿 C16 vs C15 已纠正)",
+  "unmerge_account": {
+    "step3_JohnsonClaisen": "拆烯丙醇制备+重排 = +1",
+    "step5_protect_oxidize": "拆保护+氧化 = +1",
+    "step6_aromatization": "现实 >=2 轮 = +1 (条件性)",
+    "step4_step7_bespoke": "MHAT/BCS 失败返工 = +n (不入乐观账)",
+    "optimistic": 8,
+    "honest_unmerged": "10-11",
+    "external_corroboration": "Banwell Liriosmaside A ChemistryOpen 2025 14 e202500011 (PMC12368893) 从更简单[6,6]边稠合起同断键仍 10 步"
+  },
+  "most_valuable_new_precedents": [
+    {"rank": 1, "citation": "Psathyrin A, JACS 2025, 147, 32365-32369, DOI 10.1021/jacs.5c11534 (PMC12426916)", "fact": "Fe(acac)3/PhSiH3/EtOH MHAT 烯烃-烯酮关环建第三全碳季碳, excellent yield, 主非对映体 C2 正确", "why": "与 E3 试剂体系完全相同, 首要补证目标", "verified": "Crossref 题录, 摘要级"},
+    {"rank": 2, "citation": "Dactyloquinone A/Spiroetherone A, Angew 2025, 137, DOI 10.1002/ange.202505270", "fact": "MHAT 叔自由基分子内加成建环+quinol-enedione 重排", "why": "补强 MHAT 叔自由基关环", "verified": "Crossref 题录, 摘要级"},
+    {"rank": 3, "citation": "Okayama angular triquinane via decarboxylative Giese at diquinane angular position", "fact": "光氧化还原角位建季碳->aldol 关 angular triquinane", "why": "角式[5,6,6]第三环/角季碳骨架最贴近, MHAT 备选", "verified": "检索级, 待补 DOI/全文"},
+    {"rank": 4, "citation": "Harringtonolide Nat.Commun.2024 s41467-024-48586-6; JACS Au 2025 5:1213 DOI 10.1021/jacsau.4c01067", "fact": "PhI(OAc)2 去芳构化给 quinol 62% -> BCS 区域可控 phenol->tropone 4 步", "why": "支撑 E5/E6 尾段", "verified": "检索/Crossref 级"}
+  ],
+  "verdict": "乐观 8 依赖 1 隐藏前置+2 处操作合并+1 处芳构轮次乐观+3 bespoke 一次成功; 如实拆开 >=10, E3/E6 无同底物实测; 维持 v5 降级, 无可投定稿",
+  "archived_v4_seven_step": ["STEM逆合成比赛-答卷-2134996404-009.md (卷首降级声明, 留痕不改)", "route009.json/route_steps.csv/route_out/", "009-合成路线.html (横幅)", "009-v5-audit-memo.md/i2_correct.json/v5_audit/"],
+  "restart_conditions": ["角式三原子环一步成环同型先例(dr/构型)使角式段<=2 步全程<=8", "IMDA/级联一次成角式三环且前体<=6 步手性由脯氨酸定义", "Psathyrin 类 MHAT 全文证实三交汇面选择可高 dr 复刻", "用户授权 >8 步研究计划或高级定制三环中间体(选项 B)"],
+  "deliverables": ["009-round3-deepening.md", "009_round3_evidence.json"],
+  "no_final_answer_or_html": "降级纪律: 本轮不出可投终稿 HTML/答卷"
+}

@@ -1,0 +1,46 @@
+{
+  "problem": "008",
+  "round": 3,
+  "date": "2026-12-10",
+  "skill": "SKILL-v5",
+  "retained_round2": "7 步独立投料(≤8)、S-B 20 mmol=6.210 g(MW310.51, IK IQTOHFQVWMXEIZ-YOEHRIQHSA-N)、基准累计14.70%/压力3.84%、C11S 由 R2 Davis 唯一决定、targetcheck ok，均保留不变",
+  "partA_SB_supply_verification": {
+    "question": "S-B 该确切物料(对映纯乙烯基季碳 C2R/C20R、C20-OTBS、C8-甲酯、环内 C6=C7)有无目录 SKU/规格/交期实证",
+    "web_due_diligence_2026_12_10": [
+      "InChIKey IQTOHFQVWMXEIZ-YOEHRIQHSA-N 公开检索无任何目录/化合物命中(仅 InChI 基础设施页)",
+      "检到的均为同类非同物 TBS 环己烯羧酸酯: CAS 156826-20-9、221124-23-8、215370-54-0、130595-62-9、130595-61-8、148694-46-6、186767-26-0 等，均缺 C2 全碳乙烯基季碳或取代/构型不同，不能替代",
+      "Enamine MADE(make-on-demand,1.35B 按需合成库)与 SynInnova chiral intermediates 表明此类对映纯多功能砌块走按需定制而非现货 SKU 模式"
+    ],
+    "conclusion": "S-B 确切对映体无标准目录 SKU、无公开 CoA/规格书/报价；仅能经 CRO 对映纯定制(手性合成/拆分+chiral HPLC/旋光/CoA)。4–8 周为 CRO 同类复杂多步 gram 级定制的一般周期区间，非本物料实际报价，不得表述为现货或已核实交期",
+    "inventory": "原料库 20855 行四类结构检索 round-2 已 0 命中，本轮 web 复核一致",
+    "banner_summary_required": "卷首+汇总写明: 本七步路线以 S-B 作为合法对映纯定制起始物料、其内部制备不计独立投料为成立前提(外购七步供货前提)；若评审不接受定制起始物，从 Hagemann's ester(CAS 487-51-4, 外消旋)或 2-甲基-2-环己烯-1-酮(1121-18-2)自制 S-B 需 4–6 独立投料，并入后 7+4~6=11–13 步，超 ≤8 红线，本定稿七步不再成立；是否接受由用户/评审裁决"
+  },
+  "partB_R4_CBS_configuration": {
+    "ketone": "I3 的 C18 酮(RDKit idx15)，两侧 α-碳均为季碳: idx7=螺 C11(带 OH+整环 B)，idx12=偕二甲基 C15",
+    "rdkit_face_analysis": {
+      "trigonal_priority": "O(1) > 螺C11 idx7(2) > 偕Me C15 idx12(3)（CIPRank 21/17/10）",
+      "method": "3D 嵌入后在平面两侧放置氢并 AssignStereochemistry 读 CIP，叉积法线符号已用顺时针范例校正(+叉积=Si 面)",
+      "result": "C18R 对应氢从 Si 面进攻(dot>0)；C18S 对应 Re 面。与通用规则一致: 优先级4的 H 从 Si 面加入、H 背离时 1→2→3 顺时针=R"
+    },
+    "large_small_group": "位阻大基团 RL=螺 C11(承载整个取代环 B: 乙烯基/TBS 醚/甲酯)，同时它也是 CIP 优先级 2；位阻小基团 RS=偕二甲基 C15=CIP 优先级3。RL 与 CIP2 重合，与苯乙酮(Ph 既最大又优先级2)、MDPI 烯酮例同型",
+    "authoritative_rule": [
+      "Kawanami/Yanagita, Molecules 2018,23,2408, DOI 10.3390/molecules23102408(开放获取全文已核): (S)-脯氨醇衍生 (S)-CBS 给可预测绝对构型；烯酮例明确 RL 定位后氢攻 Si 面给 (R)-醇",
+      "Chemistry Learner CBS 综述: 苯乙酮常用示例 (S)-CBS 优先生成 (R)-1-苯乙醇(并告诫字母规则非普适、取决于底物)",
+      "SIOC 有机化学同行评议期刊: Corey 机理 (S)-氨基醇噁唑硼烷催化得以 (R)-醇为主",
+      "Corey 原始 JACS 1987,109,5551, DOI 10.1021/ja00252a056(答卷已引 REF)"
+    ],
+    "outlier_note": "BenchChem 技术指南一条称 (S)-cat→Re 面→(R)，其 Re/Si 面标注与 Si→R 的第一性原理及 MDPI 冲突，判为面标签笔误；其字母结论(S-cat→R)与其余来源一致，不采用其面标注",
+    "selection": "选定 (S)-2-甲基-CBS-噁唑硼烷((S)-2-methyl-CBS-oxazaborolidine)，CAS 112022-81-8，分子式 C18H20BNO，MW 277.17，IUPAC (3aS)-1-methyl-3,3-diphenyl-hexahydropyrrolo[1,2-c][1,3,2]oxazaborole；由 (S)-二苯基脯氨醇(L-脯氨酸)制备。round-2 route JSON 暂写的 (R)-CBS(CAS 112022-83-0)构型相反，本轮证伪并更正为 (S)",
+    "execution_feed_at_R4": {
+      "basis_I3_mmol": 6.30,
+      "catalyst": "(S)-2-甲基-CBS 0.15 eq = 0.945 mmol；市售 1.0 mol/L 甲苯(或 THF)溶液≈0.95 mL(若用分离固体=0.262 g)",
+      "hydride": "BH3·SMe2 0.90 eq = 5.67 mmol = 0.431 g；按 2.0 mol/L THF 溶液≈2.84 mL",
+      "solvent_cond": "无水 THF，0 °C 加料后升至 rt，单套条件；水解后处理释放醇"
+    },
+    "assumptions_and_validation": [
+      "80% 收率与 ee/非对映选择仍为 assumption，无同底物逐底实测",
+      "本酮两侧皆季碳、位阻极大；分子已具手性、两面为非对映异位，CBS 试剂控制能否压过底物偏向未知",
+      "RL=环B 侧的归属为模型推断；首批小试须手性 HPLC/单晶确认 C18R，若选择反转则改用 (R)-CBS(CAS 112022-83-0)作为唯一预装备选催化剂，不临场试错"
+    ]
+  }
+}

@@ -1,0 +1,121 @@
+{
+  "S2_robinson_dione": {
+    "smiles_input": "C=CCCC[C@]12CC(=O)C=C[C@@H]1CCC(=O)2",
+    "canonical_isomeric": "C=CCCC[C@]12CC(=O)C=C[C@@H]1CCC2=O",
+    "formula": "C14H18O2",
+    "inchikey": "LSQDLMAWYMQXRM-RISCZKNCSA-N",
+    "cip_centers": [
+      [
+        5,
+        "S"
+      ],
+      [
+        11,
+        "S"
+      ]
+    ],
+    "rings": [
+      5,
+      6
+    ],
+    "nO": 2
+  },
+  "S3_enone_ketal": {
+    "smiles_input": "C=CCCC[C@]12CC3(OCCO3)C=C[C@@H]1CCC(=O)2",
+    "canonical_isomeric": "C=CCCC[C@]12CC3(C=C[C@@H]1CCC2=O)OCCO3",
+    "formula": "C16H22O3",
+    "inchikey": "DLEFLBSOGRDSLL-ZFWWWQNUSA-N",
+    "cip_centers": [
+      [
+        5,
+        "S"
+      ],
+      [
+        14,
+        "S"
+      ]
+    ],
+    "rings": [
+      5,
+      5,
+      6
+    ],
+    "nO": 3
+  },
+  "S4_vinyl_grignard_alc": {
+    "smiles_input": "C=CCCC[C@]12CC(=O)C=C[C@@H]1CC[C@](O)(C=C)2",
+    "canonical_isomeric": "C=CCCC[C@]12CC(=O)C=C[C@@H]1CC[C@]2(O)C=C",
+    "formula": "C16H22O2",
+    "inchikey": "UAHLWEDEJMQUHG-VNQPRFMTSA-N",
+    "cip_centers": [
+      [
+        5,
+        "S"
+      ],
+      [
+        11,
+        "S"
+      ],
+      [
+        14,
+        "S"
+      ]
+    ],
+    "rings": [
+      5,
+      6
+    ],
+    "nO": 2
+  },
+  "S4k_ketal_vinyl_alc": {
+    "smiles_input": "C=CCCC[C@]12CC3(OCCO3)C=C[C@@H]1CC[C@](O)(C=C)2",
+    "canonical_isomeric": "C=CCCC[C@]12CC3(C=C[C@@H]1CC[C@]2(O)C=C)OCCO3",
+    "formula": "C18H26O3",
+    "inchikey": "XUACLNTZQZNPDM-YESZJQIVSA-N",
+    "cip_centers": [
+      [
+        5,
+        "S"
+      ],
+      [
+        14,
+        "S"
+      ],
+      [
+        17,
+        "S"
+      ]
+    ],
+    "rings": [
+      5,
+      5,
+      6
+    ],
+    "nO": 3
+  },
+  "S5_L2_deoxygenated": {
+    "smiles_input": "C=CCCC[C@]12CC(=O)C=C[C@@H]1CC[C@@H]2C=C",
+    "canonical_isomeric": "C=CCCC[C@]12CC(=O)C=C[C@@H]1CC[C@@H]2C=C",
+    "formula": "C16H22O",
+    "inchikey": "YZUVSMALYAXCEV-OFQRWUPVSA-N",
+    "cip_centers": [
+      [
+        5,
+        "R"
+      ],
+      [
+        11,
+        "S"
+      ],
+      [
+        14,
+        "R"
+      ]
+    ],
+    "rings": [
+      5,
+      6
+    ],
+    "nO": 1
+  }
+}

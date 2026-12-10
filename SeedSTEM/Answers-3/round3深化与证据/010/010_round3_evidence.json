@@ -1,0 +1,38 @@
+{
+  "problem": "010",
+  "round": "round3-deepening",
+  "date": "2026-12-10",
+  "status": "working-draft (非定稿；维持 SKILL-v5 <=8 无法诚实闭合结论)",
+  "skill": "SKILL-v5",
+  "target": {"smiles": "C[C@@]12CCO[C@@]13Cc1ccccc1O[C@@]3(C)CC2=O", "formula": "C16H18O3", "rings": [5, 5, 6, 6], "IK": "BHUCYHQLFYCFGU-JYJNAYRXSA-N"},
+  "round3_asks": ["C1/C5/C14 四邻居及元素写入正文并修正中心分类", "说明 P3 idx18 甲基凭何进攻 idx4 醛, 需活化则画实际前体计步并更新判断"],
+  "center_classification_correction": {
+    "old_wrong": "working-memo §1: 3 个手性中心均为全碳季碳",
+    "rdkit_neighbor_elements": {
+      "C1_idx1_R": {"neighbors": ["C0", "C2", "C5", "C17"], "C": 4, "O": 0, "correct_class": "全碳季碳(唯一)"},
+      "C5_idx5_S": {"neighbors": ["O4", "C6", "C1", "C14"], "C": 3, "O": 1, "correct_class": "含氧(醚)季碳"},
+      "C14_idx14_S": {"neighbors": ["O13", "C15", "C16", "C5"], "C": 3, "O": 1, "correct_class": "含氧(醚)季碳"}
+    },
+    "correct_summary": "1 个全碳季碳(C1) + 2 个含氧醚季碳(C5,C14); 均度4手性季碳但元素组成不同",
+    "synthetic_implication": "C5/C14 第四键为 C-O 醚键可经叔醇取代/醚化(REF4 Fe(III)/REF5 HVI)建立, C1 须纯 C-C 成键"
+  },
+  "aldol_feasibility": {
+    "nucleophile": "P3 idx18 甲基(未来 C16)",
+    "electrophile": "P3 idx4 醛 -CHO(未来 C17)",
+    "evidence_1_not_alpha": "idx18 唯一邻居 idx16; 到醛 idx4 最短路径 18-16-6-2-4 共4键; idx16 邻居全碳无羰基 -> idx18 非任何酮 α 位, 不能普通碱烯醇化",
+    "evidence_2_valence": "RWMol 给 idx16(三级CH) 加 C=O 触发 Explicit valence atom#16 C,5 异常 -> 三级碳不能氧化成酮, 就地补活化酮不成立",
+    "conclusion": "P3 仅形式中间体, 名义 aldol 一步不可直接执行, 必须先官能团活化"
+  },
+  "activation_routes": {
+    "route_A_directed_enolate": {"steps": ["A1 装亚胺/腙/手性酰辅基导向基(1-2)", "A2 定向去质子分子内进攻醛关环(1)", "A3 仲醇氧化回 C17 酮(1-2)", "A4 脱导向基(1)"], "subtotal": "4-6 次独立投料", "evidence": "方法学外推, C14S 面选择无同底物 dr"},
+    "route_B_methyl_functionalization": {"steps": ["B1 idx18 甲基溴代 CH3->CH2Br", "B2 金属化或制 RAE(1)", "B3 分子内加成醛关环(1)", "B4 仲醇氧化成酮(1-2)"], "bromide_smiles": "CC[C@@](C)(C=O)[C@@](O)(Cc1ccccc1O)C(C)CBr", "bromide_formula": "C16H23BrO3", "bromide_parses": true, "subtotal": "4-5 次独立投料", "evidence": "溴代起点 RDKit 可解析; 多官能团选择性是难点, 无同底物实测"}
+  },
+  "step_count_update": {
+    "round2_optimistic_aldol_segment": "1-2 步",
+    "round3_corrected_aldol_segment": "4-5 步(活化1-2+关环1+氧化1-2)",
+    "total_route_realistic": ">=12 步量级(round2 为 >=10), 绝无压入 <=8 可能"
+  },
+  "breakpoints_maintained": ["①连续三季碳(1全碳+2含氧醚)无库内手性锚定砌块", "②叔位 C-O 芳醚化 O13-C14 无同底物证据(go/no-go)", "③桥联 aldol 需多步活化且 C14S 面选择无同底物 dr"],
+  "deliverables": ["010-round3-deepening.md", "010_round3_evidence.json", "working-memo 最小勘误(中心分类+R3 横幅)"],
+  "no_final_answer_or_html": "工作稿纪律: 本轮不出终稿答卷/HTML"
+}

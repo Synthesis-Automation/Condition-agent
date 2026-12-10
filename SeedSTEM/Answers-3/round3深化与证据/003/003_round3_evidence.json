@@ -1,0 +1,56 @@
+{
+  "problem": "003",
+  "round": 3,
+  "date": "2026-12-10",
+  "skill": "SKILL-v5",
+  "retained_round2": "1.4175 mmol 四段式算术(14.00×0.45×0.50×0.50×0.90)、基准末步 10.12%、压力 2.40% FAIL、2 个独立投料反应、SFC 不计步，均保留不变",
+  "q1_what_45pct_includes": {
+    "definition_round3": "45% 明确界定为‘正确区域异构体的环加成产物族(cis+trans 外消旋)经硅胶柱分离后的合并分离收率’，即已在该系数内净扣除：①区域异构体(错误连接方式)份额；②柱层析回收损失；③未反应原料与副产物。后续再单列 trans 50%(同一正确区域内的非对映选择性)、对映体 50%(外消旋份额，非反应收率)、SFC 90%(单峰回收)。",
+    "endocyclic_double_bond": {
+      "finding": "目标唯一 C=C 是环庚烯内双键，由 I1 的环内 C=C(RDKit I1 键 10=11 → 产物键 20=21)1:1 遗传，R2 只消耗 I1 外双键(键 6=7，苯亚甲基)生成吡咯烷 C6/C7 两个 sp3 中心",
+      "consequence": "‘正确双键’不产生额外收率因子：每个环加成产物骨架都带该内双键，不存在双键位置异构的折损"
+    },
+    "regioisomer": "非稳定 N-H AMY(甘氨酸+醛)区域选择性弱于半稳定 AMY(Molecules 2024 综述 Scheme 1 明确)；本题亲偶极体为非活化外亚甲基烷，区域异构体为真实风险，故把区域损失并入 45% 而非另设乐观系数",
+    "column_loss": "48–52% 文献值本身即柱后分离收率(characterized isolated products)，45% 取其下沿并预留区域/柱损失缓冲，口径自洽"
+  },
+  "closest_intermolecular_experimental_anchor": {
+    "citation": "Zhou T.; Zhang X.; Zhan D.; Zhang W. Glycine-Based [3+2] Cycloaddition for the Synthesis of Pyrrolidine-Containing Polycyclic Compounds. Molecules 2024, 29, 5726",
+    "DOI": "10.3390/molecules29235726",
+    "access": "开放获取 CC BY，全文已核(Section 2 Intermolecular [3+2], Schemes 2–3)",
+    "key_data": "Coldham 组醛 27a/b + 甘氨酸 28a 生成非稳定 AMY，与亲偶极体 29 分子间 [3+2]：pyrrolizidines 30a–b 分离收率 48% 与 52%，indolizidines 31a–e 53–70%，均‘low dr 1:1 due to non-stabilized AMY’",
+    "mapping_to_assumptions": "甘氨酸非稳定 AMY、分子间、dr 1:1 与本题同型 → 同时校准 45%(落在 48–52% 下沿，保守)与 trans 50%(=dr 1:1)；该 48–52% 为含立体异构体混合物的柱后分离收率，支撑 45% 作为‘分离’而非‘粗产’口径",
+    "tier": "T2 同类分子间实验(非同底物；亲偶极体结构不同，数值仍属规划假设的外部校准，不改为实测)"
+  },
+  "q2_feed_scaling_correction": {
+    "wrong_claim_locations": ["答卷 §七脆弱点(‘必要时上调 I1 投料’)", "答卷 §八风险8(‘上调 I1 投料把末步拉回 10% 以上’)"],
+    "error": "末步有效收率 10.12%=1.4175/14.00 是比值，对投料量无量纲；等比增加 I1 使分子(产物 mmol)与分母(I1 mmol)同比例放大，比值不变。提高 I1 只增加绝对 mmol/克数(利于满足质量目标)，不能把百分收率抬过 10% 门槛",
+    "corrected_levers": "只有改变乘法因子才能提高百分收率：①提高 trans dr(0.50→更高)；②提高 SFC 单峰回收率(0.90→更高)；③提高环加成/区域选择性(0.45→更高)。投料量仅用于匹配绝对产量需求",
+    "corrected_text": "删除两处‘上调 I1 投料改善百分收率’，改为‘按目标产量等比放大 I1(不改变 10.12% 比值)；要抬高分率须优化 dr/SFC 回收/环加成选择性’"
+  },
+  "q3_alternative_route_comparison_and_selection": {
+    "route_A_selected": {
+      "name": "维持 2 步独立投料：R1 Wittig + R2 甘氨酸脱羧分子间[3+2]，外消旋 trans 经硅胶柱+手性 SFC 拆出 (6S,7S)",
+      "feeds": 2,
+      "specified_enantiomer_effective_yield": 0.10125,
+      "pros": "步数最少(≤8 余量足)；45%/dr1:1 有 Molecules2024 分子间锚点校准；SFC 为成熟稳健分离，不引入新反应选择性",
+      "cons": "基准末步贴线(余量 0.12pp)，压力情景 2.40% FAIL；50% 对映体份额是最大单项折损"
+    },
+    "route_B_chiral_auxiliary_or_asymmetric": {
+      "name": "手性辅基(甘氨酸 N-手性辅基/手性醇酯)或 Ag/Cu 催化不对称 [3+2]，直接富集目标对映体，免去 50% 对映体惩罚",
+      "evidence_anchors": [
+        "催化不对称综述: Naodovic/Yamamoto Acc. Chem. Res. 2014, DOI 10.1021/ar400286b (AgOAc/FAP, 达 97% ee)，但偶极体为亚胺酯 RCH=NCH2CO2Me(稳定型)、亲偶极体多为缺电子活化烯烃",
+        "手性辅基先例: Cravotto (-)-horsfiline, (1S,2R)-2-苯基环己醇酯 π-面区分, 但亲偶极体为 2-(邻硝苯基)丙烯酸酯(活化)",
+        "Cu/GanPhos、benzofulvene Cu(I) 不对称: 均需活化/特种亲偶极体或亚胺酯偶极体"
+      ],
+      "gap": "本题为甘氨酸非稳定 N-H AMY + 非活化外亚甲基环烷亲偶极体，上述不对称体系无同底物/近骨架 ee 或 dr 实测；强行外推属 T3 且不确定能否复现高 ee",
+      "step_cost": "手性辅基需辅基安装+脱除≥2 次独立投料(2 步→约 4 步，仍≤8)，但新增辅基接入/脱除收率与非活化体系面选择两个未验证项",
+      "verdict": "不能在无同底物证据下可靠提高指定异构体分离收率，反而引入未验证选择性与额外步骤；列为设计阶段备选，不作执行件"
+    },
+    "selection": "选定路线 A(维持)。理由：在 SKILL-v5 单一可执行条件+证据分级下，A 的每个假设都有 Molecules2024 分子间 48–52%/1:1 锚点外部校准且步数最少；B 的对映选择性在本非活化体系无实测、属更弱 T3 外推。B 的启用触发条件=首批实测落入压力区间(环加成≤20% 或 trans≤30%)且 dr/SFC 优化无效时，再立题开发手性辅基并先做小样验证，不与当前执行件混写"
+  },
+  "stress_scenario_unchanged": "压力 14.00×0.20×0.30×0.50×0.80=0.336 mmol，末步 2.40% 仍 FAIL，不软化；总收率 1.68% 仍高于 0.1% 绝对底线",
+  "new_references": [
+    {"id": "REF-10", "citation": "Zhou/Zhang/Zhan/Zhang, Molecules 2024, 29, 5726, DOI 10.3390/molecules29235726", "role": "分子间甘氨酸非稳定 AMY [3+2] 48–52%/dr1:1 校准 45% 与 trans50%"},
+    {"id": "REF-11", "citation": "Naodovic/Yamamoto, Acc. Chem. Res. 2014, DOI 10.1021/ar400286b; Cravotto horsfiline JOC", "role": "不对称/手性辅基备选锚点(均限活化体系，本题外推 T3)"}
+  ]
+}

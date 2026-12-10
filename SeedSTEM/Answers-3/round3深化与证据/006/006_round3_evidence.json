@@ -1,0 +1,45 @@
+{
+  "problem": "006",
+  "round": "round3-deepening",
+  "date": "2026-12-10",
+  "status": "working-draft (非定稿；维持 SKILL-v5 <=8 无法诚实闭合结论)",
+  "skill": "SKILL-v5",
+  "target_inchikey": "FOVFGGCZQQEJSC-YHQUGGNUSA-N",
+  "round3_asks": [
+    "C13H17BrO 自由基前体画入正文, 标双键两端/0-13 新键/自由基归宿",
+    "用可定位类似底物实验判断可行性",
+    "更新分子内烷基化表述"
+  ],
+  "radical_precursor": {
+    "smiles": "C=CC[C@@]1(C)C(=O)C(C)=C2CCC[C@](Br)21",
+    "formula": "C13H17BrO",
+    "inchikey_stereo": "BDGUQJLCADZMLA-STQMWFEESA-N",
+    "parses": true,
+    "alkene_acceptor": {"terminal_CH2_idx": 0, "internal_CH_idx": 1, "fate": "pi(0=1) 断裂, 自由基转 idx1 (primary)"},
+    "enone_alkene_preserved": {"idx": [7, 9], "note": "四取代烯, 不参与本次环化, RWMol 产物中保留"},
+    "radical_source": {"Br_idx": 14, "attached_to_carbon_idx": 13, "homolysis": "C13-Br 均裂 -> 叔自由基 @ idx13"},
+    "new_bond": "idx13-idx0 (用户称 0-13 键), 建第五元环 13-3-2-1-0",
+    "radical_fate_chain": ["idx13 叔自由基", "5-exo-trig 进攻 idx0 成 13-0 键", "自由基转 idx1 (primary)", "夺 H 淬灭成 CH2"],
+    "baldwin": "5-exo-trig 有利",
+    "cyclization_product": {"formula": "C13H18O", "rings": [5, 5, 5], "IK_prefix": "ADKAAABOOLHIBI", "conn_layer_equals_L2": true}
+  },
+  "locatable_analog_experiments": [
+    {"id": "N1", "citation": "Ratushnyy, Parasram, Wang, Gevorgyan, Angew. Chem. Int. Ed. 2018, 2712-2715, DOI 10.1002/anie.201712775 (PMC5829020)", "evidence": "叔烷基自由基 5-exo-trig -> primary 自由基; exo-亚甲基螺杂环 71%", "relevance": "自由基类型/环大小/螺环与本题 1:1", "limit": "杂环 Pd/HAT 体系, 非全碳三奎烷, 非同底物", "verified_via": "EuropePMC 题录核验, 摘要级"},
+    {"id": "N2", "citation": "J. Org. Chem. 1998, 63, 2699-2704, DOI 10.1021/jo9723570 ((-)-5-oxosilphiperfol-6-ene)", "evidence": "alpha-羰基自由基 5-exo 立体定向建 angular triquinane, 对映纯", "relevance": "同三奎烷骨架类别的自由基环化全合成", "limit": "键稠合 angular 非单原子螺枢纽, 手性池起始, 非同底物", "verified_via": "Crossref 题录核验, 摘要级"},
+    {"id": "N3", "citation": "Angew. Chem. Int. Ed. 2021, DOI 10.1002/anie.202011298 (Waihoensene, PMC7898921)", "evidence": "非对映选择自由基环化+PK 建 4 连续全碳季碳", "relevance": "季碳密度最接近", "limit": "angular [6.5.5.5] 非螺枢纽", "verified_via": "round2 已引"},
+    {"id": "N4", "citation": "Molecules 2025, 30, 3956 (PMC12525579, aberrarone)", "evidence": "Mn(OAc)3 5-exo/5-exo/5-exo 自由基级联 40%", "relevance": "连续 5-exo 建多五元环", "limit": "键稠合非单原子螺", "verified_via": "round2 已引"},
+    {"id": "N5", "citation": "Thieme DOI 10.1055/s-0032-1317875 (Heterocyclic Triquinanes Sequential Radical Cyclizations)", "evidence": "连续 5-exo-trig 高非对映选择", "relevance": "多次 5-exo 立体可预测", "limit": "杂环 triquinane", "verified_via": "检索级"}
+  ],
+  "feasibility_verdict": "自由基 5-exo 建五元环/叔自由基建螺季碳/三奎烷构环均有可定位带收率实验先例, 机理可行性由 Baldwin 拓扑判断上调为较强; 但无全碳单原子螺枢纽三奎烷同底物 dr, idx13->C5R 面选择仍 assumption, 断点①②维持",
+  "wording_decision": {
+    "old": "离子型分子内烷基化/烯醇盐季碳烷基化建螺枢纽",
+    "chemical_flaw": "idx13 非酮 alpha 位(到羰基路径 13-3-5 隔季碳 idx3), 不能直接烯醇化; 离子路线须羰基转位 2-3 步+两端补 LG, 共 4-5 步",
+    "new_first_choice": "自由基 5-exo-trig 螺环化 (C13H17BrO 前体)",
+    "ionic_route": "降级备选, 仅自由基体系不兼容时用, 须计额外转位步数",
+    "connection_unchanged": "逆向断键连接层仍指向 L2 ADKAAABOOLHIBI, 仅正向机理与论证改变"
+  },
+  "step_count": {"site_installation_plus_cyclization_relative_to_L3": "3-4 次独立投料", "total_route": "9-12 步, 超 <=8"},
+  "breakpoints_maintained": ["①螺枢纽 C5 无库内手性锚定块, 无同底物螺环化 dr", "②4 全碳季碳立体定向无同底物证据", "③Simmons-Smith 面选择与 13S 还原为底物诱导 assumption"],
+  "deliverables": ["006-round3-deepening.md", "006_round3_evidence.json", "structures/R3_radical_precursor_annotated.svg/png", "structures/R3_5exo_product_newbond.svg/png", "working-memo 最小勘误"],
+  "no_final_answer_or_html": "工作稿纪律: 本轮不出终稿答卷/HTML"
+}

@@ -1,0 +1,60 @@
+{
+  "problem": "005",
+  "round": "round3-deepening",
+  "date": "2026-12-10",
+  "status": "working-draft (非定稿；维持 SKILL-v5 <=8 无法诚实闭合结论)",
+  "skill": "SKILL-v5",
+  "target_smiles": "O=C1C[C@]23CCCC=C[C@H]2CC[C@H]3[C@H]2[C@@H]1[C@@H]1C=C[C@H]2C1",
+  "target_inchikey": "ZOAVVZJPEZSGKJ-XHACXENLSA-N",
+  "round3_asks": [
+    "展开 S3-S5(尤其 S5 收尾), 列每次投料前后结构",
+    "标注引入绝对手性的步骤",
+    "拆分 9-13 步中必需项与选择性依赖项, 给最有望压入 8 步判断"
+  ],
+  "key_correction": {
+    "round2_wording": "vinyl-MgBr 加成 -> 脱水 (或 Wittig)",
+    "round3_verdict": "脱水/Wittig 使 idx14 变 sp2 环内/环外烯, 分子式 C16H20O, 不等于 L2 C16H22O",
+    "correct_route": "vinyl-MgBr 1,2-加成 -> 叔醇 -> 还原脱氧(OH->H, idx14 保持 sp3, 外置 vinyl 保留)",
+    "mass_balance": [
+      "S2 C14H18O2 + vinyl(C2H3) + H -> S4 C16H22O2",
+      "S4 deoxygenation (-O,+H) -> C16H22O = L2",
+      "S4_deox canonical == L2 canonical : True"
+    ]
+  },
+  "intermediates_rdkit": {
+    "S2_robinson_dione": {"formula": "C14H18O2", "nO": 2, "inchikey": "LSQDLMAWYMQXRM-RISCZKNCSA-N", "role": "enone 酮 idx7(共轭,须保留) + 五元环饱和酮 idx14(不共轭,待乙烯基化)"},
+    "S3_enone_ketal": {"formula": "C16H22O3", "nO": 3, "inchikey": "DLEFLBSOGRDSLL-ZFWWWQNUSA-N", "role": "乙二醇缩酮保护 enone idx7"},
+    "S4_vinyl_grignard_alc": {"formula": "C16H22O2", "nO": 2, "inchikey": "UAHLWEDEJMQUHG-VNQPRFMTSA-N", "role": "五元环酮 vinyl 加成叔醇, idx14 临时手性中心"},
+    "S4k_ketal_vinyl_alc": {"formula": "C18H26O3", "nO": 3, "inchikey": "XUACLNTZQZNPDM-YESZJQIVSA-N", "role": "保护法真实 Grignard 中间体"},
+    "S5_L2_deoxygenated": {"formula": "C16H22O", "nO": 1, "inchikey": "YZUVSMALYAXCEV-OFQRWUPVSA-N", "role": "脱氧+脱缩酮 = L2 seco 二烯"}
+  },
+  "L2_stereocenters_canonical": {"idx5": "R (桥头季碳 C3)", "idx11": "S (环稠合 CH)", "idx14": "R (vinyl 五元环叔碳)"},
+  "absolute_chirality_steps": [
+    {"center": "idx5 R / idx11 S", "step": "S2 Robinson annulation", "status": "无手性催化时外消旋, 绝对构型无锚定(断点①)"},
+    {"center": "idx14 R", "step": "S4 临时叔醇 -> S5 脱氧定型", "status": "脱氧面选择无同底物实测, 可能 epi 混合"}
+  ],
+  "step_classification": {
+    "essential": ["S1 长臂烷基化", "S2 Robinson 成核", "S4 vinyl C-C 键", "S5b 脱氧", "S6 RCM", "S7 DA"],
+    "selectivity_dependent": ["S3 enone 缩酮保护", "S5c 脱缩酮(与 S3 配对)", "S5a 黄原酸酯活化(可并入一锅)", "末端 SFC/拆分", "idx14 差向返工"]
+  },
+  "step_counts": {
+    "protection_baseline_no_resolution": 9,
+    "with_resolution_or_rework": "10-11",
+    "optimistic_leq8_drawing": 6,
+    "optimistic_sequence": ["S1", "S2(proline 不对称)", "S3' 直接化学选择性 vinyl 加成", "S4' 一锅脱氧", "S6 RCM", "S7 DA"]
+  },
+  "compression_levers_ranked": [
+    {"lever": "直接化学选择性 vinyl 加成(利用饱和酮 vs enone electrophilicity 差, 有机铈/低温)", "remove": "S3+S5c", "steps_saved": 2, "evidence": "assumption, 无本笼实测"},
+    {"lever": "一锅脱氧(氢硅烷/Lewis 酸) 替代两段 Barton", "remove": "S5a 单独投料", "steps_saved": 1, "evidence": "idx14 面选择待实验"},
+    {"lever": "L-脯氨酸催化不对称 Robinson (Hajos-Parrish 型)", "remove": "末端拆分", "steps_saved": "1-2", "evidence": "L-脯氨酸库内 #20510, 但本底物 ee/dr 无实测"}
+  ],
+  "verdict_leq8": "图纸可压到名义 6 步(<=8), 但同时押注三项本笼零实测选择性(不对称 annulation ee/dr, 双羰基化学选择性加成, 脱氧面选择); 任一失败回退 9-11 步. 首要障碍已从步数转为选择性证据, 对应三断点; 按 v5 不软化, 维持工作稿.",
+  "inventory_check_2026_12_10": {
+    "in_library": {"L-脯氨酸": "序号20510 CAS147-85-3", "乙基黄原酸钾": "序号11121 CAS140-89-6", "双环戊二烯": "序号12319 CAS77-73-6", "1,3-环戊二酮": "序号2345 (round2)", "5-溴-1-戊烯": "序号14716 (round2)"},
+    "out_of_library": ["纯乙二醇107-21-1", "对甲苯磺酸104-15-4", "vinyl-MgBr", "MVK", "Grubbs/Hoveyda", "CS2", "MeI", "Bu3SnH", "AIBN", "Et3SiH"],
+    "procurement_note": "库外不等于市场不可购; 供应商/库存待核, 采购闭合=待确认"
+  },
+  "breakpoints_maintained": ["①季碳核无库内手性锚定砌块,C3 绝对构型无证据", "②DA 四中心 dr/面选择无同底物实测", "③RCM 催化剂库外+七元环构象底物依赖"],
+  "deliverables": ["005-round3-deepening.md", "verified_structures_005_r3.json", "005_round3_evidence.json"],
+  "no_final_answer_or_html": "工作稿纪律: 本轮不出终稿答卷/HTML"
+}

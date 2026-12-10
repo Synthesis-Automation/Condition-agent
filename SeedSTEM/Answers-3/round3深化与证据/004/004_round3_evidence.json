@@ -1,0 +1,65 @@
+{
+  "problem": "004",
+  "round": 3,
+  "date": "2026-12-10",
+  "skill": "SKILL-v5",
+  "scope_note": "仅处理用户清单三项（R3 弱/缺/重叠峰保留与待指认规则、NOESY 距离标预测、规划 25% 的分离实验依据）；6 步路线、相对构型外消旋交付、各步收率假设与总衡算(7.65%/1.53mmol)、R1 丙烯酰氯 96% 折算等 round-2 结论全部保留不改",
+  "cage_atom_map_rdkit": {
+    "依据": "I3 SMILES O=C(NC1(C(=O)NC2CCCCC2)CCCC1)[C@@H]1C[C@H]2C=C[C@]1(CO)O2 的 RDKit heavy-atom idx，与 target_numbered.png 题图编号对齐",
+    "C2_亲双烯体alpha_CH_带H2": 17,
+    "C3_beta_CH2桥": 18,
+    "C4_呋喃桥头CH_带H4": 19,
+    "C5_乙烯CH_带H5": 20,
+    "C6_乙烯CH_带H6": 21,
+    "C7_呋喃桥头季碳_带CH2OH": 22,
+    "C8_CH2OH亚甲基_H8a_H8b": 23,
+    "Obridge桥氧": 25,
+    "exo构造": "仅翻转 idx17 手性标签([C@@H]->[C@H])，InChIKey 立体层由 NPDYTV...-GQIGUUNPSA-N 变 ...-JXXFODFXSA-N，中心 (17 R->S,19 S,22 S) 不变，确为 C2 差向体"
+  },
+  "item1_weak_missing_overlap_sop": {
+    "原则": "预注册判据不允许临场放宽；峰证据按‘可裁决/证据不足待指认/明确不合格’三档分流；证据不足一律隔离待指认，不得因产量压力并入合格 I3",
+    "数据质量门槛": [
+      "1D 1H/13C + HSQC + HMBC + NOESY 同批采集；HSQC 先把 H2/H5/H6/H8 的 1H-13C 归属锁定，再读 HMBC/NOESY 交叉峰",
+      "NOESY 用同一混合时间(建议 0.5s)与等高线阈值；以分子内校准对(H8a-H8b geminal、H5-H6 烯氢)的峰强做归一，避免不同馏分增益差异误判",
+      "每个交叉峰要求 S/N≥3 且在对称位置(i,j)与(j,i)同时出现才记‘阳’；S/N<3 记‘弱’而非‘阳’"
+    ],
+    "决策矩阵": [
+      {"情形": "HMBC H8→C2 出³J 且 H8→C3 无；NOESY H2↔H6 阳(相对校准峰 r^-6 量级与预测 3.12Å 相符)、H2-H8 非强", "裁决": "endo/ortho，并入合格 I3"},
+      {"情形": "HMBC 反向(H8→C3 出³J、H8→C2 无)，或 NOESY H2↔H6 阴而 H2-H8 强(贴 exo 2.81Å)", "裁决": "明确非目标(meta 或 exo)，留样称重反推 rr/dr，禁并入"},
+      {"情形": "关键峰弱(S/N<3)但可辨认，未达‘阳’门槛", "裁决": "不并入、不丢弃；标记‘待指认’，提高 NS/换更长混合时间重测，或加 DQF-COSY/HSQC-NOESY 佐证后再裁决"},
+      {"情形": "关键峰缺失(应出的 H8→C2 或 H2-H6 完全无峰)且校准对峰正常(排除仪器/样品问题)", "裁决": "按预测该馏分即非 endo/ortho，判不合格隔离；若校准对也异常则该谱无效，重测后再判，不得直接放行"},
+      {"情形": "信号重叠(H2 与其他质子化学位移简并，无法读出 H2-H6)，或目标异构体与杂质共流出", "裁决": "‘待指认’：先换溶剂(CDCl3↔C6D6)/变场或换第二根不同极性硅胶柱再分(仍属同一反应条件纯化，不改参数、不另计步)，分离后重测；无法去简并则该馏分不并入"},
+      {"情形": "HMBC 与 NOESY 结论互相矛盾(如 HMBC=ortho 但 NOESY 指 exo)", "裁决": "整体‘待指认’并隔离，复核归属与积分，必要时补 1D-NOE 选择性照射；矛盾未解前不得并入"}
+    ],
+    "待指认定义": "‘待指认’是隔离状态而非合格状态：单独编号、4°C 保存、称重登记，待补测证据充分后再二选一(并入或判非目标)；任何情况下不得把待指认馏分计入 25% 合格 I3 的 mmol"
+  },
+  "item2_noesy_distance_prediction": {
+    "method": "RDKit MMFF94，endo 与 exo 各 24 个随机构象(seed 20261210, enforceChirality)优化，距离取每构象最小质子间距后做统计；脚本 nmr_distance_predict.py，原始输出 refs/nmr_distance_prediction_r3.txt",
+    "internal_calibration_A": [
+      {"pair": "H8a-H8b (C8 geminal CH2OH)", "endo_Å": "1.77 [1.74-1.79]", "exo_Å": "1.77 [1.75-1.78]"},
+      {"pair": "H3a-H3b (C3 geminal 桥CH2)", "endo_Å": "1.77 [1.77-1.78]", "exo_Å": "1.78 [1.77-1.78]"},
+      {"pair": "H5-H6 (乙烯邻位, 双键几何固定)", "endo_Å": "2.65 [2.64-2.66]", "exo_Å": "2.65 [2.64-2.66]"}
+    ],
+    "diagnostic_B": [
+      {"pair": "H2-H6 (主判据)", "endo": "3.12 [3.05-3.20] 中(阳)", "exo": "4.25 [4.24-4.28] 无(阴)", "r^-6强度比 endo/exo": 6.36, "窗口": "不重叠(endo上限3.20 < exo下限4.24)"},
+      {"pair": "H2-H5", "endo": "3.99 [3.88-4.08] 弱/临界", "exo": "4.87 [4.86-4.87] 无", "r^-6强度比 endo/exo": 3.32},
+      {"pair": "H2-H8 (反向复核)", "endo": "3.37 [2.95-3.86] 中", "exo": "2.81 [2.49-3.48] 中偏强", "r^-6强度比 endo/exo": 0.33, "note": "exo 反强约3倍，构成方向相反的互斥链"},
+      {"pair": "H2-H4", "endo": "4.16 [4.12-4.19] 弱", "exo": "3.90 [3.85-3.94] 弱/临界", "r^-6强度比 endo/exo": 0.68, "note": "判别力弱，不单独使用"}
+    ],
+    "calibration_C": "以 endo H2-H6(3.12Å)为 r^-6=1.00 基准：exo H2-H6 仅 0.16(等同无峰)，geminal H8 校准对 30.6(最强、设谱图上限)；实测 NOESY 用 geminal/烯氢校准对归一后，H2-H6 落在~1 量级即 endo，落到~0.16 即 exo",
+    "consistency": "24 构象 H2-H6 endo 3.12/exo 4.25 与 round-2 12 构象 3.13/4.26 高度一致，证明结论对构象数与种子稳健"
+  },
+  "item3_yield25_experimental_basis": {
+    "anchor_source": "Galkin & Ananikov, Int. J. Mol. Sci. 2021, 22, 11856, DOI 10.3390/ijms222111856（CC BY，官方 PDF 已下载 refs/galkin2021_ijms22_11856.pdf，全文+表格逐条核对）",
+    "key_anchor_T4_14": "Table 4 entry14：糠醇 FA(本题同一二烯)+丙烯腈(弱单取代烯烃，电子类最近丙烯酰胺)，neat 60°C，总环加成加合物分离 81%；ortho 56%(endo/exo 69:31)、meta 44%(endo/exo 56:44)。四组分拆分 ortho-endo 38.6%/ortho-exo 17.4%/meta-endo 24.6%/meta-exo 19.4%；单一目标型 ortho-endo 占进料 = 0.81×0.56×0.69 = 31.3%（柱分前理论量）。原文 p11 明确称该反应四异构体‘approximately equal distribution’",
+    "second_anchor_T2_10": "Table 2 entry10：2-甲基呋喃(2-MF，同类2-取代呋喃)+丙烯腈 neat 60°C，总加合物 69%；ortho 66%(endo/exo 61:39)、meta 34(56:44)；单一 ortho-endo 占进料 = 0.69×0.66×0.61 = 27.8%",
+    "lower_bound_and_caution": [
+      "下限：Table 2 entry12 1-氰基乙烯酯 ortho-endo 单异构体实测仅分离 17%；entry20 衣康酸酐四组分 3:1/11:8、单异构体 NMR 仅 13%",
+      "警示：Table 2 entry7/8 苄基丙烯酸酯(单 EWG，最接近本题丙烯酰胺)endo/exo=28:72、31:69 且为区域异构体混合物——弱无环亲双烯体 endo 不被保证，故不能取文献上沿",
+      "综述 p11 结论：2-位给体取代呋喃的 DA 非对映选择性‘not always predictable’，强依赖二烯/亲双烯体结构"
+    ],
+    "plan_arithmetic": "本题规划 = 转化 70%(落在实测总加合物 69%-81% 区间) × 目标 endo/ortho 异构体份额 36%(低于实测 ortho-endo 38.6%-40.3%) = 25.2%，取 25%；该 25% 已与文献柱分前单异构体理论量(27.8%-31.3%)持平或更低，为后续四组分硅胶柱分离预留损失，属保守规划假设而非乐观值",
+    "evidence_grade": "T2 外部校准：二烯同为糠醇(表4#14)但亲双烯体为丙烯腈而非本题 N-取代丙烯酰胺、且侧链位阻更大；25% 仍标 assumption，须 CRO 首批实测 rr/dr/转化后替换复算，不得当文献实测收率引用",
+    "primary_refs_behind_review": "[31] Scodeller et al. Angew. Chem. Int. Ed. 2018, 57, 10510-10514, DOI 10.1002/anie.201803828；[32] Scodeller et al. ChemSusChem 2021, 14, 313-323, DOI 10.1002/cssc.202002111（DOI 已经 Crossref 核验）"
+  }
+}

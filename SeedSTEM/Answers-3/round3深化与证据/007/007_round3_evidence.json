@@ -1,0 +1,33 @@
+{
+  "problem": "007",
+  "round": "round3-deepening",
+  "date": "2026-12-10",
+  "status": "working-draft (非定稿；维持 SKILL-v5 <=8 无法诚实闭合结论)",
+  "skill": "SKILL-v5",
+  "target_inchikey": "LLDZGWPHAFOOHW-ABAIWWIYSA-N",
+  "round3_ask": "展开顺序乙, 两步同原子编号前体/产物, 标消耗保留双键/关九元环两反应端/引入步数, 据此表裁决是否更接近 8 步",
+  "unified_numbering": "沿用 P2 idx0-17, 新增 RCM 终端烯碳 idx18(挂11)/idx19(挂12); 九元环序列 6-7-8-9-10-11-12-13(N)-17",
+  "order_B_states": {
+    "B1_step1_diene": {"edit": "断 RCM 断口 11-12, 加端烯 11=18/12=19, 成六元环键 8-0", "formula": "C17H25NO2", "rings": [5, 6], "IK": "GNSIHDQULWQBLW-VYIIXAMBSA-N", "double_bonds": ["3=4", "2=6", "11=18", "12=19"]},
+    "B2_step2_RCM": {"edit": "RCM 脱乙烯(去碳18/19), 成环内烯 11=12", "formula": "C15H21NO2", "rings": [5, 6, 9], "IK": "WPNCENKKSIMMHO-IAXJKZSUSA-N", "double_bonds": ["3=4", "2=6", "11=12(新)"]},
+    "B3_step3_hydrogenation": {"edit": "氢化 11=12 -> 单键, 九元环饱和", "formula": "C15H23NO2", "rings": [5, 6, 9], "IK_prefix": "WVXAYILVMUIYGY (=P1)", "conn_layer_equals_P1": true, "double_bonds": ["3=4", "2=6"]}
+  },
+  "double_bond_ledger": {
+    "preserved": ["酸 C2=C6 (全程保留, 终为丁烯内酯 C15=C16)", "羰基 C3=O4"],
+    "consumed_by_RCM": ["端烯 11=18 (脱碳18 随乙烯)", "端烯 12=19 (脱碳19 随乙烯)"],
+    "created_then_hydrogenated": "环内 11=12 (RCM 新生成, B2->B3 氢化消失)"
+  },
+  "nine_membered_ring_reactive_ends": {"RCM_inner_ends": ["idx11", "idx12"], "terminal_alkene_carbons": ["idx18", "idx19"], "note": "顺序乙下 RCM 在已含[5,6]双环刚性底物上, 两烯臂预组织为新风险; 叔胺 N13 须保护"},
+  "six_membered_ring_ends": {"donor": "idx8 (九元环 CH2 -> 叔碳, 建 C12R)", "acceptor": "idx0 (侧链末端)", "new_bond": "8-0, 六元环开链 0-1-2-6-7-8"},
+  "hidden_step_found": "RCM 必留环内烯 11=12 而目标九元环饱和, 隐藏一步独立氢化(B2->B3), round-2 未单列",
+  "step_verdict": {
+    "order_A_optimistic": "9-11 (round-2)",
+    "order_B_optimistic": ">=10 (显形氢化后), 实际 10-12",
+    "closer_to_8": false,
+    "reasons": ["终态键集与顺序甲完全相同(B3 连接层=P1), 成键任务不减", "RCM 留环内烯须氢化, 步数反增 1", "关六元环的供体酮/受体活化 3-4 项一项不少", "乐观下限距 <=8 至少差 2"],
+    "real_value": "风险性质转换(跨环选择性 -> 普通分子内成环+双环 RCM 预组织), 是重启优先可执行次序而非压缩步数手段"
+  },
+  "breakpoints_maintained": ["①九元含氮大环 RCM/RCAM 胺兼容(须 N 保护)+双环 RCM 预组织", "②C12R 无氮杂同底物 dr(顺序乙移到前置分子内 Michael 步)", "③C3 季碳化与级联底物设计"],
+  "deliverables": ["007-round3-deepening.md", "verified_structures_007_r3.json", "007_round3_evidence.json", "structures/R3_orderB_step1_diene.svg/png", "structures/R3_orderB_step2_RCM_product.svg/png", "working-memo 最小勘误"],
+  "no_final_answer_or_html": "工作稿纪律: 本轮不出终稿答卷/HTML"
+}
