@@ -1,6 +1,7 @@
 """Recorded fragment search, bounded inspection, hard deadlines, and replay."""
 
 from dataclasses import asdict
+import gzip
 import json
 from pathlib import Path
 import sys
@@ -15,6 +16,7 @@ from chem_coworker.scientific_workspace.core.baseline import (
     environment_versions,
 )
 from condition_recommender.fragment_index import build_fragment_index
+from core_retrosynthesis.processed_routes import build_processed_route_catalog
 from reactive_taxonomy import featurize_reaction
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -100,6 +102,13 @@ def test_automatic_discovery_can_feed_the_recorded_investigation_tool(workspace)
     payload = workspace.store.read_artifact(search.artifact_ref)
     assert payload["execution_status"] == "completed", payload
     assert payload["result"]["hits"][0]["observation_id"] == "test-observation"
+    for detailed in (False, True):
+        summary = workspace.call_summary(search, detailed=detailed)["result_summary"]
+        assert summary["exact_target"]["match_scope"] == "exact_product_component"
+        assert summary["exact_target"]["precedents"][0]["observation_id"] == "test-observation"
+        assert summary["exact_target"]["precedents"][0]["reference_id"] == "patent-1"
+        assert summary["exact_target"]["source_scope"] == payload["result"]["source_scope"]
+        assert summary["route_connections"]["status"] == "catalog_unavailable"
     inspection = workspace.run("investigate_fragment_precedent", {
         "source_ref": search.artifact_ref, "observation_id": "test-observation",
     })
@@ -109,6 +118,102 @@ def test_automatic_discovery_can_feed_the_recorded_investigation_tool(workspace)
     assert search.artifact_ref in inspection.evidence_refs
     replay = workspace.replay(inspection.artifact_ref)
     assert workspace.store.read_artifact(replay.artifact_ref)["matches"] is True
+
+
+@pytest.fixture
+def route_catalog(tmp_path):
+    def wrapper(route_id, upstream):
+        return {"raw_route": {"route_id": route_id, "original_tree": {
+            "num_reactions": 2, "reaction_ids": ["ether", "alcohol"]},
+            "subtrees": [{"subtree_id": "sub", "reactions": [
+                {"_id": "sub_ether", "reaction_smiles": "[CH3:1][Br:2].[OH:3][CH3:4]>>[CH3:1][O:3][CH3:4]"},
+                {"_id": "sub_alcohol", "reaction_smiles": upstream},
+            ]}]}}
+
+    routes, steps, path = (tmp_path / name for name in ("routes.gz", "steps.gz", "routes.sqlite"))
+    with gzip.open(routes, "wt", encoding="utf-8") as handle:
+        for i in range(3):
+            upstream = "CCl.O>>CO" if i == 0 else "[CH3:1][Cl:2].[OH2:3]>>[CH3:1][OH:3]"
+            handle.write(json.dumps(wrapper(f"US_TEST_{i}", upstream)) + "\n")
+    with gzip.open(steps, "wt", encoding="utf-8") as handle:
+        for key, oid in (("ether", "test-observation"), ("alcohol", "alcohol-observation")):
+            handle.write(json.dumps({"observation_id": oid, "source": {"source_record_id": key}}) + "\n")
+    build_processed_route_catalog(routes, steps, path)
+    return path
+
+
+def test_discovery_joins_exact_observations_and_inspects_inferred_neighbors(workspace, tmp_path, route_catalog):
+    baseline = workspace.store.manifest["baseline"]
+    baseline["artifacts"]["route_catalog"] = artifact_identity(route_catalog)
+    root = tmp_path / "linked"
+    InvestigationStore.create(root, objective="Inspect linked source chemistry", baseline=baseline)
+    linked = ScientificWorkspace(root)
+    event = linked.run("find_synthesis_precedents", {"target_smiles": "COC"})
+    assert linked.store.read_artifact(event.artifact_ref)["execution_status"] == "completed"
+    for detailed in (False, True):
+        summary = linked.call_summary(event, detailed=detailed)["result_summary"]
+        connections = summary["route_connections"]
+        assert connections["status"] == "checked"
+        assert connections["observation_count"] == 1
+        assert connections["truncated_observation_ids"] == ["test-observation"]
+        lead, unresolved = connections["leads"]
+        assert lead["route_id"] == "US_TEST_1" and lead["reaction_count"] == 2
+        assert lead["match_basis"] == "exact_product_component"
+        assert lead["connectivity_scope"] == "inferred_from_source_molecular_identity"
+        assert unresolved["status"] == "unresolved" and unresolved["unresolved_reason"]
+        assert "reaction_count" not in unresolved
+    page = linked.run("get_routes", lead["get_routes_args"])
+    for detailed in (False, True):
+        result = linked.call_summary(page, detailed=detailed)["result_summary"]
+        assert result["total"] == 3 and result["next_offset"] == 2
+        invalid, valid = result["records"]
+        assert invalid["observation_context"]["status"] == "unresolved"
+        assert "upstream" not in invalid["observation_context"]
+        context = valid["observation_context"]
+        assert context["status"] == "inferred_connectivity"
+        assert context["position"] == "route_target"
+        assert context["upstream"][0]["source_reaction_id"] == "alcohol"
+        assert context["downstream"] == []
+    upstream = linked.run("get_routes", {"observation_id": "alcohol-observation", "include_tree": True})
+    context = linked.call_summary(upstream)["result_summary"]["records"][1]["observation_context"]
+    assert context["position"] == "intermediate"
+    assert context["downstream"][0]["source_reaction_id"] == "ether"
+    assert context["downstream"][0]["reaction_smiles"].endswith(">>[CH3:1][O:3][CH3:4]")
+    replay = linked.replay(event.artifact_ref)
+    assert linked.store.read_artifact(replay.artifact_ref)["matches"] is True
+
+
+def test_discovery_only_uses_constructed_cores_without_exact_product(route_catalog):
+    from chem_coworker.scientific_workspace.adapters.precedent_routes import discover_route_connections
+
+    search = {"exact_target": {"precedents": []}, "hits": [
+        {"observation_id": "test-observation", "discovery": {"core_relationship": "carried_through"}},
+        {"observation_id": "unmapped", "discovery": {"core_relationship": "unresolved"}},
+        {"observation_id": "alcohol-observation", "discovery": {"core_relationship": "constructed"}},
+    ]}
+    result = discover_route_connections(search, route_catalog)
+    assert result["checked_observation_ids"] == ["alcohol-observation"]
+    assert result["leads"][0]["match_basis"] == "constructed_core"
+    assert result["leads"][0]["route_target_smiles"] == "COC"
+    assert discover_route_connections(search, route_catalog.with_suffix(".missing"))["status"] == "catalog_error"
+    search["hits"].pop()
+    assert discover_route_connections(search, route_catalog)["status"] == "no_eligible_observations"
+
+
+def test_large_discovery_preview_preserves_exact_source_ids_and_scope():
+    from chem_coworker.scientific_workspace.views.brief_summaries import bound_call_summary, summarize_call_brief
+
+    payload = {"operation": "find_synthesis_precedents", "result": {
+        "exact_target": {"status": "matched", "match_scope": "exact_product_component",
+                         "precedents": [{"observation_id": "exact-1"}], "has_more": True},
+        "hits": [{"product_smiles": "C" * 2000, "matched_molecule_smiles": "C" * 2000,
+                  "record": {"reaction_smiles": "C" * 2000}}] * 3,
+    }}
+    summary = bound_call_summary(summarize_call_brief(payload), payload)
+    assert summary["inspection"]["summary_truncated"]
+    assert summary["result_summary"]["exact_target"]["precedents"] == [{"observation_id": "exact-1"}]
+    assert summary["result_summary"]["exact_target"]["has_more"]
+    assert summary["result_summary"]["saved_hit_count"] == 3
 
 
 def test_search_validates_and_records_selected_preview(workspace):

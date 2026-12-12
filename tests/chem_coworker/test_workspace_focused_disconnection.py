@@ -39,7 +39,7 @@ def test_focused_tool_record_summary_and_replay(workspace):
     assert candidate["precursor_smiles"] == "CBr.CCN"
     assert candidate["bond_focus_check"]["status"] == "verified"
     assert result["search_diagnostics"]["validation_attempt_count"] == 1
-    assert payload["operation_contract_version"] == "6"
+    assert payload["operation_contract_version"] == "7"
     for detailed in (True, False):
         summary = workspace.call_summary(event, detailed=detailed)["result_summary"]
         assert summary["bond_focus"]["atom_ids"] == [2, 3]
@@ -64,3 +64,40 @@ def test_stale_focus_and_no_match_have_distinct_outcomes(workspace):
     assert result["bond_focus"]["atom_ids"] == [0, 1]
     assert result["search_diagnostics"]["validation_attempt_count"] == 0
     assert "bounded" in result["warnings"][0]
+
+
+def test_diverse_search_projects_a_reusable_recorded_proposal(workspace):
+    arguments = {"target_smiles": "CCCCNCCC", "diverse_constructions": True, "top_k": 3}
+    event = workspace.run("disconnect_target", arguments)
+    payload = workspace.store.read_artifact(event.artifact_ref)
+    assert payload["execution_status"] == "completed", payload
+    result = payload["result"]
+    assert result["valid"]
+    diversity = result["search_diagnostics"]["construction_diversity"]
+    assert diversity["distinct_construction_count"] == 2, diversity
+    for detailed in (False, True):
+        summary = workspace.call_summary(event, detailed=detailed)["result_summary"]
+        assert summary["search_diagnostics"]["construction_diversity"]["distinct_construction_count"] == 2
+        rows = summary["construction_proposals"]
+        assert rows[0]["baseline"] and rows[0]["status"] == "verified"
+        assert rows[0]["target_atom_pairs"] != rows[1]["target_atom_pairs"]
+        proposal = rows[1]["proposal"]
+        assert proposal["saved_candidate"]["source_ref"] == event.artifact_ref
+    step = workspace.run("assess_route_step", {"proposal": proposal})
+    assessed = workspace.store.read_artifact(step.artifact_ref)
+    assert assessed["execution_status"] == "completed", assessed
+    assert assessed["result"]["proposal"]["mapped_reaction_smiles"] == (
+        result["strategies"][1]["representative"]["condition_query_reaction_smiles"]
+    )
+    replay = workspace.replay(event.artifact_ref)
+    assert workspace.store.read_artifact(replay.artifact_ref)["matches"]
+
+
+def test_diverse_search_does_not_override_focus(workspace):
+    event = workspace.run("disconnect_target", {
+        "target_smiles": "CCNC", "required_disconnection_bond": [1, 2],
+        "focus_target_smiles": "CCNC", "diverse_constructions": True,
+    })
+    payload = workspace.store.read_artifact(event.artifact_ref)
+    assert payload["execution_status"] == "error"
+    assert "separate searches" in payload["error"]["message"]

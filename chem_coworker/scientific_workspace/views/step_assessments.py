@@ -8,6 +8,7 @@ from typing import Any
 
 from reactive_taxonomy.chemistry.reaction_smiles import split_reaction_fields
 
+from ..adapters.route_step_review import CLOSEST_MATCH_FIELDS
 from ..adapters.step_selection import SOURCE_OPERATIONS, _assessed_step_ids, _selection
 from ..answers.step_precedents import _structure_key
 from ..core.store import InvestigationStore
@@ -100,7 +101,11 @@ def answer_step_assessments(
                 if key is None:
                     continue
                 precedent = (review or {}).get("precedent", {})
-                grade = {name: precedent[name] for name in ("status", "grade", "evidence_rank") if name in precedent}
+                fields = ("status", "grade", "evidence_rank", "measured_evidence_status",
+                          "support_counts", "candidate_truncated")
+                if reference in references:
+                    fields += CLOSEST_MATCH_FIELDS
+                grade = {name: precedent[name] for name in fields if name in precedent}
                 step_review = {"precedent": grade} if grade else {}
                 if (review or {}).get("stages"):
                     step_review["stages"] = [

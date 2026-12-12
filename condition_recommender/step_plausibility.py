@@ -157,13 +157,14 @@ class StepPlausibilityAssessment:
     policy: StepPlausibilityPolicy
     index_source_identity: str
     shared_core_definition_hash: str | None
-    schema_version: str = "step_plausibility.v3"
+    schema_version: str = "step_plausibility.v4"
     closest_match: StepPlausibilityMatch | None = None
     mapping_recovery: ExactReactionMapping | None = None
     original_query_warnings: tuple[str, ...] = ()
     closest_adverse_match: StepPlausibilityMatch | None = None
     query_evidence_quality: str = ""
     mapping_agreement: MappingAgreement | None = None
+    closest_supporting_match: StepPlausibilityMatch | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """Return source-linked evidence and the rules that assigned its grade."""
@@ -440,6 +441,12 @@ def _assess_step_and_pool(
         warnings.add("QUERY_FUNCTIONAL_CONTEXT_UNRESOLVED")
     assessment = StepPlausibilityAssessment(
         closest_match=min(matches, key=_structural_priority, default=None),
+        # A supporting source can have an unreported yield. Keep the measurement
+        # status independent of structural transfer and of the display limit.
+        closest_supporting_match=min(
+            (m for m in comparable if m.contributes_to_support),
+            key=_structural_priority, default=None,
+        ),
         closest_adverse_match=min(
             (m for m in comparable if m.outcome in ("low_yield", "zero_yield", "trace")),
             key=_structural_priority, default=None,

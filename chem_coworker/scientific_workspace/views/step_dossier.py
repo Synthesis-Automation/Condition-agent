@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any
 from reactive_taxonomy.chemistry.reaction_smiles import split_reaction_fields
 
 from ..adapters.step_selection import SOURCE_OPERATIONS, _call, _selection
-from ..adapters.route_step_review import compact_precedent, compact_reported_experiments
+from ..adapters.route_step_review import CLOSEST_MATCH_FIELDS, compact_precedent, compact_reported_experiments
 from ..core.store import InvestigationEvent
 from .step_assessments import answer_step_assessments
 
@@ -32,14 +32,15 @@ def step_plausibility_summary(result: Mapping[str, Any]) -> dict[str, Any]:
     )}
     if assessment["matches"]:
         summary["first_match"] = compact_precedent(assessment["matches"][0])
-    for key in ("closest_match", "closest_adverse_match"):
-        if assessment.get(key):
-            summary[key] = compact_precedent(assessment[key])
+    for key in CLOSEST_MATCH_FIELDS:
+        if key in assessment:
+            summary[key] = compact_precedent(assessment[key]) if assessment[key] else None
     for key in ("mapping_agreement", "query_evidence_quality"):
         if key in assessment:
             summary[key] = assessment[key]
-    if "trace_count" in assessment["support_counts"]:
-        summary["support_counts"]["trace_count"] = assessment["support_counts"]["trace_count"]
+    for key in ("trace_count", "at_or_above_threshold_yield_count"):
+        if key in assessment["support_counts"]:
+            summary["support_counts"][key] = assessment["support_counts"][key]
     return summary
 
 

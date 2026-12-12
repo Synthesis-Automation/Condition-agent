@@ -10,6 +10,8 @@ from typing import TYPE_CHECKING, Any
 
 from reactive_taxonomy.chemistry.mapping_agreement import assess_mapping_agreement
 
+CLOSEST_MATCH_FIELDS = ("closest_match", "closest_supporting_match", "closest_adverse_match")
+
 if TYPE_CHECKING:
     from condition_recommender.recipe_assessment import ReactionRecipeAssessment
     from core_retrosynthesis.external_proposal_assessment import ExternalRetrosynthesisAssessment, ExternalRetrosynthesisProposal
@@ -35,6 +37,7 @@ def compact_precedent(match: Mapping[str, Any]) -> dict[str, Any]:
     row, context = match["precedent"], match["context"]
     result = {key: row[key] for key in ("reference_id", "reaction_id", "observation_id", "reaction_smiles", "level")}
     result.update(source_yield_pct=row["yield_pct"], outcome=match["outcome"],
+                  source_group_id=match.get("source_group_id"),
                   yield_measurement_bases=row.get("yield_measurement_bases", ()),
                   yield_attribution=row.get("yield_attribution", ""),
                   contributes_to_support=match["contributes_to_support"],
@@ -75,9 +78,8 @@ def _precedent(engine: Any, reaction: str) -> dict[str, Any]:
         "candidate_truncated": evidence.candidate_truncated, "qualified_count": evidence.qualified_count,
         "support_counts": asdict(evidence.support_counts), "warnings": list(evidence.warnings),
         "definition_id": evidence.policy.definition_id, "definition_version": evidence.policy.definition_version,
-        "closest_match": compact_precedent(asdict(evidence.closest_match)) if evidence.closest_match else None,
-        "closest_adverse_match": compact_precedent(asdict(evidence.closest_adverse_match))
-        if evidence.closest_adverse_match else None,
+        **{key: compact_precedent(asdict(match)) if (match := getattr(evidence, key)) else None
+           for key in CLOSEST_MATCH_FIELDS},
         "query_evidence_quality": evidence.query_evidence_quality,
         "mapping_agreement": asdict(evidence.mapping_agreement) if evidence.mapping_agreement else None,
     }

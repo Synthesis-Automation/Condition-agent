@@ -25,6 +25,7 @@ from .hierarchical_ranking import (
     rank_hierarchical_candidates,
 )
 from .ranking_policy import load_retrosynthesis_ranking_policy
+from .strategy_constructions import ConstructionDiversity, ConstructionSelector
 
 
 _BALANCED_SCHEDULING = "operator_site_round_robin_then_verified_strategy_grouping"
@@ -115,6 +116,8 @@ class StrategySearchResult:
     unresolved_candidates: tuple[GenericDisconnectionCandidate, ...] = ()
     definition_id: str = "single_step_strategy_search.v2"
     scheduling: str = _BALANCED_SCHEDULING
+    construction_diversity: ConstructionDiversity | None = None
+    displaced_baseline: tuple[StrategyProposal, ...] = ()
 
     def search_diagnostics(self) -> dict[str, Any]:
         """Describe the search effort, limits, and verified strategy shortfall."""
@@ -134,6 +137,8 @@ class StrategySearchResult:
             "max_realizations_per_strategy": self.max_realizations_per_strategy,
             "scheduling": self.scheduling,
             "incomplete_strategy_identity_count": len(self.unresolved_candidates),
+            **({"construction_diversity": self.construction_diversity.to_dict()}
+               if self.construction_diversity is not None else {}),
         }
 
     def to_dict(self) -> dict[str, Any]:
@@ -142,6 +147,8 @@ class StrategySearchResult:
         return {
             "definition_id": self.definition_id,
             "strategies": [strategy.to_dict() for strategy in self.strategies],
+            **({"displaced_baseline": [s.to_dict() for s in self.displaced_baseline]}
+               if self.displaced_baseline else {}),
             "strategy_count": len(self.strategies),
             "requested_strategy_count": self.requested_strategy_count,
             "returned_realization_count": sum(
@@ -165,6 +172,7 @@ def disconnect_strategies_detailed(
     use_context: bool = True,
     include_l0: bool = True,
     balance_only_on_fallback: bool = False,
+    diverse_constructions: bool = False,
     diversify: bool = True,
     use_hierarchical_ranking: bool = True,
     precursor_realism_scorer: (
@@ -178,6 +186,8 @@ def disconnect_strategies_detailed(
     and any broader tier shares its budget across operators and sites.
     Source correspondence and hard graph validation remain authoritative.
     Limits apply per attempted specificity tier, not to the entire request.
+    With diverse_constructions, retain rank one and widen until the remaining
+    slots contain distinct verified scaffold constructions or tiers run out.
     """
 
     if top_k_strategies < 1:
@@ -199,6 +209,9 @@ def disconnect_strategies_detailed(
     unresolved = {}
     level_diagnostics = []
     strategies: tuple[StrategyProposal, ...] = ()
+    selector = ConstructionSelector() if diverse_constructions else None
+    diversity = None
+    baseline: tuple[StrategyProposal, ...] = ()
     for level in ("L2", "L1", "L0") if include_l0 else ("L2", "L1"):
         batch, diagnostics = disconnect_generic_target_detailed(
             target_smiles,
@@ -261,8 +274,17 @@ def disconnect_strategies_detailed(
                 )
                 for rank, candidate in enumerate(representatives, start=1)
             )
-        if len(strategies) >= top_k_strategies:
+        if selector is not None:
+            # Freeze the ordinary search at its own stopping tier. Broader
+            # levels can find new bonds while displacing a better analogue.
+            if len(baseline) < top_k_strategies:
+                baseline = strategies
+            strategies, diversity = selector.select(strategies, groups, top_k_strategies)
+            if diversity.complete:
+                break
+        elif len(strategies) >= top_k_strategies:
             break
+    selected_ids = {s.strategy_id for s in strategies}
     return StrategySearchResult(
         strategies=strategies,
         diagnostics=OperatorLadderDiagnostics(
@@ -274,6 +296,8 @@ def disconnect_strategies_detailed(
         max_validations_per_level=max_candidates_to_validate,
         max_realizations_per_strategy=max_realizations_per_strategy,
         unresolved_candidates=tuple(unresolved.values()),
+        construction_diversity=diversity,
+        displaced_baseline=tuple(s for s in baseline if s.strategy_id not in selected_ids),
         scheduling=(
             "similarity_first_l2_then_operator_site_round_robin"
             if balance_only_on_fallback else _BALANCED_SCHEDULING
@@ -292,6 +316,7 @@ def disconnect_strategies(
     use_context: bool = True,
     include_l0: bool = True,
     diversify: bool = True,
+    diverse_constructions: bool = False,
     use_hierarchical_ranking: bool = True,
     precursor_realism_scorer: (
         Callable[[str], tuple[PrecursorRealismAssessment, ...]] | None
@@ -309,6 +334,7 @@ def disconnect_strategies(
         use_context=use_context,
         include_l0=include_l0,
         diversify=diversify,
+        diverse_constructions=diverse_constructions,
         use_hierarchical_ranking=use_hierarchical_ranking,
         precursor_realism_scorer=precursor_realism_scorer,
     ).strategies

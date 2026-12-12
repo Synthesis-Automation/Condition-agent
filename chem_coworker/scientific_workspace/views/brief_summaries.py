@@ -9,6 +9,7 @@ from typing import Any
 
 from core_retrosynthesis.route_constructions import shared_construction_coverage
 
+from ..adapters.route_step_review import CLOSEST_MATCH_FIELDS
 from .projection import _MIGRATION_GEOMETRY, validity_migration_geometry
 
 
@@ -255,6 +256,10 @@ def summarize_call_brief(payload: Mapping[str, Any]) -> dict[str, Any]:
                 "levels_attempted", "proposed_action_count", "validation_attempt_count", "valid_action_count",
                 "budget_limited", "strategy_target_met", "max_templates_per_level", "max_validations_per_level",
             ))
+            if diversity := diagnostics.get("construction_diversity"):
+                overview["search_diagnostics"]["construction_diversity"] = {
+                    k: v for k, v in diversity.items() if k != "selections"
+                }
             overview["search_diagnostics"]["level_diagnostics"] = {
                 level: _brief_fields(item, (
                     "applied_template_count", "validation_attempt_count", "valid_candidate_count",
@@ -455,11 +460,12 @@ def summarize_call_brief(payload: Mapping[str, Any]) -> dict[str, Any]:
             overview["execution"]["stage_count"] = len(stages)
     elif operation == "compare_route_proposals":
         alternatives = source.get("alternatives", [])
+        overview["ranking"] = source.get("ranking", "not_performed")
         overview["alternative_count"] = len(alternatives)
         overview["alternatives"] = [
             {**_brief_fields(item, ("status", "source_ref", "route_id", "step_count",
                                  "unresolved_step_ids", "route_specific_step_ids", "uncomparable_step_ids",
-                                 "weakest_steps", "limitations")), **_brief_constructions(item)}
+                                 "weakest_steps")), **_brief_constructions(item), **_comparison_summary(item)}
             for item in alternatives[:5] if isinstance(item, Mapping)
         ]
         if "shared_exact_steps" in source:
@@ -507,8 +513,52 @@ def summarize_call_brief(payload: Mapping[str, Any]) -> dict[str, Any]:
             "precursor_smiles", "proposed_reaction_smiles", "forward_validation_status", "abstraction_level"))
             for arm in transfer.get("arms", []) for candidate in arm.get("candidates", [])][:3]
         overview["hint"] = "Inspect source, comparison and transfer paths for full procedures, differences and diagnostics."
+    elif operation == "get_routes":
+        overview.update(_brief_fields(source, (
+            "observation_id", "total", "offset", "next_offset", "missing_route_ids", "procedure_status",
+        )))
+        records = source.get("records", [])
+        overview["records"] = []
+        overview["saved_record_count"] = len(records)
+        for item in records[:3]:
+            record = _brief_fields(item, (
+                "route_id", "status", "unresolved_reason", "connectivity_scope", "tree_available",
+            ))
+            if "tree" in item:
+                record["tree"] = _brief_fields(item["tree"], (
+                    "target_smiles", "reaction_count", "maximum_depth", "warnings",
+                ))
+            if "observation_context" in item:
+                record["observation_context"] = _brief_fields(item["observation_context"], (
+                    "status", "join_status", "reason", "position", "source_reaction_id",
+                    "reaction_smiles", "upstream", "downstream",
+                ))
+            overview["records"].append(record)
     elif operation in {"search_fragment_precedents", "find_synthesis_precedents"}:
         overview.update(_brief_fields(source, ("counts", "refinement_hints", "output_truncated", "target_smiles", "ranking_scope")))
+        if "exact_target" in source:
+            exact = source["exact_target"]
+            overview["exact_target"] = _brief_fields(exact, (
+                "status", "canonical_smiles", "match_scope", "source_scope", "source_coverage_complete",
+                "has_more", "warnings",
+            ))
+            overview["exact_target"]["saved_precedent_count"] = len(exact["precedents"])
+            overview["exact_target"]["precedents"] = [_brief_fields(item, (
+                "observation_id", "reaction_id", "reference_id", "product_component_index",
+            )) for item in exact["precedents"][:3]]
+        if "route_connections" in source:
+            connections = source["route_connections"]
+            brief = _brief_fields(connections, (
+                "status", "scope", "error_type", "observation_count", "route_limit_per_observation",
+                "truncated_observation_ids",
+            ))
+            brief["saved_lead_count"] = len(connections["leads"])
+            brief["leads"] = [_brief_fields(lead, (
+                "observation_id", "match_basis", "route_id", "status", "join_status", "unresolved_reason",
+                "connectivity_scope", "route_target_smiles", "reaction_count", "maximum_depth", "warnings",
+                "get_routes_args",
+            )) for lead in connections["leads"][:3]]
+            overview["route_connections"] = brief
         if isinstance(source.get("target_validation"), Mapping):
             overview["target_validation"] = _brief_fields(source["target_validation"], (
                 "matches_target", "target_smiles", "query_id", "schema_version",
@@ -610,13 +660,69 @@ def _publication(record: Mapping[str, Any]) -> dict[str, Any]:
     return result
 
 
+def _construction_proposals(summary: dict[str, Any], payload: Mapping[str, Any]) -> None:
+    """Bind the saved call reference only after the artifact has been stored."""
+    source = payload.get("result") or {}
+    diversity = (source.get("search_diagnostics") or {}).get("construction_diversity")
+    reference = summary.get("event", {}).get("artifact_ref")
+    if not diversity or not reference:
+        return
+    def reusable(strategy: dict[str, Any], row: dict[str, Any]) -> dict[str, Any]:
+        candidate = strategy["representative"]
+        item = {key: value for key, value in row.items() if key != "bond_ids"}
+        item["strategic_class"] = candidate["strategic_class"]
+        if candidate["realization_id"] and candidate["condition_query_reaction_smiles"]:
+            item["proposal"] = {
+                "target_smiles": candidate["target_smiles"],
+                "precursor_smiles": candidate["precursor_smiles"],
+                "saved_candidate": {
+                    "source_ref": reference,
+                    "strategy_id": strategy["strategy_id"],
+                    "realization_id": candidate["realization_id"],
+                },
+            }
+        return item
+
+    proposals = [reusable(strategy, row) for row, strategy in zip(diversity["selections"][:5], source["strategies"])]
+    summary["result_summary"]["construction_proposals"] = proposals
+    summary["result_summary"]["construction_proposals_omitted"] = len(source["strategies"]) - len(proposals)
+    if displaced := source.get("displaced_baseline"):
+        summary["result_summary"]["displaced_baseline"] = [
+            reusable(strategy, {"original_rank": strategy["strategy_rank"]}) for strategy in displaced[:5]
+        ]
+        summary["result_summary"]["displaced_baseline_omitted"] = max(0, len(displaced) - 5)
+
+
 def bound_call_summary(summary: dict[str, Any], payload: Mapping[str, Any]) -> dict[str, Any]:
     """Cap console JSON at 16 KiB and explicitly require detail when a view is too large."""
     def size(value: dict[str, Any]) -> int:
         return len(json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
 
+    if payload.get("operation") == "disconnect_target" and isinstance(payload.get("result"), Mapping):
+        _construction_proposals(summary, payload)
     if size(summary) <= 16000:
         return summary
+    if payload.get("operation") == "find_synthesis_precedents":
+        # A long structure or procedure preview must not hide the source IDs.
+        overview = summarize_call_brief(payload)["result_summary"]
+        overview.pop("hits", None)
+        overview.pop("hit_page", None)
+        compact = {**summary, "result_summary": overview, "inspection": {
+            "projection_only": True, "detail_available": True, "summary_truncated": True,
+            "hint": "Inspect result.hits for core evidence and result.route_connections for all saved leads.",
+        }}
+        if size(compact) <= 16000:
+            return compact
+    if payload.get("operation") == "compare_route_proposals":
+        alternatives = payload.get("result", {}).get("alternatives", [])
+        compact = {**summary, "result_summary": {
+            "ranking": "not_performed", "shared_construction_coverage": payload["result"].get("shared_construction_coverage"),
+            "alternatives": [{**_brief_fields(item, ("source_ref", "status", "step_count")), **_comparison_summary(item)}
+                             for item in alternatives],
+        }, "inspection": {"detail_available": True, "projection_only": True, "summary_truncated": True,
+                          "hint": "Inspect alternatives and shared_constructions in the saved comparison."}}
+        if size(compact) <= 16000:
+            return compact
     source = payload.get("result", {})
     source = source if isinstance(source, Mapping) else {}
     result = {key: value for key, value in summary.items() if key not in {"result_summary", "inspection"}}
@@ -635,6 +741,22 @@ def bound_call_summary(summary: dict[str, Any], payload: Mapping[str, Any]) -> d
         "serialized_byte_limit": 16000, "reason": "console_summary_budget",
         "hint": "Large result omitted. Inspect decision-critical gates, warnings and saved structures before relying on it.",
     }
+    if proposals := summary.get("result_summary", {}).get("construction_proposals"):
+        overview = result["result_summary"]
+        overview["search_diagnostics"] = {
+            "construction_diversity": summary["result_summary"]["search_diagnostics"]["construction_diversity"]
+        }
+        overview["construction_proposals"] = proposals
+        overview["construction_proposals_omitted"] = len(source["strategies"]) - len(proposals)
+        if displaced := summary["result_summary"].get("displaced_baseline"):
+            overview["displaced_baseline"] = displaced
+            overview["displaced_baseline_omitted"] = len(source["displaced_baseline"]) - len(displaced)
+            if size(result) > 16000:
+                del overview["displaced_baseline"]
+                overview["displaced_baseline_omitted"] = len(source["displaced_baseline"])
+        if size(result) > 16000:
+            del overview["construction_proposals"]
+            overview["construction_proposals_omitted"] = len(source["strategies"])
     if size(result) > 16000:
         result["result_summary"] = {
             key: value for key in ("status", "valid", "compatible", "execution_status")
@@ -689,6 +811,16 @@ def _brief_fields(
             selected[key] = value
     return selected
 
+def _comparison_summary(item: Mapping[str, Any]) -> dict[str, Any]:
+    evidence = item.get("step_evidence", {})
+    summary = evidence.get("summary", {})
+    result = {"step_evidence": {"status": evidence.get("status", "not_recorded"),
+                                **_brief_fields(summary, tuple(summary))}}
+    if item.get("input_review"):
+        result["input_review"] = item["input_review"]
+    return result
+
+
 def _brief_constructions(inventory: Mapping[str, Any]) -> dict[str, Any]:
     result = _brief_fields(inventory, ("construction_coverage", "leaf_smiles", "unresolved_construction_step_ids"))
     if "key_constructions" in inventory:
@@ -712,6 +844,8 @@ def _brief_bond(bond: Mapping[str, Any]) -> dict[str, Any]:
 
 def _brief_step_review(review: Mapping[str, Any]) -> dict[str, Any]:
     result = _brief_fields(review, ("step_id", "structural_status", "recipe_status", "recipe_conflicts"))
+    if "cited_reconstruction" in review:
+        result["cited_reconstruction"] = _brief_fields(review["cited_reconstruction"], ("status", "validation_warnings"))
     if "exact_experiments" in review:
         exact = review["exact_experiments"]
         result["exact_experiments"] = {
@@ -736,23 +870,34 @@ def _brief_step_review(review: Mapping[str, Any]) -> dict[str, Any]:
     precedent = review.get("precedent", {})
     summary = _brief_fields(precedent, (
         "status", "reason", "missing_indexes", "unverified_gates", "grade", "measured_evidence_status",
-        "candidate_truncated",
+        "candidate_truncated", "evidence_rank",
     ))
     if isinstance(precedent.get("support_counts"), Mapping):
         summary["support_counts"] = _brief_fields(precedent["support_counts"], (
             "comparable_observation_count", "supporting_source_group_count", "zero_yield_count", "low_yield_count",
+            "trace_count", "at_or_above_threshold_yield_count", "unknown_yield_count",
         ))
-    match = precedent.get("closest_match")
-    if isinstance(match, Mapping):
+    for key in CLOSEST_MATCH_FIELDS:
+        if key not in precedent:
+            continue
+        match = precedent[key]
+        if not isinstance(match, Mapping):
+            summary[key] = None
+            continue
         closest = _brief_fields(match, (
-            "reaction_id", "reference_id", "observation_id", "reaction_smiles", "level",
-            "source_yield_pct", "outcome", "contributes_to_support", "differences", "difference_count",
+            "reaction_id", "reference_id", "observation_id", "source_group_id", "level",
+            "source_yield_pct", "outcome", "contributes_to_support", "yield_measurement_bases", "yield_attribution",
         ))
+        # Keep the second copy of the same observation short in the console.
+        if key != "closest_match" and match == precedent.get("closest_match"):
+            summary[key] = closest
+            continue
+        closest.update(_brief_fields(match, ("reaction_smiles", "differences", "difference_count")))
         closest["context"] = _brief_fields(match.get("context", {}), (
             "status", "reverse_status", "minimum_partner_similarity", "missing", "unresolved", "source_only",
             "source_unresolved", "missing_count", "unresolved_count", "source_only_count", "source_unresolved_count",
         ))
-        summary["closest_match"] = closest
+        summary[key] = closest
     result["precedent"] = summary
     return result
 

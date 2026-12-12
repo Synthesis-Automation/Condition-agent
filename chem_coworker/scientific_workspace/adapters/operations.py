@@ -82,7 +82,7 @@ class ScientificOperations:
         OperationDefinition("assess_starting_material", contract_version="3"),
         OperationDefinition("get_precedents", contract_version="2", required_artifacts=("condition_index", "shared_core_index")),
         OperationDefinition("get_observations", required_artifacts=("evidence_catalog",)),
-        OperationDefinition("get_routes", contract_version="2", required_artifacts=("route_catalog",)),
+        OperationDefinition("get_routes", contract_version="3", required_artifacts=("route_catalog",)),
         OperationDefinition("get_procedures", required_artifacts=("procedure_catalog",)),
         OperationDefinition("resolve_recipe"),
         OperationDefinition("assess_recipe", contract_version="2"),
@@ -96,7 +96,7 @@ class ScientificOperations:
                             execution_status_field="execution_status",
                             replay_comparison="scientific_result_excluding_fragment_execution_telemetry",
                             replay_projection=_fragment_replay_result),
-        OperationDefinition("find_synthesis_precedents", required_artifacts=("fragment_index",),
+        OperationDefinition("find_synthesis_precedents", contract_version="2", required_artifacts=("fragment_index",),
                             execution_status_field="execution_status",
                             replay_comparison="scientific_result_excluding_discovery_execution_telemetry",
                             replay_projection=_discovery_replay_result),
@@ -107,16 +107,16 @@ class ScientificOperations:
                             required_artifacts=("condition_index", "shared_core_index")),
         OperationDefinition("propose_condition_adaptation", evidence_arguments=("source_ref", "evidence_refs")),
         OperationDefinition(
-            "disconnect_target", contract_version="6", required_artifacts=("retro_library",),
+            "disconnect_target", contract_version="7", required_artifacts=("retro_library",),
             usage_policy=(
                 "Retrosynthesis in this workspace uses single-step calls; the agent owns "
                 "multi-step planning. Do not invoke the built-in multistep planner, "
                 "including through custom Python scripts."
             ),
         ),
-        OperationDefinition("assess_route_step", contract_version="9", required_artifacts=("retro_library",),
+        OperationDefinition("assess_route_step", contract_version="10", required_artifacts=("retro_library",),
                             evidence_arguments=("evidence_refs",), result_evidence_field="evidence_refs"),
-        OperationDefinition("assess_step_plausibility", contract_version="5", required_artifacts=("condition_index", "shared_core_index"),
+        OperationDefinition("assess_step_plausibility", contract_version="6", required_artifacts=("condition_index", "shared_core_index"),
                             evidence_arguments=("source_ref",)),
         OperationDefinition("assess_retro_validity", contract_version="9", required_artifacts=("retro_library",),
                             evidence_arguments=("source_ref", "forward_ref", "evidence_refs"),
@@ -130,7 +130,7 @@ class ScientificOperations:
                 "steps; inspect both reactions and conditions before selecting a route."
             ),
         ),
-        OperationDefinition("assess_route_proposal", contract_version="9", required_artifacts=("retro_library",),
+        OperationDefinition("assess_route_proposal", contract_version="10", required_artifacts=("retro_library",),
                             evidence_arguments=("evidence_refs",), result_evidence_field="evidence_refs"),
         OperationDefinition("assess_route_step_forward", required_artifacts=("forward_library",),
                             evidence_arguments=("source_ref",), execution_status_field="execution_status",
@@ -139,9 +139,10 @@ class ScientificOperations:
         OperationDefinition("inspect_route_step", contract_version="3", evidence_arguments=("source_ref",)),
         OperationDefinition("inspect_step_precedents", contract_version="5", required_artifacts=("retro_library",),
                             evidence_arguments=("source_ref",)),
-        OperationDefinition("revise_route_branch", contract_version="9", required_artifacts=("retro_library",),
+        OperationDefinition("revise_route_branch", contract_version="10", required_artifacts=("retro_library",),
                             evidence_arguments=("source_ref", "evidence_refs"), result_evidence_field="evidence_refs"),
-        OperationDefinition("compare_route_proposals", contract_version="5", evidence_arguments=("source_refs",)),
+        OperationDefinition("compare_route_proposals", contract_version="6",
+                            evidence_arguments=("source_refs", "input_refs")),
     )
 
     def __init__(self, store: InvestigationStore, *, fragment_worker: FragmentWorker | None = None,
@@ -474,8 +475,13 @@ class ScientificOperations:
     def get_routes(self, route_ids: list[str] | None = None, offset: int = 0, limit: int = 10,
                    include_tree: bool = False, include_source: bool = False,
                    observation_id: str | None = None) -> dict[str, Any]:
-        """Inspect routes by route IDs or by one exact observation ID from precedent search."""
+        """Inspect source routes by route IDs or an exact observation ID.
+
+        For an observation, include_tree=True exposes adjacent steps when the
+        route and step resolve. Connectivity is inferred from source evidence.
+        """
         from core_retrosynthesis.processed_routes import ProcessedRouteCatalog
+        from .precedent_routes import observation_context
         if (observation_id is None) == (route_ids is None):
             raise ValueError("Supply either route_ids or observation_id")
         if observation_id is not None and (not isinstance(observation_id, str) or not observation_id.strip()):
@@ -491,9 +497,13 @@ class ScientificOperations:
         records, missing = [], []
         for identity in ids[offset:offset + limit]:
             try:
-                records.append(catalog.route(identity, include_tree=include_tree, include_source=include_source))
+                record = catalog.route(identity, include_tree=include_tree, include_source=include_source)
             except KeyError:
                 missing.append(identity)
+                continue
+            if observation_id is not None and include_tree:
+                record["observation_context"] = observation_context(record, observation_id)
+            records.append(record)
         result = {"records": records, "missing_route_ids": missing, "total": len(ids), "offset": offset,
                   "next_offset": offset + limit if offset + limit < len(ids) else None}
         if observation_id is not None:
@@ -513,11 +523,21 @@ class ScientificOperations:
 
     def find_synthesis_precedents(self, target_smiles: str, limit: int = 10,
                                  timeout_seconds: int = 90) -> dict[str, Any]:
-        """Automatically search cores and add context; inspect source hits before proposing a route."""
-        from .fragment_search import run_fragment_search
+        """Find exact product occurrences and core constructions with source context.
 
-        return run_fragment_search(self, {"target_smiles": target_smiles, "limit": limit,
-                                         "timeout_seconds": timeout_seconds}, automatic=True)
+        When a route catalog is pinned, inspect route_connections.leads using
+        get_routes with each lead's get_routes_args before proposing a route.
+        """
+        from .fragment_search import run_fragment_search
+        from .precedent_routes import discover_route_connections
+
+        result = run_fragment_search(self, {"target_smiles": target_smiles, "limit": limit,
+                                           "timeout_seconds": timeout_seconds}, automatic=True)
+        if "exact_target" in result:
+            catalog = self.store.manifest["baseline"]["artifacts"].get("route_catalog") or {}
+            path = self._path("route_catalog") if catalog.get("status") == "present" else None
+            result["route_connections"] = discover_route_connections(result, path)
+        return result
 
     def suggest_search_fragments(
         self, target_smiles: str, limit: int = 5, selected_atom_ids: list[int] | None = None,
@@ -754,6 +774,7 @@ class ScientificOperations:
         unrestricted_condition_fallback: bool = False,
         required_disconnection_bond: list[int] | None = None,
         focus_target_smiles: str | None = None,
+        diverse_constructions: bool = False,
     ) -> Any:
         """Generate single-step strategies for one target; never expand precursor branches.
 
@@ -764,6 +785,11 @@ class ScientificOperations:
         starts with the most specific templates and shares the budget across
         operators and sites on broader tiers if more strategies are needed.
         search_diagnostics reports the work and exclusions at each attempted tier.
+        Set diverse_constructions=True to retain the top strategy and explore
+        distinct verified scaffold joins or ring closures in the remaining
+        top_k slots. Check search_diagnostics.construction_diversity for any
+        shortfall. Inspect displaced_baseline for variants that may offer
+        better substrate evidence. Use a separate call for a focused bond.
         Optional required_disconnection_bond selects two zero-based canonical
         atom IDs. Supply focus_target_smiles from molecular inspection to bind
         the selection to that target. Only verified forward formation of that
@@ -783,6 +809,7 @@ class ScientificOperations:
             unrestricted_condition_fallback=unrestricted_condition_fallback,
             required_disconnection_bond=required_disconnection_bond,
             focus_target_smiles=focus_target_smiles,
+            diverse_constructions=diverse_constructions,
         )
         coworker = RetrosynthesisCoworker(
             library=self._external_route_library(), library_path=self._path("retro_library"),
@@ -863,6 +890,8 @@ class ScientificOperations:
         for a consequential uncertainty in one eligible saved step.
         Each step may include saved_candidate={source_ref, realization_id, strategy_id}
         to retain an exact disconnection's mapping and provenance during reassessment.
+        For an unresolved step, a cited disconnect_target call in evidence_refs can
+        supply a unique matching reconstruction for revalidation.
         After finding new candidate evidence for an unresolved step, explicitly
         reassess or revise the saved route; precedent inspection alone does not update it.
         """
@@ -999,8 +1028,13 @@ class ScientificOperations:
 
         return revise_branch(self, source_ref, remove_step_ids, replacement_steps, reason, evidence_refs, assumptions, risks)
 
-    def compare_route_proposals(self, source_refs: list[str]) -> dict[str, Any]:
-        """Compare 2–5 recorded alternatives by shared target bonds, exact steps, leaves and weakest steps."""
+    def compare_route_proposals(self, source_refs: list[str], input_refs: list[str] | None = None) -> dict[str, Any]:
+        """Compare 2–5 alternatives by constructions, experimental support, adverse results and gaps.
+
+        Optionally include inspect_route_inputs artifact IDs in input_refs for these
+        exact source_refs. Inspect step_evidence.steps for supporting and adverse
+        observation IDs before prioritizing or revising a branch. No route ranking.
+        """
         from .route_investigation import compare_routes
 
-        return compare_routes(self, source_refs)
+        return compare_routes(self, source_refs, input_refs)

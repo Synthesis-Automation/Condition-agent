@@ -9,7 +9,7 @@ from sqlite3 import DatabaseError
 from typing import TYPE_CHECKING, Any
 
 from pydantic import TypeAdapter
-from reactive_taxonomy.chemistry.molecule_components import canonical_molecule_components
+from reactive_taxonomy.chemistry.molecule_components import canonical_material_side, canonical_molecule_components
 
 from core_retrosynthesis.external_proposal_assessment import (
     ExternalRetrosynthesisAssessment,
@@ -31,8 +31,9 @@ from core_retrosynthesis.route_proposal_revision import (
     revise_external_route_proposal,
 )
 
-from .step_selection import resolve_saved_candidate
+from .step_selection import _call, cited_reconstructions, resolve_saved_candidate
 from .route_checkpoints import RouteCheckpoints
+from .route_comparison import comparison_evidence, input_summary
 from .route_step_review import _corpus, review_steps, weakest_steps
 from ..core.store import canonical_bytes
 
@@ -183,11 +184,13 @@ def _review_step(
     operations: ScientificOperations, step_id: str | None, step: ExternalRetrosynthesisProposal,
     evaluate: Callable[[ExternalRetrosynthesisProposal], ExternalRetrosynthesisAssessment],
     mapping_evidence: dict[str, Any] | None,
+    reconstructions: dict[tuple[str, str], list[dict[str, str]]],
 ) -> tuple[ExternalRetrosynthesisAssessment, dict[str, Any]]:
     """Use a source mapping only after the original, unsupplied correspondence is unresolved."""
     assessment = evaluate(step)
     gate = next(gate for gate in assessment.gates if gate.gate_id == "atom_correspondence")
     recovery = None
+    candidate_review = None
     if not step.mapped_reaction_smiles and gate.status == "unresolved":
         engine, corpus_status = _corpus(operations)
         if corpus_status.get("status") == "unavailable":
@@ -213,6 +216,31 @@ def _review_step(
                     else:
                         recovery = {**recovery, "status": "rejected_by_structural_validation",
                                     "validation_warnings": list(checked.warnings)}
+        # A proposed reconstruction can fill a missing correspondence only.
+        # Never settle a conflict or a truncated exact-source lookup this way.
+        if not mapping_evidence and (recovery is None or recovery["status"] == "not_found"):
+            key = canonical_material_side(step.precursor_smiles), canonical_material_side(step.target_smiles)
+            candidates = reconstructions.get(key, [])
+            if candidates:
+                selectors = [{k: v for k, v in item.items() if k != "mapping"} for item in candidates]
+                candidate_review = {"status": "ambiguous", "candidates": selectors}
+                if len({item["mapping"] for item in candidates}) == 1:
+                    mapped = replace(step, mapped_reaction_smiles=candidates[0]["mapping"])
+                    checked = evaluate(mapped)
+                    passed = {g.gate_id for g in checked.gates if g.status == "pass"}
+                    required = {"reaction_side_consistency", "atom_correspondence", "reaction_completeness",
+                                "reaction_signature", "stereochemistry"}
+                    if checked.normalized_mapped_reaction_smiles and required <= passed:
+                        mapping_evidence = {
+                            **selectors[0], "basis": "cited_disconnection", "origin": "saved_operator_reconstruction",
+                            "observed_reaction": False, "validation": "revalidated_by_proposal_assessor",
+                            "original_assessment_id": assessment.assessment_id, "original_gate": gate.to_dict(),
+                        }
+                        candidate_review["status"] = "recovered"
+                        step, assessment = mapped, checked
+                    else:
+                        candidate_review.update(status="rejected_by_structural_validation",
+                                                validation_warnings=list(checked.warnings))
     recipe = _recipe(operations, step)
     review, = review_steps(operations, [(step_id, step, assessment, recipe)])
     compatibility = assessment.compatibility_evidence
@@ -232,11 +260,15 @@ def _review_step(
              "operator_support": next(g.status for g in checked.gates if g.gate_id == "operator_support")}
             for item, (_, proposed, checked, _) in zip(stage_reviews, stages, strict=True)
         ]
-    if recovery and not mapping_evidence:
+    if candidate_review:
+        review["cited_reconstruction"] = candidate_review
+    if recovery and (not mapping_evidence or candidate_review):
         review["exact_source_mapping"] = recovery
     if mapping_evidence and mapping_evidence.get("basis") == "exact_source_mapping":
         if review["precedent"].get("status") == "assessed":
             review["precedent"]["query_basis"] = "validated_exact_source_mapping"
+    elif mapping_evidence and review["precedent"].get("status") == "assessed":
+        review["precedent"]["query_basis"] = "validated_operator_reconstruction"
     return assessment, {
         "schema_version": "route_step_investigation.v1", "origin": "agent_proposal",
         "review_status": "unreviewed", "proposal": step.to_dict(),
@@ -259,7 +291,7 @@ def assess_step(
     arguments = _assessment_arguments(operations, include_conditions, include_forward)
     _, result = _review_step(
         operations, None, step, lambda value: assess_external_retrosynthesis_proposal(value, **arguments),
-        mapping_evidence,
+        mapping_evidence, {} if step.mapped_reaction_smiles else cited_reconstructions(operations.store, evidence["evidence_refs"]),
     )
     return {**result, **evidence}
 
@@ -282,6 +314,7 @@ def assess_route(
         proposal = {**proposal, "steps": steps}
     evidence = _evidence(operations, refs)
     route = _proposal(proposal)
+    reconstructions = cited_reconstructions(operations.store, evidence["evidence_refs"])
     unavailable = _strings(unavailable_starting_materials, "unavailable_starting_materials")
     if len(unavailable) > 100:
         raise ValueError("At most 100 unavailable starting materials may be declared")
@@ -308,7 +341,7 @@ def assess_route(
             checkpoints.references.append(reference)
         else:
             checked, result = _review_step(operations, step.external_step_id, step.proposal, evaluate,
-                                           submitted_mappings[ordinal])
+                                           submitted_mappings[ordinal], reconstructions)
             checkpoints.record(ordinal, result)
         step_records.append(result)
         return checked
@@ -456,12 +489,21 @@ def _exact_step_overlap(
     return shared, by_route
 
 
-def compare_routes(operations: ScientificOperations, source_refs: list[str]) -> dict[str, Any]:
+def compare_routes(
+    operations: ScientificOperations, source_refs: list[str], input_refs: list[str] | None = None,
+) -> dict[str, Any]:
     """Compare exact steps and supported target-bond constructions, with coverage."""
     refs = _strings(source_refs, "source_refs")
     if not 2 <= len(refs) <= 5 or len(set(refs)) != len(refs):
         raise ValueError("Compare two to five distinct recorded route alternatives")
     records = [_record(operations, ref) for ref in refs]
+    inputs = {}
+    for ref in _strings(input_refs, "input_refs"):
+        review = _call(operations.store, ref, {"inspect_route_inputs"})["result"]
+        route_ref = review["source_ref"]
+        if route_ref not in refs or route_ref in inputs:
+            raise ValueError("Supply at most one input inspection for each exact compared assessment")
+        inputs[route_ref] = input_summary(ref, review)
     targets = {record["assessment"]["canonical_target_smiles"] for record in records}
     if None in targets or len(targets) != 1:
         raise ValueError("Compared routes must have the same valid canonical target")
@@ -490,7 +532,7 @@ def compare_routes(operations: ScientificOperations, source_refs: list[str]) -> 
     shared_bonds = [bond for bond in bonds.values() if len({v["source_ref"] for v in bond["occurrences"]}) > 1]
     coverage = shared_construction_coverage(list(inventories.values()), shared_bonds)
     return {
-        "schema_version": "route_comparison.v2", "target_smiles": next(iter(targets)),
+        "schema_version": "route_comparison.v3", "target_smiles": next(iter(targets)),
         "source_refs": refs, "ranking": "not_performed", "experimental_feasibility": "not_established",
         "shared_exact_steps": shared,
         "shared_constructions": shared_bonds, "shared_construction_coverage": coverage,
@@ -501,6 +543,8 @@ def compare_routes(operations: ScientificOperations, source_refs: list[str]) -> 
             "topology_gates": record["assessment"]["topology_gates"],
             "unresolved_step_ids": record["assessment"]["unresolved_step_ids"],
             "weakest_steps": record.get("weakest_steps", {"step_ids": [], "basis": "not_assessed"}),
+            "step_evidence": comparison_evidence(record, inventories[ref]),
+            "input_review": inputs.get(ref),
             "material_constraints": record["material_constraints"],
             "assessment_options": record["assessment_options"],
             "steps": [{"step_id": item["external_step_id"],

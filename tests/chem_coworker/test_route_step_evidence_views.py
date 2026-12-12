@@ -110,6 +110,16 @@ def test_plausibility_citation_requires_exact_proposed_step(workspace):
     draft["steps"][0]["basis"] = "reported"
     with pytest.raises(ValueError, match="reported step needs source evidence"):
         validate_answer_evidence(ScientificAnswer.model_validate(draft), workspace.store)
+    literature = workspace.capture_source("A different substrate was converted.", url="https://example.org/case",
+                                          title="Source study", locator="Example 5")
+    combined = workspace.route_answer({"target_smiles": "CCN", "routes": [{"steps": [{
+        "reaction_smiles": "N.CCBr>>NCC", "basis": "reported",
+        "support": [{"ref": source, "locator": "assessment"},
+                    {"ref": literature.artifact_ref, "locator": "Example 5",
+                     "analogue": {"substrate": "Different substrate", "outcome": "Converted"}}],
+    }]}]})
+    with pytest.raises(ValueError, match="reported step needs source evidence"):
+        validate_answer_evidence(ScientificAnswer.model_validate(combined), workspace.store)
 
 
 def test_dative_reaction_fields_survive_route_authoring_recipe_and_evidence_links(workspace):

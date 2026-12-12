@@ -1,4 +1,4 @@
-# Retrosynthesis investigation adviser v17
+# Retrosynthesis investigation adviser v18
 
 This is an optional menu. Choose the questions that matter to the user's decision;
 skip, reorder, repeat or replace suggestions. Shared scientific contracts still apply.
@@ -17,6 +17,31 @@ before routine transformations. At route selection use `answer_preflight` on
 the compact route draft to find pending precedent inspections and budget gaps.
 
 ## Scientific questions
+
+When alternatives matter, keep the strongest baseline and test independent ways
+to build the core. Try `disconnect_target` with `diverse_constructions=True` and
+`top_k=5`. The construction count covers verified target bonds only. Use a
+separate focused call for a particular untested bond. Copy the complete proposal
+from `construction_proposals` in the call summary, retaining `saved_candidate`.
+Check `displaced_baseline` for alternative reactants whose experimental support
+or availability might change the choice. Assess those variants alongside the
+new constructions before favoring a branch.
+Group variants by shared construction and explain how a backup bypasses a
+specific failure mode. If no independent route survives, say so.
+
+Inspect `exact_target` and `route_connections` from `find_synthesis_precedents`.
+Call `get_routes` with a lead's `get_routes_args`. Check the neighboring reactions
+in `observation_context` for the substituent needed later. Confirm supporting
+and adverse examples on the same reacting partners and preserve source locators.
+Treat inferred sequence links and unresolved joins as leads.
+
+Pass `input_refs` from the exact entry checks to `compare_route_proposals`.
+Review `step_evidence.summary` and the full `step_evidence.steps` in each
+alternative. Follow `answer_preflight`'s `route_selection` when it identifies a
+missing comparison or a consequential weak step. Compare like-for-like material
+constraints, hard conflicts, coverage gaps and step-specific adverse results.
+Use operations and ease of testing to break an evidence tie. A qualifying
+source group can lack measured yield. No local match leaves other sources open.
 
 Compare routes from equally justified starting materials. Read the target bonds
 assembled in each route, its required starting fragments and its weakest steps in

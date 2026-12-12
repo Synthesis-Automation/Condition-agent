@@ -11,18 +11,10 @@ from reactive_taxonomy.chemistry.molecule_components import canonical_molecule_c
 
 from ..adapters.literature import load_source_passage
 from ..core.store import InvestigationStore
-from .answer_contracts import AnswerObject, ScientificAnswer
+from .answer_contracts import AnalogueObservation, AnswerObject, ScientificAnswer
 from .answer_finalization import _complete_empty_fields
 from .reported_fields import bind_reported_fields
 from .step_precedents import _saved_support, _structure_key
-
-
-class AnalogueObservation(AnswerObject):
-    """One inspected outcome on a different substrate, with conditions when reported."""
-
-    substrate: str = Field(min_length=1, max_length=1000, pattern=r"\S")
-    conditions: str = Field(default="", max_length=2000)
-    outcome: str = Field(min_length=1, max_length=2000, pattern=r"\S")
 
 
 class RouteSupport(AnswerObject):
@@ -41,7 +33,8 @@ class RouteSupport(AnswerObject):
         if self.analogue.conditions:
             experiment += f" ({self.analogue.conditions})"
         location = self.locator if source_title == self.locator else f"{source_title}, {self.locator}"
-        return f"Source analogue · {experiment} — {self.analogue.outcome} [{location}] {self.note}".rstrip()
+        notes = " ".join(dict.fromkeys(text for text in (self.analogue.transfer_gap, self.note) if text))
+        return f"Source analogue · {experiment} — {self.analogue.outcome} [{location}] {notes}".rstrip()
 
 
 class RouteStepInput(AnswerObject):
@@ -162,6 +155,7 @@ def route_answer(store: InvestigationStore, proposal: Mapping[str, Any]) -> dict
             identity = f"{route_id}_s{step_number}"
             citations, notes = [], list(step.limitations)
             direct_sources = []
+            analogue_experiments = []
             links: dict[str, list[str]] = {key: [] for key in (
                 "precedent_refs", "condition_precedent_refs", "recipe_assessment_refs",
             )}
@@ -174,6 +168,13 @@ def route_answer(store: InvestigationStore, proposal: Mapping[str, Any]) -> dict
                     citations.append(citation_id)
                 if support.analogue is None and citation_id not in direct_sources:
                     direct_sources.append(citation_id)
+                if support.analogue is not None and operation is None:
+                    # Preserve each condition-specific outcome even when several
+                    # experiments on one page share the same source ID.
+                    analogue_experiments.append({
+                        **support.analogue.model_dump(), "source_id": citation_id, "locator": support.locator,
+                        "transfer_gap": support.analogue.transfer_gap or support.note,
+                    })
                 if note := support.step_note(source_title):
                     notes.append(note)
                 field = link_fields.get(operation)
@@ -198,6 +199,7 @@ def route_answer(store: InvestigationStore, proposal: Mapping[str, Any]) -> dict
             draft["steps"].append({
                 "id": identity, "title": step.title or f"Step {step_number}",
                 "basis": step.basis, "source_ids": citations, "limitations": notes,
+                "analogue_experiments": analogue_experiments,
                 "reactant_ids": reactants, "product_ids": products,
                 "operation_count": step.operation_count,
                 "after_step_ids": [f"{route_id}_s{number}" for number in parents],

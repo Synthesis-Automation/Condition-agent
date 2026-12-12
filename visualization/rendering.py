@@ -515,10 +515,12 @@ def render_molecule_image_bytes(
     expand_canvas: bool = False,
     highlight_atom_indices: tuple[int, ...] = (),
     show_atom_indices: bool = False,
+    highlight_bond_colors: Mapping[tuple[int, int], tuple[float, float, float]] | None = None,
 ) -> bytes:
     """Render PNG or SVG bytes; optionally grow an SVG at its preset bond scale.
 
     Highlight indices use the parsed input atom order and require a fixed canvas.
+    Explicit colored endpoint pairs select only those bonds, even in a ring.
 
     With ``expand_canvas``, size is a minimum canvas, not a fit-to-box target.
     This requires SVG and a preset with an explicit target bond length.
@@ -533,7 +535,7 @@ def render_molecule_image_bytes(
     molecule = _prepare_molecule(smiles, kekulize=style.kekulize)
     if any(type(i) is not int or not 0 <= i < molecule.GetNumAtoms() for i in highlight_atom_indices):
         raise ValueError("Invalid highlight atom index")
-    if expand_canvas and (highlight_atom_indices or show_atom_indices):
+    if expand_canvas and (highlight_atom_indices or show_atom_indices or highlight_bond_colors):
         raise ValueError("Atom highlighting and index labels require a fixed canvas")
     if expand_canvas:
         width, height = style.validated_size()
@@ -554,8 +556,20 @@ def render_molecule_image_bytes(
     highlighted = set(highlight_atom_indices)
     bonds = [b.GetIdx() for b in molecule.GetBonds()
              if b.GetBeginAtomIdx() in highlighted and b.GetEndAtomIdx() in highlighted]
+    colors = {}
+    for pair, color in (highlight_bond_colors or {}).items():
+        if (len(pair) != 2 or any(type(i) is not int or not 0 <= i < molecule.GetNumAtoms() for i in pair)
+                or len(color) != 3 or not all(0 <= channel <= 1 for channel in color)):
+            raise ValueError("Invalid bond highlight")
+        bond = molecule.GetBondBetweenAtoms(*pair)
+        if bond is None or bond.GetIdx() in colors:
+            raise ValueError("Missing or repeated highlight bond")
+        colors[bond.GetIdx()] = color
+    if colors:
+        bonds = list(colors)
+        drawer.drawOptions().highlightBondWidthMultiplier = 14
     drawer.DrawMolecule(molecule, legend=legend or "", highlightAtoms=list(highlight_atom_indices),
-                        highlightBonds=bonds)
+                        highlightBonds=bonds, highlightBondColors=colors)
     drawer.FinishDrawing()
     return _drawing_bytes(drawer.GetDrawingText())
 

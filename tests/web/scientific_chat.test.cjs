@@ -121,6 +121,66 @@ function harness() {
   return {ids, context, run, respond};
 }
 
+test('compared alternatives align missing evidence and separate operator examples from substrate support', () => {
+  const {run, context} = harness();
+  context.view = {routes:[{id:'a', title:'First', step_ids:['a1','a2']}, {id:'b', title:'Second', step_ids:['b1']}]};
+  context.comparison = {alternatives:[
+    {id:'a', image_url:'data:image/svg+xml;base64,target', coverage:'partial', evidence_status:'recorded',
+      bonds:[{shared:true, step:2, pairs:[[1,2]], basis:'mapped_path'}],
+      summary:{graded_count:1, ungraded_step_ids:[1], operator_example_step_ids:[1,2]},
+      steps:{2:{grade:'structural_analogue'}}},
+    {id:'b', coverage:'indeterminate', evidence_status:'recorded', bonds:[],
+      input_review:{local_list_count:1,leaf_count:3}, steps:{1:{grade:'transferable_precedent'}},
+      summary:{graded_count:1, supported_step_ids:[1], adverse_step_ids:[1]}},
+  ]};
+  const before = JSON.stringify(context.comparison);
+  const section = run('routeComparison(view, comparison)');
+  const fields = section.querySelectorAll('section').map(card => Object.fromEntries(
+    card.children.filter(child => child.className === 'comparison-field')
+      .map(row => row.children.map(cell => cell.textContent))));
+  assert.equal(fields[0]['Operator examples'], 'Steps 1, 2');
+  assert.equal(fields[0]['Structural analogue'], 'Step 2');
+  assert.equal(fields[0]['Supporting source groups'], '—');
+  assert.equal(fields[0]['Adverse outcomes'], '—');
+  assert.equal(fields[1]['Adverse outcomes'], 'Step 1');
+  assert.equal(fields[1]['Source yield meets threshold'], '—');
+  assert.equal(fields[1]['Local list matches'], '1 of 3');
+  assert.equal(section.querySelectorAll('img').length,1);
+  assert.equal(JSON.stringify(context.comparison),before);
+});
+
+test('source outcomes preserve zero, missing fields, support and limitations on transfer', () => {
+  const {run, context} = harness();
+  context.row = {grade:'transferable_precedent', source_groups:1, has_adverse:true,
+    closest_supporting_match:{observation_id:'support',source_yield_pct:null,outcome:'unreported',
+      missing_source_fields:['target_measurement']},
+    closest_adverse_match:{observation_id:'adverse',source_yield_pct:0,differences:['extra amine']},
+    candidate_truncated:true, stereo_transfer_unverified:true};
+  const pane = run("stepEvidencePanel(row, 'step')");
+  const texts = pane.descendants().map(node => node.textContent);
+  assert.ok(texts.includes('Closest adverse example · 0% source yield'));
+  assert.ok(texts.includes('Closest supporting example · unreported'));
+  assert.ok(texts.includes('Substrate differences · extra amine'));
+  assert.ok(texts.includes('Candidate limit reached. Coverage is incomplete.'));
+  assert.ok(texts.includes('Stereochemical transfer is unverified.'));
+  context.nearest = {observation_id:'different', source_yield_pct:80, contributes_to_support:false,
+    reaction_smiles:'CCBr.N>>CCN', context:{missing:['ether'],minimum_partner_similarity:0.1875}};
+  const excluded = run("stepEvidencePanel({closest_match:nearest}, 'example')");
+  const details = excluded.descendants().map(node=>node.textContent);
+  assert.ok(details.includes('Nearest analogue excluded from support · 80% source yield'));
+  assert.ok(details.includes('Missing partner context · ether'));
+  assert.ok(details.includes('Minimum partner similarity · 0.19'));
+  assert.ok(!details.some(text=>text.startsWith('Closest supporting example')));
+  context.step = {source_ids:['paper'],analogue_experiments:[
+    {source_id:'paper',locator:'Table 1',substrate:'Model substrate',conditions:'Condition A',
+      outcome:'trace',transfer_gap:'Different substitution'}]};
+  const support=run("supportingEvidence(step, new Map([['paper',{title:'Paper',kind:'external_source',url:'/source'}]]), 'a')");
+  const analogue=support.querySelectorAll('details')[0];
+  assert.ok(analogue.querySelectorAll('a').some(a=>a.href==='/source'));
+  assert.ok(analogue.descendants().some(node=>node.textContent==='Transfer gap · Different substitution'));
+  assert.ok(analogue.descendants().some(node=>node.textContent==='Source outcome · trace'));
+});
+
 test('workspace mode is selectable for new chats and locked to a reopened conversation', async () => {
   const {ids, run, respond} = harness();
   run('loaded=true; updateControls()');

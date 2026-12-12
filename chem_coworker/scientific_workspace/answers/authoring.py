@@ -111,6 +111,7 @@ def answer_preflight(
                                  "artifact_ref": ref, "status": assessment.get("status"),
                                  "action": "Read coverage and hard_conflicts; retain uncertainty. A valid citation does not establish recipe support."})
     route_refs = []
+    selection = {}
     input_reviews = {}
     indirect_routes = set()
     assessments = {}
@@ -130,25 +131,56 @@ def answer_preflight(
             if event.artifact_ref in refs:
                 route_refs.append(event.artifact_ref)
         if payload.get("operation") == "compare_route_proposals":
-            comparisons.append((payload["result"]["target_smiles"], payload["result"]["source_refs"]))
+            comparisons.append((event.artifact_ref, payload["result"]))
     for ref in indirect_routes:
         if ref in assessments:
             route_refs.append(ref)
     if answer.routes and assessments:
         published = published_scopes(answer)
         targets = published_targets(answer)
-        relevant = [group for target, group in comparisons if target in targets]
+        relevant = [(ref, table) for ref, table in comparisons if table["target_smiles"] in targets]
         # An inspection of one step in a longer route can support that reaction.
         # Its starting-material inspection cannot establish entry to a shorter route.
         route_refs = [ref for ref in route_refs if assessments.get(ref) in published.values()]
-        groups = [group for group in relevant if Counter(assessments.get(ref) for ref in group) == Counter(published.values())]
+        groups = [(ref, table) for ref, table in relevant if
+                  Counter(assessments.get(r) for r in table["source_refs"]) == Counter(published.values())]
         if groups:
-            route_refs.extend(groups[-1])
+            comparison_ref, table = next(((ref, t) for ref, t in reversed(groups) if ref in refs), groups[-1])
+            route_refs.extend(table["source_refs"])
+            selection = {"comparison_ref": comparison_ref, "attached": comparison_ref in refs,
+                         "coverage": table.get("shared_construction_coverage"), "review": []}
+            if comparison_ref not in refs:
+                warnings.append({"gap": "matching_comparison_available", "comparison_ref": comparison_ref,
+                                 "action": "Check the comparison and supply its comparison_ref to route_answer."})
+            for alt in table["alternatives"]:
+                summary = alt.get("step_evidence", {}).get("summary", {})
+                focus = list(dict.fromkeys(key for field in (
+                    "conflict_step_ids", "adverse_step_ids", "construction_review_step_ids",
+                    "alert_step_ids", "ungraded_step_ids",
+                ) for key in summary.get(field, [])))
+                if focus:
+                    selection["review"].append({
+                        "source_ref": alt["source_ref"], "step_ids": focus,
+                        "operation": "inspect_route_step",
+                        "arguments": {"source_ref": alt["source_ref"], "step_id": focus[0]},
+                        "action": "Check the competing site, outcome and substrate differences. "
+                                  "Use revise_route_branch if a supported alternative addresses this risk.",
+                    })
         elif relevant:
             warnings.append({"gap": "route_comparison_scope_changed",
                              "unmatched_route_ids": [key for key, scope in published.items()
-                                                     if all(scope != assessments.get(ref) for group in relevant for ref in group)],
+                                                     if all(scope != assessments.get(ref)
+                                                            for _, table in relevant for ref in table["source_refs"])],
                              "action": "Assess or revise the routes with the published starting materials, then inspect their inputs and compare those routes."})
+        if not groups and 2 <= len(published) <= 5:
+            candidates = [[ref for ref, checked in assessments.items() if checked == scope]
+                          for scope in published.values()]
+            if all(len(matches) == 1 for matches in candidates) and len(set(published.values())) == len(published):
+                group = [matches[0] for matches in candidates]
+                selection = {"operation": "compare_route_proposals",
+                             "arguments": {"source_refs": group, "input_refs": [
+                                 input_reviews[ref][0] for ref in group if ref in input_reviews]}}
+                route_refs.extend(group)
     for ref in dict.fromkeys(route_refs):
         if ref not in input_reviews:
             warnings.append({"gap": "route_inputs_not_inspected", "source_ref": ref,
@@ -167,7 +199,7 @@ def answer_preflight(
     if offset > len(warnings):
         raise ValueError("offset exceeds the preflight warning count")
     return {"schema_version": "answer_preflight.v1", "valid": True, "evidence_count": len(refs),
-            "route_operations": route_operations, "pending_inspections": [],
+            "route_operations": route_operations, "pending_inspections": [], "route_selection": selection,
             "warnings": warnings[offset:offset + limit], "warning_count": len(warnings),
             "next_offset": offset + limit if offset + limit < len(warnings) else None, "science_rerun": False,
             "limitations": ["Validation checks citations and structure association, not scientific truth or experimental feasibility."]}

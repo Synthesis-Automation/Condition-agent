@@ -123,6 +123,7 @@ class RetrosynthesisCoworker:
                     use_context=request.use_context,
                     include_l0=request.include_l0,
                     balance_only_on_fallback=True,
+                    diverse_constructions=request.diverse_constructions,
                 )
             else:
                 # Keep the focused ladder's candidate reservoir and mapped-bond checks.
@@ -195,6 +196,7 @@ class RetrosynthesisCoworker:
             request=request,
             valid=True,
             strategies=tuple(strategies),
+            displaced_baseline=result.displaced_baseline,
             condition_evidence=condition_evidence,
             review=review,
             bond_focus=focus,

@@ -259,6 +259,20 @@ function supportingEvidence(step, sources, key, compact = false) {
   const drawings = step.literature_reactions || [];
   const cards = drawings.map((reaction, index) => literatureReactionCard(reaction, sources, key + ':literature:' + index, compact));
   const scope = element('div');
+  if (step.analogue_experiments?.length) {
+    const experiments = element('div', '', 'comparison-evidence');
+    for (const record of step.analogue_experiments) {
+      experiments.append(element('strong', record.substrate));
+      scientificLinks(experiments, [record.source_id], sources);
+      experiments.append(element('p', record.locator, 'muted'));
+      if (record.conditions) experiments.append(element('p', record.conditions));
+      experiments.append(element('p', 'Source outcome · ' + record.outcome));
+      experiments.append(element('p', record.transfer_gap ? 'Transfer gap · ' + record.transfer_gap :
+        'Transfer to this substrate has not been assessed.', 'scientific-note'));
+    }
+    support.append(disclosure('Source analogue experiments (' + step.analogue_experiments.length + ')',
+      key + ':analogues', experiments));
+  }
   for (const [index, record] of records.entries()) {
     for (const [position, precedent] of (record.precedents || []).entries()) {
       cards.push(precedentCard(precedent, record, key + ':support:' + index + ':' + position, compact));
@@ -374,6 +388,127 @@ function routeStepCheck(step) {
   return {checked:true, needsReview:!!problems.length, precedent, note:problems.length
     ? 'Structural review needed (' + verdicts.join(', ') + ').' : ''};
 }
+function stepEvidencePanel(row, key) {
+  const body = element('div', '', 'comparison-evidence');
+  const grade = row.grade ? row.grade.replaceAll('_', ' ') : 'ungraded';
+  const heading = row.structural_status === 'precedent_supported' ? 'Operator examples found. ' : '';
+  body.append(element('p', heading + 'Local substrate evidence · ' + grade + '.'));
+  if (!row.grade && row.status) body.append(element('p', 'Assessment · ' + row.status.replaceAll('_', ' ')));
+  if (row.exact_lookup_complete === false) body.append(element('p', 'Exact experiment search incomplete.', 'scientific-note'));
+  if (row.source_groups != null) {
+    body.append(element('p', row.source_groups + ' supporting source groups · ' +
+      (row.measured_evidence_status || 'measurement status unknown').replaceAll('_', ' ')));
+  }
+  if (row.candidate_truncated) body.append(element('p', 'Candidate limit reached. Coverage is incomplete.', 'scientific-note'));
+  if (row.stereo_transfer_unverified) body.append(element('p', 'Stereochemical transfer is unverified.', 'scientific-note'));
+  const examples = [['Closest supporting example', row.closest_supporting_match],
+    ['Closest adverse example', row.closest_adverse_match]];
+  const nearest = row.closest_match;
+  if (nearest && !nearest.contributes_to_support && !examples.some(([, match]) => match &&
+      match.observation_id === nearest.observation_id && match.reaction_id === nearest.reaction_id &&
+      match.reference_id === nearest.reference_id && match.reaction_smiles === nearest.reaction_smiles)) {
+    examples.push(['Nearest analogue excluded from support', nearest]);
+  }
+  for (const [label, match] of examples) {
+    if (!match) continue;
+    const outcome = match.source_yield_pct == null ? (match.outcome || 'outcome unknown').replaceAll('_', ' ') :
+      match.source_yield_pct + '% source yield';
+    body.append(element('strong', label + ' · ' + outcome));
+    if (match.image_url) body.append(reactionFigure(match, label + ' · source reaction'));
+    const source = element('div');
+    source.append(element('p', [match.reference_id, match.reaction_id, match.observation_id].filter(Boolean).join(' · '), 'muted'));
+    if (match.reaction_smiles) source.append(element('code', match.reaction_smiles, 'precedent-smiles'));
+    body.append(disclosure('Source IDs and reaction SMILES', key + ':source:' + label, source));
+    if (match.context?.missing?.length) body.append(element('p', 'Missing partner context · ' + match.context.missing.join(', ')));
+    if (match.context?.source_only?.length) body.append(element('p', 'Source only · ' + match.context.source_only.join(', ')));
+    if (match.context?.minimum_partner_similarity != null) {
+      body.append(element('p', 'Minimum partner similarity · ' + match.context.minimum_partner_similarity.toFixed(2)));
+    }
+    if (match.differences?.length) body.append(element('p', 'Substrate differences · ' + match.differences.join(', ')));
+    if (match.missing_source_fields?.length) body.append(element('p', 'Missing · ' +
+      match.missing_source_fields.map(field => field.replaceAll('_', ' ')).join(', ')));
+  }
+  for (const record of row.exact_observations || []) {
+    body.append(element('p', 'Exact source experiment · ' + (record.yield_pct == null ?
+      (record.outcome_status || 'yield unknown') : record.yield_pct + '% source yield') +
+      ' · ' + [record.reference_id, record.observation_id].filter(Boolean).join(' · ')));
+  }
+  scientificNotes(body, (row.alerts || []).map(x => x.message));
+  scientificNotes(body, row.recipe_conflicts || []);
+  body.append(element('p', 'Outcomes apply to the source substrates and recipe. Supplied recipe check · ' +
+    (row.recipe_status || 'not assessed').replaceAll('_', ' '), 'muted'));
+  return disclosure('Local evidence · ' + grade + (row.has_adverse ? ' · Adverse outcome' : ''), key + ':evidence', body);
+}
+
+function routeComparison(view, comparison) {
+  const section = element('section', '', 'route-comparison');
+  section.append(element('h3', 'Compare routes'));
+  const colors = element('div', '', 'construction-legend');
+  colors.append(element('span', 'Shared target bond', 'shared-bond'), element('span', 'Other traced bond', 'other-bond'));
+  const grid = element('div', '', 'comparison-grid');
+  const drawings = comparison.alternatives.some(row => row.image_url);
+  if (drawings) section.append(colors);
+  const steps = ids => ids?.length ? (ids.length === 1 ? 'Step ' : 'Steps ') + ids.join(', ') : '—';
+  const gradeSteps = (row, grade) => Object.entries(row.steps || {})
+    .filter(([, step]) => step.grade === grade).map(([number]) => number);
+  const grades = [['No qualifying precedent', 'no_qualified_precedent'],
+    ['Structural analogue', 'structural_analogue'], ['Context supported', 'context_supported']]
+    .filter(([, grade]) => comparison.alternatives.some(row => gradeSteps(row, grade).length));
+  const flags = [['Exact source observations', 'exact_observation_step_ids'],
+    ['Hard conflicts', 'conflict_step_ids'], ['Adverse outcomes', 'adverse_step_ids'],
+    ['Compatibility alerts', 'alert_step_ids'], ['Ungraded', 'ungraded_step_ids'],
+    ['Stereo transfer unverified', 'stereo_gap_step_ids'], ['Search capped', 'capped_step_ids'],
+    ['Constructions to review', 'construction_review_step_ids']]
+    .filter(([, key]) => comparison.alternatives.some(row => row.summary?.[key]?.length));
+  const sharedBonds = comparison.alternatives.some(row => row.bonds.some(b => b.shared));
+  const blocked = comparison.alternatives.some(row => row.materials?.status === 'violated');
+  const invalid = comparison.alternatives.some(row => row.status === 'invalid');
+  let maxRows = 0;
+  for (const row of comparison.alternatives) {
+    const route = view.routes.find(r => r.id === row.id);
+    if (!route) continue;
+    const card = element('section', '', 'comparison-route');
+    const field = (name, value) => {
+      const line = element('div', '', 'comparison-field');
+      line.append(element('span', name), element('b', value)); card.append(line);
+    };
+    card.append(element('h4', route.title));
+    if (row.image_url) {
+      const img = element('img'); img.src = row.image_url;
+      img.alt = 'Traced bond constructions for ' + route.title; card.append(img);
+    } else if (drawings || row.drawing_warning) card.append(element('p',
+      row.drawing_warning || 'No unambiguous target bond to highlight.', 'comparison-missing muted'));
+    const ops = route.operation_counts;
+    field('Operations', !ops ? 'Unknown' : ops.total_operations == null ? ops.reaction_operations + ' + isolation unknown' :
+      String(ops.total_operations) + (ops.budget_status === 'over_limit' ? ' · Over limit' : ''));
+    const inputs = row.input_review;
+    if (inputs) field('Local list matches', inputs.local_list_count + ' of ' + inputs.leaf_count);
+    else field('Input check', 'Not linked');
+    if (blocked) field('Blocked starting materials', String(row.materials?.blocked_leaf_smiles?.length ?? 'Unknown'));
+    if (invalid) field('Route structure', row.status.replaceAll('_', ' '));
+    field('Bond tracing', row.coverage.replaceAll('_', ' '));
+    const shared = [...new Set(row.bonds.filter(b => b.shared).map(b => b.step))];
+    if (sharedBonds) field('Shared construction', steps(shared));
+    const summary = row.summary;
+    if (row.evidence_status === 'recorded') {
+      field('Graded steps', summary.graded_count + ' of ' + route.step_ids.length);
+      field('Operator examples', steps(summary.operator_example_step_ids));
+      for (const [label, grade] of grades) field(label, steps(gradeSteps(row, grade)));
+      field('Supporting source groups', steps(summary.supported_step_ids));
+      field('Source yield meets threshold', steps(summary.measured_at_threshold_step_ids));
+      for (const [label, key] of flags) field(label, steps(summary[key]));
+    } else card.append(element('p', 'Comparable step reviews unavailable.', 'muted'));
+    if (row.bonds.some(b => b.pairs.length > 1)) card.append(element('p', 'Symmetry-equivalent sites are omitted from the drawing.', 'muted'));
+    if (row.bonds.some(b => b.basis !== 'mapped_path')) card.append(element('p', 'Some bonds were traced by local environment.', 'muted'));
+    maxRows = Math.max(maxRows, card.children.length);
+    grid.append(card);
+  }
+  for (const card of grid.children) card.style.gridRow = 'span ' + maxRows;
+  section.append(grid, element('p', 'Local evidence for the compared steps. A dash means no such evidence was recorded. ' +
+    'Incomplete tracing can hide additional overlap. Source yields do not predict route success.', 'match-summary'));
+  return section;
+}
+
 function reactionCard(step, sources, molecules, key, number, showScheme = true, routeCheck = null) {
   const card = element('article', '', 'scientific-step');
   const heading = element('div', '', 'step-heading');
@@ -390,6 +525,7 @@ function reactionCard(step, sources, molecules, key, number, showScheme = true, 
       element('code', step.reaction_smiles, 'precedent-smiles')));
     const evidence = step.assessment_evidence || {};
     if (routeCheck.note) card.append(element('p', routeCheck.note, 'scientific-note'));
+    if (routeCheck.compared) card.append(stepEvidencePanel(routeCheck.compared, key));
     for (const record of evidence.recipe_assessments || []) scientificNotes(card, record.hard_conflicts || []);
     scientificNotes(card, step.limitations);
     card.append(supportingEvidence(step, sources, key, true));
@@ -431,17 +567,25 @@ function reactionCard(step, sources, molecules, key, number, showScheme = true, 
   if (detail.children.length) card.append(disclosure('Step cautions & assessment details', key, detail));
   return card;
 }
-function showStructured(view, key = 'science') {
+function showStructured(view, key = 'science', comparison = null) {
   const section = element('section', '', 'scientific-view');
   if (view.error) { section.append(element('p', view.error, 'scientific-note')); return section; }
   const sources = new Map(view.sources.map(source => [source.id, source]));
   const molecules = new Map(view.molecules.map(molecule => [molecule.id, molecule]));
   const steps = new Map(view.steps.map(step => [step.id, step]));
   const routed = new Set();
+  if (comparison?.alternatives?.length) section.append(routeComparison(view, comparison));
   for (const [index, route] of view.routes.entries()) {
     const box = element('section', '', 'route-section');
     const routeKey = key + ':' + route.id;
-    const checks = route.step_ids.map(id => routeStepCheck(steps.get(id)));
+    const compared = comparison?.alternatives?.find(row => row.id === route.id);
+    const checks = route.step_ids.map((id, i) => {
+      const check = routeStepCheck(steps.get(id));
+      const evidence = compared?.steps?.[i+1];
+      if (!evidence) return check;
+      return {...check, compared:evidence,
+        precedent:evidence.grade && Number.isFinite(evidence.evidence_rank) ? evidence : null};
+    });
     const checked = checks.filter(check => check.checked).length;
     const unavailable = checks.filter(check => check.unavailable).length;
     let title = route.title;
@@ -625,7 +769,7 @@ function answerCard(turn) {
     const routeFirst = !view?.error && view?.steps?.length > 0;
     if (!routeFirst) card.append(formattedMessage(answer.answer_markdown, turn.answer_presentation));
     if (view && (view.error || view.steps?.length)) {
-      card.append(showStructured(view, turn.id + ':science'));
+      card.append(showStructured(view, turn.id + ':science', turn.route_comparison));
     }
     if (routeFirst) card.append(formattedMessage(answer.answer_markdown, turn.answer_presentation));
     if (retrospective && turn.route_comparison) {

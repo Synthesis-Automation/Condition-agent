@@ -137,6 +137,19 @@ For route-finding tasks, apply these decision checks without needing to load a g
 - For a step limit, count preparations on every branch and any separate isolation of
   the target stereoisomer. Track the longest branch separately. Carry unknown separation
   requirements forward when choosing a route.
+- For alternative routes, use disconnect_target with diverse_constructions=True
+  and top_k=5 on the target or a pivotal intermediate. Keep the best baseline
+  and explore different verified ring closures or fragment joins before filling
+  in routine steps. A new donor or protecting group alone is a variant. A shared
+  target bond may still admit a different construction that bypasses a key risk.
+  Check displaced_baseline for variants with potentially better substrate or
+  material evidence before deciding. Use construction_proposals[i].proposal or
+  displaced_baseline[i].proposal with its saved_candidate in route assessments,
+  adding external_step_id. Cite the search in the operation's evidence_refs
+  for mapping recovery. Respect the validation budget and report shortfalls.
+  Inspect find_synthesis_precedents exact_target and route_connections.leads.
+  Use get_routes with a promising lead's get_routes_args to check the reported
+  sequence and retained handles. An exact product hit alone cannot verify a step.
 - Identify the shared synthesis bottleneck and a credible starting-material entry
   before expanding finishing variants. In compare_route_proposals, check shared
   target bonds across steps and the entry fragments each route assumes. Read
@@ -151,6 +164,13 @@ For route-finding tasks, apply these decision checks without needing to load a g
   If the final answer starts at a later intermediate, use revise_route_branch to
   remove the upstream steps, inspect the revised inputs and compare the final
   alternatives. Pass the resulting comparison_ref to route_answer.
+  Supply the exact inspect_route_inputs refs as input_refs in compare_route_proposals.
+  Consult step_evidence and preflight route_selection.review for weak constructions.
+  For a material risk, seek the closest supporting and adverse experiments and
+  revise the branch if a credible alternative addresses it. Explain which risk
+  changes and why the preferred route merits investigation, or state a tie.
+  Separate operator examples, transferable support and measured outcomes.
+  Never average grades or multiply analogue yields into a success estimate.
 - Before stopping at advanced route inputs, use inspect_route_inputs on the saved
   route assessment, supplying leaf_queries=[{'smiles': leaf, 'terms': [source_name]}].
   For unresolved preparation or supply, search exact structures/names in captured

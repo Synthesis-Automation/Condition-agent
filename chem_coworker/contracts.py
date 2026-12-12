@@ -213,8 +213,13 @@ class RetrosynthesisRequest:
     review: ConditionReviewSettings = field(default_factory=ConditionReviewSettings)
     required_disconnection_bond: Optional[Tuple[int, int]] = None
     focus_target_smiles: Optional[str] = None
+    diverse_constructions: bool = False
 
     def __post_init__(self) -> None:
+        if type(self.diverse_constructions) is not bool:
+            raise ValueError("diverse_constructions must be a boolean")
+        if self.diverse_constructions and self.required_disconnection_bond is not None:
+            raise ValueError("Use diverse_constructions and required_disconnection_bond in separate searches")
         if not self.target_smiles.strip():
             raise ValueError("target_smiles must not be empty")
         if self.top_k < 1 or self.top_k > 50:
@@ -314,6 +319,7 @@ class RetrosynthesisResponse:
     system: str = "chem_coworker.retrosynthesis.v1"
     bond_focus: Optional[DisconnectionBondFocus] = None
     search_diagnostics: Optional[Dict[str, Any]] = None
+    displaced_baseline: Tuple[StrategyProposal, ...] = ()
 
     def to_dict(self) -> Dict[str, Any]:
         """Serialize all strategies, evidence, and model annotations."""
@@ -323,6 +329,8 @@ class RetrosynthesisResponse:
             "request": asdict(self.request),
             "valid": self.valid,
             "strategies": [item.to_dict() for item in self.strategies],
+            **({"displaced_baseline": [s.to_dict() for s in self.displaced_baseline]}
+               if self.displaced_baseline else {}),
             "condition_evidence": [
                 item.to_dict() for item in self.condition_evidence
             ],

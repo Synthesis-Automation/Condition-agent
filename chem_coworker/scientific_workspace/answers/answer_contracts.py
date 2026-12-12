@@ -129,6 +129,22 @@ class LiteratureReaction(AnswerObject):
         return self
 
 
+class AnalogueObservation(AnswerObject):
+    """An inspected source experiment on another substrate, with an optional transfer gap."""
+
+    substrate: str = Field(min_length=1, max_length=1000, pattern=r"\S")
+    conditions: str = Field(default="", max_length=2000)
+    outcome: str = Field(min_length=1, max_length=2000, pattern=r"\S")
+    transfer_gap: str = Field(default="", max_length=2000)
+
+
+class AnalogueExperiment(AnalogueObservation):
+    """One external analogue attributed to the exact citation on a proposed step."""
+
+    source_id: str = Field(pattern=r"^[A-Za-z][A-Za-z0-9_-]{0,63}$")
+    locator: str = Field(min_length=1, max_length=1000, pattern=r"\S")
+
+
 class AnswerStep(AttributedObject):
     """A transformation with attributed reagent labels, procedures and yield."""
 
@@ -146,6 +162,7 @@ class AnswerStep(AttributedObject):
     recipe_assessment_refs: list[str] = Field(default_factory=list, max_length=5)
     rationale: AnswerClaim | None = None
     literature_reactions: list[LiteratureReaction] = Field(default_factory=list, max_length=5)
+    analogue_experiments: list[AnalogueExperiment] = Field(default_factory=list, max_length=30)
 
 
 class AnswerRoute(AnswerObject):
@@ -230,6 +247,19 @@ class ScientificAnswer(AnswerObject):
             raise ValueError("Unknown target molecule ID")
         visited: set[str] = set()
         for step in self.steps:
+            analogue_ids = set()
+            for experiment in step.analogue_experiments:
+                source = sources.get(experiment.source_id)
+                if (source is None or source.kind != "external_source" or source.id not in step.source_ids
+                        or source.locator != experiment.locator):
+                    raise ValueError("An analogue experiment requires the step's external source and matching locator")
+                analogue_ids.add(source.id)
+            if analogue_ids:
+                if step.basis == "reported" and not set(step.source_ids) - analogue_ids:
+                    raise ValueError("A reported step requires evidence beyond analogue experiments")
+                for claim in [*step.conditions, *step.reagents, step.yield_info]:
+                    if claim and claim.basis == "reported" and analogue_ids.intersection(claim.source_ids):
+                        raise ValueError("A source analogue cannot report the target experiment's conditions or yield")
             for reaction in step.literature_reactions:
                 source = sources.get(reaction.source_id)
                 if source is None or source.kind != "external_source":
@@ -306,7 +336,10 @@ def validate_answer_evidence(answer: ScientificAnswer, store: InvestigationStore
             expected = _structure_key(precursors, target)
             if not expected or any(plausibility_steps[ref] != expected for ref in checks):
                 raise ValueError("Step plausibility citation requires a completed check for this exact reaction")
-            if step.basis == "reported" and step_refs == checks:
+            analogue_ids = {experiment.source_id for experiment in step.analogue_experiments}
+            if step.basis == "reported" and not any(
+                key not in analogue_ids and sources[key].artifact_ref not in checks for key in step.source_ids
+            ):
                 raise ValueError("A reported step needs source evidence beyond a proposed step's plausibility check")
         for reference in step.recipe_assessment_refs:
             load_proposed_recipe_check(store, reference, precursors, target)
@@ -334,6 +367,9 @@ def validate_answer_evidence(answer: ScientificAnswer, store: InvestigationStore
             if location(source.url or "") not in recorded_urls:
                 raise ValueError("External source URL does not match its captured source")
     for step in answer.steps:
+        for experiment in step.analogue_experiments:
+            if kinds[sources[experiment.source_id].artifact_ref] not in {"literature_source", "literature_excerpt"}:
+                raise ValueError("An analogue experiment requires a captured source passage")
         for reaction in step.literature_reactions:
             source = sources[reaction.source_id]
             kind = kinds[source.artifact_ref]

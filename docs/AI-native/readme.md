@@ -4,6 +4,55 @@ Status: local development implementation; independent chemistry review remains p
 
 ### Reviewing competing retrosynthesis routes
 
+Restart the scientific chat server and start a new investigation to use the
+updated search and evidence contracts. Existing saved answers remain readable.
+No index rebuild is needed. In Normal mode, ask for alternatives that address
+different synthetic risks and for a step-by-step check of the closest supporting
+and adverse experiments. The agent chooses branches and explains its preference.
+
+In Python, request a diverse shortlist for the target or a pivotal intermediate.
+The first strategy keeps its usual priority. Further slots favor verified,
+symmetry-distinct scaffold joins and ring closures. Remaining slots can hold
+variants. The limits on templates and validations apply to **each** specificity
+tier, so this option can increase total work. A separate focused search can
+probe a particular bond.
+
+```python
+search = w.run("disconnect_target", {
+    "target_smiles": "COc1ccc(C(=O)NCc2ccccc2)cc1", "top_k": 3,
+    "diverse_constructions": True,
+})
+shortlist = w.call_summary(search)["result_summary"]
+print(shortlist["search_diagnostics"]["construction_diversity"])
+for item in shortlist.get("construction_proposals", []):
+    if "proposal" in item:
+        print(item["strategy_rank"], item["status"], item["target_atom_pairs"])
+        # Choose whether to keep this step after inspecting its evidence.
+        check = w.run("assess_route_step", {"proposal": item["proposal"]})
+        print(w.call_summary(check)["result_summary"])
+```
+
+The summary offers up to five reusable proposals. Check `displaced_baseline`
+for ordinary choices displaced by the diversity preference. They retain their
+original ranks and reusable proposals. Their substrate evidence may be better
+than that of the additional constructions. Use the same assessment on them.
+Each `saved_candidate`
+identifies the search, strategy and realization. Add `external_step_id` for a
+route proposal. For a step with unresolved correspondence, passing the search
+artifact inside the operation arguments as `"evidence_refs": [search.artifact_ref]`
+can recover a unique reconstruction
+after checks of both complete reaction sides and the structural gates.
+Conflicting reconstructions stay unresolved. The recovered mapping describes
+a proposal and gives no experimental support by itself.
+
+For source-led exploration, inspect `find_synthesis_precedents` for exact
+product components and constructed cores. When a route catalog is pinned,
+use a lead's `get_routes_args` with `get_routes` to see adjacent reactions in
+`records[].observation_context`. The catalog lookup checks up to two routes per
+eligible observation. Verify reactants, retained handles and experimental
+details independently. A product hit or inferred connection alone cannot
+establish that a proposed step was performed.
+
 For a Level 1 requirement, call `w.run("check_level1_stock_access", {})` in the
 investigation worker. The recorded result gives the configured SQLite path and
 its read status. Use `assess_starting_material` and `inspect_route_inputs` for
@@ -24,6 +73,16 @@ coverage the available evidence cannot establish how much the routes share.
 Pass the saved `comparison_ref` to `route_answer` to bind it to the displayed
 steps and starting materials. If a route starts later, trim its upstream steps
 with `revise_route_branch`, then inspect the inputs and compare the revised route.
+
+The saved `route_comparison.v3` separates operator examples, substrate evidence,
+comparable yields, adverse observations, stereochemical gaps, hard conflicts
+and search limits. Check `alternatives[].step_evidence.steps` in the artifact.
+Use `inspect_route_step` for the reaction structures and closest examples.
+Use preflight's `route_selection` for suggested inspections, a matching saved
+comparison or arguments for a new comparison when the route scopes are unique.
+The browser aligns the evidence with the displayed step numbers. Amber marks
+shared target bonds and teal marks other traced bonds. Symmetry-ambiguous
+positions are omitted from the drawing. No automatic route score is assigned.
 
 In a step assessment, the selectivity check flags arylation of neutral
 2-pyridone or 2-hydroxypyridine when the submitted tautomer leaves the other
@@ -1330,7 +1389,7 @@ is accepted through the operation dispatcher.
 | `inspect_step_precedents` | Saved `source_ref`, optional `realization_id` or `step_id`, `offset`, `limit` | Actual supporting reactions for a disconnection realization or assessed step. Use `realization_id` for disconnections, `step_id` for route assessments/revisions, and neither for a single-step assessment. Follow `page.next_offset`; the shared answer contract validates inspection links for final step structures. |
 | `assess_route_step_forward` | Saved route `source_ref`, eligible `step_id`, decision-changing `question`, optional `timeout_seconds` (1–30; default 30) | Optional single-step product-competition challenge using a prebuilt, baseline-pinned `forward_library`. A killable worker records stages and timeout/error; no route-wide prediction or library rebuilding. Does not upgrade the saved route's admission. |
 | `revise_route_branch` | Core explicit route edit plus complete reassessment; `source_ref`, `remove_step_ids`, `replacement_steps`, `reason`, `risks`, optional `assumptions`, `evidence_refs` | Preserves the source, inherits material constraints and condition settings, reassesses all steps and topology. Optional forward challenges are separate and not inherited. Empty removals can extend a leaf branch. No automatic improvement or admission claim. |
-| `compare_route_proposals` | Recorded results for 2–5 `source_refs` | Compares alternatives for the same target under the same settings. Shows shared exact reactions and independently traces shared constructed bonds into the final target, including when donors or step depths differ. Each route lists its entry fragments, weakest steps and unresolved assignments. |
+| `compare_route_proposals` | Recorded results for 2–5 `source_refs`, optional `input_refs` from their exact input reviews | Compares alternatives for the same target under the same settings. Shows shared exact reactions, traced target bonds, coverage, step evidence and unresolved assignments. Input reviews distinguish local list matches from other starting-material decisions. |
 
 For a mapped cyclic ketoxime ring expansion, `migration_geometry` checks the
 ring carbon that moves to nitrogen and reports the lactam that the other
@@ -1521,8 +1580,10 @@ revised = workspace.run("revise_route_branch", {
     "reason": "Investigate making the unavailable intermediate",
     "risks": ["Hypothesis: selectivity, actual stock and operating conditions remain unverified"],
 })
+routes = [original.artifact_ref, revised.artifact_ref]
+inputs = [workspace.run("inspect_route_inputs", {"source_ref": ref}) for ref in routes]
 comparison = workspace.run("compare_route_proposals", {
-    "source_refs": [original.artifact_ref, revised.artifact_ref],
+    "source_refs": routes, "input_refs": [check.artifact_ref for check in inputs],
 })
 print(workspace.call_summary(comparison))
 ```

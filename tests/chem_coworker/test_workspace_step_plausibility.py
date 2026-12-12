@@ -134,7 +134,8 @@ def test_replay_preserves_selected_route_step_and_complete_domain_evidence(
     reaction = "CC=O.N>>CCN"
     index_path = tmp_path / "index.sqlite"
     shared_path = tmp_path / "shared.sqlite"
-    save_sqlite_generic_index(build_generic_index([record(1, reaction)]), index_path)
+    adverse = {**record(2, reaction, reference="A"), "yield_pct": 0}
+    save_sqlite_generic_index(build_generic_index([record(1, reaction), adverse]), index_path)
     build_shared_core_index(load_sqlite_generic_index(index_path), shared_path)
     baseline = dict(workspace.store.manifest["baseline"])
     baseline["artifacts"] = {
@@ -148,8 +149,20 @@ def test_replay_preserves_selected_route_step_and_complete_domain_evidence(
     supported = reviews["step-1"]
     assert supported["recipe_status"] == "not_supplied"
     assert supported["precedent"]["status"] == "assessed"
-    assert supported["precedent"]["closest_match"]["reference_id"] == "REF1:1"
+    assert supported["precedent"]["closest_match"]["reference_id"] == "A"
     assert supported["precedent"]["closest_match"]["level"] == "whole_reaction"
+    step_views = [supported]
+    for detailed_view in (False, True):
+        summary = study.call_summary(route, detailed=detailed_view)["result_summary"]
+        step_views.append(next(step for step in summary["step_reviews"] if step["step_id"] == "step-1"))
+    for view in step_views:
+        precedent = view["precedent"]
+        assert precedent["closest_supporting_match"]["reference_id"] == "REF1:1"
+        assert precedent["closest_supporting_match"]["source_yield_pct"] == 70
+        assert precedent["closest_adverse_match"]["source_yield_pct"] == 0
+        assert precedent["support_counts"]["zero_yield_count"] == 1
+        assert precedent["support_counts"]["at_or_above_threshold_yield_count"] == 1
+        assert precedent["measured_evidence_status"] == "mixed_at_or_above_threshold_and_low_or_zero"
     assert reviews["step-2"]["precedent"]["evidence_rank"] < supported["precedent"]["evidence_rank"]
     assert route_result["weakest_steps"]["step_ids"] == ["step-2"]
     _, inspected = call(study, "inspect_route_step", source_ref=route.artifact_ref, step_id="step-1")
@@ -171,6 +184,11 @@ def test_replay_preserves_selected_route_step_and_complete_domain_evidence(
     detailed = study.call_summary(event, detailed=True)["result_summary"]["assessment"]
     assert brief["grade"] == detailed["grade"] == expected.grade
     assert brief["first_match"]["reaction_id"] == "reaction-1"
+    assert brief["closest_supporting_match"]["observation_id"] == "obs-1"
+    assert brief["closest_adverse_match"]["observation_id"] == "obs-2"
+    assert detailed["support_counts"]["zero_yield_count"] == brief["support_counts"]["zero_yield_count"] == 1
+    assert detailed["closest_supporting_match"]["precedent"]["observation_id"] == "obs-1"
+    assert detailed["closest_adverse_match"]["precedent"]["observation_id"] == "obs-2"
     assert detailed["matches"][0]["outcome"] == expected.matches[0].outcome
     source_field = ("result", "assessment", "matches", 0, "precedent", "reference_id")
     assert study.inspect_artifact(event.artifact_ref, source_field)["preview"] == brief["first_match"]["reference_id"]

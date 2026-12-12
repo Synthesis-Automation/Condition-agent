@@ -53,6 +53,9 @@ def test_display_limit_does_not_change_repeated_support(tmp_path):
 def test_closest_qualified_observation_can_be_adverse_and_outside_display(tmp_path):
     result = evaluate(tmp_path, [Source("A", 0), Source("B", 60, "recipe-B")], match_limit=1)
     assert result.matches[0].precedent.reference_id == "B"
+    assert result.closest_supporting_match == result.matches[0]
+    assert result.closest_supporting_match.precedent.yield_pct == 60
+    assert result.closest_adverse_match == result.closest_match
     assert result.closest_match.precedent.reference_id == "A"
     assert result.closest_match.outcome == "zero_yield"
     assert not result.closest_match.contributes_to_support
@@ -134,6 +137,10 @@ def test_missing_and_nonlow_yield_change_neither_copy_groups_nor_rank(tmp_path, 
     assert result.supporting_source_groups == (("A", "copy-A"), ("B",), ("C",))
     assert result.support_counts.supporting_observation_count == 4
     assert result.support_counts.at_or_above_threshold_yield_count == sum(n is not None for n in values)
+    if all(value is None for value in values):
+        assert result.closest_supporting_match.outcome == "unreported"
+        assert result.measured_evidence_status == "no_comparable_numeric_outcome"
+        assert result.closest_adverse_match is None
 
 
 def test_missing_recipe_cannot_bridge_distinct_documented_recipes(tmp_path):
@@ -152,6 +159,7 @@ def test_copied_observation_with_measured_low_yield_cannot_regain_support(tmp_pa
     assert result.support_counts.supporting_source_group_count == 0 and result.evidence_rank == 2
     assert result.support_counts.unreported_yield_count == result.support_counts.low_yield_count == 1
     assert all(m.excluded_by_low_yield and not m.contributes_to_support for m in result.matches)
+    assert result.closest_supporting_match is None
     assert "LOW_YIELD_REPORTED_FOR_SAME_OBSERVATION" in result.warnings
 
 
@@ -219,6 +227,8 @@ def test_anonymous_measured_observation_cannot_create_attributed_support(tmp_pat
     assert result.support_counts.at_or_above_threshold_yield_count == 1
     assert result.support_counts.missing_reference_supporting_count == 1
     assert result.support_counts.supporting_source_group_count == 0
+    assert result.closest_match.precedent.yield_pct == 88
+    assert result.closest_supporting_match is None
     assert result.evidence_rank < 3
 
 

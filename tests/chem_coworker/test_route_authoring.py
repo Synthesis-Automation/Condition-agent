@@ -138,6 +138,43 @@ def test_published_a4_keeps_condition_dependent_analogue_outcomes_on_the_source_
         assert f"Soni et al., {item['locator']}" in note
     assert support[-1]["note"] in first["limitations"][-1]
     assert not second["limitations"] and not second["source_ids"]
+    experiments = saved["steps"][0]["analogue_experiments"]
+    assert experiments == [
+        {**entry["analogue"], "source_id": key, "locator": entry["locator"], "transfer_gap": entry.get("note", "")}
+        for key, entry in zip(("source1", "source1", "source2"), support, strict=True)
+    ]
+    assert saved["steps"][1]["analogue_experiments"] == []
+
+
+def test_analogue_experiment_preserves_gap_and_requires_a_step_scoped_citation(workspace):
+    w, _ = workspace
+    source = w.capture_source("A different alcohol gave aldehyde.", url="https://example.org/analogue",
+                              title="Alcohol oxidation", locator="Experiment 2")
+    request = proposal()
+    request["routes"][0]["steps"][0]["support"] = [{
+        "ref": source.artifact_ref, "locator": "Experiment 2", "note": "Additional observation.",
+        "analogue": {"substrate": "A different alcohol", "outcome": "Aldehyde observed",
+                     "transfer_gap": "Substitution differs."},
+    }]
+    draft = w.route_answer(request)
+    step = draft["steps"][0]
+    experiment, = step["analogue_experiments"]
+    assert experiment["transfer_gap"] == "Substitution differs." and experiment["conditions"] == ""
+    assert "Substitution differs." in step["limitations"][0] and "Additional observation." in step["limitations"][0]
+    for change in ({"source_id": "unrelated"}, {"locator": "Experiment 1"}):
+        wrong = deepcopy(draft)
+        wrong["steps"][0]["analogue_experiments"][0].update(change)
+        with pytest.raises(ValueError, match="matching locator"):
+            ScientificAnswer.model_validate(wrong)
+    for change in ({"source_ids": []}, {"basis": "reported"},
+                   {"yield_info": {"basis": "reported", "source_ids": ["source1"], "text": "85%", "limitations": []}}):
+        wrong = deepcopy(draft)
+        wrong["steps"][0].update(change)
+        with pytest.raises(ValueError, match="analogue"):
+            ScientificAnswer.model_validate(wrong)
+    # Historical v2 drafts only carried source notes in limitations.
+    del step["analogue_experiments"]
+    assert ScientificAnswer.model_validate(draft).steps[0].analogue_experiments == []
 
 
 @pytest.mark.parametrize("fields", [{"basis": "reported"}, {"conditions": "As published", "conditions_basis": "reported"}])

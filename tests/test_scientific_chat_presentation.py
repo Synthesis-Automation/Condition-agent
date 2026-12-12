@@ -16,6 +16,23 @@ from chem_coworker.scientific_workspace.runtime.activity import ActivityHistory
 
 
 IDENTITY = "a" * 32
+
+
+def test_comparison_draws_source_reactions_only_on_the_display_copy() -> None:
+    match = {"reaction_smiles": "CCBr.N>>CCN", "observation_id": "ref-1", "source_yield_pct": 0}
+    step = {"closest_match": match, "closest_adverse_match": match,
+            "closest_supporting_match": {"reaction_smiles": "invalid"}}
+    comparison = {"alternatives": [{"steps": {1: step}, "bonds": []}]}
+    original = deepcopy(comparison)
+    view = present_conversation({"id": IDENTITY, "turns": [{"question": "Compare", "route_comparison": comparison}]})
+    row = view["turns"][0]["route_comparison"]["alternatives"][0]["steps"][1]
+    assert row["closest_adverse_match"]["image_url"].startswith("data:image/svg+xml")
+    assert row["closest_adverse_match"]["source_yield_pct"] == 0
+    assert "image_url" not in row["closest_match"]
+    assert "image_url" not in row["closest_supporting_match"]
+    assert original == comparison
+
+
 TARGET = "O=C(O)c1ccc2nc(-c3cc(Cl)cc(Cl)c3)oc2c1"
 AMINOPHENOL = "COC(=O)c1ccc(N)c(O)c1"
 ACID_CHLORIDE = "O=C(Cl)c1cc(Cl)cc(Cl)c1"

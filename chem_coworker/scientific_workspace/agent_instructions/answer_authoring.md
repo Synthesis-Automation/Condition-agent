@@ -19,6 +19,7 @@ draft = w.route_answer({
 })
 check = w.answer_preflight(draft)
 print(check.get('pending_inspections'), check.get('route_operations'), check.get('error'))
+print(check.get('route_selection'))
 ```
 
 Run this preflight immediately after selecting the routes, using the proposed steps

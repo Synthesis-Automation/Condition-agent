@@ -183,6 +183,8 @@ def present_conversation(conversation: dict[str, Any]) -> dict[str, Any]:
     turns = []
     for turn in conversation["turns"]:
         view = {**turn, "question_presentation": present_message(turn["question"], identity)}
+        if comparison := turn.get("route_comparison"):
+            view["route_comparison"] = _comparison_view(comparison)
         if turn.get("answer"):
             # Some CLI versions omit the final message's phase, so its text is
             # also saved as an agent_update. Render the answer once, keeping
@@ -210,6 +212,52 @@ def present_conversation(conversation: dict[str, Any]) -> dict[str, Any]:
             view["answer_presentation"] = present_message(turn["answer"]["answer_markdown"], identity, references)
         turns.append(view)
     return {**conversation, "turns": turns}
+
+
+@lru_cache(maxsize=64)
+def _source_scheme(reaction_smiles: str) -> tuple[str, float] | None:
+    """Render a recorded example once, retaining unsupported reactions as text."""
+    try:
+        with rdBase.BlockLogs():
+            svg = render_reaction_image_bytes(reaction_smiles, image_format="svg",
+                                              render_preset="web_consistent")
+        return _svg_url(svg), float(ET.fromstring(svg).get("width").removesuffix("px"))
+    except (ValueError, RuntimeError):
+        return None
+
+
+def _comparison_step(step: dict[str, Any]) -> dict[str, Any]:
+    """Draw source reactions separately from the step under consideration."""
+    view = dict(step)
+    for key in ("closest_supporting_match", "closest_adverse_match", "closest_match"):
+        match = step.get(key)
+        if not match or not match.get("reaction_smiles"):
+            continue
+        if key == "closest_match" and match in (step.get("closest_supporting_match"), step.get("closest_adverse_match")):
+            continue
+        if scheme := _source_scheme(match["reaction_smiles"]):
+            view[key] = {**match, "image_url": scheme[0], "scheme_width": scheme[1]}
+    return view
+
+
+def _comparison_view(comparison: dict[str, Any]) -> dict[str, Any]:
+    """Draw only unambiguous endpoints on the exact canonical target used for tracing."""
+    alternatives = []
+    for item in comparison.get("alternatives", []):
+        row = dict(item)
+        row["steps"] = {key: _comparison_step(step) for key, step in item.get("steps", {}).items()}
+        alternatives.append(row)
+        colors = {tuple(bond["pairs"][0]): ((1.0, 0.63, 0.18) if bond["shared"] else (0.25, 0.79, 0.74))
+                  for bond in item["bonds"] if len(bond["pairs"]) == 1}
+        if colors:
+            try:
+                row["image_url"] = _svg_url(render_molecule_image_bytes(
+                    comparison["target_smiles"], size=(350, 190), image_format="svg",
+                    highlight_bond_colors=colors,
+                ))
+            except (ValueError, RuntimeError):
+                row["drawing_warning"] = "Could not draw the traced target bonds."
+    return {**comparison, "alternatives": alternatives}
 
 
 def _svg_url(svg: bytes) -> str:
@@ -386,14 +434,10 @@ def _supporting_evidence(records: list[dict[str, Any]], identity: str) -> list[d
         if record.get("artifact_ref"):
             record["artifact_url"] = f"/api/v1/scientific/conversations/{identity}/artifacts/{record['artifact_ref']}"
         for precedent in record.get("precedents", []):
-            try:
-                with rdBase.BlockLogs():
-                    svg = render_reaction_image_bytes(precedent["reaction_smiles"], image_format="svg",
-                                                      render_preset="web_consistent")
-                precedent["image_url"] = _svg_url(svg)
-                precedent["scheme_width"] = float(ET.fromstring(svg).get("width").removesuffix("px"))
+            if scheme := _source_scheme(precedent["reaction_smiles"]):
+                precedent["image_url"], precedent["scheme_width"] = scheme
                 precedent["drawing_status"] = "drawn"
-            except (ValueError, RuntimeError):
+            else:
                 precedent["drawing_status"] = "invalid_or_unsupported_notation"
             reference = precedent.get("reference_record") or {}
             precedent["reference_title"] = (reference.get("normalized_citation") or reference.get("raw_reference")

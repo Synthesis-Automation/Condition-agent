@@ -126,6 +126,25 @@ def test_uncited_step_review_exposes_only_its_precedent_grade(saved, receipt_kin
     assert not view["recipe_assessments"] and "recipe-specific conflict" not in str(view)
 
 
+def test_source_experiments_require_cited_review_while_measured_status_is_visible(saved):
+    store, answer = saved
+    status = {"grade": "transferable_precedent", "measured_evidence_status": "only_low_or_zero"}
+    experiments = {"closest_supporting_match": {"observation_id": "unmeasured", "source_yield_pct": None},
+                   "closest_adverse_match": {"observation_id": "zero", "source_yield_pct": 0}}
+    citation = store.append("call", {
+        "operation": "assess_route_step", "execution_status": "completed", "result": {
+            "proposal": {"precursor_smiles": "N.CCBr", "target_smiles": "CCN"},
+            "assessment": {"status": "structurally_verified", "gates": []},
+            "step_review": {"precedent": {**status, **experiments}},
+        },
+    })
+    uncited, = answer_step_assessments(store, answer)["s1"]["structural_assessments"]
+    assert uncited["step_review"]["precedent"] == status
+    answer["evidence_refs"] = [citation.artifact_ref]
+    cited, = answer_step_assessments(store, answer)["s1"]["structural_assessments"]
+    assert cited["step_review"]["precedent"] == {**status, **experiments}
+
+
 def test_recipe_coverage_reaches_presentation_without_modifying_saved_answer(saved) -> None:
     store, answer = saved
     recipe = {"recipe_id": "test-recipe", "solvents": [{"identity_status": "resolved"}]}

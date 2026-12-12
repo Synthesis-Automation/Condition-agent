@@ -35,12 +35,16 @@ def _side(structures: Iterable[str]) -> Side:
     return tuple(sorted(components))
 
 
+def _published_sides(answer: ScientificAnswer) -> dict[str, tuple[Side, Side]]:
+    molecules = {item.id: item.smiles for item in answer.molecules}
+    return {step.id: (_side(molecules[i] for i in step.reactant_ids),
+                      _side(molecules[i] for i in step.product_ids)) for step in answer.steps}
+
+
 def published_scopes(answer: ScientificAnswer) -> dict[str, RouteScope]:
     """Preserve repeated steps, chemical form, stereo and the declared dependencies."""
-    molecules = {item.id: item.smiles for item in answer.molecules}
     stages = {step.id: step for step in answer.steps}
-    sides = {step.id: (_side(molecules[i] for i in step.reactant_ids),
-                       _side(molecules[i] for i in step.product_ids)) for step in answer.steps}
+    sides = _published_sides(answer)
     scopes = {}
     for route in answer.routes:
         leaves: set[str] = set()
@@ -72,6 +76,55 @@ def assessed_scope(result: Mapping[str, Any]) -> RouteScope | None:
     return RouteScope(tuple(sorted(pairs)), tuple(sorted(set(_side(assessment["leaf_smiles"])))))
 
 
+def _published_alternatives(
+    store: InvestigationStore, answer: ScientificAnswer, result: dict[str, Any],
+) -> list[dict[str, Any]]:
+    """Bind the saved evidence to the published order by complete directed graphs.
+
+    Two assessments with identical route scopes or repeated identical steps
+    cannot be assigned uniquely. Never break such ties by their display order.
+    """
+    from ..adapters.route_comparison import comparison_evidence
+
+    scopes = published_scopes(answer)
+    if len(set(scopes.values())) != len(scopes):
+        return []
+    records = {ref: store.read_artifact(ref)["result"] for ref in result["source_refs"]}
+    by_scope = {assessed_scope(record): ref for ref, record in records.items()}
+    alternatives = {row["source_ref"]: row for row in result["alternatives"]}
+    shared = {bond["bond_id"] for bond in result["shared_constructions"]}
+    sides = _published_sides(answer)
+    displayed = []
+    for route in answer.routes:
+        ref = by_scope[scopes[route.id]]
+        record, alt = records[ref], alternatives[ref]
+        numbers = {sides[key]: i for i, key in enumerate(route.step_ids, 1)}
+        if len(numbers) != len(route.step_ids):
+            return []
+        positions = {}
+        for item in record["assessment"]["step_assessments"]:
+            step = item["assessment"]
+            pair = _side([step["canonical_precursor_smiles"]]), _side([step["canonical_target_smiles"]])
+            positions[item["external_step_id"]] = numbers[pair]
+        if len(positions) != len(numbers):
+            return []
+        # Older comparisons already point to the exact saved step audits.
+        evidence = alt.get("step_evidence") or comparison_evidence(record, alt)
+        bonds = [{"step": positions[b["step_id"]], "shared": b["bond_id"] in shared,
+                  "pairs": b["equivalent_target_atom_pairs"], "basis": b["projection_basis"]}
+                 for b in alt.get("key_constructions", [])]
+        displayed.append({
+            "id": route.id, "source_ref": ref, "status": alt["status"], "bonds": bonds,
+            "coverage": alt.get("construction_coverage", "indeterminate"),
+            "input_review": alt.get("input_review"), "materials": alt.get("material_constraints", {}),
+            "evidence_status": evidence["status"],
+            "summary": {k: sorted(positions[key] for key in v) if k.endswith("_step_ids") else v
+                        for k, v in evidence["summary"].items()},
+            "steps": {positions[row["step_id"]]: row for row in evidence["steps"]},
+        })
+    return displayed
+
+
 def cited_comparison_summary(store: InvestigationStore, saved: dict[str, Any]) -> dict[str, Any] | None:
     """Project the cited comparison for the exact published routes, including historical turns."""
     from .answer_contracts import ScientificAnswer
@@ -95,7 +148,9 @@ def cited_comparison_summary(store: InvestigationStore, saved: dict[str, Any]) -
             bonds = result["shared_constructions"]
             coverage = result.get("shared_construction_coverage") or shared_construction_coverage(result["alternatives"], bonds)
             return {"coverage": coverage, "shared_bond_count": len(bonds) if coverage != "indeterminate" else None,
-                    "artifact_ref": event.artifact_ref}
+                    "artifact_ref": event.artifact_ref, "target_smiles": result["target_smiles"],
+                    "shared_exact_count": len(result.get("shared_exact_steps", [])),
+                    "alternatives": _published_alternatives(store, answer, result)}
         except (ValueError, KeyError, TypeError, OSError):
             continue
     return None

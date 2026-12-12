@@ -8,6 +8,7 @@ from typing import Any
 
 from core_retrosynthesis.route_constructions import shared_construction_coverage
 
+from ..adapters.route_step_review import CLOSEST_MATCH_FIELDS
 from .projection import (
     _COMMON,
     _COMPATIBILITY,
@@ -16,6 +17,15 @@ from .projection import (
     _RECOMMENDATION,
     _Projection,
     validity_migration_geometry,
+)
+
+
+_STEP_SUPPORT_COUNTS = (
+    "supporting_source_group_count", "supporting_reference_count", "supporting_distinct_reaction_count",
+    "comparable_observation_count", "supporting_observation_count", "at_or_above_threshold_yield_count",
+    "low_yield_count", "zero_yield_count", "trace_count", "unknown_yield_count", "unreported_yield_count",
+    "unusable_yield_count", "missing_reference_supporting_count", "distinct_reference_count",
+    "context_covered_close_observation_count", "context_covered_close_reference_count",
 )
 
 
@@ -198,10 +208,15 @@ def _result_summary(operation: str, value: Mapping[str, Any], view: _Projection)
         view.add_list(summary, value, "rejected", ("supplier_rank", "reason"), path, limit=3)
     elif operation == "disconnect_target":
         summary.update(view.pick(value, ("bond_focus", "search_diagnostics"), path))
+        diversity = (value.get("search_diagnostics") or {}).get("construction_diversity")
+        if diversity:
+            summary["search_diagnostics"]["construction_diversity"] = {
+                k: v for k, v in diversity.items() if k != "selections"
+            }
         view.add_nested(summary, value, "request", (
             "target_smiles", "top_k", "max_realizations_per_strategy", "max_templates_to_apply",
             "max_candidates_to_validate", "use_context", "include_l0", "include_conditions",
-            "required_disconnection_bond", "focus_target_smiles",
+            "required_disconnection_bond", "focus_target_smiles", "diverse_constructions",
         ), path)
         realization_fields = (
             "realization_id", "target_smiles", "precursor_smiles", "proposed_reaction_smiles",
@@ -240,10 +255,21 @@ def _result_summary(operation: str, value: Mapping[str, Any], view: _Projection)
         ), path)
         view.add_nested(summary, value, "assessment", (
             "query_reaction_smiles", "grade", "evidence_rank", "measured_evidence_status",
-            "support_counts", "candidate_count", "qualified_count", "candidate_limit",
+            "candidate_count", "qualified_count", "candidate_limit",
             "candidate_truncated", "matches_truncated", "warnings",
         ), path)
         assessment = value["assessment"]
+        view.add_nested(summary["assessment"], assessment, "support_counts", _STEP_SUPPORT_COUNTS,
+                        f"{path}.assessment")
+        for key in CLOSEST_MATCH_FIELDS:
+            view.add_nested(summary["assessment"], assessment, key, (
+                "source_group_id", "outcome", "contributes_to_support", "excluded_by_low_yield", "context",
+            ), f"{path}.assessment")
+            if isinstance(assessment.get(key), Mapping):
+                view.add_nested(summary["assessment"][key], assessment[key], "precedent", (
+                    "reaction_id", "reference_id", "observation_id", "level", "reaction_smiles", "differences",
+                    "yield_pct", "yield_measurement_bases", "yield_attribution",
+                ), f"{path}.assessment.{key}")
         view.add_list(summary["assessment"], assessment, "matches", (
             "precedent", "context", "outcome", "contributes_to_support", "excluded_by_low_yield",
         ), f"{path}.assessment", limit=3)
@@ -289,8 +315,17 @@ def _result_summary(operation: str, value: Mapping[str, Any], view: _Projection)
                     )
                 view.add_nested(result, item, "precedent", (
                     "status", "reason", "missing_indexes", "unverified_gates", "grade", "candidate_truncated",
-                    "measured_evidence_status", "closest_match", "support_counts",
+                    "evidence_rank", "measured_evidence_status",
                 ), child)
+                if isinstance(item.get("precedent"), Mapping):
+                    view.add_nested(result["precedent"], item["precedent"], "support_counts", _STEP_SUPPORT_COUNTS,
+                                    f"{child}.precedent")
+                    for key in CLOSEST_MATCH_FIELDS:
+                        view.add_nested(result["precedent"], item["precedent"], key, (
+                            "reaction_id", "reference_id", "observation_id", "source_group_id", "level",
+                            "source_yield_pct", "outcome", "contributes_to_support", "yield_measurement_bases",
+                            "yield_attribution", "reaction_smiles", "differences", "difference_count", "context",
+                        ), f"{child}.precedent")
             return result
 
         if "step_review" in value:
@@ -321,6 +356,7 @@ def _result_summary(operation: str, value: Mapping[str, Any], view: _Projection)
             "removed_step_ids", "added_step_ids", "replaced_step_ids", "preserved_step_ids",
         ), path)
     elif operation == "compare_route_proposals":
+        summary["ranking"] = value.get("ranking", "not_performed")
         summary["shared_construction_coverage"] = value.get("shared_construction_coverage") or shared_construction_coverage(
             value.get("alternatives", []), value.get("shared_constructions", []),
         )
@@ -334,6 +370,11 @@ def _result_summary(operation: str, value: Mapping[str, Any], view: _Projection)
                                       "construction_coverage", "key_constructions", "unresolved_construction_step_ids", "weakest_steps",
                                       "limitations"), child)
             if isinstance(item, Mapping):
+                if "step_evidence" in item:
+                    evidence = item["step_evidence"]
+                    result["step_evidence"] = {"status": evidence["status"], **evidence["summary"]}
+                if item.get("input_review"):
+                    result["input_review"] = item["input_review"]
                 view.add_nested(result, item, "material_constraints", ("status", "stock_availability", "blocked_leaf_smiles"), child)
                 view.gates(result, item, "topology_gates", child)
                 view.add_list(result, item, "steps", ("step_id", "status", "strongest_evidence_tier", "warnings"), child)
@@ -363,12 +404,50 @@ def _result_summary(operation: str, value: Mapping[str, Any], view: _Projection)
                         "right_coverage", "alignment_ambiguous", "warnings"), path)
         view.add_nested(summary, value, "transfer", ("status", "core_admission_policy",
                         "compiled_source_template_count", "source_admissions", "arms", "limitations"), path)
+    elif operation == "get_routes":
+        summary.update(view.pick(value, (
+            "observation_id", "total", "offset", "next_offset", "missing_route_ids", "procedure_status",
+        ), path))
+
+        def route_record(item: Mapping[str, Any], child: str) -> dict[str, Any]:
+            record = view.pick(item, (
+                "route_id", "status", "unresolved_reason", "connectivity_scope", "tree_available",
+                "publisher_graph_available", "omitted_sections",
+            ), child)
+            view.add_nested(record, item, "tree", (
+                "target_smiles", "reaction_count", "maximum_depth", "warnings", "source_reference", "patent_id",
+            ), child)
+            view.add_nested(record, item, "observation_context", (
+                "status", "join_status", "reason", "position", "source_reaction_id",
+                "reaction_smiles", "upstream", "downstream",
+            ), child)
+            view.add_list(record, item, "memberships", (
+                "reaction_id", "observation_ids", "join_status", "structural_disposition", "structural_exclusion_reasons",
+            ), child)
+            return record
+
+        if "records" in value:
+            summary["records"] = view.preview(value["records"], f"{path}.records", route_record)
     elif operation in {"search_fragment_precedents", "find_synthesis_precedents"}:
         summary.update(view.pick(value, (
             "search_status", "stop_reason", "query", "index_id", "source_scope", "source_coverage_complete",
             "counts", "relationship_groups", "group_count_scope", "ranking_scope", "returned_count",
             "refinement_hints", "output_truncated", "target_validation", "target_smiles", "definition_version", "limitations",
         ), path))
+        view.add_nested(summary, value, "exact_target", (
+            "status", "canonical_smiles", "identity_method", "match_scope", "source_scope",
+            "source_coverage_complete", "precedents", "has_more", "warnings",
+        ), path)
+        view.add_nested(summary, value, "route_connections", (
+            "status", "scope", "error_type", "observation_count", "checked_observation_ids",
+            "route_limit_per_observation", "truncated_observation_ids",
+        ), path)
+        if "route_connections" in value:
+            view.add_list(summary["route_connections"], value["route_connections"], "leads", (
+                "observation_id", "match_basis", "route_id", "status", "join_status", "unresolved_reason",
+                "connectivity_scope", "route_target_smiles", "reaction_count", "maximum_depth", "warnings",
+                "get_routes_args",
+            ), f"{path}.route_connections")
         view.add_list(summary, value, "hits", (
             "hit_id", "observation_id", "reaction_id", "reference_id", "relationships",
             "matched_side", "matched_sides", "match_extents", "matched_molecule_smiles",

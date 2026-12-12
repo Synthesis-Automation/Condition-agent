@@ -76,7 +76,8 @@ def test_route_decision_checks_are_in_prompt_without_loading_guides(prompt_conte
     for requirement in (
         "shared synthesis bottleneck", "inspect_route_inputs", "revise the branch",
         "incomplete_search", "search_fragment_precedents", "reason for stopping",
-        "route from advanced", "preferred",
+        "route from advanced", "preferred", "diverse_constructions=True", "construction_proposals",
+        "route_connections.leads", "get_routes_args", "route_selection.review", "input_refs",
     ):
         assert requirement in route_checks
     assert "scientific_workspace.console WORKSPACE" in text

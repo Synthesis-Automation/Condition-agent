@@ -57,6 +57,47 @@ def resolve_saved_candidate(
     return value, {**selector.model_dump(), "origin": "saved_operator_reconstruction",
                    "validation": "revalidated_by_proposal_assessor", "observed_reaction": False}
 
+
+def _saved_strategies(result: dict[str, Any]) -> tuple[dict[str, Any], ...]:
+    """Include displaced variants only when they were actually saved in this search."""
+    return (*result.get("strategies", ()), *result.get("displaced_baseline", ()))
+
+
+def cited_reconstructions(
+    store: InvestigationStore, refs: list[str],
+) -> dict[tuple[str, str], list[dict[str, str]]]:
+    """Index only verified disconnections explicitly linked to this assessment.
+
+    The search history can grow after the call. Using the fixed evidence set
+    makes recovery reproducible, including when a route is replayed later.
+    """
+    matches: dict[tuple[str, str], list[dict[str, str]]] = {}
+    if not refs:
+        return matches
+    calls = {event.artifact_ref for event in store.events(verify_artifacts=False) if event.kind == "call"}
+    for ref in dict.fromkeys(refs):
+        if ref not in calls:
+            continue
+        call = store.read_artifact(ref)
+        if not isinstance(call, dict) or call.get("operation") != "disconnect_target":
+            continue
+        if call.get("execution_status") != "completed" or not call["result"].get("valid"):
+            continue
+        for strategy in _saved_strategies(call["result"]):
+            for item in (strategy["representative"], *strategy.get("alternate_realizations", [])):
+                if item.get("forward_validation_status") != "verified_signature":
+                    continue
+                mapped = item.get("condition_query_reaction_smiles")
+                before = canonical_material_side(item["precursor_smiles"])
+                after = canonical_material_side(item["target_smiles"])
+                if before and after and mapped:
+                    matches.setdefault((before, after), []).append({
+                        "source_ref": ref, "strategy_id": strategy["strategy_id"],
+                        "realization_id": item["realization_id"], "mapping": mapped,
+                    })
+    return matches
+
+
 def _call(store: InvestigationStore, reference: str, operations: set[str]) -> dict[str, Any]:
     if not any(event.artifact_ref == reference and event.kind == "call" for event in store.events()):
         raise ValueError("Precedent source must be a recorded scientific call")
@@ -84,7 +125,7 @@ def _selection(
         expected = canonical_material_side(precursor_smiles) if precursor_smiles is not None else None
         if precursor_smiles is not None and not expected:
             raise ValueError("precursor_smiles must identify valid complete precursor graphs")
-        candidates = [candidate for strategy in result.get("strategies", [])
+        candidates = [candidate for strategy in _saved_strategies(result)
                       if strategy_id is None or strategy.get("strategy_id") == strategy_id
                       for candidate in [strategy.get("representative"), *strategy.get("alternate_realizations", [])]
                       if candidate and candidate.get("realization_id") == realization_id
