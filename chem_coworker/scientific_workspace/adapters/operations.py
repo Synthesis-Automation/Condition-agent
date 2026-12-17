@@ -103,6 +103,15 @@ class ScientificOperations:
                             execution_status_field="execution_status",
                             replay_comparison="scientific_result_excluding_fragment_execution_telemetry",
                             replay_projection=_fragment_replay_result),
+        OperationDefinition(
+            "find_alternative_constructions",
+            required_artifacts=("fragment_index", "route_step_index", "route_catalog", "evidence_catalog"),
+            execution_status_field="execution_status",
+            replay_comparison="scientific_result_excluding_discovery_execution_telemetry",
+            replay_projection=_discovery_replay_result,
+            usage_policy="When routes converge, search for other ways to build the core. "
+                         "Compare ring atom origins and major fragment joins. Verify the source experiment.",
+        ),
         OperationDefinition("find_synthesis_precedents", contract_version="2", required_artifacts=("fragment_index",),
                             execution_status_field="execution_status",
                             replay_comparison="scientific_result_excluding_discovery_execution_telemetry",
@@ -558,6 +567,35 @@ class ScientificOperations:
             "operation": "find_scaffold_constructions",
             "target_smiles": target_smiles, "core_smiles": core_smiles,
             "limit": limit, "timeout_seconds": timeout_seconds,
+        })
+
+    def find_alternative_constructions(
+        self, target_smiles: str, core_smiles: str,
+        known_constructions: list[list[list[int]]] | None = None,
+        limit: int = 3, timeout_seconds: int = 90,
+        known_route_joins: list[list[list[int]]] | None = None,
+    ) -> dict[str, Any]:
+        """Find alternative core joins in mapped fragment examples and multistep route records.
+
+        Choose a connected target core with complete rings. Each known construction
+        is one set of bonds formed together, using zero-based RDKit indices on the
+        original target SMILES. For example, [[[1,2],[2,11]], [[13,14]]] excludes
+        two patterns. Optionally supply known_route_joins as one combined set per
+        earlier route. Compare origin_review across the recorded steps. Check all
+        possible target placements and verify the cited experiment. Limit 1–6,
+        timeout 1–120 seconds including worker startup.
+        """
+        from .fragment_search import run_fragment_search
+
+        return run_fragment_search(self, {
+            "operation": "find_alternative_constructions",
+            "target_smiles": target_smiles, "core_smiles": core_smiles,
+            "known_constructions": known_constructions, "limit": limit, "timeout_seconds": timeout_seconds,
+            "known_route_joins": known_route_joins,
+            "route_step_index": str(self._path("route_step_index")),
+            "route_catalog": str(self._path("route_catalog")),
+            "evidence_catalog": str(self._path("evidence_catalog")),
+            "expected_route_catalog_sha256": self.store.manifest["baseline"]["artifacts"]["route_catalog"]["sha256"],
         })
 
     def find_synthesis_precedents(self, target_smiles: str, limit: int = 10,

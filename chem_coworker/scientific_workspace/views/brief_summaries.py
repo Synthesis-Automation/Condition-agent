@@ -544,6 +544,16 @@ def summarize_call_brief(payload: Mapping[str, Any]) -> dict[str, Any]:
         overview.update(_brief_fields(source, ("core_smiles", "resolved_pattern_count")))
         overview["relationship_counts"] = source.get("relationship_counts", {})
         overview["constructions"] = source.get("constructions", [])[:3]
+    elif operation == "find_alternative_constructions":
+        # A partial bond set could describe another construction altogether.
+        # Keep each placement intact and page examples rather than slicing bonds.
+        overview.update({key: source[key] for key in (
+            "core_smiles", "target_smiles", "known_constructions", "sources", "excluded", "query_id",
+            "known_route_joins",
+        ) if key in source})
+        cards = source.get("constructions", [])
+        overview["constructions"] = cards[:3]
+        overview["constructions_omitted"] = max(0, len(cards) - 3)
     elif operation in {"search_fragment_precedents", "find_synthesis_precedents"}:
         overview.update(_brief_fields(source, ("counts", "refinement_hints", "output_truncated", "target_smiles", "ranking_scope")))
         if "exact_target" in source:
@@ -712,6 +722,20 @@ def bound_call_summary(summary: dict[str, Any], payload: Mapping[str, Any]) -> d
         _construction_proposals(summary, payload)
     if size(summary) <= 16000:
         return summary
+    if payload.get("operation") == "find_alternative_constructions":
+        # Preserve evidence locators and both coverage reports when a large
+        # route context or multiple placements exceed the console budget.
+        overview = summarize_call_brief(payload)["result_summary"]
+        overview["constructions"] = [_brief_fields(item, (
+            "observation_id", "citation", "reference_id", "sources", "admission_tier", "warnings",
+            "needs_comparison_review",
+        )) for item in overview.get("constructions", [])]
+        compact = {**summary, "result_summary": overview, "inspection": {
+            "projection_only": True, "detail_available": True, "summary_truncated": True,
+            "hint": "Inspect result.constructions for full bond sets, source structures and route context.",
+        }}
+        if size(compact) <= 16000:
+            return compact
     if payload.get("operation") == "find_synthesis_precedents":
         # A long structure or procedure preview must not hide the source IDs.
         overview = summarize_call_brief(payload)["result_summary"]

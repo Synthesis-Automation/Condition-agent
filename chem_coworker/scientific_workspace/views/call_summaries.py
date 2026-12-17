@@ -440,6 +440,38 @@ def _result_summary(operation: str, value: Mapping[str, Any], view: _Projection)
             "target_smiles", "core_smiles", "relationship_counts", "group_count_scope",
             "resolved_pattern_count", "returned_count", "constructions",
         ), path))
+    elif operation == "find_alternative_constructions":
+        summary.update(view.pick(value, (
+            "search_status", "stop_reason", "excluded", "returned_count",
+            "target_smiles", "core_smiles", "known_constructions", "definition_version", "query_id",
+            "known_route_joins",
+        ), path))
+        view.add_nested(summary, value, "sources", ("routes", "fragments"), path)
+
+        def construction(item: Any, child: str) -> Any:
+            row = view.pick(item, (
+                "observation_id", "citation", "sources", "admission_tier", "warnings",
+                "construction", "target_bond_options", "product_bonds", "product_smiles",
+                "reactants_smiles", "route_context", "reaction_id", "reference_id", "admission_reasons",
+                "product_similarity", "supporting_records", "pattern_sources", "needs_comparison_review",
+            ), child)
+            if isinstance(item, Mapping) and isinstance(item.get("origin_review"), Mapping):
+                review = item["origin_review"]
+                p = child + ".origin_review"
+                row["origin_review"] = view.pick(review, (
+                    "scope", "trace_status", "all_core_atoms_traced", "comparison",
+                    "ring_carbonyl_context", "competing_origins", "warnings",
+                ), p)
+                view.add_list(row["origin_review"], review, "steps", ("step", "observation_id", "inputs"), p)
+                view.add_list(row["origin_review"], review, "projections", (
+                    "comparison", "combined_joins", "hit_joins", "precursor_groups",
+                    "unresolved_target_atoms", "ring_carbonyl_differences",
+                ), p)
+            return row
+
+        if "constructions" in value:
+            summary["constructions"] = view.preview(value["constructions"], path + ".constructions",
+                                                    construction, limit=6)
     elif operation in {"search_fragment_precedents", "find_synthesis_precedents"}:
         summary.update(view.pick(value, (
             "search_status", "stop_reason", "query", "index_id", "source_scope", "source_coverage_complete",

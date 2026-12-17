@@ -1,4 +1,4 @@
-# Retrosynthesis investigation adviser v18
+# Retrosynthesis investigation adviser v19
 
 This is an optional menu. Choose the questions that matter to the user's decision;
 skip, reorder, repeat or replace suggestions. Shared scientific contracts still apply.
@@ -28,6 +28,15 @@ or availability might change the choice. Assess those variants alongside the
 new constructions before favoring a branch.
 Group variants by shared construction and explain how a backup bypasses a
 specific failure mode. If no independent route survives, say so.
+
+If plans converge, try `find_alternative_constructions` on a complete ring
+system or major join. Pass known bonds formed together as one group, such as
+`[[[1,2],[2,11]]]`, using zero-based RDKit indices on the input target.
+Use `known_route_joins` for one combined bond set per prior route, independent
+of step order. Treat `target_bond_options` as possible placements. Inspect
+`origin_review` for overlapping joins, uncertain atom sources and ring carbonyl
+differences. A partial trace cannot establish novelty. Verify the experiment
+before crediting a distinct route.
 
 Inspect `exact_target` and `route_connections` from `find_synthesis_precedents`.
 Call `get_routes` with a lead's `get_routes_args`. Check the neighboring reactions

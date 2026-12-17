@@ -119,6 +119,8 @@ def test_scaffold_prefers_exact_product_and_projects_canonical_atom_positions(tm
     assert hit["exact_target_component"] and hit["product_smiles"] == "CCOC"
     assert hit["product_bonds"] == [[2, 3]] and hit["observation_count"] == 2
     assert hit["citation"] == "TEST-123" and hit["reported_yield_pct"] == 0.0
+    hit, = find_scaffold_constructions(output, "COCC", "COC", analogues_only=True)["constructions"]
+    assert hit["observation_id"] == "obs-0" and not hit["exact_target_component"]
 
 
 def test_scaffold_rejects_mismatch_and_nonqueries_before_index_access():
@@ -255,6 +257,92 @@ def test_broad_query_reports_lower_bound_without_arbitrary_top_list(index, monke
     sampled = find_scaffold_constructions(index, "CCOC", "COC")
     assert sampled["search_status"] == "too_broad" and sampled["warnings"]
     assert sampled["constructions"][0]["observation_id"] == "obs-0"
+
+
+_ETHERS = [
+    REACTIONS[0],
+    "[CH3:1][Br:2].[OH:3][CH2:4][CH3:5]>>[CH3:1][O:3][CH2:4][CH3:5]",
+    "[CH3:1][Br:2].[OH:3][CH2:4][CH2:5][CH3:6]>>[CH3:1][O:3][CH2:4][CH2:5][CH3:6]",
+]
+
+
+@pytest.fixture
+def one_product_pages(tmp_path, monkeypatch):
+    """Keep normal graph checks and exercise an interior batch boundary."""
+    import condition_recommender.fragment_search as search
+
+    policy = search.fragment_search_policy()
+    monkeypatch.setattr(search, "fragment_search_policy", lambda: {**policy, "max_matched_products": 1})
+
+    def build(reactions):
+        source, output = tmp_path / "rows.jsonl", tmp_path / "fragments.sqlite"
+        write_records(source, reactions)
+        build_fragment_index(source, output)
+        return output
+
+    return build
+
+
+@pytest.mark.parametrize("products", [1, 2, 3])
+def test_internal_window_resumes_at_first_unconsumed_product(one_product_pages, products):
+    from condition_recommender.fragment_search import FragmentSearchSession
+
+    path = one_product_pages(_ETHERS[:products])
+    with FragmentSearchSession(path) as session:
+        result = find_scaffold_constructions(
+            path, "CCCCOC", "COC", limit=1, analogues_only=True, _session=session, _additional_page=True,
+        )
+        assert session.library_loads == 1
+        assert not session.candidates
+        # A normal call in the same session must still use its original scope.
+        original = find_scaffold_constructions(path, "CCCCOC", "COC", limit=1, _session=session)
+        assert "pages" not in original and original["returned_count"] == 1
+        assert "_mapped_reaction" not in original["constructions"][0]
+        assert original["constructions"][0]["observation_id"] == "obs-0"
+    expected = min(products, 2)
+    assert result["returned_count"] == len(result["pages"]) == expected
+    assert result["relationship_counts"]["constructed"] == expected
+    assert result["resolved_pattern_count"] == 1
+    for i, card in enumerate(result["constructions"]):
+        assert card["observation_id"] == f"obs-{i}" and card["page"] == i + 1
+        assert card["_mapped_reaction"] == _ETHERS[i] and card["_product_component_index"] == 0
+        assert result["pages"][i]["matched_product_count"] == 1
+    assert result["search_status"] == ("complete" if products <= 2 else "too_broad")
+    assert result["stop_reason"] == (None if products <= 2 else "confirmed_product_limit")
+
+
+def test_single_observation_counts_once_across_distinct_page_products(one_product_pages):
+    reaction = (
+        "[CH3:1][Br:2].[OH:3][CH3:4].[CH3:5][I:6].[OH:7][CH2:8][CH3:9]"
+        ">>[CH3:1][O:3][CH3:4].[CH3:5][O:7][CH2:8][CH3:9]"
+    )
+    result = find_scaffold_constructions(one_product_pages([reaction]), "CCCCOC", "COC", _additional_page=True)
+    assert result["relationship_counts"]["constructed"] == 1
+    assert {c["observation_id"] for c in result["constructions"]} == {"obs-0"}
+    assert [c["_product_component_index"] for c in result["constructions"]] == [0, 1]
+
+
+def test_second_page_deadline_does_not_discard_first_page(one_product_pages, monkeypatch):
+    import condition_recommender.fragment_search as search
+    import condition_recommender.scaffold_constructions as scaffold
+
+    now = 0
+
+    def tick(event):
+        nonlocal now
+        if event["stage"] == "additional_fragment_page":
+            now = 9
+        elif now and event["stage"] == "query_validated":
+            now = 11
+
+    monkeypatch.setattr(search, "monotonic", lambda: now)
+    monkeypatch.setattr(scaffold, "monotonic", lambda: now)
+    result = find_scaffold_constructions(
+        one_product_pages(_ETHERS), "CCCCOC", "COC", timeout_seconds=10, _additional_page=True, progress=tick,
+    )
+    assert result["search_status"] == "partial" and result["stop_reason"] == "deadline"
+    assert [p["stop_reason"] for p in result["pages"]] == ["confirmed_product_limit", "deadline"]
+    assert [c["observation_id"] for c in result["constructions"]] == ["obs-0"]
 
 
 def test_observation_limit_is_partial(index, monkeypatch):

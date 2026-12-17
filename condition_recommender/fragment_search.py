@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 import argparse
 from contextlib import closing, nullcontext
 from functools import lru_cache
@@ -12,8 +12,6 @@ import json
 from pathlib import Path
 from time import monotonic
 from typing import Any, Callable
-
-from rdkit.Chem import rdSubstructLibrary
 
 from reactive_taxonomy.chemistry.mapping_agreement import supplied_mapping_conflict
 from reactive_taxonomy.fragment_search import (
@@ -137,6 +135,21 @@ class FragmentSearchSession:
         self.candidates.clear()
 
 
+@dataclass(frozen=True)
+class _ProductWindow:
+    """Resume one ordered product scan without restarting its cooperative clock."""
+
+    started: float
+    first_id: int = 0
+
+
+def _validate_search_bounds(limit: int, timeout_seconds: int) -> None:
+    if type(limit) is not int or not 1 <= limit <= 10:
+        raise ValueError("limit must be an integer between 1 and 10")
+    if type(timeout_seconds) is not int or not 1 <= timeout_seconds <= 30:
+        raise ValueError("timeout_seconds must be an integer between 1 and 30")
+
+
 def search_fragment_precedents(
     index_path: str | Path, query: str, query_format: str = "smiles",
     topology: str = "preserve_rings", limit: int = 5, timeout_seconds: int = 30,
@@ -147,6 +160,7 @@ def search_fragment_precedents(
     _candidate_ids: tuple[int, ...] | None = None,
     _sample_broad_matches: bool = False,
     _select_hits: Callable[[list[dict[str, Any]]], list[dict[str, Any]]] | None = None,
+    _window: _ProductWindow | None = None,
 ) -> dict[str, Any]:
     """Search a prepared corpus; only verified graph hits enter result cards.
 
@@ -154,13 +168,12 @@ This library call checks cooperative deadlines between bounded batches. The
 workspace adds a killable subprocess deadline around imports and RDKit calls.
 Supply target_smiles for target-derived queries; mismatches fail before index access.
 """
-    if type(limit) is not int or not 1 <= limit <= 10:
-        raise ValueError("limit must be an integer between 1 and 10")
+    _validate_search_bounds(limit, timeout_seconds)
     if search_side not in {"product", "reactant", "either"}:
         raise ValueError("search_side must be product, reactant, or either")
-    if type(timeout_seconds) is not int or not 1 <= timeout_seconds <= 30:
-        raise ValueError("timeout_seconds must be an integer between 1 and 30")
-    started = monotonic()
+    if _window is not None and _candidate_ids is not None:
+        raise ValueError("Product windows require an unrestricted traversal")
+    started = monotonic() if _window is None else _window.started
     try:
         compiled = compile_fragment_query(query, query_format, topology)
     except ValueError as exc:
@@ -231,7 +244,9 @@ Supply target_smiles for target-derived queries; mismatches fail before index ac
         matched_products = []
         batch = policy["search_batch_size"]
         search_size = len(library) if _candidate_ids is None else len(_candidate_ids)
-        for start in range(0, search_size, batch):
+        first_id = _window.first_id if _window is not None else 0
+        resume_id = None
+        for start in range(first_id, search_size, batch):
             if monotonic() - started >= timeout_seconds:
                 status, reason = "partial", "deadline"
                 break
@@ -255,13 +270,16 @@ Supply target_smiles for target-derived queries; mismatches fail before index ac
                 product_ids.add(product_id)
                 if len(product_ids) > policy["max_matched_products"]:
                     status, reason = "too_broad", "confirmed_product_limit"
+                    # The extra match establishes the cap. It has not been
+                    # classified, so resume at this product, not the next batch.
+                    resume_id = product_id
                     break
                 matched_products.append((product_id, matches, capped))
             if status != "complete":
                 break
-            searched_products = end
+            searched_products = end - first_id
         product_search_complete = status == "complete"
-        if product_search_complete:
+        if product_search_complete and _window is None:
             session.candidates[compiled.query_id] = tuple(sorted(product_ids))
         stage("product_matching_finished")
         broad_sample = _sample_broad_matches and status == "too_broad"
@@ -422,7 +440,7 @@ Supply target_smiles for target-derived queries; mismatches fail before index ac
             i = selected.index(hit)
             hit["inspect_paths"] = {key: ["result", "hits", i, key] for key in ("matches", "record", "procedures")}
         stage("hydration_finished")
-        if monotonic() - started >= timeout_seconds and status == "complete":
+        if monotonic() - started >= timeout_seconds and (status == "complete" or _window is not None):
             status, reason = "partial", "deadline"
         complete = status == "complete"
         result = {
@@ -454,6 +472,12 @@ Supply target_smiles for target-derived queries; mismatches fail before index ac
         }
         if target_validation is not None:
             result["target_validation"] = asdict(target_validation)
+        if _window is not None:
+            result["window"] = {
+                "next_id": resume_id if status == "too_broad" else None,
+                "matched_product_count": len(matched_products),
+                "embedding_truncated": embedding_truncated,
+            }
         while len(json.dumps(result).encode()) > policy["max_result_bytes"] and result["hits"]:
             result["hits"].pop()
             result["returned_count"] = len(result["hits"])

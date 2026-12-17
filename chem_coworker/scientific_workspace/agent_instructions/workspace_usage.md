@@ -111,6 +111,15 @@ For route-finding tasks, apply these decision checks without needing to load a g
   use focused SSR to test concrete precursor choices. Keep a bounded open SSR
   probe when it could reveal an overlooked strategy; supplier agreement is not
   independent experimental support. Do not require every tool for every target.
+- When plans repeat and `fragment_index`, `route_step_index`, `route_catalog` and
+  `evidence_catalog` are pinned, try
+  `w.run_summary("find_alternative_constructions", {"target_smiles": target, "core_smiles": core, "known_constructions": groups})`.
+  Choose a whole ring system or major join. Group bonds formed together in each
+  step, using zero-based RDKit indices on the supplied target SMILES. Pass
+  `known_route_joins` separately with one combined bond set per route across
+  all steps. Inspect `origin_review` for repeated joins, uncertain origins and
+  carbonyl differences. Verify the cited experiment and check
+  both source coverage reports before interpreting a sparse result.
 - Inspect transfer_review in step/condition precedents before borrowing conditions.
   Same product with changed precursors is not an exact reaction precedent. A
   transfer-group inventory change (for example B versus Sn) requires checking

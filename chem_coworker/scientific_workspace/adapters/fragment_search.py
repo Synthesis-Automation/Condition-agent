@@ -123,7 +123,8 @@ def run_fragment_search(operations: ScientificOperations, arguments: dict[str, A
     from ..core.process_utils import hidden_process_options, stop_process_tree
 
     timeout = arguments["timeout_seconds"]
-    maximum = 120 if automatic else 30
+    alternatives = arguments.get("operation") == "find_alternative_constructions"
+    maximum = 120 if automatic or alternatives else 30
     if type(timeout) is not int or not 1 <= timeout <= maximum:
         raise ValueError(f"timeout_seconds must be an integer between 1 and {maximum}")
     path = operations._path("fragment_index")
@@ -153,10 +154,18 @@ def run_fragment_search(operations: ScientificOperations, arguments: dict[str, A
             if process.returncode != 0 or result.get("execution_status") not in {"completed", "error", "timed_out"}:
                 raise RuntimeError("Fragment worker returned an invalid result")
     except subprocess.TimeoutExpired:
+        label = "Construction search" if alternatives else "Fragment search"
         result = {"execution_status": "timed_out", "search_status": "partial",
-                  "stop_reason": "worker_deadline", "hits": [],
-                  "counts": {"products": {"value": None, "precision": "unknown"}},
-                  "error": {"type": "TimeoutExpired", "message": f"Fragment search exceeded {timeout} seconds; no absence claim is supported."}}
+                  "stop_reason": "worker_deadline",
+                  "error": {"type": "TimeoutExpired", "message": f"{label} exceeded {timeout} seconds; no absence claim is supported."}}
+        if alternatives:
+            result.update(constructions=[], returned_count=0, sources={
+                name: {"search_status": "unknown", "stop_reason": "worker_deadline",
+                       "index_id": None, "returned_count": None}
+                for name in ("fragments", "routes")
+            })
+        else:
+            result.update(hits=[], counts={"products": {"value": None, "precision": "unknown"}})
     except KeyboardInterrupt:
         result = {"execution_status": "cancelled", "error": {"type": "KeyboardInterrupt", "message": "Fragment search interrupted"}}
     finally:
@@ -184,21 +193,25 @@ def _worker(directory: Path, session: Any = None, session_id: str | None = None)
         if operation == "find_synthesis_precedents":
             from condition_recommender.precedent_discovery import find_synthesis_precedents
             result = find_synthesis_precedents(**request, progress=progress)
-        elif operation in {"search_fragment_precedents", "find_scaffold_constructions"}:
-            from condition_recommender.scaffold_constructions import find_scaffold_constructions
-
-            search = find_scaffold_constructions if operation == "find_scaffold_constructions" else search_fragment_precedents
+        else:
+            if operation == "find_alternative_constructions":
+                from core_retrosynthesis.alternative_constructions import find_alternative_constructions as search
+            elif operation == "find_scaffold_constructions":
+                from condition_recommender.scaffold_constructions import find_scaffold_constructions as search
+            elif operation == "search_fragment_precedents":
+                search = search_fragment_precedents
+            else:
+                raise ValueError("Unsupported fragment worker operation")
             reused = session is not None and session.library is not None
             result = search(**request, progress=progress, _session=session)
             if session is not None:
                 result["execution"].update(session_id=session_id, library_reused=reused,
                                            session_library_loads=session.library_loads)
-        else:
-            raise ValueError("Unsupported fragment worker operation")
         timed_out = "deadline" in str(result.get("stop_reason"))
         result["execution_status"] = "timed_out" if timed_out else "completed"
         if timed_out:
-            result["error"] = {"type": "TimeoutExpired", "message": "Fragment search returned partial evidence at its deadline"}
+            label = "Construction search" if operation == "find_alternative_constructions" else "Fragment search"
+            result["error"] = {"type": "TimeoutExpired", "message": f"{label} returned partial evidence at its deadline"}
     except Exception as exc:
         result = {"execution_status": "error", "error": {"type": type(exc).__name__, "message": str(exc)}}
         progress({"stage": "error", **result["error"]})

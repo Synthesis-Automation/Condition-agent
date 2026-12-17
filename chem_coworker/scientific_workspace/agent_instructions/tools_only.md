@@ -29,6 +29,12 @@ With a fragment index, `w.run_summary("find_scaffold_constructions", {"target_sm
 returns source examples grouped by bonds formed in a connected target core.
 With `route_similarity_index`, `route_catalog` and `evidence_catalog` pinned,
 `w.run_summary("find_similar_routes", {"target_smiles": target})` retrieves multistep routes to analogues.
+With `fragment_index`, `route_step_index`, `route_catalog` and `evidence_catalog` pinned,
+`w.run_summary("find_alternative_constructions", {"target_smiles": target, "core_smiles": core, "known_constructions": groups})`
+searches both sources. Optional groups use zero-based input target atom indices,
+with one list of bonds formed together per construction. Optional `known_route_joins`
+groups all core bonds made across each prior route. Inspect `origin_review` and
+its coverage before interpreting the projections.
 
 Reuse saved calls for unchanged inputs: `w.call_summary(ref)` reads their brief
 decision views. `w.inspect_artifact(ref, path=('result', 'hits'), offset=0, limit=3)`

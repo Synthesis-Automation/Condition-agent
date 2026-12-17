@@ -12,6 +12,11 @@ adds one optional operation, `find_similar_routes`. It returns source-linked
 reaction sequences for analogues of a target or proposed intermediate.
 The evaluation includes a second independent baseline for each target.
 
+When proposals converge, [search for alternative constructions](alternative_constructions.md)
+with one optional operation, `find_alternative_constructions`. It searches both
+mapped fragment examples and steps inside multistep trees, with exclusions for
+previously proposed joins. This requires an additional route-step index.
+
 ### Reviewing competing retrosynthesis routes
 
 Restart the scientific chat server and start a new investigation to use the
