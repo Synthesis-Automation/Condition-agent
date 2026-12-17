@@ -906,6 +906,18 @@ def _brief_step_review(review: Mapping[str, Any]) -> dict[str, Any]:
         "status", "reason", "missing_indexes", "unverified_gates", "grade", "measured_evidence_status",
         "candidate_truncated", "evidence_rank",
     ))
+    if isinstance(precedent.get("enhanced"), Mapping):
+        enhanced = precedent["enhanced"]
+        summary["enhanced"] = _brief_fields(enhanced, (
+            "evidence_rank", "experimental_outcome", "transferability", "promotion", "reasons",
+            "positive_source_group_count", "adverse_observation_count", "candidate_truncated",
+        ))
+        summary["enhanced"]["stereo"] = _brief_fields(enhanced["stereo"], ("status", "warnings"))
+        for field in ("positive_match", "adverse_match"):
+            if enhanced.get(field):
+                summary["enhanced"][field] = _brief_fields(enhanced[field], (
+                    "reference_id", "observation_id", "reaction_id", "outcome", "source_yield_pct",
+                ))
     if isinstance(precedent.get("support_counts"), Mapping):
         summary["support_counts"] = _brief_fields(precedent["support_counts"], (
             "comparable_observation_count", "supporting_source_group_count", "zero_yield_count", "low_yield_count",

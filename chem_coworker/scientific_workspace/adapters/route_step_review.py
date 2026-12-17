@@ -40,14 +40,25 @@ def compact_precedent(match: Mapping[str, Any]) -> dict[str, Any]:
                   source_group_id=match.get("source_group_id"),
                   yield_measurement_bases=row.get("yield_measurement_bases", ()),
                   yield_attribution=row.get("yield_attribution", ""),
-                  contributes_to_support=match["contributes_to_support"],
                   missing_source_fields=match.get("missing_source_fields", ()),
                   differences=row["differences"][:3], difference_count=len(row["differences"]))
+    for key in ("contributes_to_support", "positive", "adverse", "source_stereo", "transfer_reason"):
+        if key in match:
+            result[key] = match[key]
     result["context"] = {key: context[key] for key in ("status", "reverse_status", "minimum_partner_similarity")}
     for key in ("missing", "unresolved", "source_only", "source_unresolved"):
         result["context"][key] = context[key][:3]
         if len(context[key]) > 3:
             result["context"][f"{key}_count"] = len(context[key])
+    return result
+
+
+def compact_enhanced(view: Mapping[str, Any]) -> dict[str, Any]:
+    """Keep the basis of advisory promotion independent of the baseline evidence grade."""
+    result = {k: v for k, v in view.items() if k not in ("matches", "positive_match", "adverse_match", "policy")}
+    result["policy"] = {k: view["policy"][k] for k in ("definition_id", "definition_version", "status")}
+    for key in ("positive_match", "adverse_match"):
+        result[key] = compact_precedent(view[key]) if view.get(key) else None
     return result
 
 
@@ -78,6 +89,7 @@ def _precedent(engine: Any, reaction: str) -> dict[str, Any]:
         "candidate_truncated": evidence.candidate_truncated, "qualified_count": evidence.qualified_count,
         "support_counts": asdict(evidence.support_counts), "warnings": list(evidence.warnings),
         "definition_id": evidence.policy.definition_id, "definition_version": evidence.policy.definition_version,
+        "enhanced": compact_enhanced(evidence.enhanced.to_dict()) if evidence.enhanced else None,
         **{key: compact_precedent(asdict(match)) if (match := getattr(evidence, key)) else None
            for key in CLOSEST_MATCH_FIELDS},
         "query_evidence_quality": evidence.query_evidence_quality,

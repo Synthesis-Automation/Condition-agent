@@ -1324,6 +1324,9 @@ class LocalRecommendationRuntime:
         catalog = self._get_reference_catalog(engine.source_path)
         procedures = self._get_experimental_detail_catalog(engine.source_path)
         displayed = (*assessment.matches, assessment.closest_match, assessment.closest_adverse_match)
+        if assessment.enhanced is not None:
+            enhanced = assessment.enhanced
+            displayed += (*enhanced.matches, enhanced.positive_match, enhanced.adverse_match)
         ids = dict.fromkeys(m.precedent.reference_id for m in displayed if m and m.precedent.reference_id)
         observations = {m.precedent.observation_id: m.precedent for m in displayed if m and m.precedent.observation_id}
         bound_procedures = {}

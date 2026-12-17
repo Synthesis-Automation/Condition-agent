@@ -8,7 +8,7 @@ from typing import Any
 
 from core_retrosynthesis.route_constructions import shared_construction_coverage
 
-from ..adapters.route_step_review import CLOSEST_MATCH_FIELDS
+from ..adapters.route_step_review import CLOSEST_MATCH_FIELDS, compact_enhanced
 from .projection import (
     _COMMON,
     _COMPATIBILITY,
@@ -259,6 +259,8 @@ def _result_summary(operation: str, value: Mapping[str, Any], view: _Projection)
             "candidate_truncated", "matches_truncated", "warnings",
         ), path)
         assessment = value["assessment"]
+        if assessment.get("enhanced"):
+            summary["assessment"]["enhanced"] = compact_enhanced(assessment["enhanced"])
         view.add_nested(summary["assessment"], assessment, "support_counts", _STEP_SUPPORT_COUNTS,
                         f"{path}.assessment")
         for key in CLOSEST_MATCH_FIELDS:
@@ -315,7 +317,7 @@ def _result_summary(operation: str, value: Mapping[str, Any], view: _Projection)
                     )
                 view.add_nested(result, item, "precedent", (
                     "status", "reason", "missing_indexes", "unverified_gates", "grade", "candidate_truncated",
-                    "evidence_rank", "measured_evidence_status",
+                    "evidence_rank", "measured_evidence_status", "enhanced",
                 ), child)
                 if isinstance(item.get("precedent"), Mapping):
                     view.add_nested(result["precedent"], item["precedent"], "support_counts", _STEP_SUPPORT_COUNTS,

@@ -10,11 +10,13 @@ From the repository root, give the reaction in the forward direction, even when 
 python -m condition_recommender.step_plausibility_cli 'Brc1ccccc1.OB(O)c1ccccc1>>c1ccc(-c2ccccc2)cc1' --match-limit 3
 ```
 
-For a short terminal report, add `--concise`. The first line gives the step score out of four. The next line gives the evidence counts, followed by one line per displayed precedent with the graph match, source yield and citation. Concise mode shows three precedents by default. Set `--match-limit` to display a different number. With `--recipe`, the short report shows which measurements match the proposed conditions.
+For a short terminal report, add `--concise`. The first two lines give the v2.2 baseline score and counts. The enhanced assessment then shows the structural grade, measured outcomes, transferability, stereochemistry and whether the evidence warrants a route bonus. Each displayed precedent includes a graph match, source yield and citation. Concise mode samples three precedents by default. Set `--match-limit` to change the sample size. The closest positive and adverse examples remain visible even if the sample omits them. With `--recipe`, the short report shows which measurements match the proposed conditions.
 
 ```powershell
 $rxn = 'Brc1ccccc1.OB(O)c1ccccc1>>c1ccc(-c2ccccc2)cc1'
 python -m condition_recommender.step_plausibility_cli $rxn --concise
+python -m condition_recommender.step_plausibility_cli $rxn --baseline-only --concise
+python -m condition_recommender.step_plausibility_cli $rxn --candidate-limit 64 --expand-to 256 --json
 ```
 
 The default uses the active processed release. The text output includes literature citations when its evidence catalog supplies them. To pin a release, pass `--release PATH` with a dataset root or release manifest. To supply your own indexes, use the explicitly bound pair. Add `--json` for the versioned Python assessment, including individual source observations, reference IDs, source reaction structures and available recipes.
@@ -23,7 +25,26 @@ The default uses the active processed release. The text output includes literatu
 python -m condition_recommender.step_plausibility_cli '<reactants>>product>' --index path/to/generic_index.sqlite --shared-index path/to/generic_index.shared_core.sqlite --json
 ```
 
-The public Python entry point is `condition_recommender.assess_step_plausibility(reaction_smiles, index, shared_index, *, candidate_limit=128, match_limit=20)`. It returns an immutable assessment with a `to_dict()` method. Use `candidate_limit` to bound the search, and `match_limit` to select the number of evidence rows displayed. All graph-qualified candidates visited contribute to the statistics before the display limit is applied. The result records both truncation flags.
+The public Python entry point is `condition_recommender.assess_step_plausibility(reaction_smiles, index, shared_index, *, candidate_limit=None, match_limit=20, expansion_limit=None, include_enhanced=True)`. The immutable `step_plausibility.v5` result supports `to_dict()`. Its top-level fields preserve the baseline. Read `result.enhanced` for the additional assessment. Use `include_enhanced=False` or `--baseline-only` to reproduce the original `step_plausibility.v4` result.
+
+The default search visits up to 128 candidates for the baseline. When that search reaches its cap, the enhanced search can examine up to 512 candidates. It widens the search once if fewer than three source groups report positive observations, or if analogue support covers fewer than two distinct reactions. A capped search for an exact mapping can also trigger expansion. Check `enhanced.search_limits` and `enhanced.expansion_reason` for the actual decision.
+
+An explicit `--candidate-limit` fixes the budget for both views. Use `--expand-to` (Python `expansion_limit`) to allow more candidates for the enhanced view alone. Check each view's `candidate_count`, `candidate_limit` and `candidate_truncated` before comparing grades. All qualified observations visited enter the analysis before the display limit is applied. The recipe view uses a fixed budget of 128 by default. The options `--expand-to` and `--baseline-only` apply only to standalone step queries.
+
+## Read the enhanced assessment
+
+The enhanced view separates four questions.
+
+| Question | Fields | Interpretation |
+|---|---|---|
+| What structures have been studied? | `grade`, `evidence_rank`, `transferability` | Rank 3 (`comparable_source`) requires one or two cited groups with structurally comparable reactions. Rank 4 (`repeated_comparable_sources`) requires at least three. A zero-yield experiment can document which substrates were tested. |
+| Was the target obtained? | `experimental_outcome`, `positive_match`, `adverse_match` | A comparable, cited experiment with a usable nonzero target yield counts as positive, even below 10%. Zero and explicit trace outcomes remain adverse. Check both source recipes for a mixed result. |
+| Is stereochemistry relevant? | `stereo.status`, `stereo.warnings` | Transfer from an analogue requires unspecified stereo or evidence of remote, retained geometry on each side of the comparison. A new, changed or nearby stereocenter needs closer review. A source differing only in stereochemistry cannot justify transfer. An exact whole-reaction record on a specified stereoisomer still leaves selectivity open. |
+| Should the step help a route move up? | `promotion`, `reasons` | `recommended` indicates positive measured support and verified transfer without comparable adverse evidence or unresolved conflicts. `neutral` leaves priority unchanged. The scorer itself never moves a route down. |
+
+For example, an exact reaction with a cited 5% yield can get a baseline grade of 2 and an enhanced grade of 3. It documents formation of the target under the source conditions. A collection of exact experiments with no reported yield can earn 4 in both views and remain neutral for promotion. Check `positive_source_group_count` and `distinct_positive_reaction_count` to distinguish repeated reports of the same substrate pair from support across different substrates. Every source yield belongs to its own experiment. None of these grades estimates the probability of success.
+
+The [enhanced policy](../../condition_recommender/definitions/step_feasibility.v1.json) remains under development pending independent review. The route bonus is advisory. Inspect the positive and adverse examples for the decisive step, then consider how closely the intended conditions match each report.
 
 ## Reported experiments in Condition Desk and route planning
 
@@ -67,7 +88,7 @@ Content-Type: application/json
 {"reaction_smiles":"Brc1ccccc1.OB(O)c1ccccc1>>c1ccc(-c2ccccc2)cc1","library_mode":"full","candidate_limit":128,"match_limit":3}
 ```
 
-Read `closest_match`, `closest_supporting_match` and `closest_adverse_match` alongside the support counts. The `step_plausibility.v4` result selects all three over the full set of visited qualified candidates before the display cap. The nearest observation can lack transferable context. A supporting observation must contribute to a qualifying source group and can lack a measured yield. An adverse match must pass structural comparability and have a low, zero or trace target yield. `missing_source_fields` identifies details to check in the original experiment, including partially reported stages. The web response includes exact-observation procedures when available. A supplied mapping can carry a corroborated, conflicting or inconclusive reaction-center comparison. An unresolved center or a capped search remains visible in the assessment.
+Read the baseline `closest_match`, `closest_supporting_match` and `closest_adverse_match` alongside the support counts. The result selects all three over the full set of visited qualified candidates before the display cap. The nearest observation can lack transferable context. A supporting observation must contribute to a qualifying source group and can lack a measured yield. An adverse match in the baseline must pass structural comparability and have a low, zero or trace target yield. `missing_source_fields` identifies details to check in the original experiment, including partially reported stages. The web response includes exact-observation procedures when available. A supplied mapping can carry a corroborated, conflicting or inconclusive reaction-center comparison. An unresolved center or a capped search remains visible in the assessment.
 
 On a selected condition suggestion, choose **Compare this recipe with experiments**. The same endpoint accepts an optional `recipe` in compact or exported resolved form. Its `recipe_evidence` groups measured target outcomes by agreement with the stated fields and returns the source experiment, observed differences, missing details, and lookup coverage. The underlying step grade still describes structural precedent.
 
@@ -93,7 +114,7 @@ Use `--json` for the full evidence and source locators. The active release suppl
 
 In Python, call `condition_recommender.assess_step_recipe_evidence(reaction_smiles, recipe, index, shared_index, *, catalog=None, fragment_index=None, experiment_catalog=None, candidate_limit=128, match_limit=20)`. The returned `StepRecipeEvidence` includes the original `step_assessment`, the normalized query recipe, experiment-level evidence, counts and the scope of each search. Each index receives its own candidate budget.
 
-## Read the result
+## Read the v2.2 baseline grade
 
 | Rank | Grade | Interpretation |
 |---:|---|---|

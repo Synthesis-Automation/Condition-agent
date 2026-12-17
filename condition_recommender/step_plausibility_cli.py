@@ -7,14 +7,18 @@ import json
 from pathlib import Path
 import sqlite3
 from textwrap import shorten
+from typing import TYPE_CHECKING
 
 from .generic_indexing import load_generic_index
 from .processed_catalog import ProcessedCatalog
 from .processed_release import DEFAULT_PROCESSED_ROOT, resolve_processed_release
 from .reaction_precedent_support import ReactionPrecedentEvidence
 from .shared_core_index import load_shared_core_index
-from .step_plausibility import StepPlausibilityAssessment, assess_step_plausibility
+from .step_plausibility import StepPlausibilityAssessment, StepPlausibilityMatch, assess_step_plausibility
 from .step_recipe_evidence import StepRecipeEvidence, assess_step_recipe_evidence
+
+if TYPE_CHECKING:
+    from .step_feasibility import EnhancedStepMatch
 
 
 def _graph_diagnostic(assessment: StepPlausibilityAssessment) -> str | None:
@@ -66,6 +70,46 @@ def _brief_precedent(
     return " | ".join(fields)
 
 
+def _display_matches(step: StepPlausibilityAssessment) -> tuple[StepPlausibilityMatch | EnhancedStepMatch, ...]:
+    """Keep the evidence behind the recommendation and the nearest adverse observation visible."""
+    enhanced = step.enhanced
+    if enhanced is None:
+        return step.matches
+    rows = list(enhanced.matches)
+    for match in (enhanced.positive_match, enhanced.adverse_match):
+        if match and match not in rows:
+            rows.append(match)
+    return tuple(rows)
+
+
+def _enhanced_lines(step: StepPlausibilityAssessment, *, concise: bool) -> list[str]:
+    """Keep experimental outcomes, transferability and optional promotion distinct."""
+    view = step.enhanced
+    if view is None:
+        return []
+    rank = "ungraded" if view.evidence_rank is None else f"{view.evidence_rank}/4"
+    noun = "candidate" if view.candidate_count == 1 else "candidates"
+    search = f"{view.candidate_count} {noun} visited (limit {view.candidate_limit})"
+    if view.candidate_truncated:
+        search += " | search limit reached"
+    if view.expansion_reason:
+        search += " | expanded for " + view.expansion_reason.lower().replace("_", " ")
+    low = f" ({view.low_positive_count} below {step.policy.low_yield_below_pct:g}%)" if view.low_positive_count else ""
+    lines = [
+        f"Enhanced {rank} | outcomes {view.experimental_outcome.replace('_', ' ')}"
+        f" | transfer {view.transferability.replace('_', ' ')} | stereo {view.stereo.status.replace('_', ' ')}"
+        f" | route promotion {view.promotion}",
+        f"Positive observations {view.positive_observation_count}{low} | source groups {view.positive_source_group_count}"
+        f" | distinct reactions {view.distinct_positive_reaction_count}"
+        f" | adverse observations {view.adverse_observation_count}",
+    ]
+    if not concise or view.candidate_limit != step.candidate_limit:
+        lines.append(f"Enhanced search | {search}")
+    if not concise and view.reasons:
+        lines.append("Assessment details | " + ", ".join(view.reasons))
+    return lines
+
+
 def _concise_summary(
     step: StepPlausibilityAssessment, citations: dict[str, dict], recipe: StepRecipeEvidence | None = None,
 ) -> str:
@@ -78,11 +122,18 @@ def _concise_summary(
                 if "INVALID_REACTION_FORMAT" in step.warnings else
                 "The reaction graph could not be verified from the supplied structures."
             )
-        return f"Ungraded  |  Unresolved reaction\n{reason}"
+        lines = ["Ungraded  |  Unresolved reaction", reason]
+    else:
+        lines = [f"{step.evidence_rank}/4  |  {step.grade.replace('_', ' ').capitalize()}"]
+    if step.enhanced and recipe is None:
+        lines[0] = "Baseline " + lines[0]
+    if step.evidence_rank is None and (recipe is not None or not step.enhanced or not step.enhanced.matches):
+        if recipe is None:
+            lines.extend(_enhanced_lines(step, concise=True))
+        return "\n".join(lines)
 
     counts = step.support_counts
     threshold = step.policy.low_yield_below_pct
-    lines = [f"{step.evidence_rank}/4  |  {step.grade.replace('_', ' ').capitalize()}"]
     if recipe is None:
         groups = counts.supporting_source_group_count
         summary = (f"{step.qualified_count} qualified {'precedent' if step.qualified_count == 1 else 'precedents'}"
@@ -97,10 +148,10 @@ def _concise_summary(
         rows = [
             _brief_precedent(m.precedent, m.outcome, m.structurally_comparable,
                              citations.get(m.precedent.reference_id, {}))
-            for m in step.matches
+            for m in _display_matches(step)
         ]
         adverse_match = step.closest_adverse_match
-        if adverse_match and adverse_match not in step.matches:
+        if step.enhanced is None and adverse_match and adverse_match not in step.matches:
             row = adverse_match.precedent
             rows.append("Closest comparable adverse outcome | " + _brief_precedent(
                 row, adverse_match.outcome, True, citations.get(row.reference_id, {})))
@@ -128,6 +179,8 @@ def _concise_summary(
     if truncated:
         summary += " | search limit reached"
     lines.append(summary)
+    if recipe is None:
+        lines.extend(_enhanced_lines(step, concise=True))
     if step.mapping_recovery and step.mapping_recovery.mapped_reaction_smiles:
         lines.append("Atom correspondence recovered from an identical reported reaction.")
     lines.extend(f"  {number}. {row}" for number, row in enumerate(rows, 1))
@@ -156,6 +209,9 @@ def _summary(assessment: StepPlausibilityAssessment, citations: dict[str, dict])
         f"Candidate search truncated: {assessment.candidate_truncated}",
         f"Displayed matches truncated: {assessment.matches_truncated}",
     ]
+    if assessment.enhanced:
+        lines[0] = "Baseline " + lines[0]
+        lines.extend(_enhanced_lines(assessment, concise=False))
     diagnostic = _graph_diagnostic(assessment)
     if diagnostic:
         lines.append(diagnostic)
@@ -165,9 +221,11 @@ def _summary(assessment: StepPlausibilityAssessment, citations: dict[str, dict])
     if assessment.query_context.requirements:
         lines.append("Retained context required on the reacting partners:")
         lines.extend(f"  {requirement}" for requirement in assessment.query_context.requirements)
-    if assessment.matches:
-        lines.append("Source matches (use --json for structures, context differences and recorded recipes):")
-    for match in assessment.matches:
+    displayed = _display_matches(assessment)
+    if displayed:
+        label = "Enhanced source matches" if assessment.enhanced else "Source matches"
+        lines.append(f"{label} (use --json for structures, context differences and recorded recipes):")
+    for match in displayed:
         source = match.precedent
         if match.outcome == "unusable":
             outcome = "yield unusable"
@@ -186,8 +244,12 @@ def _summary(assessment: StepPlausibilityAssessment, citations: dict[str, dict])
             f"weakest partner similarity {similarity_text} | {outcome} | "
             f"{source.reference_id or 'reference unknown'} | {source.observation_id or source.reaction_id}"
         )
-        if match.excluded_by_low_yield and match.outcome not in ("zero_yield", "low_yield", "trace"):
-            lines.append(f"    The same observation also has a reported yield below {threshold:g}%.")
+        if isinstance(match, StepPlausibilityMatch):
+            if match.excluded_by_low_yield and match.outcome not in ("zero_yield", "low_yield", "trace"):
+                lines.append(f"    The same observation also has a reported yield below {threshold:g}%.")
+        else:
+            lines.append(f"    Transfer | {match.transfer_reason.replace('_', ' ')}"
+                         f" | source stereo {match.source_stereo.replace('_', ' ')}")
         if match.context.missing:
             lines.append("    Missing source context: " + ", ".join(match.context.missing))
         if match.missing_source_fields:
@@ -208,7 +270,8 @@ def _summary(assessment: StepPlausibilityAssessment, citations: dict[str, dict])
                 label = f"{label}  https://patents.google.com/patent/{ref['patent_number']}"
             lines.append(f"  {ref_id}  {label}")
     if assessment.warnings:
-        lines.append("Warnings: " + ", ".join(assessment.warnings))
+        prefix = "Baseline warnings | " if assessment.enhanced else "Warnings: "
+        lines.append(prefix + ", ".join(assessment.warnings))
     return "\n".join(lines)
 
 
@@ -302,8 +365,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--shared-index", type=Path, help="Shared reaction-core index bound to --index")
     parser.add_argument("--recipe", type=Path, help="Compare the conditions in this recipe JSON with reported experiments")
     parser.add_argument("--experiment-catalog", type=Path, help="Additional evidence SQLite catalog to search with --recipe")
-    parser.add_argument("--candidate-limit", type=int, default=128, help="Maximum candidates visited")
-    parser.add_argument("--match-limit", type=int, help="Maximum records displayed (default: 3 with --concise, otherwise 20)")
+    parser.add_argument("--candidate-limit", type=int,
+                        help="Set a fixed candidate limit (default: 128, adaptive up to 512 for enhanced search)")
+    parser.add_argument("--expand-to", type=int, help="Allow enhanced search to widen up to this limit")
+    parser.add_argument("--baseline-only", action="store_true", help="Run the original v2.2 assessment alone")
+    parser.add_argument("--match-limit", type=int,
+                        help="Sample size before additional evidence highlights (default: 3 concise, 20 otherwise)")
     output = parser.add_mutually_exclusive_group()
     output.add_argument("--concise", action="store_true", help="Show the score and one short line per precedent")
     output.add_argument("--json", action="store_true", help="Print complete machine-readable evidence")
@@ -314,6 +381,10 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--index and --shared-index must be supplied together")
     if args.experiment_catalog and not args.recipe:
         parser.error("--experiment-catalog requires --recipe")
+    if args.recipe and (args.baseline_only or args.expand_to is not None):
+        parser.error("--baseline-only and --expand-to cannot be used with --recipe")
+    if args.baseline_only and args.expand_to is not None:
+        parser.error("--expand-to requires enhanced assessment, remove --baseline-only")
     try:
         catalog = None
         fragment_path = None
@@ -337,7 +408,8 @@ def main(argv: list[str] | None = None) -> int:
                 args.reaction_smiles, recipe, index, shared_index,
                 catalog=catalog, fragment_index=fragment_path,
                 experiment_catalog=ProcessedCatalog(args.experiment_catalog) if args.experiment_catalog else None,
-                candidate_limit=args.candidate_limit, match_limit=args.match_limit,
+                candidate_limit=128 if args.candidate_limit is None else args.candidate_limit,
+                match_limit=args.match_limit,
             )
             if args.concise:
                 print(_concise_summary(view.step_assessment, {}, recipe=view))
@@ -347,8 +419,11 @@ def main(argv: list[str] | None = None) -> int:
         result = assess_step_plausibility(
             args.reaction_smiles, index, shared_index,
             candidate_limit=args.candidate_limit, match_limit=args.match_limit,
+            expansion_limit=args.expand_to, include_enhanced=not args.baseline_only,
         )
-        displayed = (*result.matches, result.closest_match, result.closest_adverse_match)
+        displayed = _display_matches(result)
+        if result.enhanced is None:
+            displayed = (*displayed, result.closest_match, result.closest_adverse_match)
         citations = catalog.references(
             m.precedent.reference_id for m in displayed if m and m.precedent.reference_id
         ) if catalog is not None else {}

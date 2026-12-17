@@ -8,7 +8,9 @@ from typing import TYPE_CHECKING, Any
 from reactive_taxonomy.chemistry.reaction_smiles import split_reaction_fields
 
 from ..adapters.step_selection import SOURCE_OPERATIONS, _call, _selection
-from ..adapters.route_step_review import CLOSEST_MATCH_FIELDS, compact_precedent, compact_reported_experiments
+from ..adapters.route_step_review import (
+    CLOSEST_MATCH_FIELDS, compact_enhanced, compact_precedent, compact_reported_experiments,
+)
 from ..core.store import InvestigationEvent
 from .step_assessments import answer_step_assessments
 
@@ -24,6 +26,8 @@ def step_plausibility_summary(result: Mapping[str, Any]) -> dict[str, Any]:
         "candidate_limit", "candidate_truncated", "matches_truncated", "warnings",
     )}
     summary.update(source_ref=result["source_ref"], step_id=result["step_id"], first_match=None)
+    if assessment.get("enhanced"):
+        summary["enhanced"] = compact_enhanced(assessment["enhanced"])
     if "exact_experiments" in result:
         summary["exact_experiments"] = compact_reported_experiments(result["exact_experiments"])
     summary["support_counts"] = {key: assessment["support_counts"][key] for key in (

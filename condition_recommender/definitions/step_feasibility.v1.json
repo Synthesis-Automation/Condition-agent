@@ -1,0 +1,22 @@
+{
+  "definition_id": "step_feasibility.v1",
+  "definition_version": "1.0",
+  "schema_version": "1.0",
+  "status": "development_pending_independent_review",
+  "baseline_policy": "step_plausibility.v2@2.2",
+  "initial_limit": 128,
+  "expansion_limit": 512,
+  "minimum_distinct_analogue_reactions": 2,
+  "analogue_stereo": "both_unspecified_or_remote_retained",
+  "positive_outcomes": ["at_or_above_threshold", "low_yield"],
+  "adverse_outcomes": ["zero_yield", "trace"],
+  "promotion": "attributed_positive_without_comparable_adverse",
+  "ranks": {
+    "unresolved": null,
+    "no_qualified_precedent": 0,
+    "structural_analogue": 1,
+    "context_supported": 2,
+    "comparable_source": 3,
+    "repeated_comparable_sources": 4
+  }
+}

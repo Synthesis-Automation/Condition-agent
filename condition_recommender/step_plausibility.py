@@ -38,6 +38,7 @@ from .shared_core_index import SharedCoreIndex
 
 if TYPE_CHECKING:
     from reactive_taxonomy.reaction_models import MappingAgreement
+    from .step_feasibility import EnhancedStepAssessment
 
 
 _POLICY_PATH = Path(__file__).with_name("definitions") / "step_plausibility.v2.json"
@@ -165,10 +166,14 @@ class StepPlausibilityAssessment:
     query_evidence_quality: str = ""
     mapping_agreement: MappingAgreement | None = None
     closest_supporting_match: StepPlausibilityMatch | None = None
+    enhanced: EnhancedStepAssessment | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """Return source-linked evidence and the rules that assigned its grade."""
-        return asdict(self)
+        result = asdict(self)
+        if self.enhanced is None:
+            result.pop("enhanced")
+        return result
 
 
 def _classify_outcome(row: ReactionPrecedentEvidence, threshold: float) -> str:
@@ -292,32 +297,61 @@ def _assess_structural_match(
 
 def assess_step_plausibility(
     reaction_smiles: str, index: GenericReactionIndex, shared_index: SharedCoreIndex,
-    *, candidate_limit: int = 128, match_limit: int = 20,
+    *, candidate_limit: int | None = None, match_limit: int = 20,
+    expansion_limit: int | None = None, include_enhanced: bool = True,
 ) -> StepPlausibilityAssessment:
     """Grade graph-qualified precedents with transferable context and source attribution.
 
     Both indexes are the bound inputs used for condition recommendation. Every
     qualified visited row enters the assessment before the evidence display cap.
-    A numeric yield describes the source experiment under its own recipe.
+    The original policy and pool remain at the top level. Only the enhanced
+    assessment can expand a truncated search. Supplying candidate_limit caps
+    both assessments unless expansion_limit explicitly allows a larger pool.
     """
     assessment, _ = _assess_step_and_pool(
         reaction_smiles, index, shared_index, candidate_limit=candidate_limit, match_limit=match_limit,
+        expansion_limit=expansion_limit, include_enhanced=include_enhanced,
     )
     return assessment
 
 
 def _assess_step_and_pool(
     reaction_smiles: str, index: GenericReactionIndex, shared_index: SharedCoreIndex,
-    *, candidate_limit: int, match_limit: int,
+    *, candidate_limit: int | None, match_limit: int, expansion_limit: int | None = None,
+    include_enhanced: bool = True,
 ) -> tuple[StepPlausibilityAssessment, list[StepPlausibilityMatch]]:
-    """Return the display and the same full pool for downstream evidence views."""
+    """Keep recipe comparisons and baseline evidence bound to the initial pool."""
+    if type(include_enhanced) is not bool:
+        raise ValueError("include_enhanced must be boolean")
+    if not include_enhanced:
+        if expansion_limit is not None:
+            raise ValueError("expansion_limit requires the enhanced assessment")
+        return _baseline_step_and_pool(
+            reaction_smiles, index, shared_index, match_limit=match_limit,
+            candidate_limit=128 if candidate_limit is None else candidate_limit,
+        )
+    from .step_feasibility import assess_with_baseline
+
+    return assess_with_baseline(
+        reaction_smiles, index, shared_index, candidate_limit=candidate_limit,
+        match_limit=match_limit, expansion_limit=expansion_limit,
+    )
+
+
+def _baseline_step_and_pool(
+    reaction_smiles: str, index: GenericReactionIndex, shared_index: SharedCoreIndex,
+    *, candidate_limit: int, match_limit: int,
+    context_for: Callable[[str], StepPrecedentContext] | None = None,
+) -> tuple[StepPlausibilityAssessment, list[StepPlausibilityMatch]]:
+    """Run the unchanged v2.2 grading rules on one bounded candidate pool."""
     if type(match_limit) is not int or not 1 <= match_limit <= 50:
         raise ValueError("match_limit must be an integer between 1 and 50")
     policy = load_step_plausibility_policy()
     pool = collect_reaction_precedent_support(
         reaction_smiles, index, shared_index, candidate_limit=candidate_limit,
     )
-    context_for = lru_cache(maxsize=None)(build_step_context)
+    if context_for is None:
+        context_for = lru_cache(maxsize=None)(build_step_context)
     analysis = featurize_reaction(reaction_smiles)
     agreement = analysis.observation.mapping_agreement if analysis.observation else None
     query = context_from_reaction_analysis(analysis)

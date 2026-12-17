@@ -163,6 +163,8 @@ def test_replay_preserves_selected_route_step_and_complete_domain_evidence(
         assert precedent["support_counts"]["zero_yield_count"] == 1
         assert precedent["support_counts"]["at_or_above_threshold_yield_count"] == 1
         assert precedent["measured_evidence_status"] == "mixed_at_or_above_threshold_and_low_or_zero"
+        assert precedent["enhanced"]["promotion"] == "neutral"
+        assert precedent["enhanced"]["experimental_outcome"] == "mixed"
     assert reviews["step-2"]["precedent"]["evidence_rank"] < supported["precedent"]["evidence_rank"]
     assert route_result["weakest_steps"]["step_ids"] == ["step-2"]
     _, inspected = call(study, "inspect_route_step", source_ref=route.artifact_ref, step_id="step-1")
@@ -183,6 +185,10 @@ def test_replay_preserves_selected_route_step_and_complete_domain_evidence(
     brief = study.call_summary(event)["result_summary"]
     detailed = study.call_summary(event, detailed=True)["result_summary"]["assessment"]
     assert brief["grade"] == detailed["grade"] == expected.grade
+    for view in (brief, detailed):
+        assert view["enhanced"]["positive_match"]["observation_id"] == "obs-1"
+        assert view["enhanced"]["adverse_match"]["observation_id"] == "obs-2"
+        assert view["enhanced"]["promotion"] == "neutral"
     assert brief["first_match"]["reaction_id"] == "reaction-1"
     assert brief["closest_supporting_match"]["observation_id"] == "obs-1"
     assert brief["closest_adverse_match"]["observation_id"] == "obs-2"

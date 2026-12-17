@@ -130,9 +130,9 @@ class ScientificOperations:
                 "including through custom Python scripts."
             ),
         ),
-        OperationDefinition("assess_route_step", contract_version="10", required_artifacts=("retro_library",),
+        OperationDefinition("assess_route_step", contract_version="11", required_artifacts=("retro_library",),
                             evidence_arguments=("evidence_refs",), result_evidence_field="evidence_refs"),
-        OperationDefinition("assess_step_plausibility", contract_version="6", required_artifacts=("condition_index", "shared_core_index"),
+        OperationDefinition("assess_step_plausibility", contract_version="7", required_artifacts=("condition_index", "shared_core_index"),
                             evidence_arguments=("source_ref",)),
         OperationDefinition("assess_retro_validity", contract_version="9", required_artifacts=("retro_library",),
                             evidence_arguments=("source_ref", "forward_ref", "evidence_refs"),
@@ -146,7 +146,7 @@ class ScientificOperations:
                 "steps; inspect both reactions and conditions before selecting a route."
             ),
         ),
-        OperationDefinition("assess_route_proposal", contract_version="10", required_artifacts=("retro_library",),
+        OperationDefinition("assess_route_proposal", contract_version="11", required_artifacts=("retro_library",),
                             evidence_arguments=("evidence_refs",), result_evidence_field="evidence_refs"),
         OperationDefinition("assess_route_step_forward", required_artifacts=("forward_library",),
                             evidence_arguments=("source_ref",), execution_status_field="execution_status",
@@ -155,7 +155,7 @@ class ScientificOperations:
         OperationDefinition("inspect_route_step", contract_version="3", evidence_arguments=("source_ref",)),
         OperationDefinition("inspect_step_precedents", contract_version="5", required_artifacts=("retro_library",),
                             evidence_arguments=("source_ref",)),
-        OperationDefinition("revise_route_branch", contract_version="10", required_artifacts=("retro_library",),
+        OperationDefinition("revise_route_branch", contract_version="11", required_artifacts=("retro_library",),
                             evidence_arguments=("source_ref", "evidence_refs"), result_evidence_field="evidence_refs"),
         OperationDefinition("compare_route_proposals", contract_version="6",
                             evidence_arguments=("source_refs", "input_refs")),
@@ -978,7 +978,8 @@ class ScientificOperations:
 
     def assess_step_plausibility(
         self, source_ref: str | None = None, step_id: str | None = None,
-        candidate_limit: int = 128, match_limit: int = 20, *, reaction_smiles: str | None = None,
+        candidate_limit: int | None = None, match_limit: int = 20, *, reaction_smiles: str | None = None,
+        expansion_limit: int | None = None, include_enhanced: bool = True,
     ) -> dict[str, Any]:
         """Inspect transferable precedent for a proposed or saved retrosynthetic step.
 
@@ -986,6 +987,9 @@ class ScientificOperations:
         For a saved assessment, pass source_ref and the step_id for a route or revision.
         The corpus grade measures documented structural support. Yields refer to
         the individual source experiments. Both search and display limits are recorded.
+        Enhanced promotion is step-level advice only. Missing support stays neutral.
+        Omit candidate_limit to allow a bounded retry from 128 to 512 candidates.
+        An explicit candidate_limit is a hard cap unless expansion_limit is supplied.
         """
         from condition_recommender import assess_step_plausibility
         from reactive_taxonomy.chemistry.reaction_smiles import split_reaction_fields
@@ -1014,6 +1018,7 @@ class ScientificOperations:
         assessment = assess_step_plausibility(
             reaction, engine.index, engine.shared_core_index,
             candidate_limit=candidate_limit, match_limit=match_limit,
+            expansion_limit=expansion_limit, include_enhanced=include_enhanced,
         )
         return {
             "schema_version": "route_step_plausibility.v1", "source_ref": source_ref,

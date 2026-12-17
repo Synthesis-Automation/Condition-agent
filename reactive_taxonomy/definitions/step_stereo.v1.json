@@ -1,0 +1,7 @@
+{
+  "definition_id": "step_stereo.v1",
+  "schema_version": "1.0",
+  "definition_version": "1.0",
+  "near_edit_max_bonds": 2,
+  "analogue_transfer_statuses": ["unspecified", "remote_retained"]
+}
