@@ -143,6 +143,16 @@ To start from a **whole target**, enter or draw it in SMILES mode, click
 and **Search fragments**. Suggestions work without an index and never launch a
 search automatically. You can still enter your own core directly.
 
+From the scientific workspace, use
+[`find_scaffold_constructions`](docs/AI-native/scaffold_pilot.md)
+to ask which bonds were formed within a particular target core. The same
+guide covers the optional agent tool and the paired development benchmark.
+
+For a complete target or intermediate, use
+[`find_similar_routes`](docs/AI-native/route_pilot.md) to compare multistep
+routes to related structures. The guide covers the optional local index and
+the three-way review with two independent baseline runs.
+
 To combine fragment discovery with **single-step retrosynthesis**, select
 **Fragment-guided retro**. **Find synthesis precedents** is now the default:
 enter or draw the target and click the matching button. No core or SMARTS settings

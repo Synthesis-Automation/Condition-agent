@@ -146,6 +146,7 @@ def search_fragment_precedents(
     _session: FragmentSearchSession | None = None,
     _candidate_ids: tuple[int, ...] | None = None,
     _sample_broad_matches: bool = False,
+    _select_hits: Callable[[list[dict[str, Any]]], list[dict[str, Any]]] | None = None,
 ) -> dict[str, Any]:
     """Search a prepared corpus; only verified graph hits enter result cards.
 
@@ -376,6 +377,10 @@ Supply target_smiles for target-derived queries; mismatches fail before index ac
         selected_ids = {h["observation_id"] for h in selected}
         selected.extend(h for h in ordered if h["observation_id"] not in selected_ids)
         selected.sort(key=lambda hit: rank(hit)[0])
+        # A focused view may select representatives from all classified records
+        # before the bounded source/procedure hydration, never before graph checks.
+        if _select_hits is not None:
+            selected = _select_hits(selected)
         selected = [] if status == "too_broad" and not broad_sample else selected[:limit]
         for hit in selected:
             hit["matched_side"] = hit["matched_sides"][0] if len(hit["matched_sides"]) == 1 else "both"

@@ -241,6 +241,11 @@ class CodexRuntime:
         for feature in disabled:
             if feature in available:
                 overrides.extend(["-c", f"features.{feature}=false"])
+        return self.without_inherited_servers(workspace, overrides)
+
+    def without_inherited_servers(self, workspace: Path, settings: list[str]) -> list[str]:
+        """Return CLI settings with inherited MCP servers explicitly disabled."""
+        overrides = list(settings)
         # An empty table override can merge with inherited servers. Disable each
         # resolved server explicitly instead; never log its credentials/config.
         servers = subprocess.run(
@@ -250,7 +255,7 @@ class CodexRuntime:
         )
         records = json.loads(servers.stdout)
         if not isinstance(records, list):
-            raise RuntimeError("Cannot establish MCP isolation for pure agent mode")
+            raise RuntimeError("Cannot establish MCP isolation")
         for server in records:
             name = server["name"]
             # CLI override keys split on dots; TOML-quoting a component creates
@@ -265,7 +270,7 @@ class CodexRuntime:
         )
         remaining = json.loads(verified.stdout)
         if not isinstance(remaining, list) or any(server.get("enabled") is not False for server in remaining):
-            raise RuntimeError("Pure agent mode could not disable all configured MCP servers")
+            raise RuntimeError("Runtime could not disable all configured MCP servers")
         return overrides
 
     def run(
@@ -317,9 +322,10 @@ class CodexRuntime:
                                if mode.structured_answer else prompt) + budget_notice, "utf-8")
         output_path = turn_directory / "runtime.jsonl"
         stderr_path = turn_directory / "runtime.stderr.txt"
+        detached = mode == WorkspaceMode.PURE or execution_directory != workspace
         environment = runtime_environment(
-            None if mode == WorkspaceMode.PURE else REPOSITORY_ROOT,
-            search_tool={} if mode == WorkspaceMode.PURE else getattr(self, "search_tool", {}),
+            None if detached else REPOSITORY_ROOT,
+            search_tool={} if detached else getattr(self, "search_tool", {}),
         )
         started = monotonic()
         last_heartbeat = started

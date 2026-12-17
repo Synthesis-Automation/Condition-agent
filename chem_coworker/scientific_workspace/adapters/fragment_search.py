@@ -184,9 +184,12 @@ def _worker(directory: Path, session: Any = None, session_id: str | None = None)
         if operation == "find_synthesis_precedents":
             from condition_recommender.precedent_discovery import find_synthesis_precedents
             result = find_synthesis_precedents(**request, progress=progress)
-        elif operation == "search_fragment_precedents":
+        elif operation in {"search_fragment_precedents", "find_scaffold_constructions"}:
+            from condition_recommender.scaffold_constructions import find_scaffold_constructions
+
+            search = find_scaffold_constructions if operation == "find_scaffold_constructions" else search_fragment_precedents
             reused = session is not None and session.library is not None
-            result = search_fragment_precedents(**request, progress=progress, _session=session)
+            result = search(**request, progress=progress, _session=session)
             if session is not None:
                 result["execution"].update(session_id=session_id, library_reused=reused,
                                            session_library_loads=session.library_loads)

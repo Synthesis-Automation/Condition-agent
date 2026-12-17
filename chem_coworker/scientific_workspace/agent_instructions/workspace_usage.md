@@ -43,6 +43,12 @@ load. Use the catalogue for query arguments and
 `w.task_guide('retrosynthesis_fragments')` for additional console examples.
 In a Python investigation script, use `with ScientificWorkspace.session(@INVESTIGATION_ROOT@) as w:`
 around repeated searches. The index loads once and the worker closes on exit.
+With a fragment index, an optional focused lookup is
+`w.run_summary("find_scaffold_constructions", {"target_smiles": target, "core_smiles": core})`.
+Choose a connected core with whole rings. Check source bonds and alternative
+placements on the returned canonical target before transferring a precedent.
+With `route_similarity_index`, `route_catalog` and `evidence_catalog` pinned, use
+`w.run_summary("find_similar_routes", {"target_smiles": target})` to compare step order in routes to analogues.
 
 Manifest investigation.json identifies selected datasets, versions and limitations.
 Events and artifacts retain complete calls and notes. Start with w.run_summary(...)

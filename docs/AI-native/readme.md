@@ -2,6 +2,16 @@
 
 Status: local development implementation; independent chemistry review remains pending.
 
+For a single optional tool alongside Python, RDKit and web search, see
+[Experiment A · finding how a scaffold was built](scaffold_pilot.md).
+The agent selects a connected core. The search groups source reactions by
+which bonds they formed there and shows possible placements on the target.
+
+For multistep plans, [Experiment B · searching source routes](route_pilot.md)
+adds one optional operation, `find_similar_routes`. It returns source-linked
+reaction sequences for analogues of a target or proposed intermediate.
+The evaluation includes a second independent baseline for each target.
+
 ### Reviewing competing retrosynthesis routes
 
 Restart the scientific chat server and start a new investigation to use the
@@ -1382,6 +1392,7 @@ is accepted through the operation dispatcher.
 | `resolve_recipe` | `condition_registry`; typed `components` and optional operating values | Canonical identities, contextual roles, raw identifiers, uncertainty, provenance. |
 | `assess_recipe` | `condition_recommender`; `reaction_smiles`, resolved `recipe` | Existing compatibility result; no yield or experimental-success prediction. |
 | `disconnect_target` | Existing single-step coworker and `core_retrosynthesis`; `target_smiles`, optional search limits and `include_conditions` | One target only: validated strategies, concrete precursor realizations, precedent IDs and warnings. Requires `retro_library`; conditions default off and require condition artifacts when enabled. No stock index, recursive expansion or internal LLM review. |
+| `find_similar_routes` | One connected `target_smiles` and optional `limit` from 1 to 5 | Multistep analogue routes with source IDs, dependencies, reported conditions and caveats. Requires a [prepared route index](route_pilot.md), `route_catalog` and `evidence_catalog`. |
 | `assess_route_step` | `proposal`, optional `include_conditions` and `evidence_refs` | Requires `retro_library`. The step review records structural and compatibility checks, including screening coverage and supplied-recipe conflicts. Pinning both corpus indexes adds the closest graph-qualified precedent, partner differences, source outcome and search limits. |
 | `assess_step_plausibility` | [Standalone precedent assessment](../new/standalone_step_plausibility.md) using the pinned condition and shared-core indexes | Pass `reaction_smiles` to check a proposed step directly, or pass a saved assessment's `source_ref` and, for a route, its `step_id`. Returns the structural precedent grade, comparable source outcomes and search limits. A check made against a saved step can be linked in its dossier through `evidence_refs`. |
 | `assess_route_proposal` | Same assessor plus route topology, optional `unavailable_starting_materials` and assessment options | Records the steps that form bonds retained in the final target, required starting fragments, per-step evidence, the weakest-step basis and any gaps. Retains invalid proposals and checks declared material constraints against the route leaves. |

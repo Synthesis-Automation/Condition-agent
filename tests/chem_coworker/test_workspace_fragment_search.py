@@ -72,6 +72,28 @@ def test_invalid_query_is_error_not_zero_hits(workspace):
     assert "connected" in payload["error"]["message"]
 
 
+def test_scaffold_worker_shares_index_and_saves_replayable_construction_cards(workspace):
+    with ScientificWorkspace.session(workspace.store.root) as session:
+        event = session.run("find_scaffold_constructions", {
+            "target_smiles": "CCOC", "core_smiles": "COC",
+        })
+        payload = session.store.read_artifact(event.artifact_ref)
+        assert payload["execution_status"] == "completed", payload
+        summary = session.call_summary(event)["result_summary"]
+        assert summary["constructions"][0]["observation_id"] == "test-observation"
+        assert summary["constructions"][0]["target_bond_options"] == [[[1, 2]], [[2, 3]]]
+        replay = session.replay(event.artifact_ref)
+        assert session.store.read_artifact(replay.artifact_ref)["matches"] is True
+        query = session.run("search_fragment_precedents", {"query": "COC"})
+        assert session.store.read_artifact(query.artifact_ref)["result"]["execution"]["library_reused"]
+        error = session.run("find_scaffold_constructions", {
+            "target_smiles": "CCOC", "core_smiles": "CCC",
+        })
+        failed = session.store.read_artifact(error.artifact_ref)
+        assert failed["execution_status"] == "error"
+        assert "does not match" in failed["error"]["message"]
+
+
 def test_query_preview_and_saved_source_investigation_are_recorded_and_replayable(workspace):
     preview = workspace.run("propose_fragment_queries", {"target_smiles": "CCOC", "query": "COC"})
     assert workspace.store.read_artifact(preview.artifact_ref)["execution_status"] == "completed"

@@ -13,6 +13,7 @@ from reactive_taxonomy.fragment_search import compile_fragment_query, fragment_e
 from condition_recommender.corpus_io import canonical_source_files, file_sha256
 from condition_recommender.fragment_index import build_fragment_index, open_fragment_index
 from condition_recommender.fragment_search import search_fragment_precedents
+from condition_recommender.scaffold_constructions import find_scaffold_constructions
 
 
 REACTIONS = [
@@ -76,6 +77,78 @@ def test_search_review_records_with_distinct_evidence_and_exact_procedure_join(i
     assert result["relationship_groups"]["carried_through"]["value"] == 1
 
 
+def test_scaffold_distinguishes_construction_from_retention_and_occurrence(index):
+    result = find_scaffold_constructions(index, "COCC", "COC")
+    assert result["target_smiles"] == "CCOC"
+    assert result["relationship_counts"]["carried_through"] == 1
+    assert result["relationship_counts"]["unresolved"] == 1
+    hit, = result["constructions"]
+    assert hit["observation_id"] == "obs-0" and hit["reference_id"] == "ref-0"
+    assert hit["reactants_smiles"] == "CBr.CO" and hit["product_smiles"] == "COC"
+    assert hit["product_bonds"] == [[0, 1]]
+    assert hit["target_bond_options"] == [[[1, 2]], [[2, 3]]]
+    assert not hit["exact_target_component"]
+    assert hit["admission_tier"] == "review" and hit["reported_yield_pct"] is None
+    assert "procedures" not in hit
+
+
+def test_scaffold_groups_symmetry_and_keeps_simultaneous_bonds_together(tmp_path):
+    source, output = tmp_path / "rows.jsonl", tmp_path / "fragments.sqlite"
+    first = "[CH2:1]([Br:4])[CH2:2][NH2:3]>>[CH2:1]1[CH2:2][NH:3]1"
+    second = "[CH2:1]([Br:4])[CH2:2][Br:5].[NH3:3]>>[CH2:1]1[CH2:2][NH:3]1"
+    write_records(source, [first] * 12 + [second])
+    build_fragment_index(source, output)
+    result = find_scaffold_constructions(output, "CC1CN1", "C1CN1")
+    one, two = result["constructions"]
+    assert one["known_reference_count"] == one["observation_count"] == 12
+    assert one["target_bond_options"] == [[[1, 3]], [[2, 3]]]
+    assert two["target_bond_options"] == [[[1, 3], [2, 3]]]
+    assert two["product_bonds"] == [[0, 2], [1, 2]]
+    short = find_scaffold_constructions(output, "CC1CN1", "C1CN1", limit=1)
+    assert short["constructions"] == [one] and short["resolved_pattern_count"] == 2
+
+
+def test_scaffold_prefers_exact_product_and_projects_canonical_atom_positions(tmp_path):
+    source, output = tmp_path / "rows.jsonl", tmp_path / "fragments.sqlite"
+    write_records(source, [REACTIONS[0], "[CH3:1][Br:2].[OH:3][CH2:4][CH3:5]>>[CH3:1][O:3][CH2:4][CH3:5]"])
+    rows = [json.loads(row) for row in source.read_text("utf-8").splitlines()]
+    rows[1].update(reference_identity={"patent_number": "TEST-123"}, yield_pct=0.0)
+    source.write_text("".join(json.dumps(row) + "\n" for row in rows), "utf-8")
+    build_fragment_index(source, output)
+    hit, = find_scaffold_constructions(output, "COCC", "COC")["constructions"]
+    assert hit["exact_target_component"] and hit["product_smiles"] == "CCOC"
+    assert hit["product_bonds"] == [[2, 3]] and hit["observation_count"] == 2
+    assert hit["citation"] == "TEST-123" and hit["reported_yield_pct"] == 0.0
+
+
+def test_scaffold_rejects_mismatch_and_nonqueries_before_index_access():
+    for query in ("CC.C", "C", "CCC", "C1CC1"):
+        with pytest.raises(ValueError):
+            find_scaffold_constructions("absent.sqlite", "COC", query)
+    with pytest.raises(ValueError, match="limit"):
+        find_scaffold_constructions("absent.sqlite", "COC", "CO", limit=True)
+
+
+def test_scaffold_absence_and_boundary_changes_do_not_claim_formation(index, tmp_path):
+    for target, query in [("P(=O)(O)O", "P(=O)(O)O"), ("Cc1ccccc1", "c1ccccc1")]:
+        result = find_scaffold_constructions(index, target, query)
+        assert result["search_status"] == "complete" and not result["constructions"]
+        assert result["warnings"]
+    source, output = tmp_path / "rows.jsonl", tmp_path / "fragments.sqlite"
+    write_records(source, [
+        "[CH3:1]Br.[OH:3][CH3:4]>>[CH3:1][O:3][CH3:4]",
+        "[CH3:1][CH2:2][Br:3].[OH:4][CH3:5]>>[CH3:1][CH2:2][O:4][CH3:5]",
+    ])
+    build_fragment_index(source, output)
+    uncertain = find_scaffold_constructions(output, "COC", "COC")
+    assert uncertain["relationship_counts"]["constructed"] == 2
+    assert uncertain["relationship_counts"]["unresolved"] == 1
+    assert [row["observation_id"] for row in uncertain["constructions"]] == ["obs-1"]
+    boundary = find_scaffold_constructions(output, "CCOC", "CC")
+    assert boundary["relationship_counts"]["boundary_changed"] == 1
+    assert not boundary["constructions"]
+
+
 @pytest.mark.parametrize("query,format,topology", [
     ("COC", "smiles", "preserve_rings"), ("c1ccccc1", "smiles", "preserve_rings"),
     ("[#6]-[O,N]", "smarts", "subgraph"), ("*~*", "smarts", "subgraph"),
@@ -119,6 +192,9 @@ def test_historical_disputed_map_keeps_exact_occurrence_and_drops_its_edit_claim
     hit, = search_fragment_precedents(output, "CCC=O")["hits"]
     assert hit["relationships"] == ["unresolved"] and not hit["matches"][0]["witnesses"]
     assert "SUPPLIED_MAP_CENTER_CONFLICT" in hit["warnings"]
+    scaffold = find_scaffold_constructions(output, "CCC=O", "CCC=O")
+    assert scaffold["constructions"] == []
+    assert scaffold["relationship_counts"]["unresolved"] == 1
     assert lookup_exact_product(output, "CCC=O")["precedents"][0]["observation_id"] == hit["observation_id"]
 
 
@@ -176,6 +252,9 @@ def test_broad_query_reports_lower_bound_without_arbitrary_top_list(index, monke
     assert result["search_status"] == "too_broad"
     assert result["counts"]["products"] == {"value": 2, "precision": "at_least"}
     assert result["hits"] == [] and result["refinement_hints"]
+    sampled = find_scaffold_constructions(index, "CCOC", "COC")
+    assert sampled["search_status"] == "too_broad" and sampled["warnings"]
+    assert sampled["constructions"][0]["observation_id"] == "obs-0"
 
 
 def test_observation_limit_is_partial(index, monkeypatch):

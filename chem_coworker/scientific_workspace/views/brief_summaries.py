@@ -534,6 +534,16 @@ def summarize_call_brief(payload: Mapping[str, Any]) -> dict[str, Any]:
                     "reaction_smiles", "upstream", "downstream",
                 ))
             overview["records"].append(record)
+    elif operation == "find_similar_routes":
+        overview.update(_brief_fields(source, (
+            "target_smiles", "scaffold_smiles", "ranking", "weak_similarity_below",
+            "indexed_route_count", "excluded_exact_count", "candidate_count", "examined_count", "exclusions",
+        )))
+        overview["routes"] = source.get("routes", [])[:3]
+    elif operation == "find_scaffold_constructions":
+        overview.update(_brief_fields(source, ("core_smiles", "resolved_pattern_count")))
+        overview["relationship_counts"] = source.get("relationship_counts", {})
+        overview["constructions"] = source.get("constructions", [])[:3]
     elif operation in {"search_fragment_precedents", "find_synthesis_precedents"}:
         overview.update(_brief_fields(source, ("counts", "refinement_hints", "output_truncated", "target_smiles", "ranking_scope")))
         if "exact_target" in source:

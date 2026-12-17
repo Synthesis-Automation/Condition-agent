@@ -428,6 +428,18 @@ def _result_summary(operation: str, value: Mapping[str, Any], view: _Projection)
 
         if "records" in value:
             summary["records"] = view.preview(value["records"], f"{path}.records", route_record)
+    elif operation == "find_similar_routes":
+        summary.update(view.pick(value, (
+            "search_status", "target_smiles", "indexed_route_count", "excluded_exact_count",
+            "scaffold_smiles", "ranking", "weak_similarity_below",
+            "candidate_count", "examined_count", "exclusions", "returned_count", "routes",
+        ), path))
+    elif operation == "find_scaffold_constructions":
+        summary.update(view.pick(value, (
+            "search_status", "stop_reason", "source_scope", "source_coverage_complete",
+            "target_smiles", "core_smiles", "relationship_counts", "group_count_scope",
+            "resolved_pattern_count", "returned_count", "constructions",
+        ), path))
     elif operation in {"search_fragment_precedents", "find_synthesis_precedents"}:
         summary.update(view.pick(value, (
             "search_status", "stop_reason", "query", "index_id", "source_scope", "source_coverage_complete",

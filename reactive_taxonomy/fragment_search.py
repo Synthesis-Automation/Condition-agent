@@ -330,3 +330,34 @@ def classify_fragment_embedding(
             "relationships": sorted(relationships), "witnesses": witnesses,
             "atom_origins": [evidence.get("origins", {}).get(str(i)) for i in matched],
             "evidence_status": evidence.get("evidence_status", "unresolved")}
+
+
+def project_formed_core_bonds(
+    match: Mapping[str, Any], target_ids: tuple[int, ...] | list[int], target: Chem.Mol,
+) -> list[tuple[tuple[int, int], dict[str, Any]]]:
+    """Project one resolved embedding's observed internal joins through one alignment.
+
+    The returned pairs are hypotheses on the target. Each accompanying witness
+    records the actual source edit in original product coordinates.
+    """
+    if (match.get("matched_side", "product") != "product"
+            or match.get("evidence_status") != "validated_supplied_mapping"
+            or "unresolved" in match["relationships"] or match.get("embedding_truncated")):
+        return []
+    original_ids = match["query_to_original_product_atoms"]
+    if (len(original_ids) != len(target_ids) or len(set(original_ids)) != len(original_ids)
+            or len(set(target_ids)) != len(target_ids)):
+        raise ValueError("Fragment alignment is not a one-to-one query embedding")
+    alignment = dict(zip(original_ids, target_ids))
+    result = []
+    for witness in match["witnesses"]:
+        if witness["kind"] != "formed" or witness["relationship"] != "constructed":
+            continue
+        endpoints = witness["product_atoms"]
+        if len(endpoints) != 2 or any(a not in alignment for a in endpoints):
+            raise ValueError("Construction witness lies outside its query embedding")
+        pair = tuple(sorted(alignment[a] for a in endpoints))
+        if target.GetBondBetweenAtoms(*pair) is None:
+            raise ValueError("Projected construction site is not a target bond")
+        result.append((pair, witness))
+    return result

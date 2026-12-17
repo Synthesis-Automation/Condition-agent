@@ -13,6 +13,7 @@ from typing import Any
 
 from rdkit import Chem
 
+from reactive_taxonomy.fragment_search import project_formed_core_bonds
 from .generic_library import GenericTemplateLibrary
 
 DEFAULT_POLICY = Path(__file__).with_name("definitions") / "fragment_guided_retro_policy.v1.json"
@@ -119,22 +120,9 @@ def project_construction_guidance(
                     exclusions.append({"observation_id": hit["observation_id"],
                                        "reason": "unresolved_or_truncated_embedding"})
                     continue
-                original_ids = match["query_to_original_product_atoms"]
-                target_ids = candidate["query_atom_target_ids"]
-                if (len(original_ids) != len(target_ids)
-                        or len(set(original_ids)) != len(original_ids)):
-                    raise ValueError("Fragment alignment is not a one-to-one query embedding")
-                alignment = dict(zip(original_ids, target_ids))
-                for witness in match["witnesses"]:
-                    if (witness["kind"] != "formed"
-                            or witness["relationship"] != "constructed"):
-                        continue
-                    endpoints = witness["product_atoms"]
-                    if len(endpoints) != 2 or any(a not in alignment for a in endpoints):
-                        raise ValueError("Construction witness lies outside its query embedding")
-                    pair = tuple(sorted(alignment[a] for a in endpoints))
-                    if target.GetBondBetweenAtoms(*pair) is None:
-                        raise ValueError("Projected construction site is not a target bond")
+                for pair, witness in project_formed_core_bonds(
+                    match, candidate["query_atom_target_ids"], target,
+                ):
                     raw_reaction = hit["record"].get("reaction_smiles")
                     if not raw_reaction or (
                         isinstance(raw_reaction, dict) and raw_reaction.get("truncated")

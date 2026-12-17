@@ -83,6 +83,9 @@ class ScientificOperations:
         OperationDefinition("get_precedents", contract_version="2", required_artifacts=("condition_index", "shared_core_index")),
         OperationDefinition("get_observations", required_artifacts=("evidence_catalog",)),
         OperationDefinition("get_routes", contract_version="3", required_artifacts=("route_catalog",)),
+        OperationDefinition("find_similar_routes", required_artifacts=(
+            "route_catalog", "route_similarity_index", "evidence_catalog",
+        )),
         OperationDefinition("get_procedures", required_artifacts=("procedure_catalog",)),
         OperationDefinition("resolve_recipe"),
         OperationDefinition("assess_recipe", contract_version="2"),
@@ -93,6 +96,10 @@ class ScientificOperations:
                             result_evidence_field="evidence_refs"),
         OperationDefinition("search_fragment_precedents", required_artifacts=("fragment_index",),
                             evidence_arguments=("query_variant_ref",),
+                            execution_status_field="execution_status",
+                            replay_comparison="scientific_result_excluding_fragment_execution_telemetry",
+                            replay_projection=_fragment_replay_result),
+        OperationDefinition("find_scaffold_constructions", required_artifacts=("fragment_index",),
                             execution_status_field="execution_status",
                             replay_comparison="scientific_result_excluding_fragment_execution_telemetry",
                             replay_projection=_fragment_replay_result),
@@ -520,6 +527,38 @@ class ScientificOperations:
                     status = "observation_unavailable"
             result.update(observation_id=observation_id, procedure=procedure, procedure_status=status)
         return result
+
+    def find_similar_routes(self, target_smiles: str, limit: int = 3) -> dict[str, Any]:
+        """Find up to five complete analogue routes, excluding exact-target occurrences.
+
+        Steps are forward ordered and include observation IDs and source conditions.
+        These are leads for transfer assessment. Source connectivity is inferred.
+        """
+        from core_retrosynthesis.route_examples import find_similar_routes
+
+        return find_similar_routes(
+            target_smiles, limit=limit, index_path=self._path("route_similarity_index"),
+            route_catalog=self._path("route_catalog"), evidence_catalog=self._path("evidence_catalog"),
+            expected_route_catalog_sha256=self.store.manifest["baseline"]["artifacts"]["route_catalog"]["sha256"],
+        )
+
+    def find_scaffold_constructions(
+        self, target_smiles: str, core_smiles: str, limit: int = 5, timeout_seconds: int = 30,
+    ) -> dict[str, Any]:
+        """Find source reactions that formed bonds inside a chosen target core.
+
+        Supply a connected SMILES preserving complete ring systems and stereo.
+        Returns up to 1..10 distinct construction patterns with source structures,
+        citations and possible placements on the returned canonical target.
+        Partial samples and alternative placements require explicit review.
+        """
+        from .fragment_search import run_fragment_search
+
+        return run_fragment_search(self, {
+            "operation": "find_scaffold_constructions",
+            "target_smiles": target_smiles, "core_smiles": core_smiles,
+            "limit": limit, "timeout_seconds": timeout_seconds,
+        })
 
     def find_synthesis_precedents(self, target_smiles: str, limit: int = 10,
                                  timeout_seconds: int = 90) -> dict[str, Any]:

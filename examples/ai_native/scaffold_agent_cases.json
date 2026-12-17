@@ -1,0 +1,65 @@
+{
+  "description": "Ten authored development targets. Novelty and exclusion from training data are unknown. Only target_smiles is shown to the agent. The stratum is for analysis and core_smiles is an offline search probe, never a required disconnection or a reference answer.",
+  "cases": [
+    {
+      "case_id": "S01",
+      "stratum": "common",
+      "target_smiles": "COc1cc(F)ccc1-c1nc2ccc(Br)cc2[nH]1",
+      "core_smiles": "c1ccc2[nH]cnc2c1"
+    },
+    {
+      "case_id": "S02",
+      "stratum": "common",
+      "target_smiles": "CCOC(=O)c1sc(-c2ccc(F)c(OC)c2)nc1C",
+      "core_smiles": "c1sc(-c2ccccc2)nc1"
+    },
+    {
+      "case_id": "S03",
+      "stratum": "regioselectivity",
+      "target_smiles": "CCOC(=O)c1cc(C)n(-c2cc(F)ccc2OC)n1",
+      "core_smiles": "c1ccn(-c2ccccc2)n1"
+    },
+    {
+      "case_id": "S04",
+      "stratum": "regioselectivity",
+      "target_smiles": "CCOC(=O)c1cc(-c2ccc(C#N)c(F)c2)no1",
+      "core_smiles": "c1cc(-c2ccccc2)no1"
+    },
+    {
+      "case_id": "S05",
+      "stratum": "stereochemistry",
+      "target_smiles": "O=C1OC[C@H](c2cc(Cl)ccc2F)N1",
+      "core_smiles": "O=C1OCC(c2ccccc2)N1"
+    },
+    {
+      "case_id": "S06",
+      "stratum": "unusual_heterocycle",
+      "target_smiles": "COc1cc(Cl)ccc1-c1cn2nc(Cl)ccc2n1",
+      "core_smiles": "c1cn2ncccc2n1"
+    },
+    {
+      "case_id": "S07",
+      "stratum": "unusual_heterocycle",
+      "target_smiles": "N#Cc1ccc2c(n1)OCCO2",
+      "core_smiles": "c1ccc2c(n1)OCCO2"
+    },
+    {
+      "case_id": "S08",
+      "stratum": "unusual_heterocycle",
+      "target_smiles": "CCOC(=O)c1cc2cc(Br)cnc2[nH]1",
+      "core_smiles": "c1cc2cccnc2[nH]1"
+    },
+    {
+      "case_id": "S09",
+      "stratum": "multiple_strategies",
+      "target_smiles": "COc1cc(F)ccc1-c1oc2ccc(Cl)cc2c1",
+      "core_smiles": "c1oc2ccccc2c1"
+    },
+    {
+      "case_id": "S10",
+      "stratum": "multiple_strategies",
+      "target_smiles": "N#Cc1ccc(-c2cc(Cl)ccn2)c(OC)c1",
+      "core_smiles": "c1ccc(-c2ccccn2)cc1"
+    }
+  ]
+}

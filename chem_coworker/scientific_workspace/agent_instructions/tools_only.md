@@ -25,6 +25,10 @@ accepts one JSON line at a time and reuses its index worker. Send
 inspect each response before the next query, and send `{"action":"quit"}` at the end.
 In a Python script, `with ScientificWorkspace.session(@INVESTIGATION_ROOT@) as w:`
 reuses the same workers for successive calls.
+With a fragment index, `w.run_summary("find_scaffold_constructions", {"target_smiles": target, "core_smiles": core})`
+returns source examples grouped by bonds formed in a connected target core.
+With `route_similarity_index`, `route_catalog` and `evidence_catalog` pinned,
+`w.run_summary("find_similar_routes", {"target_smiles": target})` retrieves multistep routes to analogues.
 
 Reuse saved calls for unchanged inputs: `w.call_summary(ref)` reads their brief
 decision views. `w.inspect_artifact(ref, path=('result', 'hits'), offset=0, limit=3)`
