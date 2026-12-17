@@ -15,6 +15,7 @@ from typing import Any
 
 from rdkit import Chem
 
+from .chemistry.molecule_components import canonical_molecule_components
 from .chemistry.rdkit_utils import parse_smiles
 from .chemistry.reaction_smiles import split_reaction_fields
 from .reaction_api import featurize_reaction
@@ -174,6 +175,21 @@ def _geometry(
     return "remote_retained", comparison
 
 
+def has_unverified_stereo_groups(reaction_smiles: str) -> bool:
+    """Check CX atom indices against the entire side before splitting materials."""
+    if "|" not in reaction_smiles:
+        return False
+    fields = split_reaction_fields(reaction_smiles)
+    if len(fields) != 3:
+        return True
+    for side in (fields[0], fields[2]):
+        if "|" in side:
+            parts = canonical_molecule_components(side)
+            if not parts or any("|" in component for component in parts):
+                return True
+    return False
+
+
 def stereo_from_reaction_analysis(analysis: ReactionAnalysis) -> StepStereoAssessment:
     """Locate specified stereo relative to verified edits on both reaction sides."""
     rules = _rules()
@@ -187,6 +203,8 @@ def stereo_from_reaction_analysis(analysis: ReactionAnalysis) -> StepStereoAsses
             observation.evidence_quality if observation else "unresolved", rules.version,
         )
 
+    if has_unverified_stereo_groups(analysis.input_reaction_smiles):
+        return result("unresolved", ("BOND_OR_GROUP_STEREO_UNVERIFIED",))
     if (observation and observation.mapping_agreement
             and observation.mapping_agreement.status == "conflicting"):
         return result("unresolved", ("SUPPLIED_MAP_CENTER_CONFLICT",))
@@ -281,10 +299,14 @@ def _reaction_keys(reaction: str) -> tuple[tuple[str, str], ...] | None:
     return tuple(sides)
 
 
-def differs_only_in_stereo(left_reaction: str, right_reaction: str) -> bool:
-    """Recognize same-constitution reactions with different stereo assignments."""
+def differs_only_in_stereo(
+    left_reaction: str, right_reaction: str, *, compare_product: bool = False,
+) -> bool:
+    """Compare entire reactions or guard target stereo independently of other inputs."""
     left = _reaction_keys(left_reaction)
     right = _reaction_keys(right_reaction)
+    if compare_product and left and right and left[1] != right[1] and left[1][1] == right[1][1]:
+        return True
     return bool(left and right and left != right and all(
         a[1] == b[1] for a, b in zip(left, right, strict=True)
     ))

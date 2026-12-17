@@ -18,9 +18,11 @@ from reactive_taxonomy.step_precedent_context import (
 from reactive_taxonomy.step_stereo import (
     StepStereoAssessment,
     differs_only_in_stereo,
+    has_unverified_stereo_groups,
     stereo_from_reaction_analysis,
 )
 
+from .exact_reaction_mapping import ExactReactionMapping
 from .generic_indexing import GenericReactionIndex
 from .reaction_precedent_support import ReactionPrecedentEvidence
 from .shared_core_index import SharedCoreIndex
@@ -30,6 +32,7 @@ from .step_plausibility import (
     StepPlausibilityPolicy,
     _baseline_step_and_pool,
     _normalized_reaction,
+    _source_groups,
     _structural_priority,
 )
 
@@ -131,6 +134,7 @@ class EnhancedStepAssessment:
     matches_truncated: bool
     search_limits: tuple[int, ...]
     expansion_reason: str | None
+    mapping_recovery: ExactReactionMapping | None
     policy: StepFeasibilityPolicy
     schema_version: str = "enhanced_step_assessment.v1"
 
@@ -145,14 +149,17 @@ def _transfer_reason(
     reaction: str,
 ) -> str:
     """Apply the same bidirectional chemistry checks, with explicit stereo scope."""
-    if match.precedent.level != "whole_reaction":
-        if not query_stereo.allows_analogue_transfer:
-            return "query_stereo_unverified"
-        if source_stereo is not None and not source_stereo.allows_analogue_transfer:
-            return "source_stereo_unverified"
+    # A canonical reaction key alone cannot attest to enhanced stereo groups.
+    exact = match.precedent.level == "whole_reaction"
+    if query_stereo.status == "unresolved" or (not exact and not query_stereo.allows_analogue_transfer):
+        return "query_stereo_unverified"
+    if source_stereo is not None and (
+        source_stereo.status == "unresolved" or (not exact and not source_stereo.allows_analogue_transfer)
+    ):
+        return "source_stereo_unverified"
     if not match.context_covered_close:
         return "context_unresolved" if match.context.status == "unresolved" else "outside_close_context"
-    if match.precedent.level == "whole_reaction":
+    if exact:
         return "exact"
     if match.precedent.level not in policy.transferable_levels:
         return "core_too_broad"
@@ -162,7 +169,7 @@ def _transfer_reason(
     if match.context.reverse_status != "covered":
         return "source_context_differs"
     if (source_stereo is not None or query_stereo.status != "unspecified") and differs_only_in_stereo(
-        reaction, match.precedent.reaction_smiles,
+        reaction, match.precedent.reaction_smiles, compare_product=True,
     ):
         return "different_stereoisomer"
     return "analogue"
@@ -209,15 +216,23 @@ def _summarize(
     recovery = step.mapping_recovery
     reaction = (recovery.mapped_reaction_smiles if recovery else None) or step.query_reaction_smiles
     graph = lru_cache(maxsize=None)(_normalized_reaction)
+    # A blank or padded citation must not supply attribution or split one paper
+    # into multiple groups. Keep the original raw IDs in displayed observations.
+    references = [
+        replace(m, precedent=replace(m.precedent, reference_id=(m.precedent.reference_id or "").strip()))
+        for m in matches
+    ]
+    source_groups = _source_groups(references, graph)
     rows = []
     for m in sorted(matches, key=_structural_priority):
         other = source_stereo.get(m.precedent.reaction_smiles)
         why = _transfer_reason(m, step.policy, stereo, other, reaction)
         comparable = why in ("exact", "analogue")
+        group = source_groups.get((m.precedent.reference_id or "").strip())
         rows.append(EnhancedStepMatch(
-            m.precedent, m.context, m.outcome, m.source_group_id, comparable, why,
+            m.precedent, m.context, m.outcome, group, comparable, why,
             other.status if other else "unspecified",
-            comparable and bool(m.source_group_id) and m.outcome in policy.positive_outcomes,
+            comparable and bool(group) and m.outcome in policy.positive_outcomes,
             comparable and m.outcome in policy.adverse_outcomes,
             m.missing_source_fields,
         ))
@@ -260,6 +275,8 @@ def _summarize(
             transfer = "context_only" if grade == "context_supported" else "unverified"
 
     reasons = set(stereo.warnings)
+    if recovery and recovery.mapped_reaction_smiles:
+        reasons.add("QUERY_ATOM_MAPPING_FROM_EXACT_SOURCE_REACTION")
     if unresolved:
         reasons.add("QUERY_GRAPH_UNRESOLVED")
         if recovery:
@@ -305,7 +322,7 @@ def _summarize(
         candidate_limit=step.candidate_limit, candidate_count=step.candidate_count,
         qualified_count=step.qualified_count, candidate_truncated=step.candidate_truncated,
         matches_truncated=step.matches_truncated, search_limits=search_limits,
-        expansion_reason=expansion_reason, policy=policy,
+        expansion_reason=expansion_reason, mapping_recovery=recovery, policy=policy,
     )
 
 
@@ -342,7 +359,8 @@ def assess_with_baseline(
     def context_for(smiles: str) -> StepPrecedentContext:
         analysis = featurize_reaction(smiles)
         context = context_from_reaction_analysis(analysis)
-        if smiles == reaction_smiles or context.has_specified_stereo or context.status != "resolved":
+        if (smiles == reaction_smiles or context.has_specified_stereo
+                or context.status != "resolved" or "|" in smiles):
             source_stereo[smiles] = stereo_from_reaction_analysis(analysis)
         return context
 
@@ -357,6 +375,8 @@ def assess_with_baseline(
             raise ValueError("Incompatible step plausibility baseline")
         recovery = step.mapping_recovery
         query = (recovery.mapped_reaction_smiles if recovery else None) or reaction_smiles
+        if recovery and has_unverified_stereo_groups(reaction_smiles):
+            query = reaction_smiles
         context_for(query)
         stereo = source_stereo.get(query)
         if stereo is None:

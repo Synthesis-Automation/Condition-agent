@@ -1433,6 +1433,10 @@ def test_both_web_profiles_return_the_same_adverse_experiment_as_standalone(tmp_
             assert data[key] == expected[key]
         assert data["closest_adverse_match"]["precedent"]["observation_id"] == "obs-2"
         assert data["closest_adverse_match"]["outcome"] == "zero_yield"
+        assert data["enhanced"]["promotion"] == "neutral"
+        assert data["enhanced"]["experimental_outcome"] == "mixed"
+        assert data["enhanced"]["positive_match"]["precedent"]["observation_id"] == "obs-1"
+        assert data["enhanced"]["adverse_match"]["precedent"]["observation_id"] == "obs-2"
         assert data["procedures_by_observation"] == {}
         response = web.post("/api/v1/steps/evidence", json={"reaction_smiles": QUERY,
                             "recipe": {"temperature_c": 25}, "match_limit": 2})

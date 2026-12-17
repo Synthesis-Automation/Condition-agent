@@ -1399,7 +1399,7 @@ is accepted through the operation dispatcher.
 | `disconnect_target` | Existing single-step coworker and `core_retrosynthesis`; `target_smiles`, optional search limits and `include_conditions` | One target only: validated strategies, concrete precursor realizations, precedent IDs and warnings. Requires `retro_library`; conditions default off and require condition artifacts when enabled. No stock index, recursive expansion or internal LLM review. |
 | `find_similar_routes` | One connected `target_smiles` and optional `limit` from 1 to 5 | Multistep analogue routes with source IDs, dependencies, reported conditions and caveats. Requires a [prepared route index](route_pilot.md), `route_catalog` and `evidence_catalog`. |
 | `assess_route_step` | `proposal`, optional `include_conditions` and `evidence_refs` | Requires `retro_library`. The step review records structural and compatibility checks, including screening coverage and supplied-recipe conflicts. Pinning both corpus indexes adds the closest graph-qualified precedent, partner differences, source outcome and search limits. |
-| `assess_step_plausibility` | [Standalone precedent assessment](../new/standalone_step_plausibility.md) using the pinned condition and shared-core indexes | Pass `reaction_smiles` to check a proposed step directly, or pass a saved assessment's `source_ref` and, for a route, its `step_id`. Returns the structural precedent grade, comparable source outcomes and search limits. A check made against a saved step can be linked in its dossier through `evidence_refs`. |
+| `assess_step_plausibility` | [Standalone precedent assessment](../new/standalone_step_plausibility.md) using the pinned condition and shared-core indexes | Pass `reaction_smiles` directly or a saved assessment's `source_ref` and, for a route, its `step_id`. The top level retains the v2.2 baseline. Inspect `assessment.enhanced` for stereo relevance, measured outcomes, transferability, search limits and advisory promotion. A saved step can cite the check through `evidence_refs`. |
 | `assess_route_proposal` | Same assessor plus route topology, optional `unavailable_starting_materials` and assessment options | Records the steps that form bonds retained in the final target, required starting fragments, per-step evidence, the weakest-step basis and any gaps. Retains invalid proposals and checks declared material constraints against the route leaves. |
 | `inspect_route_step` | Saved proposal `source_ref`, `step_id` | Retrieves the saved step review, its gates, upstream and downstream steps, molecular audits and the supplied-recipe assessment. |
 | `inspect_step_precedents` | Saved `source_ref`, optional `realization_id` or `step_id`, `offset`, `limit` | Actual supporting reactions for a disconnection realization or assessed step. Use `realization_id` for disconnections, `step_id` for route assessments/revisions, and neither for a single-step assessment. Follow `page.next_offset`; the shared answer contract validates inspection links for final step structures. |
@@ -1611,6 +1611,14 @@ added amine preparation is, check that step against the workspace's pinned index
 check = workspace.run("assess_step_plausibility", {"source_ref": revised.artifact_ref, "step_id": "amine"})
 print(workspace.call_summary(check)["result_summary"])
 ```
+
+For a pivotal step inspect `enhanced.positive_match` and `enhanced.adverse_match`
+together. A neutral recommendation leaves the route's priority unchanged.
+The scorer does not establish selectivity, assess the proposed recipe or rank
+entire routes. Use `include_enhanced=False` for the frozen v2.2 baseline.
+The standalone check can retry a capped search from 128 to 512 candidates.
+An explicit `candidate_limit` fixes the budget unless you also set a larger
+`expansion_limit`. Embedded route reviews use a fixed cap of 128 per step.
 
 Each proposed step requires `external_step_id`, `target_smiles` and dot-separated
 `precursor_smiles`. Optional supplied mapping is independently validated. Optional

@@ -55,7 +55,10 @@ def compact_precedent(match: Mapping[str, Any]) -> dict[str, Any]:
 
 def compact_enhanced(view: Mapping[str, Any]) -> dict[str, Any]:
     """Keep the basis of advisory promotion independent of the baseline evidence grade."""
-    result = {k: v for k, v in view.items() if k not in ("matches", "positive_match", "adverse_match", "policy")}
+    omitted = ("matches", "positive_match", "adverse_match", "policy", "mapping_recovery")
+    result = {k: v for k, v in view.items() if k not in omitted}
+    if recovery := view.get("mapping_recovery"):
+        result["mapping_recovery"] = {k: recovery[k] for k in ("status", "candidates_examined")}
     result["policy"] = {k: view["policy"][k] for k in ("definition_id", "definition_version", "status")}
     for key in ("positive_match", "adverse_match"):
         result[key] = compact_precedent(view[key]) if view.get(key) else None

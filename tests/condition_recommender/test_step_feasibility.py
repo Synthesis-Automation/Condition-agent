@@ -27,13 +27,47 @@ def test_outcome_is_independent_of_structural_rank(tmp_path, value, status, outc
     assert result.low_positive_count == int(value == 1)
 
 
-def test_anonymous_measurement_and_unmeasured_citation_cannot_combine(tmp_path):
-    result = evaluate(tmp_path, [Source("", 75), Source("A", None, status="missing")])
+@pytest.mark.parametrize("blank", ["", "  "])
+def test_anonymous_measurement_and_unmeasured_citation_cannot_combine(tmp_path, blank):
+    result = evaluate(tmp_path, [Source(blank, 75), Source("A", None, status="missing")])
     assert result.evidence_rank == 3
     view = result.enhanced
     assert view.experimental_outcome == "unattributed"
     assert view.positive_source_group_count == view.positive_observation_count == 0
     assert view.positive_match is None and view.promotion == "neutral"
+
+
+@pytest.mark.parametrize("source", [REMOTE + " |&1:1|", REMOTE.replace(">>", " |&1:1|>>")])
+def test_whole_reaction_key_does_not_override_unresolved_source_stereo(tmp_path, source):
+    view = evaluate(tmp_path, [Source("A", 70, reaction=source)], query=REMOTE).enhanced
+    assert view.matches[0].precedent.level == "whole_reaction"
+    assert view.matches[0].transfer_reason == "source_stereo_unverified"
+    assert view.promotion == "neutral" and view.positive_match is None
+
+
+def test_relative_query_stereo_survives_multiple_reactants(tmp_path):
+    query = REMOTE.replace(">>", " |&1:1|>>")
+    view = evaluate(tmp_path, [Source("A", 70, reaction=REMOTE)], query=query).enhanced
+    assert view.stereo.status == "unresolved"
+    assert view.promotion == "neutral" and view.positive_match is None
+
+
+def test_spectator_does_not_hide_opposite_product_stereo(tmp_path):
+    source = REMOTE.replace("[C@H]", "[C@@H]").replace(">>", ".O>>")
+    view = evaluate(tmp_path, [Source("A", 70, reaction=source)], query=REMOTE).enhanced
+    assert view.matches[0].transfer_reason == "different_stereoisomer"
+    assert view.promotion == "neutral"
+
+
+def test_recovery_after_expansion_retains_mapping_provenance(tmp_path):
+    from tests.condition_recommender.test_exact_reaction_mapping import MAPPED, QUERY
+
+    sources = [Source(ref, 70, reaction=MAPPED) for ref in ("A", "B")]
+    step = evaluate(tmp_path, sources, query=QUERY, candidate_limit=1, expansion_limit=2, match_limit=1)
+    assert step.mapping_recovery.status == "truncated"
+    assert step.enhanced.mapping_recovery.status == "recovered"
+    assert {s.reference_id for s in step.enhanced.mapping_recovery.sources} == {"A", "B"}
+    assert "QUERY_ATOM_MAPPING_FROM_EXACT_SOURCE_REACTION" in step.enhanced.reasons
 
 
 def test_repeated_sources_cannot_mask_counterexample_outside_display(tmp_path):

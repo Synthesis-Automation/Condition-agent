@@ -28,6 +28,13 @@ _STEP_SUPPORT_COUNTS = (
     "context_covered_close_observation_count", "context_covered_close_reference_count",
 )
 
+_ENHANCED_FIELDS = (
+    "promotion", "experimental_outcome", "transferability", "evidence_rank", "grade",
+    "positive_source_group_count", "positive_observation_count", "adverse_observation_count",
+    "distinct_positive_reaction_count", "candidate_limit", "candidate_truncated",
+    "search_limits", "expansion_reason", "mapping_recovery", "stereo", "reasons", "positive_match", "adverse_match",
+)
+
 
 def _result_summary(operation: str, value: Mapping[str, Any], view: _Projection) -> dict[str, Any]:
     path = "$.result"
@@ -260,7 +267,9 @@ def _result_summary(operation: str, value: Mapping[str, Any], view: _Projection)
         ), path)
         assessment = value["assessment"]
         if assessment.get("enhanced"):
-            summary["assessment"]["enhanced"] = compact_enhanced(assessment["enhanced"])
+            summary["assessment"]["enhanced"] = view.pick(
+                compact_enhanced(assessment["enhanced"]), _ENHANCED_FIELDS, f"{path}.assessment.enhanced",
+            )
         view.add_nested(summary["assessment"], assessment, "support_counts", _STEP_SUPPORT_COUNTS,
                         f"{path}.assessment")
         for key in CLOSEST_MATCH_FIELDS:
@@ -317,9 +326,11 @@ def _result_summary(operation: str, value: Mapping[str, Any], view: _Projection)
                     )
                 view.add_nested(result, item, "precedent", (
                     "status", "reason", "missing_indexes", "unverified_gates", "grade", "candidate_truncated",
-                    "evidence_rank", "measured_evidence_status", "enhanced",
+                    "evidence_rank", "measured_evidence_status",
                 ), child)
                 if isinstance(item.get("precedent"), Mapping):
+                    view.add_nested(result["precedent"], item["precedent"], "enhanced", _ENHANCED_FIELDS,
+                                    f"{child}.precedent")
                     view.add_nested(result["precedent"], item["precedent"], "support_counts", _STEP_SUPPORT_COUNTS,
                                     f"{child}.precedent")
                     for key in CLOSEST_MATCH_FIELDS:
