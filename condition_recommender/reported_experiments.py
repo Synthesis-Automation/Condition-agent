@@ -15,6 +15,7 @@ from reactive_taxonomy.chemistry.molecule_components import (
     canonical_material_side, concrete_material_side, join_molecule_components,
 )
 from reactive_taxonomy.chemistry.reaction_smiles import split_reaction_fields
+from reactive_taxonomy.chemistry.rdkit_utils import parse_smiles
 from reactive_taxonomy.chemistry.source_mapping import source_mapping_conflicts
 from zstandard import ZstdError
 
@@ -175,8 +176,10 @@ def _stage_evidence(conditions: Mapping, source: Mapping, record: Mapping, raw_f
     return count, tuple(stages), unassigned, memberships
 
 
-def _source_components(record: Mapping, source: Mapping, conditions: Mapping,
-                       memberships: Mapping[str, set[int]]) -> tuple[ReportedComponent, ...]:
+def _source_components(
+    record: Mapping, source: Mapping, conditions: Mapping, memberships: Mapping[str, set[int]],
+) -> tuple[tuple[ReportedComponent, ...], tuple[str, ...]]:
+    """Keep separately recorded ions distinct from any inferred full salt or metal."""
     recipe = record.get("resolved_recipe") or {}
     resolved = [component for bucket in CONDITION_RECIPE_COMPONENT_BUCKETS for component in recipe.get(bucket) or ()]
     names = {}
@@ -197,6 +200,7 @@ def _source_components(record: Mapping, source: Mapping, conditions: Mapping,
                 components.extend({"raw_identifier": value, "source_role_hint": field.removesuffix("_cas")}
                                   for value in values)
     result = []
+    warnings = set()
     for item in components:
         raw_id = item.get("raw_identifier")
         if not raw_id:
@@ -206,13 +210,21 @@ def _source_components(record: Mapping, source: Mapping, conditions: Mapping,
         source_name = next((i.get("value") for i in provenance.get("source_identifiers") or ()
                             if i.get("identifier_type") == "name" and i.get("value")), None)
         registry_name = names.get((key, raw_id)) or item.get("canonical_name")
+        kind = provenance.get("source_identifier_type") or item.get("identifier_type") or provenance.get("identifier_type")
+        if registry_name and not source_name and kind == "smiles":
+            # A bare ion cannot identify a counterion. Do not mix independent
+            # components to reconstruct a salt or substitute a neutral metal.
+            mol = parse_smiles(raw_id)
+            if mol is not None and sum(atom.GetFormalCharge() for atom in mol.GetAtoms()) != 0:
+                registry_name = None
+                warnings.add("CHARGED_COMPONENT_REGISTRY_NAME_WITHHELD")
         name = source_name or registry_name or raw_id
         name_basis = "source" if source_name else "registry" if registry_name else "raw_identifier"
         assignments = memberships.get(key, set())
         stage = next(iter(assignments)) if len(assignments) == 1 else None
         result.append(ReportedComponent(name, raw_id, item.get("source_role_hint"), stage,
                                         item.get("amount"), item.get("amount_unit"), name_basis))
-    return tuple(result)
+    return tuple(result), tuple(sorted(warnings))
 
 
 def _target_outcome(record: Mapping, original: Mapping, reaction_smiles: str) -> TargetYield:
@@ -269,7 +281,7 @@ def _reported_experiment(record: Mapping, reference: Mapping, reaction_smiles: s
     conditions = original.get("conditions") or {}
     raw_fields = original.get("raw_fields") or (source.get("raw_fields") or {}).get("source_raw_fields") or {}
     count, stages, unassigned, assignments = _stage_evidence(conditions, source, record, raw_fields)
-    components = _source_components(record, source, conditions, assignments)
+    components, component_warnings = _source_components(record, source, conditions, assignments)
     procedure = str(conditions.get("procedure_text") or source.get("experimental_procedure")
                     or raw_fields.get("experimental_procedure") or "").strip() or None
     notes = str(raw_fields.get("notes") or source.get("notes") or "").strip() or None
@@ -282,7 +294,7 @@ def _reported_experiment(record: Mapping, reference: Mapping, reaction_smiles: s
     conflicts = source_mapping_conflicts(structural_search_exclusions(record))
     mapping = _mapping_warnings(record["reaction_smiles"])
     blocked = bool(source.get("source_transfer_blocked") or conflicts or "SUPPLIED_MAPPING_CONFLICT" in mapping)
-    warnings = set((*outcome.warnings, *issues, *conflicts, *mapping))
+    warnings = set((*outcome.warnings, *issues, *conflicts, *mapping, *component_warnings))
     if blocked:
         warnings.add("SOURCE_EVIDENCE_REQUIRES_REVIEW")
     stage_indices = {s["stage_index"] for s in stages}

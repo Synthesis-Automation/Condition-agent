@@ -44,9 +44,11 @@ def test_pinned_catalog_matches_standalone_lookup_and_replays(tmp_path: Path) ->
     assert w.store.read_artifact(w.replay(event.artifact_ref).artifact_ref)["matches"]
     summary = w.call_summary(event)["result_summary"]
     assert summary["record_count"] == 20 and summary["truncated"] and not summary["lookup_complete"]
+    assert "omit failures" in summary["hint"] and "512" in summary["hint"]
     assert summary["records"][0]["reference"]["raw_reference"] == "Original experiment"
     complete = w.run_summary(OPERATION, {**args, "limit": 512})["result_summary"]
     assert complete["record_count"] == 21 and complete["lookup_complete"]
+    assert "omit failures" not in complete["hint"]
     assert "ranking" not in complete and "support" not in complete
     missing = w.run_summary(OPERATION, {"reaction_smiles": "CCBr>>CCO"})["result_summary"]
     assert missing["status"] == "not_found" and missing["lookup_complete"] and not missing["records"]

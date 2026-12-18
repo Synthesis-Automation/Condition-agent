@@ -482,6 +482,10 @@ class ProcessedCatalog:
         from reactive_taxonomy.fragment_search import indexed_product
         from .fragment_index import open_fragment_index, unpack
 
+        def link(reaction: str | None, reference: str | None) -> tuple[str, str]:
+            # The v2 builder put absent fields in JSON as null and SQL as "".
+            return (reaction if reaction is not None else "", reference if reference is not None else "")
+
         fragment_db, fragment = open_fragment_index(fragment_index)
         with closing(fragment_db):
             binding = fragment.get("evidence_catalog") or {}
@@ -518,8 +522,9 @@ class ProcessedCatalog:
                 except (ValueError, TypeError, zlib.error):
                     intact = False
                     continue
+                ids = link(packed[0], packed[1])
                 if (not isinstance(row, dict) or row.get("observation_id") != obs_id
-                        or row.get("reaction_id", "") != packed[0] or row.get("reference_id", "") != packed[1]):
+                        or link(row.get("reaction_id"), row.get("reference_id")) != ids):
                     intact = False
                     continue
                 source = canonical_reaction_identity(row.get("reaction_smiles", ""))
@@ -527,14 +532,14 @@ class ProcessedCatalog:
                     intact = False
                     continue
                 if source.reaction_id == reaction_id:
-                    matched[obs_id] = (packed[0], packed[1])
+                    matched[obs_id] = ids
                     if len(matched) > limit:
                         capped = True
                         break
         records = []
         for oid in list(matched)[:limit]:
             row = self.observation(oid, EXPERIMENT_FIELDS)
-            if (row.get("reaction_id", ""), row.get("reference_id", "")) != matched[oid]:
+            if link(row.get("reaction_id"), row.get("reference_id")) != matched[oid]:
                 intact = False
                 continue
             records.append(row)

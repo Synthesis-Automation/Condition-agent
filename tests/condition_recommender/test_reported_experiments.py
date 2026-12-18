@@ -166,6 +166,34 @@ def test_legacy_records_with_only_recipe_fields_dont_invent_stages_or_assay_attr
     assert results["historical"].yield_pct == 99
 
 
+def test_individual_ions_do_not_acquire_registry_counterions_or_metal_labels(tmp_path):
+    row = source_record("split")
+    components = [
+        {"raw_identifier": raw, "identifier_type": "smiles", "canonical_name": name}
+        for raw, name in (("[BH4-]", "lithium borohydride"), ("[Na+]", "sodium metal"),
+                          ("[Na+].[BH4-]", "sodium borohydride"), ("CO", "methanol"))
+    ]
+    row["source"] = {"condition_component_inputs": components}
+    db = catalog(tmp_path, [row])
+    item, = lookup_reported_experiments(REACTION, db).records
+    assert [c.name for c in item.components] == ["[BH4-]", "[Na+]", "sodium borohydride", "methanol"]
+    assert [c.name_basis for c in item.components] == ["raw_identifier"] * 2 + ["registry"] * 2
+    assert "CHARGED_COMPONENT_REGISTRY_NAME_WITHHELD" in item.warnings
+
+
+def test_source_named_ion_keeps_its_label(tmp_path):
+    row = source_record("named")
+    row["source"] = {"condition_component_inputs": [{
+        "raw_identifier": "[Li+]", "canonical_name": "Lithium metal",
+        "provenance": {"source_identifier_type": "smiles",
+                       "source_identifiers": [{"identifier_type": "name", "value": "lithium ion"}]},
+    }]}
+    item, = lookup_reported_experiments(REACTION, catalog(tmp_path, [row])).records
+    component, = item.components
+    assert (component.name, component.name_basis, component.raw_identifier) == ("lithium ion", "source", "[Li+]")
+    assert "CHARGED_COMPONENT_REGISTRY_NAME_WITHHELD" not in item.warnings
+
+
 def test_legacy_common_product_scan_is_independent_of_display_limit(tmp_path):
     source = tmp_path / "source.jsonl"
     # Five earlier observations of the same product use different precursors.
@@ -257,6 +285,28 @@ def test_legacy_damaged_candidate_can_never_prove_absence(tmp_path, corruption):
         conn.commit()
     result = lookup_reported_experiments(REACTION, db, fragment_index=fragment)
     assert result.status == "incomplete" and not result.lookup_complete and not result.records
+
+
+def test_legacy_absent_optional_ids_survive_both_null_and_empty_encodings(tmp_path):
+    records = [source_record(name) for name in ("absent", "null", "empty")]
+    for key in ("reference_id", "reaction_id"):
+        records[0].pop(key)
+        records[1][key] = None
+        records[2][key] = ""
+    for row in records:
+        row.pop("reference_identity")
+    db = catalog(tmp_path, records)
+    with closing(sqlite3.connect(db)) as conn:
+        metadata = json.loads(conn.execute("SELECT payload FROM metadata").fetchone()[0])
+        metadata["schema_version"] = "processed_evidence_catalog.v2"
+        conn.execute("UPDATE metadata SET payload=?", (json.dumps(metadata),))
+        conn.commit()
+    fragment = tmp_path / "fragment.sqlite"
+    build_fragment_index(tmp_path / "source.jsonl", fragment, evidence_catalog=db)
+    result = lookup_reported_experiments(REACTION, db, fragment_index=fragment)
+    assert result.lookup_complete
+    assert {row.observation_id for row in result.records} == {"absent", "null", "empty"}
+    assert all(not row.source_url for row in result.records)
 
 
 def test_hydrated_observation_id_must_match_the_index(tmp_path):

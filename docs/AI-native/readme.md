@@ -149,6 +149,69 @@ additional final separations, or omit it when unknown. At route selection run
 and use `pending_inspections` to review available precedents before final prose.
 The saved comparison's target-bond coverage appears beside the route preference.
 
+#### Looking up a proposed reaction directly
+
+After drafting independent routes, pick the step whose evidence would affect
+your decision. Keep any earlier web findings, including adverse reports.
+Use `lookup_reported_experiments` to check the proposed forward reaction in
+the workspace's pinned `evidence_catalog`.
+
+```python
+event = w.run_summary("lookup_reported_experiments", {
+    "reaction_smiles": "CCOC(=O)CCc1c(Br)cncc1Br>>O=C1CCc2c(Br)cncc21",
+    "limit": 20,
+})
+view = event["result_summary"]
+print(view["status"], view["lookup_complete"], view["truncated"], view["query_warnings"])
+for row in view["records"]:
+    print(row["observation_id"], row.get("source_url"))
+    print(w.inspect_artifact(event["event"]["artifact_ref"], row["record_path"]))
+```
+
+Supply concrete structures. Matching compares both material sides including
+component multiplicity and stereochemistry. Atom order, component order and
+map numbers do not define identity. A middle field must parse when present,
+but conditions can differ. Check the original experiment and the measurement
+basis before transferring evidence. A link identifies a publication to inspect.
+Check the full record for admission reasons and `source_transfer_blocked`,
+resolve any mapping warnings and count repeated accounts only once.
+
+Look at each component's `name_basis` and `raw_identifier`. For a charged
+SMILES without a source name, a registry name could imply an unsupported
+counterion or a neutral metal. In that case the lookup keeps the raw ion
+and flags `CHARGED_COMPONENT_REGISTRY_NAME_WITHHELD`. Verify the original
+procedure before assigning a salt. The stored recipe remains unchanged.
+
+The `reported_experiments.v2` result keeps individual observations. The
+summary previews a subset and flags zero, trace and warning indices within
+the returned records. Missing measurements are unknown. When truncated,
+repeat with a larger `limit` (default 20, maximum 512). A partial result can
+omit failures even if every displayed observation is positive. Catalog v3
+uses the reaction index. Catalog v2 also requires the pinned `fragment_index`
+and scans at most 512 product candidates. Relative stereo can leave coverage
+incomplete. Treat unavailable, incomplete and empty searches as neutral for
+route ranking. A different reaction reaching the same product can suggest a
+separate proposal, which needs its own review.
+
+When `route_catalog` is pinned, use an observation from the result to
+inspect nearby steps in the same source.
+
+```python
+if view["records"]:
+    context = w.run("get_routes", {
+        "observation_id": view["records"][0]["observation_id"],
+        "include_tree": True,
+    })
+    for route in w.store.read_artifact(context.artifact_ref)["result"]["records"]:
+        print(route["observation_context"])
+```
+
+Check the full experiment and the examples immediately before and after it.
+An inferred edge does not establish a continuous batch. A source route can
+also stop before a procedure described on the next line of the patent.
+When comparing drafts, keep the original leads alongside the final citations.
+Record which exact reactions and which conditions each source establishes.
+
 #### Comparing draft constructions and checking their precedents
 
 Before spending a source-search budget, save two to five independent proposals

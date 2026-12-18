@@ -104,6 +104,11 @@ def reported_experiments_preview(
         "Inspect each record_path for the procedure, assays and citation. "
         "A graph match may be an unsuccessful attempt. Missing records are neutral."
     )
+    if source.get("truncated"):
+        result["hint"] += (
+            " Truncated results can omit failures. Increase limit up to 512 and recheck lookup_complete"
+            " before interpreting the range of outcomes."
+        )
     return result
 
 
