@@ -332,6 +332,13 @@ def classify_fragment_embedding(
             "evidence_status": evidence.get("evidence_status", "unresolved")}
 
 
+def resolved_product_embedding(match: Mapping[str, Any]) -> bool:
+    """Require resolved, untruncated source correspondence before projecting edits."""
+    return (match.get("matched_side", "product") == "product"
+            and match.get("evidence_status") == "validated_supplied_mapping"
+            and "unresolved" not in match["relationships"] and not match.get("embedding_truncated"))
+
+
 def project_formed_core_bonds(
     match: Mapping[str, Any], target_ids: tuple[int, ...] | list[int], target: Chem.Mol,
 ) -> list[tuple[tuple[int, int], dict[str, Any]]]:
@@ -340,9 +347,7 @@ def project_formed_core_bonds(
     The returned pairs are hypotheses on the target. Each accompanying witness
     records the actual source edit in original product coordinates.
     """
-    if (match.get("matched_side", "product") != "product"
-            or match.get("evidence_status") != "validated_supplied_mapping"
-            or "unresolved" in match["relationships"] or match.get("embedding_truncated")):
+    if not resolved_product_embedding(match):
         return []
     original_ids = match["query_to_original_product_atoms"]
     if (len(original_ids) != len(target_ids) or len(set(original_ids)) != len(original_ids)

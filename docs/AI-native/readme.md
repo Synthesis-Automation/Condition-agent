@@ -461,6 +461,39 @@ Omitting the target remains supported for standalone fragment searches; it provi
 no validation of membership in a particular target. Existing index and query
 identities are unchanged; no index rebuild is needed.
 
+To ask whether a source made a specific product bond, keep the site and the
+feature affecting it in one connected product-side SMILES query. Derive it from
+the proposed step product by removing peripheral substituents while preserving
+relative positions and relevant stereochemistry. To investigate a proposed
+coupling on 5-bromo-2-chloropyridine, keep the chlorine and the pyridine
+nitrogen positioned relative to the new biaryl bond. Omit the remote
+sulfonamide so other aryl partners can match.
+
+```python
+search = w.run("search_fragment_precedents", {
+    "target_smiles": "Clc1ccc(-c2ccc(S(=O)(=O)N3CCOCC3)cc2)cn1",
+    "query": "Clc1ccc(-c2ccccc2)cn1",
+    "required_formed_bond": [4, 5],
+})
+```
+
+The optional pair names bonded atoms in the submitted query, numbered from zero.
+Recalculate it for a revised query. The console also accepts the pair on
+`search_prepared` for a SMILES query. A focus requires `target_smiles`.
+`bond_focus` gives possible placements on the canonical target and counts among
+classified observations before the return limit. Check search completeness.
+Hits with `bond_evidence=formed` come first, followed by ambiguous and unresolved
+leads. Known non-formations are counted and omitted. Use `focus_match_indices`
+to inspect the corresponding entries in that hit's `matches`. Verify selectivity,
+outcome and transfer against the source. This filter leaves feasibility scores
+unchanged. A missing match gives no reason to lower a route's priority.
+
+Open the source reaction and check which partner carried the bromide. The
+opposite coupling polarity can form the same product bond. Check that the
+competing group was present during the reaction. Where substitution matters,
+specify the hydrogen count explicitly. For example, `[NH2]` requires two
+hydrogens while `N` permits additional substituents.
+
 Supporting reactions can now be inspected for each proposed route step with
 `inspect_step_precedents`. For fragment discovery, the following separate workflow
 retains query changes and investigates an actual returned source before a route
@@ -1457,7 +1490,7 @@ is accepted through the operation dispatcher.
 | `assess_starting_material` | `cas_tools` stock check and `condition_recommender` assessment; `smiles`, optional `allow_common_commercial`, `allow_supplier_purchase` and `unavailable_starting_materials` | Exact local, approved commercial, supplier and literature evidence with source status and explicit terminal decision. |
 | `recommend_conditions` | `condition_recommender`; `reaction_smiles`, optional `top_k`, `search_scope` | Canonical shared-core results with compatibility, ranking, and provenance unchanged. Requires `condition_index` and `shared_core_index`. |
 | `generate_weak_label_screening_array` | `condition_recommender`; `reaction_smiles`, optional `array_size` (default 24, currently 1–250), `source_reaction_type_hint` | Diverse intact recipes from separate weak-label observations after graph-query and compatibility checks. Requires `weak_label_records`; its sibling recipe catalog is automatically baseline-pinned as `weak_label_recipe_catalog`. No structural condition index required. Preserves unverified-source warnings, recipe IDs and source row numbers; may return fewer recipes. |
-| `search_fragment_precedents` | `reactive_taxonomy` graph/evidence rules and `condition_recommender` discovery index; `query`, optional `query_format`, `topology`, `limit`, `timeout_seconds`, `target_smiles` | Bounded product-fragment discovery, per-embedding changes, exact source/procedure joins, and saved inspection paths. Supply `target_smiles` for target-derived queries to validate their semantics before scanning. Requires prebuilt `fragment_index`; never expands a route or rebuilds data. |
+| `search_fragment_precedents` | `reactive_taxonomy` graph/evidence rules and `condition_recommender` discovery index. Supply `query` and optionally `query_format`, `topology`, `limit`, `timeout_seconds`, `target_smiles`, `search_side`, `required_formed_bond` | Bounded fragment discovery, per-embedding changes, exact source/procedure joins, and saved inspection paths. A bond focus requires a product-side SMILES query and `target_smiles`. Requires prebuilt `fragment_index`. Never expands a route or rebuilds data. |
 | `suggest_search_fragments` | `reactive_taxonomy.search_fragments`; `target_smiles`, optional `limit` (1–5), `selected_atom_ids` | Optional, overlapping, target-derived queries with atom provenance and boundaries. No index, corpus call, retro, mapping, forward check or mandatory workflow. |
 | `get_precedents` | Canonical index; `reaction_ids`, optional `offset`, `limit` | All indexed fields, distinct observation IDs, admission/condition status, missing IDs, pagination. Indexed records are reduced representations of source data. |
 | `get_procedures` | Configured `procedure_catalog`; `reaction_ids` | All matching procedure observations, including missing fields. No invented procedure text. |

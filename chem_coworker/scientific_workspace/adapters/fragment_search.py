@@ -12,6 +12,7 @@ from time import monotonic, sleep
 from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
+from ..core.store import _read_json
 from ..paths import REPOSITORY_ROOT
 
 if TYPE_CHECKING:
@@ -115,7 +116,8 @@ class FragmentWorker:
                 if monotonic() - started >= timeout:
                     raise subprocess.TimeoutExpired(self.process.args, timeout)
                 sleep(0.02)
-            result = json.loads((directory / "result.json").read_text("utf-8"))
+            # Windows may still deny a read just after the worker's atomic rename.
+            result = _read_json(directory / "result.json")
             if result.get("execution_status") not in {"completed", "error", "timed_out"}:
                 raise RuntimeError("Invalid fragment session result")
             if result["execution_status"] == "timed_out":
@@ -159,7 +161,7 @@ def run_fragment_search(operations: ScientificOperations, arguments: dict[str, A
                                            cwd=repository, env=environment, stdout=stdout, stderr=stderr,
                                            start_new_session=os.name != "nt", **hidden_process_options())
                 process.wait(timeout=max(0, timeout - (monotonic() - started)))
-            result = json.loads((directory / "result.json").read_text("utf-8"))
+            result = _read_json(directory / "result.json")
             if process.returncode != 0 or result.get("execution_status") not in {"completed", "error", "timed_out"}:
                 raise RuntimeError("Fragment worker returned an invalid result")
     except subprocess.TimeoutExpired:

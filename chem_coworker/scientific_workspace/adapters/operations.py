@@ -749,6 +749,7 @@ class ScientificOperations:
         limit: int = 5, timeout_seconds: int = 30, target_smiles: str | None = None,
         search_side: str = "product",
         query_variant_ref: str | None = None, query_variant_id: str | None = None,
+        required_formed_bond: list[int] | None = None,
     ) -> dict[str, Any]:
         """Find product cores and local construction evidence in a prebuilt fragment_index.
 
@@ -759,6 +760,10 @@ class ScientificOperations:
         preview graph-compatible alternatives before an expensive search.
         Supply target_smiles when the query represents a core of that target;
         mismatches are recorded as errors before scanning, not zero-hit results.
+        For product-side SMILES with target_smiles, required_formed_bond=[i,j]
+        selects a bond by zero-based query atom indices. Keep the critical
+        feature and site together. Only 'formed' identifies a mapped formation
+        unambiguously. Check the original experiment before inferring transfer.
         Inspect saved hits for source records and procedure chunks. No automatic
         mapping, forward check, route expansion, or index rebuild is performed.
         """
@@ -776,10 +781,12 @@ class ScientificOperations:
                     or any(selected[0][key] != value for key, value in (
                         ("query", query), ("query_format", query_format), ("topology", topology)))):
                 raise ValueError("Query request differs from the selected saved variant")
-        return run_fragment_search(self, {"query": query, "query_format": query_format,
-                                         "topology": topology, "limit": limit,
-                                         "timeout_seconds": timeout_seconds,
-                                         "target_smiles": target_smiles, "search_side": search_side})
+        arguments = {"query": query, "query_format": query_format, "topology": topology,
+                     "limit": limit, "timeout_seconds": timeout_seconds,
+                     "target_smiles": target_smiles, "search_side": search_side}
+        if required_formed_bond is not None:
+            arguments["required_formed_bond"] = required_formed_bond
+        return run_fragment_search(self, arguments)
 
     def get_procedures(self, reaction_ids: list[str], offset: int = 0, limit: int = 100) -> dict[str, Any]:
         """Read all matching observed procedure records; missing text remains missing."""

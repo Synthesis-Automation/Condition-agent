@@ -497,7 +497,7 @@ def _result_summary(operation: str, value: Mapping[str, Any], view: _Projection)
     elif operation in {"search_fragment_precedents", "find_synthesis_precedents"}:
         summary.update(view.pick(value, (
             "search_status", "stop_reason", "query", "index_id", "source_scope", "source_coverage_complete",
-            "counts", "relationship_groups", "group_count_scope", "ranking_scope", "returned_count",
+            "counts", "bond_focus", "relationship_groups", "group_count_scope", "ranking_scope", "returned_count",
             "refinement_hints", "output_truncated", "target_validation", "target_smiles", "definition_version", "limitations",
         ), path))
         view.add_nested(summary, value, "exact_target", (
@@ -516,6 +516,7 @@ def _result_summary(operation: str, value: Mapping[str, Any], view: _Projection)
             ), f"{path}.route_connections")
         view.add_list(summary, value, "hits", (
             "hit_id", "observation_id", "reaction_id", "reference_id", "relationships",
+            "bond_evidence", "focus_match_indices",
             "matched_side", "matched_sides", "match_extents", "matched_molecule_smiles",
             "product_smiles", "relationship_summary",
             "citation_availability",

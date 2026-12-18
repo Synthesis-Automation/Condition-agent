@@ -66,6 +66,8 @@ class ScientificConsole:
             arguments = {k: selected[k] for k in ("query", "query_format", "topology")}
             arguments.update(target_smiles=preview["target_smiles"], limit=request.get("limit", 5),
                              timeout_seconds=request.get("timeout_seconds", 30))
+            if request.get("required_formed_bond") is not None:
+                arguments["required_formed_bond"] = request["required_formed_bond"]
             if variant_id:
                 arguments.update(query_variant_ref=ref, query_variant_id=variant_id)
             operation = "search_fragment_precedents"

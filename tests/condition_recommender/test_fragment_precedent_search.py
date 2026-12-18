@@ -61,6 +61,65 @@ def index(tmp_path):
     return output
 
 
+def test_focused_search_preserves_site_and_context_before_limiting(tmp_path):
+    source, output = tmp_path / "records.jsonl", tmp_path / "fragments.sqlite"
+    write_records(source, [
+        # Same product from the opposite ether disconnection.
+        "[CH3:1][CH2:2][OH:3].[CH3:4][Br:5]>>[CH3:1][CH2:2][O:3][CH3:4]",
+        "CCBr.CO>>CCOC",
+        # Desired bond, without the required carbon chain.
+        REACTIONS[0],
+        # Desired bond and context, with a different peripheral substituent.
+        "[F:6][CH2:1][CH2:2][Br:5].[OH:3][CH3:4]>>[F:6][CH2:1][CH2:2][O:3][CH3:4]",
+    ])
+    build_fragment_index(source, output)
+    options = dict(query="CCOC", target_smiles="ClCCOC", required_formed_bond=[2, 1])
+    result = search_fragment_precedents(output, **options, limit=1)
+    assert result["bond_focus"]["counts"] == {
+        "formed": 1, "not_formed": 1, "unresolved": 1, "ambiguous": 0,
+    }
+    assert not result["bond_focus"]["target_site_ambiguous"]
+    hit, = result["hits"]
+    assert hit["observation_id"] == "obs-3" and hit["bond_evidence"] == "formed"
+    assert hit["focus_match_indices"] == [0]
+    assert hit["admission_tier"] == "review"
+    complete = search_fragment_precedents(output, **options)
+    assert [h["bond_evidence"] for h in complete["hits"]] == ["formed", "unresolved"]
+    assert complete["hits"][1]["focus_match_indices"] == []
+    assert complete["bond_focus"] == result["bond_focus"]
+    assert "bond_focus" not in search_fragment_precedents(output, "CCOC")
+
+
+def test_bond_focus_keeps_symmetric_alignments_and_unresolved_maps(index):
+    result = search_fragment_precedents(
+        index, "COC", target_smiles="CCOC", required_formed_bond=[0, 1],
+    )
+    assert result["bond_focus"]["target_bond_options"] == [[1, 2], [2, 3]]
+    assert result["bond_focus"]["target_site_ambiguous"]
+    assert result["bond_focus"]["counts"] == {
+        "formed": 0, "ambiguous": 1, "unresolved": 1, "not_formed": 1,
+    }
+    first, second = result["hits"]
+    assert first["bond_evidence"] == "ambiguous"
+    assert len(first["matches"]) == 2 and len(first["focus_match_indices"]) == 1
+    assert second["bond_evidence"] == "unresolved"
+    assert first["procedures"][0]["link_scope"] == "exact_observation"
+
+
+@pytest.mark.parametrize("pair", [[], [0], [1, 1], [0, 2], [-1, 0], [1, 3], [True, 0], "01"])
+def test_invalid_bond_focus_is_not_a_no_hit_result(pair, tmp_path):
+    with pytest.raises(ValueError, match="required_formed_bond"):
+        search_fragment_precedents(tmp_path / "missing", "CCO", target_smiles="CCO",
+                                   required_formed_bond=pair)
+
+
+@pytest.mark.parametrize("options", [{}, {"search_side": "either", "target_smiles": "CCO"},
+                                     {"query_format": "smarts", "target_smiles": "CCO"}])
+def test_focused_search_requires_target_and_product_smiles(options, tmp_path):
+    with pytest.raises(ValueError, match="required_formed_bond"):
+        search_fragment_precedents(tmp_path / "missing", "CCO", required_formed_bond=[1, 2], **options)
+
+
 def test_search_review_records_with_distinct_evidence_and_exact_procedure_join(index):
     result = search_fragment_precedents(index, "COC")
     assert result["search_status"] == "complete"

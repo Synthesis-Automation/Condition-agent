@@ -212,6 +212,12 @@ For route-finding tasks, apply these decision checks without needing to load a g
   If a plausible upstream preparation or alternative entry addresses the gap,
   assign explicit structures, assess it and revise the branch. A limitation note
   alone should not replace an available decision-changing check.
+- To check one proposed bond formation with search_fragment_precedents, give
+  target_smiles for the step product and required_formed_bond=[i,j] in zero-based
+  query atom order. Keep the site and critical feature together in one product
+  SMILES fragment, omitting peripheral groups and specifying relevant stereo.
+  Only bond_evidence=formed identifies an unambiguous mapped site. Check the
+  experiment for selectivity and outcome. Missing evidence is neutral.
 - If discovery is partial or transfer reports incomplete_search, keep the source
   as a lead. When transfer could change the route choice, run an explicit
   search_fragment_precedents query using the promising hit's discovery.query,

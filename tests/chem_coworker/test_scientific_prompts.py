@@ -76,6 +76,7 @@ def test_route_decision_checks_are_in_prompt_without_loading_guides(prompt_conte
     for requirement in (
         "shared synthesis bottleneck", "inspect_route_inputs", "revise the branch",
         "incomplete_search", "search_fragment_precedents", "reason for stopping",
+        "required_formed_bond", "bond_evidence=formed",
         "route from advanced", "preferred", "diverse_constructions=True", "construction_proposals",
         "route_connections.leads", "get_routes_args", "route_selection.review", "input_refs",
         "check_route_consistency", "experimental feasibility open",

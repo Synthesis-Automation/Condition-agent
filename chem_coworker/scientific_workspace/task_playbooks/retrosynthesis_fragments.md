@@ -22,6 +22,17 @@ intermediate-preparation question, search the explicit proposed intermediate;
 do not silently substitute a different functional group in a target-derived query.
 Inspect formation versus retention of the relevant bonds in each source.
 
+For one proposed formation, pass the step product as `target_smiles` and
+`required_formed_bond=[i,j]` to `search_fragment_precedents`. Use a connected
+product-side SMILES query that keeps the site and critical feature in their
+relative positions. Remove only peripheral substituents and specify relevant
+stereo. Count atoms from zero in the submitted query, including after any edit.
+For example, in `CCO[CH3]`, `[2,3]` selects O–methyl. Check `bond_focus` for alternative
+target placements. Inspect `hits[].matches` at `focus_match_indices`. Only
+`bond_evidence=formed` identifies an unambiguous mapped formation. Ambiguous and
+unresolved hits are leads. Verify that the reactants had the required handles
+and competing feature during that step. Check the actual outcome and selectivity.
+
 For multiple searches, use one persistent terminal session:
 
 ```text

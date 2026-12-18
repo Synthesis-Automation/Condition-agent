@@ -6,6 +6,7 @@ import pytest
 from rdkit import Chem
 
 from reactive_taxonomy import featurize_reaction
+from reactive_taxonomy.fragment_bond import classify_fragment_bond, locate_fragment_bond
 from reactive_taxonomy.fragment_search import (
     classify_fragment_embedding, compile_fragment_query, fragment_embeddings,
     fragment_search_policy, indexed_product, project_fragment_evidence,
@@ -163,3 +164,26 @@ def test_mapped_ring_closure_supplies_an_internal_bond_witness():
 def test_empty_product_is_excluded():
     with pytest.raises(ValueError, match="Invalid product"):
         indexed_product("")
+
+
+def test_focused_bond_distinguishes_different_edits_from_incomplete_correspondence():
+    q = compile_fragment_query("CC=O")
+    focus = locate_fragment_bond(q, validate_fragment_target(q, "CCC=O"), [1, 2])
+    rows = classify("[CH3:1][CH2:2][OH:3]>>[CH3:1][CH:2]=[O:3]", "CC=O")
+    assert classify_fragment_bond(q, focus, rows).status == "not_formed"
+    assert classify_fragment_bond(q, focus, classify("CCO>>CC=O", "CC=O")).status == "unresolved"
+
+
+def test_focused_bond_never_promotes_conflicting_or_capped_embeddings():
+    q = compile_fragment_query("CCOC")
+    focus = locate_fragment_bond(q, validate_fragment_target(q, "CCOC"), [1, 2])
+    reaction = "[CH3:1][CH2:2][Br:5].[OH:3][CH3:4]>>[CH3:1][CH2:2][O:3][CH3:4]"
+    match, = classify(reaction, "CCOC")
+    assert classify_fragment_bond(q, focus, [match]).status == "formed"
+    assert classify_fragment_bond(q, focus, [dict(match, embedding_truncated=True)]).status == "unresolved"
+    obs = asdict(featurize_reaction(reaction).observation)
+    obs["warnings"] = ["SUPPLIED_MAP_CENTER_CONFLICT"]
+    evidence, = project_fragment_evidence(reaction, obs)
+    conflicted = classify_fragment_embedding(q, (0, 1, 2, 3), (0, 1, 2, 3), evidence)
+    assert not classify_fragment_bond(q, focus, [conflicted]).match_indices
+    assert classify_fragment_bond(q, focus, [match, conflicted]).status == "ambiguous"

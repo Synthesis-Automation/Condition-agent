@@ -24,7 +24,10 @@ ROOT = Path(__file__).resolve().parents[2]
 
 @pytest.fixture
 def workspace(tmp_path):
-    reaction = "[CH3:1][Br:2].[OH:3][CH3:4]>>[CH3:1][O:3][CH3:4]"
+    return _reaction_workspace(tmp_path, "[CH3:1][Br:2].[OH:3][CH3:4]>>[CH3:1][O:3][CH3:4]")
+
+
+def _reaction_workspace(tmp_path: Path, reaction: str) -> ScientificWorkspace:
     source = tmp_path / "records.jsonl"
     source.write_text(json.dumps({"observation_id": "test-observation", "reaction_id": "reaction-1",
                                   "reference_id": "patent-1", "reaction_smiles": reaction,
@@ -47,6 +50,9 @@ def test_real_worker_compact_summary_evidence_inspection_and_replay(workspace):
     assert payload["execution_status"] == "completed", payload
     result = payload["result"]
     assert result["search_status"] == "complete"
+    request = Path(result["execution"]["diagnostics"]["request.json"])
+    assert "required_formed_bond" not in json.loads(request.read_text("utf-8"))
+    assert "bond_focus" not in result and "bond_evidence" not in result["hits"][0]
     assert result["hits"][0]["admission_tier"] == "review"
     summary = workspace.call_summary(event)["result_summary"]
     assert summary["search_status"] == "complete"
@@ -62,6 +68,38 @@ def test_real_worker_compact_summary_evidence_inspection_and_replay(workspace):
     assert "matching_and_evidence_finished" in stages
     replay = workspace.replay(event.artifact_ref)
     assert workspace.store.read_artifact(replay.artifact_ref)["matches"] is True
+
+
+def test_focused_bond_worker_summaries_and_replay(tmp_path):
+    workspace = _reaction_workspace(
+        tmp_path, "[CH3:1][Br:2].[OH:3][CH2:4][CH3:5]>>[CH3:1][O:3][CH2:4][CH3:5]",
+    )
+    arguments = {"query": "CCOC", "target_smiles": "CCCOC", "required_formed_bond": [2, 3]}
+    with ScientificWorkspace.session(workspace.store.root) as session:
+        event = session.run("search_fragment_precedents", arguments)
+        payload = session.store.read_artifact(event.artifact_ref)
+        assert payload["execution_status"] == "completed", payload
+        focus = payload["result"]["bond_focus"]
+        assert focus["query_atoms"] == [2, 3]
+        assert focus["counts"] == {"formed": 1, "ambiguous": 0, "unresolved": 0, "not_formed": 0}
+        for detailed in (False, True):
+            summary = session.call_summary(event, detailed=detailed)["result_summary"]
+            assert summary["bond_focus"] == focus
+            hit, = summary["hits"]
+            assert hit["bond_evidence"] == "formed"
+            assert hit["focus_match_indices"] == [0]
+        replay = session.replay(event.artifact_ref)
+        assert session.store.read_artifact(replay.artifact_ref)["matches"] is True
+        retained = session.run_summary("search_fragment_precedents", {
+            **arguments, "required_formed_bond": [1, 2],
+        })["result_summary"]
+        assert retained["bond_focus"]["counts"]["not_formed"] == 1
+        assert retained["hits"] == []
+        invalid = session.run_summary("search_fragment_precedents", {
+            **arguments, "required_formed_bond": [0, 3],
+        })
+        assert invalid["execution_status"] == "error"
+        assert "required_formed_bond" in invalid["error"]["message"]
 
 
 def test_invalid_query_is_error_not_zero_hits(workspace):
@@ -338,11 +376,40 @@ def test_console_reuses_library_preserves_evidence_and_records_inspection(worksp
         assert second["search_execution"]["library_reused"] is True
         assert second["search_execution"]["session_library_loads"] == 1
         assert first["search_execution"]["session_id"] == second["search_execution"]["session_id"]
+        focused = console.dispatch({"action": "search_prepared", "query_ref": preview["event"]["artifact_ref"],
+                                    "required_formed_bond": [0, 1], "reason": "Locate ether formation"})
+        summary = focused["result_summary"]
+        assert summary["bond_focus"]["target_site_ambiguous"]
+        assert summary["hits"][0]["bond_evidence"] == "ambiguous"
+        assert focused["search_execution"]["library_reused"]
         inspected = console.dispatch({"action": "inspect", "source_ref": first_ref,
                                       "path": ["result", "hits", 0, "matches"]})
         assert workspace.store.read_artifact(inspected["inspection_ref"])["review_status"] == "opened_not_adjudicated"
         process = session.operations.fragment_worker.process
     assert process.poll() is not None
+
+
+def test_fragment_worker_recovers_a_transient_result_lock(workspace, monkeypatch):
+    from chem_coworker.scientific_workspace.adapters.fragment_search import FragmentWorker
+
+    read = Path.read_text
+    reads = []
+
+    def locked_once(path, *args, **kwargs):
+        if path.name == "result.json":
+            reads.append(path)
+            if len(reads) == 1:
+                raise PermissionError("Temporary worker result lock")
+        return read(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", locked_once)
+    with FragmentWorker() as worker:
+        workspace.operations.fragment_worker = worker
+        event = workspace.run("search_fragment_precedents", {"query": "COC"})
+        payload = workspace.store.read_artifact(event.artifact_ref)
+        assert payload["execution_status"] == "completed"
+        assert payload["result"]["hits"]
+        assert len(reads) >= 2 and reads[0] == reads[1]
 
 
 def test_warm_worker_deadline_kills_and_next_call_restarts(workspace, monkeypatch):

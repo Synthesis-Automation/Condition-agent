@@ -565,6 +565,18 @@ def summarize_call_brief(payload: Mapping[str, Any]) -> dict[str, Any]:
         overview["constructions_omitted"] = max(0, len(cards) - 3)
     elif operation in {"search_fragment_precedents", "find_synthesis_precedents"}:
         overview.update(_brief_fields(source, ("counts", "refinement_hints", "output_truncated", "target_smiles", "ranking_scope")))
+        if "bond_focus" in source:
+            focus = source["bond_focus"]
+            overview["bond_focus"] = _brief_fields(focus, (
+                "schema_version", "definition_version", "query_atoms", "target_site_ambiguous",
+                "target_embeddings_truncated", "counts", "count_scope",
+            ))
+            # Keep each pair intact when displaying a subset of possible sites.
+            if "target_bond_options" in focus:
+                pairs = focus["target_bond_options"]
+                overview["bond_focus"]["target_bond_options"] = pairs[:3]
+                if len(pairs) > 3:
+                    overview["bond_focus"]["target_bond_options_count"] = len(pairs)
         if "exact_target" in source:
             exact = source["exact_target"]
             overview["exact_target"] = _brief_fields(exact, (
@@ -602,6 +614,7 @@ def summarize_call_brief(payload: Mapping[str, Any]) -> dict[str, Any]:
             if not isinstance(item, Mapping):
                 continue
             compact = _brief_fields(item, ("hit_id", "reaction_id", "observation_id", "reference_id",
+                                          "bond_evidence", "focus_match_indices",
                                           "matched_side", "matched_sides", "match_extents", "matched_molecule_smiles",
                                           "product_smiles", "relationship_summary",
                                           "procedure_availability", "warnings", "discovery"))

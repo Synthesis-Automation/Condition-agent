@@ -14,8 +14,9 @@ from time import monotonic
 from typing import Any, Callable
 
 from reactive_taxonomy.chemistry.mapping_agreement import supplied_mapping_conflict
+from reactive_taxonomy.fragment_bond import FragmentBondFocus, classify_fragment_bond, locate_fragment_bond
 from reactive_taxonomy.fragment_search import (
-    classify_fragment_embedding, compile_fragment_query, fragment_embeddings, fragment_search_policy,
+    FragmentQuery, classify_fragment_embedding, compile_fragment_query, fragment_embeddings, fragment_search_policy,
     validate_fragment_target,
 )
 from reactive_taxonomy.material_identity import identify_material
@@ -150,11 +151,38 @@ def _validate_search_bounds(limit: int, timeout_seconds: int) -> None:
         raise ValueError("timeout_seconds must be an integer between 1 and 30")
 
 
+def _focus_hits(
+    hits: list[dict[str, Any]], query: FragmentQuery, focus: FragmentBondFocus,
+) -> tuple[list[dict[str, Any]], dict[str, int]]:
+    """Keep mapped formations first, separating uncertain source leads and known bypasses."""
+    groups: dict[str, list[dict[str, Any]]] = {
+        "formed": [], "ambiguous": [], "unresolved": [], "not_formed": [],
+    }
+    for hit in hits:
+        evidence = classify_fragment_bond(query, focus, hit["matches"])
+        hit["bond_evidence"] = evidence.status
+        hit["focus_match_indices"] = list(evidence.match_indices)
+        groups[evidence.status].append(hit)
+    selected = []
+    for status in ("formed", "ambiguous", "unresolved"):
+        # Show different source reactions before repeats. Keep every observation
+        # available because a repeated graph can carry a different outcome.
+        seen = set()
+        repeats = []
+        for hit in groups[status]:
+            key = hit["reaction_id"] or hit["observation_id"]
+            (repeats if key in seen else selected).append(hit)
+            seen.add(key)
+        selected.extend(repeats)
+    return selected, {status: len(group) for status, group in groups.items()}
+
+
 def search_fragment_precedents(
     index_path: str | Path, query: str, query_format: str = "smiles",
     topology: str = "preserve_rings", limit: int = 5, timeout_seconds: int = 30,
     *, target_smiles: str | None = None,
     search_side: str = "product",
+    required_formed_bond: list[int] | None = None,
     progress: Callable[[dict[str, Any]], None] | None = None,
     _session: FragmentSearchSession | None = None,
     _candidate_ids: tuple[int, ...] | None = None,
@@ -167,6 +195,9 @@ def search_fragment_precedents(
 This library call checks cooperative deadlines between bounded batches. The
 workspace adds a killable subprocess deadline around imports and RDKit calls.
 Supply target_smiles for target-derived queries; mismatches fail before index access.
+For focused searches include the entire required context in one query and identify
+the new bond by its two zero-based query indices. Only 'formed' is unambiguous
+mapped site evidence. Neither a matching bond nor a product proves selectivity.
 """
     _validate_search_bounds(limit, timeout_seconds)
     if search_side not in {"product", "reactant", "either"}:
@@ -190,6 +221,11 @@ Supply target_smiles for target-derived queries; mismatches fail before index ac
                 "aromaticity, bond, stereochemistry and topology constraints; "
                 "revise the query explicitly. No corpus absence claim is supported."
             )
+    focus = None
+    if required_formed_bond is not None:
+        if search_side != "product" or target_validation is None:
+            raise ValueError("required_formed_bond needs search_side='product' and target_smiles")
+        focus = locate_fragment_bond(compiled, target_validation, required_formed_bond)
     policy = fragment_search_policy()
     timings: dict[str, float] = {}
 
@@ -331,8 +367,11 @@ Supply target_smiles for target-derived queries; mismatches fail before index ac
                         result = {"query_to_original_atoms": [atom_order[i] for i in match],
                                   "relationships": ["reported_use"], "witnesses": [],
                                   "atom_origins": [], "evidence_status": "reported_reactant_occurrence"}
-                    key = json.dumps([sorted(result["query_to_original_atoms"]), result["relationships"],
-                                      result["witnesses"]], sort_keys=True)
+                    # Symmetric embeddings may place the selected bond on
+                    # different source edges even when the atom set is identical.
+                    atoms = result["query_to_original_atoms"]
+                    key = json.dumps([sorted(atoms), result["relationships"], result["witnesses"],
+                                      focus.source_pair(atoms) if focus else None], sort_keys=True)
                     if key in distinct:
                         continue
                     distinct.add(key)
@@ -395,6 +434,8 @@ Supply target_smiles for target-derived queries; mismatches fail before index ac
         selected_ids = {h["observation_id"] for h in selected}
         selected.extend(h for h in ordered if h["observation_id"] not in selected_ids)
         selected.sort(key=lambda hit: rank(hit)[0])
+        if focus:
+            selected, focus_counts = _focus_hits(selected, compiled, focus)
         # A focused view may select representatives from all classified records
         # before the bounded source/procedure hydration, never before graph checks.
         if _select_hits is not None:
@@ -472,6 +513,22 @@ Supply target_smiles for target-derived queries; mismatches fail before index ac
         }
         if target_validation is not None:
             result["target_validation"] = asdict(target_validation)
+        if focus:
+            result["bond_focus"] = {
+                "schema_version": "fragment_bond_focus.v1",
+                "definition_version": compiled.definition_version,
+                "query_atoms": list(focus.query_atoms),
+                "target_bond_options": [list(pair) for pair in focus.target_bond_options],
+                "target_site_ambiguous": focus.target_site_ambiguous,
+                "target_embeddings_truncated": focus.target_embeddings_truncated,
+                "counts": focus_counts,
+                "count_scope": "classified_observations_before_limit",
+            }
+            result["limitations"].append(
+                "Bond focus reports a mapped product edit only. Check the original substrates, "
+                "competing features, outcome and other edits. Ambiguous and unresolved hits are "
+                "leads only. Known non-formations are counted and omitted. Gaps are neutral."
+            )
         if _window is not None:
             result["window"] = {
                 "next_id": resume_id if status == "too_broad" else None,
@@ -497,6 +554,9 @@ def main(argv: list[str] | None = None) -> int:
     search = commands.add_parser("search")
     search.add_argument("--index", required=True)
     search.add_argument("--query", required=True)
+    search.add_argument("--target-smiles")
+    search.add_argument("--required-formed-bond", type=int, nargs=2, metavar=("I", "J"),
+                        help="Zero-based query atom indices for a product bond. Requires --target-smiles.")
     search.add_argument("--query-format", choices=("smiles", "smarts"), default="smiles")
     search.add_argument("--search-side", choices=("product", "reactant", "either"), default="product")
     search.add_argument("--topology", choices=("preserve_rings", "subgraph"), default="preserve_rings")
@@ -511,7 +571,8 @@ def main(argv: list[str] | None = None) -> int:
     else:
         result = search_fragment_precedents(args.index, args.query, args.query_format,
                                             args.topology, args.limit, args.timeout_seconds,
-                                            search_side=args.search_side)
+                                            search_side=args.search_side, target_smiles=args.target_smiles,
+                                            required_formed_bond=args.required_formed_bond)
         if args.output:
             Path(args.output).write_text(json.dumps(result, indent=2), "utf-8")
     print(json.dumps(result, indent=2))
