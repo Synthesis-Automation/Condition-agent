@@ -17,6 +17,7 @@ from .projection import (
     _RECOMMENDATION,
     _Projection,
     alternative_branch_preview,
+    experimental_sequence_preview,
     route_consistency_preview,
     validity_migration_geometry,
 )
@@ -421,6 +422,8 @@ def _result_summary(operation: str, value: Mapping[str, Any], view: _Projection)
                         "right_coverage", "alignment_ambiguous", "warnings"), path)
         view.add_nested(summary, value, "transfer", ("status", "core_admission_policy",
                         "compiled_source_template_count", "source_admissions", "arms", "limitations"), path)
+    elif operation == "trace_experimental_sequence":
+        summary.update(experimental_sequence_preview(value, limit=6, view=view))
     elif operation == "get_routes":
         summary.update(view.pick(value, (
             "observation_id", "total", "offset", "next_offset", "missing_route_ids", "procedure_status",

@@ -47,6 +47,55 @@ _PRECEDENT = (
 _MIGRATION_GEOMETRY = ("audit_id", "status", "summary", "alternative_product_smiles")
 
 
+def experimental_sequence_preview(
+    source: Mapping[str, Any], *, limit: int, view: _Projection | None = None,
+    locators_only: bool = False,
+) -> dict[str, Any]:
+    """Keep ordered paths intact so a rejected step cannot disappear between two leads."""
+    projection = view or _Projection()
+    result = {key: source[key] for key in (
+        "schema_version", "definition_version", "strategic_definition", "observation_id", "reference_id",
+        "citation", "search_status", "stop_reason", "returned_count", "coverage", "limits", "exclusions",
+        "warnings", "limitations",
+    ) if key in source}
+    step_keys = ("observation_id", "role", "gap_reasons", "admission_tier")
+    if not locators_only:
+        result.update({k: source[k] for k in ("precursor_smiles", "target_smiles") if k in source})
+        step_keys += (
+            "reaction_id", "source_row_number", "reaction_smiles", "product_smiles", "admission_reasons",
+            "formed_bonds", "yield_pct", "outcome_status", "warnings",
+        )
+        if view is not None:
+            step_keys += (
+                "conditions", "condition_stage_status", "procedure_excerpt", "procedure_truncated",
+                "source_dataset", "source_route_hint",
+            )
+
+    def step(item: Mapping[str, Any]) -> dict[str, Any]:
+        fields = {key: item[key] for key in step_keys if key in item}
+        if "procedure_excerpt" in item and not locators_only:
+            fields["has_procedure_excerpt"] = bool(item["procedure_excerpt"])
+        return fields
+
+    def path(item: Mapping[str, Any], _: str) -> dict[str, Any]:
+        row = {key: item[key] for key in ("status", "step_count", "gap_count", "strategic_steps") if key in item}
+        if "precursor_smiles" in item and not locators_only:
+            row["precursor_smiles"] = item["precursor_smiles"]
+        row["steps"] = [step(s) for s in item["steps"]]
+        return row
+
+    if isinstance(source.get("seed"), Mapping):
+        result["seed"] = step(source["seed"])
+    paths = source.get("paths", [])
+    result["paths"] = projection.preview(paths, "$.result.paths", path, limit=limit)
+    result["paths_omitted"] = len(paths) - len(result["paths"])
+    result["hint"] = (
+        "Inspect result.paths[i].steps[j] with zero-based indices for source details. "
+        "Verify each original experiment and treat leads beyond a gap separately."
+    )
+    return result
+
+
 def alternative_branch_preview(
     source: Mapping[str, Any], *, limit: int, view: _Projection | None = None,
     locators_only: bool = False,

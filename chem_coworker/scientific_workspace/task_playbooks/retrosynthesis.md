@@ -48,6 +48,17 @@ was made. Credit only the experiment you actually verify. Check the
 original experiment, connectivity and transfer. An alternative may share
 the same critical step. Leave missing evidence neutral.
 
+To ask how a publication made a hit's starting core, try
+`trace_experimental_sequence` with its `observation_id`. With only the
+`evidence_catalog` pinned this also works for a peripheral document lead.
+Optionally focus on an exact isomeric reactant with `precursor_smiles`
+or suppress target occurrences with `target_smiles`. Read each path in
+forward order up to the separately displayed seed. Paths can lead to
+different reactants. Check `strategic_steps` (one-based) in the source,
+especially for a `contains_gap` path. Keep observations on either side of
+a gap separate until the original experiment resolves it. Confirm each
+inferred handoff and describe which steps would require transfer.
+
 Inspect `exact_target` and `route_connections` from `find_synthesis_precedents`.
 Call `get_routes` with a lead's `get_routes_args`. Check the neighboring reactions
 in `observation_context` for the substituent needed later. Confirm supporting

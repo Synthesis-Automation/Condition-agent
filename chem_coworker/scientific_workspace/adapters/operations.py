@@ -86,6 +86,11 @@ class ScientificOperations:
         OperationDefinition("assess_starting_material", contract_version="3"),
         OperationDefinition("get_precedents", contract_version="2", required_artifacts=("condition_index", "shared_core_index")),
         OperationDefinition("get_observations", required_artifacts=("evidence_catalog",)),
+        OperationDefinition(
+            "trace_experimental_sequence", required_artifacts=("evidence_catalog",),
+            usage_policy="Optionally follow an experimental hit after drafting. Links are inferred. "
+                         "Verify each original experiment and treat steps beyond a gap as separate leads.",
+        ),
         OperationDefinition("get_routes", contract_version="3", required_artifacts=("route_catalog",)),
         OperationDefinition("find_similar_routes", required_artifacts=(
             "route_catalog", "route_similarity_index", "evidence_catalog",
@@ -513,6 +518,26 @@ class ScientificOperations:
         return {"records": records, "missing_observation_ids": missing, "total": len(ids),
                 "offset": offset, "next_offset": next_offset if next_offset < len(ids) else None,
                 "returned_bytes": size, "selected_fields": selected, "record_scope": "canonical_evidence"}
+
+    def trace_experimental_sequence(
+        self, observation_id: str, precursor_smiles: str | None = None,
+        target_smiles: str | None = None, max_depth: int = 6, limit: int = 4,
+    ) -> dict[str, Any]:
+        """Trace upstream preparations of a hit's reactants in the same publication.
+
+        Use an observation_id from a hit or a peripheral document lead. Optionally
+        focus on one exact isomeric reactant with precursor_smiles or exclude
+        target occurrences with target_smiles. Paths list upstream steps in
+        forward order, excluding the seed. Paths may follow separate reactants.
+        Check gaps before using strategic_steps. Max depth 1–10, path limit 1–6.
+        """
+        from core_retrosynthesis.experimental_sequence import trace_experimental_sequence
+
+        return trace_experimental_sequence(
+            observation_id=observation_id, evidence_catalog=self._path("evidence_catalog"),
+            precursor_smiles=precursor_smiles, target_smiles=target_smiles,
+            max_depth=max_depth, limit=limit,
+        )
 
     def get_routes(self, route_ids: list[str] | None = None, offset: int = 0, limit: int = 10,
                    include_tree: bool = False, include_source: bool = False,

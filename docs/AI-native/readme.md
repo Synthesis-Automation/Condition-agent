@@ -24,6 +24,13 @@ preparations of specific intermediates. It uses the same indexes. Check
 peripheral document leads for earlier experiments on the core. None of
 these results affect feasibility scores.
 
+For an experiment from a patent or DOI, try
+[`trace_experimental_sequence`](alternative_constructions.md#trace-an-experiment-back-to-its-precursors)
+to see which earlier observations in the same source could supply its inputs.
+This needs only the evidence catalog. The results flag mapped ring constructions,
+substantial fragment joins, and breaks in the evidence. Verify the proposed
+connections in the original document.
+
 ### Reviewing competing retrosynthesis routes
 
 Use `check_route_consistency` to check a proposed route before or after a repair.

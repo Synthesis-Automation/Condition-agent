@@ -80,6 +80,7 @@ def test_route_decision_checks_are_in_prompt_without_loading_guides(prompt_conte
         "route_connections.leads", "get_routes_args", "route_selection.review", "input_refs",
         "check_route_consistency", "experimental feasibility open",
         "find_alternative_branches", "new_bond_options", "known_route_joins",
+        "trace_experimental_sequence", "document_leads", "strategic_steps", "gap_reasons",
     ):
         assert requirement in route_checks
     assert "scientific_workspace.console WORKSPACE" in text

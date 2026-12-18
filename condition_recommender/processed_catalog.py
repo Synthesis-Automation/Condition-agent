@@ -340,6 +340,34 @@ class ProcessedCatalog:
             value = {k: v for k, v in value.items() if k in selected}
         return self.restore(value)
 
+    def reference_reactions(
+        self, reference_id: str, *, limit: int = 2048,
+    ) -> tuple[tuple[tuple[str, str], ...], bool]:
+        """Return (observation ID, reaction SMILES) pairs and whether the reference was capped.
+
+        Include adverse and rejected observations for document navigation. Hydrate
+        selected observations separately before interpreting any source evidence.
+        """
+        if not isinstance(reference_id, str) or not reference_id.strip():
+            raise ValueError("A reference ID is required")
+        if type(limit) is not int or not 1 <= limit <= 2048:
+            raise ValueError("Reference limit must be between 1 and 2048")
+        rows = []
+        with closing(self._connect()) as db:
+            records = db.execute(
+                "SELECT id, reaction_id, payload FROM observations WHERE reference_id=? "
+                "ORDER BY id LIMIT ?", (reference_id, limit + 1),
+            )
+            for oid, rid, payload in records:
+                if len(rows) == limit:
+                    return tuple(rows), True
+                record = self._decode(payload)
+                if (record.get("observation_id") != oid or record.get("reaction_id") != rid
+                        or record.get("reference_id") != reference_id):
+                    raise ValueError("Inconsistent source identity in reference index")
+                rows.append((oid, self.restore(record.get("reaction_smiles")) or ""))
+        return tuple(rows), False
+
     def source_step_dispositions(
         self, dataset: str | None = None, *, observation_id: str | None = None,
     ) -> Iterator[tuple[str, str, tuple[str, ...]]]:

@@ -74,6 +74,8 @@ def inspect_artifact_payload(
                                  "evidence_refs", "source_ref", "retrieval_status", "acquisition", "claim_support",
                                  "compatible", "actionable", "admission_eligible", "cautions", "risks",
                                  "unresolved_requirements", "analysis_warnings", "evidence_warnings")))
+    if isinstance(payload, Mapping) and payload.get("operation") == "trace_experimental_sequence":
+        fields += ("search_status", "stop_reason", "gap_count", "role", "gap_reasons", "admission_tier")
     context = []
     for index, (location, item) in enumerate(ancestors):
         # A requested warning/error field belongs in the preview, not twice in

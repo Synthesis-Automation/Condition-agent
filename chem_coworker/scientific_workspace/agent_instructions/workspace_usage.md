@@ -131,6 +131,13 @@ For route-finding tasks, apply these decision checks without needing to load a g
   possible different joins and `branches` for preparations. Verify the source
   procedures and transfer separately. A new placement alone cannot establish
   an independent strategy. Missing examples are neutral.
+- To follow an observation or peripheral `document_leads` hit after drafting,
+  use the pinned `evidence_catalog` with
+  `w.run_summary("trace_experimental_sequence", {"observation_id": hit["observation_id"], "target_smiles": target})`.
+  Optionally focus on one exact reactant with `precursor_smiles`. Each path
+  lists earlier steps in forward order, excluding the seed. Inspect
+  `strategic_steps` (one-based) and `gap_reasons`. Links within a publication
+  are inferred. Verify original experiments and keep leads across a gap separate.
 - Inspect transfer_review in step/condition precedents before borrowing conditions.
   Same product with changed precursors is not an exact reaction precedent. A
   transfer-group inventory change (for example B versus Sn) requires checking

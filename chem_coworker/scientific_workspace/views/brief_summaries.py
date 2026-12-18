@@ -11,7 +11,7 @@ from core_retrosynthesis.route_constructions import shared_construction_coverage
 
 from ..adapters.route_step_review import CLOSEST_MATCH_FIELDS
 from .projection import (
-    _MIGRATION_GEOMETRY, alternative_branch_preview, route_consistency_preview,
+    _MIGRATION_GEOMETRY, alternative_branch_preview, experimental_sequence_preview, route_consistency_preview,
     validity_migration_geometry,
 )
 
@@ -518,6 +518,8 @@ def summarize_call_brief(payload: Mapping[str, Any]) -> dict[str, Any]:
             "precursor_smiles", "proposed_reaction_smiles", "forward_validation_status", "abstraction_level"))
             for arm in transfer.get("arms", []) for candidate in arm.get("candidates", [])][:3]
         overview["hint"] = "Inspect source, comparison and transfer paths for full procedures, differences and diagnostics."
+    elif operation == "trace_experimental_sequence":
+        overview.update(experimental_sequence_preview(source, limit=2))
     elif operation == "get_routes":
         overview.update(_brief_fields(source, (
             "observation_id", "total", "offset", "next_offset", "missing_route_ids", "procedure_status",
@@ -729,14 +731,21 @@ def bound_call_summary(summary: dict[str, Any], payload: Mapping[str, Any]) -> d
         _construction_proposals(summary, payload)
     if size(summary) <= 16000:
         return summary
-    if payload.get("operation") == "find_alternative_branches" and isinstance(payload.get("result"), Mapping):
-        for limit, locators_only in ((1, False), (6, True)):
-            compact = {**summary, "result_summary": alternative_branch_preview(
+    if payload.get("operation") in {"find_alternative_branches", "trace_experimental_sequence"} and isinstance(
+        payload.get("result"), Mapping,
+    ):
+        if payload["operation"] == "trace_experimental_sequence":
+            preview = experimental_sequence_preview
+            hint = "Inspect result.paths for full steps and gaps. Verify each link against the original publication."
+        else:
+            preview = alternative_branch_preview
+            hint = "Inspect result.alternatives and result.branches for steps. Document leads only locate sources."
+        for limit, locators_only in ((1, False), (6, True), (1, True)):
+            compact = {**summary, "result_summary": preview(
                 payload["result"], limit=limit, locators_only=locators_only,
             ), "inspection": {
                 "projection_only": True, "detail_available": True, "summary_truncated": True,
-                "locators_only": locators_only,
-                "hint": "Inspect result.alternatives and result.branches for steps. Document leads only locate sources.",
+                "locators_only": locators_only, "hint": hint,
             }}
             if size(compact) <= 16000:
                 return compact

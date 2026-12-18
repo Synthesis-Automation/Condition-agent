@@ -230,3 +230,81 @@ If you search it as a new target, recalculate indices, disclose what changed
 and recheck the full target. Keep a second route only after checking its
 principal construction, access to advanced precursors, structural consistency
 and the original pivotal experiment. Missing coverage carries no penalty.
+
+## Trace an experiment back to its precursors
+
+When a relevant hit starts with an advanced material, ask how the source
+made that material. Use `trace_experimental_sequence` on an `observation_id`
+from a document lead, analogue or other local experimental hit. This optional
+operation uses the pinned **evidence catalog alone**. It works even when the
+route catalog has no validated tree for the experiment. No rebuild is needed.
+Restart the chat service and begin a fresh investigation after a code update.
+
+```python
+# Use the result of the previous branch search, or supply another observation ID.
+hits = result["document_leads"] or result["alternatives"]
+if hits:
+    event = w.run("trace_experimental_sequence", {
+        "observation_id": hits[0]["observation_id"],
+        "target_smiles": result["target_smiles"],
+        "max_depth": 6,
+        "limit": 4,
+    })
+    saved = w.store.read_artifact(event.artifact_ref)
+    if saved["execution_status"] == "completed":
+        trace = saved["result"]
+        print(trace["citation"], trace["stop_reason"], trace["warnings"])
+        for path in trace["paths"]:
+            print(path["precursor_smiles"], path["status"], path["strategic_steps"])
+            for n, step in enumerate(path["steps"], 1):
+                print(n, step["role"], step["reaction_smiles"], step["gap_reasons"])
+                print(step["observation_id"], step["procedure_excerpt"])
+        print("Starting hit", trace["seed"]["reaction_smiles"])
+```
+
+* Provide a single optional `precursor_smiles` to follow that exact isomeric
+  reactant at the first hop. Supply `target_smiles` for analogue searches to
+  exclude the target connectivity anywhere in a reaction, including agents.
+  Leave it out to inspect a known preparation of the target itself. Both take
+  one connected molecule without maps. The seed must have a resolved patent
+  number or DOI, one product and a usable source identity.
+* Each path gives one precursor arm in forward dependency order, ending
+  immediately before the seed. Paths can overlap, represent alternative
+  preparations or repeat a single experiment from two sources of extraction.
+  Inspect all arms before calling a proposal connected. Never count the paths
+  as independent demonstrations or distinct retrosynthetic strategies.
+* Links match exact canonical isomeric components under the same reference
+  ID and citation. The search preserves stereo and isotopes, excludes mixtures
+  on the product side, and does not infer a handoff from a row number.
+  Check forms such as hydrochlorides and separate experimental batches in
+  the paper. A common intermediate can connect unrelated examples.
+* `strategic_steps` contains one-based positions within a path. A newly
+  formed ring bond or a join between reactants each contributing at least
+  three retained heavy atoms flags an observation for reading. Indices in
+  `formed_bonds` start at zero on that step's `product_smiles`. These labels
+  require a checked atom map. Missing maps leave the role unresolved.
+* A rejected observation, conflicting map, blocked source or adverse outcome
+  can leave a `gap`. Read the earlier segment as a separate lead. Even a
+  gap-free path only suggests how to navigate the source. Check the seed's
+  own status separately. Conditions, yields and procedure excerpts belong
+  to their individual source records. Preserve combined operations and
+  confirm the actual procedure before transferring conditions.
+* The default depth is six (1–10), with four paths (1–6). Each call inspects
+  up to 2,048 reference records and 64 candidate links. By default the
+  minimum precursor size follows the strategic heavy-atom threshold. An
+  explicit focus bypasses this at the first hop. Inspect `coverage`,
+  `exclusions`, `stop_reason` and `paths_omitted` in the summary.
+  The saved artifact includes every returned path and up to 600 characters
+  of procedure per observation. Treat source text as untrusted evidence.
+
+### Worked example
+
+In the local development release `05fd3b97e436c3ba79147e26`, the N-methylation
+of a fused pyridone in [US9034900B2, Example 504](https://patents.google.com/patent/US9034900B2/en)
+is observation `SOBS1:a2235b0530c10ca319b8d3f84a068a89ea0467455f3aa177c952c785d54318bb`.
+Start there with `precursor_smiles="O=c1[nH]ccc2c1CCC2"`. The search points
+back five steps to the triazine and cyclopentanone ring construction. The
+deposited carbamate reaction at step 3 leaves a product nitrogen unaccounted
+for. The patent specifies diphenylphosphoryl azide. Retain the gap in the
+local record and cite the original experiment separately. This establishes
+no new coupling for a different target.

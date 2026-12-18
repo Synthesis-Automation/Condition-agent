@@ -40,6 +40,11 @@ After drafting, those indexes also support
 Supply at least one combined core bond set per route. Optionally add
 `intermediates` with up to 12 exact SMILES. Check the original experiment and
 transfer for each branch or proposed alternative join before relying on it.
+With just `evidence_catalog`, follow a hit or peripheral `document_leads` record using
+`w.run_summary("trace_experimental_sequence", {"observation_id": hit["observation_id"]})`.
+Use `precursor_smiles` to trace one exact reactant or `target_smiles` to exclude target
+occurrences. Paths exclude the seed. Check `gap_reasons` and the original experiments
+before interpreting inferred links. Steps beyond a gap are separate leads.
 
 Reuse saved calls for unchanged inputs: `w.call_summary(ref)` reads their brief
 decision views. `w.inspect_artifact(ref, path=('result', 'hits'), offset=0, limit=3)`
