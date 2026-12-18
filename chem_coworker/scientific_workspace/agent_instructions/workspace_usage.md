@@ -114,6 +114,10 @@ For route-finding tasks, apply these decision checks without needing to load a g
   the differing bond or ring construction itself. Keep shared finishing steps
   separate. Optional submitted reviews are advisory. A missing hit is neutral.
   Use compare_route_proposals for the final assessed comparison_ref.
+- With a pinned evidence_catalog, optionally try lookup_reported_experiments
+  for the whole proposed reaction_smiles. Check lookup_complete, query_warnings
+  and record warnings. Verify the procedure and assay against the original source.
+  Include zero and trace outcomes. Missing evidence is neutral.
 - Track genuinely different construction strategies in decision notes: core
   construction or entry material, key disconnection, preparation burden, supporting
   refs, weakest step, next decisive question, and stop/revisit reason. Changes only

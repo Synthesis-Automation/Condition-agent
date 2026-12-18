@@ -10,14 +10,20 @@ import sqlite3
 from typing import Any, Literal
 
 from condition_registry import CONDITION_RECIPE_COMPONENT_BUCKETS
-from reactive_taxonomy.chemistry.molecule_components import canonical_material_side, join_molecule_components
+from reactive_taxonomy.chemistry.mapping_agreement import assess_mapping_agreement
+from reactive_taxonomy.chemistry.molecule_components import (
+    canonical_material_side, concrete_material_side, join_molecule_components,
+)
 from reactive_taxonomy.chemistry.reaction_smiles import split_reaction_fields
+from reactive_taxonomy.chemistry.source_mapping import source_mapping_conflicts
 from zstandard import ZstdError
 
 from .condition_normalization import split_identifiers
 from .conversion.identities import canonical_reaction_identity
 from .conversion.intermediate import _condition_inputs
 from .conversion.outcomes import LEGACY_MULTIPLE_ASSAY_DATASETS, TargetYield, project_target_yield
+from .conversion.references import publication_url
+from .conversion.source_evidence import structural_search_exclusions
 from .models import GENERIC_CONVERTER_DEFINITION_VERSION
 from .processed_catalog import ProcessedCatalog
 
@@ -67,6 +73,10 @@ class ReportedExperiment:
     reported_outcomes: tuple[dict[str, Any], ...]
     missing_fields: tuple[str, ...]
     warnings: tuple[str, ...]
+    source_url: str | None = None
+    admission_tier: str | None = None
+    admission_reasons: tuple[str, ...] = ()
+    source_transfer_blocked: bool = False
 
 
 @dataclass(frozen=True)
@@ -79,16 +89,19 @@ class ReportedExperimentLookup:
     truncated: bool
     candidates_examined: int
     records: tuple[ReportedExperiment, ...]
-    schema_version: str = "reported_experiments.v1"
+    schema_version: str = "reported_experiments.v2"
+    query_warnings: tuple[str, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         """Return the serialized lookup with the supporting observation for each result."""
         return asdict(self)
 
     @classmethod
-    def unavailable(cls, scope: str = "catalog_unavailable") -> ReportedExperimentLookup:
+    def unavailable(
+        cls, scope: str = "catalog_unavailable", *, query_warnings: tuple[str, ...] = (),
+    ) -> ReportedExperimentLookup:
         """Distinguish unavailable source coverage from a complete search with no hits."""
-        return cls("unavailable", scope, False, False, 0, ())
+        return cls("unavailable", scope, False, False, 0, (), query_warnings=query_warnings)
 
 
 def _source_locator(record: Mapping, original: Mapping, source: Mapping) -> dict:
@@ -223,6 +236,33 @@ def _target_outcome(record: Mapping, original: Mapping, reaction_smiles: str) ->
     return TargetYield("unreported")
 
 
+def _reference_evidence(record: Mapping, reference: Mapping) -> tuple[dict, str | None, tuple[str, ...]]:
+    """Keep the original observation when its publication identity requires review."""
+    local = record.get("reference_identity") or {}
+    key = record.get("reference_id")
+    for candidate in (local, reference):
+        if candidate.get("reference_id") and candidate["reference_id"] != key:
+            return {}, None, ("CONFLICTING_REFERENCE_IDENTITY",)
+    for field in ("doi", "patent_number"):
+        a, b = local.get(field), reference.get(field)
+        if a and b and str(a).casefold() != str(b).casefold():
+            return {}, None, ("CONFLICTING_REFERENCE_IDENTITY",)
+    merged = dict(reference) | {k: v for k, v in local.items() if v is not None and v != ""}
+    if merged.get("doi") and merged.get("patent_number"):
+        return merged, None, ("AMBIGUOUS_PUBLICATION_IDENTIFIER",)
+    url = publication_url(doi=merged.get("doi"), patent_number=merged.get("patent_number"))
+    return merged, url, ()
+
+
+def _mapping_warnings(reaction_smiles: str) -> tuple[str, ...]:
+    agreement = assess_mapping_agreement(reaction_smiles)
+    if agreement is not None and agreement.status == "conflicting":
+        return ("SUPPLIED_MAPPING_CONFLICT", agreement.reason)
+    if agreement is not None and agreement.reason == "partial_atom_mapping":
+        return ("PARTIAL_ATOM_MAPPING",)
+    return ()
+
+
 def _reported_experiment(record: Mapping, reference: Mapping, reaction_smiles: str) -> ReportedExperiment:
     source = record.get("source") or {}
     original = (source.get("raw_fields") or {}).get("source_observation") or {}
@@ -233,13 +273,18 @@ def _reported_experiment(record: Mapping, reference: Mapping, reaction_smiles: s
     procedure = str(conditions.get("procedure_text") or source.get("experimental_procedure")
                     or raw_fields.get("experimental_procedure") or "").strip() or None
     notes = str(raw_fields.get("notes") or source.get("notes") or "").strip() or None
-    reference = dict(reference) | {k: v for k, v in (record.get("reference_identity") or {}).items()
-                                   if v is not None and v != ""}
+    reference, url, issues = _reference_evidence(record, reference)
     citation = (original.get("source") or {}).get("reference") or source.get("reference")
     if citation:
         reference["raw_reference"] = citation
     absences = tuple(conditions.get("declared_absences", source.get("condition_declared_absences")) or ())
     outcome = _target_outcome(record, original, reaction_smiles)
+    conflicts = source_mapping_conflicts(structural_search_exclusions(record))
+    mapping = _mapping_warnings(record["reaction_smiles"])
+    blocked = bool(source.get("source_transfer_blocked") or conflicts or "SUPPLIED_MAPPING_CONFLICT" in mapping)
+    warnings = set((*outcome.warnings, *issues, *conflicts, *mapping))
+    if blocked:
+        warnings.add("SOURCE_EVIDENCE_REQUIRES_REVIEW")
     stage_indices = {s["stage_index"] for s in stages}
     present = {
         "citation": any(reference.get(k) for k in ("raw_reference", "normalized_citation", "doi", "patent_number")),
@@ -260,7 +305,9 @@ def _reported_experiment(record: Mapping, reference: Mapping, reaction_smiles: s
         stages=stages, unassigned_conditions=unassigned, procedure_text=procedure, source_notes=notes,
         outcome_status=outcome.status, yield_pct=outcome.value_pct, measurement_bases=outcome.measurement_bases,
         reported_outcomes=tuple(original.get("outcomes") or ()),
-        missing_fields=tuple(k for k, available in present.items() if not available), warnings=outcome.warnings,
+        missing_fields=tuple(k for k, available in present.items() if not available), warnings=tuple(sorted(warnings)),
+        source_url=url, admission_tier=record.get("admission_tier"),
+        admission_reasons=tuple(record.get("admission_reasons") or ()), source_transfer_blocked=blocked,
     )
 
 
@@ -294,6 +341,8 @@ def _reported_graph(record: Mapping, original: Mapping, broad_id: str) -> tuple[
                 smiles.add(f"{side}>>{right}" if key == "reactants" else f"{left}>>{side}")
     side_evidence: tuple[set[str], set[str]] = (set(), set())
     for value in smiles:
+        if not isinstance(value, str) or not _valid_fields(value):
+            return None
         baseline = canonical_reaction_identity(value)
         if baseline is None or baseline.reaction_id != broad_id:
             return None
@@ -312,6 +361,12 @@ def _reported_graph(record: Mapping, original: Mapping, broad_id: str) -> tuple[
     return exact[0], exact[1]
 
 
+def _valid_fields(smiles: str) -> bool:
+    sides = split_reaction_fields(smiles)
+    return (len(sides) == 3 and concrete_material_side(sides[0]) and concrete_material_side(sides[2])
+            and (not sides[1] or concrete_material_side(sides[1])))
+
+
 def lookup_reported_experiments(
     reaction_smiles: str, catalog: ProcessedCatalog | str | Path | None, *,
     fragment_index: str | Path | None = None, limit: int = 20,
@@ -319,6 +374,8 @@ def lookup_reported_experiments(
     """Look up the exact whole reaction and bind reported fields to individual observations."""
     if type(limit) is not int or not 1 <= limit <= 512:
         raise ValueError("experiment candidate limit must be between 1 and 512")
+    if not isinstance(reaction_smiles, str) or not _valid_fields(reaction_smiles):
+        return ReportedExperimentLookup("invalid_query", "invalid_reaction_graph", False, False, 0, ())
     identity = canonical_reaction_identity(reaction_smiles)
     if identity is None:
         return ReportedExperimentLookup("invalid_query", "invalid_reaction_graph", False, False, 0, ())
@@ -327,14 +384,15 @@ def lookup_reported_experiments(
     if not all(target):
         return ReportedExperimentLookup("invalid_query", "unsupported_material_graph", False, False, 0, ())
     has_relative_stereo = any("|" in side for side in target)
+    warnings = _mapping_warnings(reaction_smiles)
     if catalog is None:
-        return ReportedExperimentLookup.unavailable()
+        return ReportedExperimentLookup.unavailable(query_warnings=warnings)
     try:
         store = ProcessedCatalog(catalog) if isinstance(catalog, (str, Path)) else catalog
         lookup = store.experiment_candidates(reaction_smiles, fragment_index=fragment_index,
                                              limit=limit, include_analogues=False, product_scan_limit=512)
         if lookup.scope == "exact_graph_index_unavailable":
-            return ReportedExperimentLookup.unavailable(lookup.scope)
+            return ReportedExperimentLookup.unavailable(lookup.scope, query_warnings=warnings)
         references = store.references(row["reference_id"] for row in lookup.records if row.get("reference_id"))
         records = []
         # The catalog key drops AND/OR and can put equivalent mirrored
@@ -356,9 +414,9 @@ def lookup_reported_experiments(
             if has_relative_stereo:
                 display = f"{graph[0]}>{split_reaction_fields(display)[1]}>{graph[1]}"
             records.append(_reported_experiment(row, references.get(row.get("reference_id"), {}), display))
-    except (OSError, sqlite3.Error, ZstdError, ValueError, KeyError):
-        return ReportedExperimentLookup.unavailable()
+    except (OSError, sqlite3.Error, ZstdError, ValueError, KeyError, TypeError, AttributeError):
+        return ReportedExperimentLookup.unavailable(query_warnings=warnings)
     status = "found" if records else "not_found" if complete else "incomplete"
     scope = f"{lookup.scope}_enhanced_stereo_partial" if has_relative_stereo else lookup.scope
     return ReportedExperimentLookup(status, scope, complete, lookup.truncated,
-                                    lookup.candidates_examined, tuple(records))
+                                    lookup.candidates_examined, tuple(records), query_warnings=warnings)

@@ -47,6 +47,66 @@ _PRECEDENT = (
 _MIGRATION_GEOMETRY = ("audit_id", "status", "summary", "alternative_product_smiles")
 
 
+def reported_experiments_preview(
+    source: Mapping[str, Any], *, limit: int, view: _Projection | None = None,
+    locators_only: bool = False,
+) -> dict[str, Any]:
+    """Keep target assay exceptions visible even when the console pages source records."""
+    projection = view or _Projection()
+    result = {key: source[key] for key in (
+        "schema_version", "status", "scope", "lookup_complete", "truncated",
+        "candidates_examined", "query_warnings",
+    ) if key in source}
+    records = source.get("records", [])
+    result["record_count"] = len(records)
+    zeros = [i for i, r in enumerate(records) if r["outcome_status"] == "measured" and r["yield_pct"] == 0]
+    traces = [i for i, r in enumerate(records) if r["outcome_status"] == "trace"]
+    warned = [i for i, r in enumerate(records) if r.get("warnings")]
+    result.update(zero_yield_indices=zeros, trace_indices=traces, warning_indices=warned)
+
+    # Include examples of both outcomes and each warning before filling the
+    # preview. All paths refer to the unmodified order of the saved records.
+    by_warning: dict[str, int] = {}
+    for i in warned:
+        for warning in records[i]["warnings"]:
+            by_warning.setdefault(warning, i)
+    order = list(dict.fromkeys([*zeros[:1], *traces[:1], *by_warning.values(), *range(len(records))]))
+
+    def row(index: int, _: str) -> dict[str, Any]:
+        record = records[index]
+        path = ["result", "records", index]
+        item = {key: record[key] for key in (
+            "observation_id", "reaction_id", "reference_id", "outcome_status",
+            "yield_pct", "measurement_bases", "warnings",
+        ) if key in record}
+        item["record_index"] = index
+        item["record_path"] = path
+        if record.get("procedure_text"):
+            item["procedure_path"] = [*path, "procedure_text"]
+        if not locators_only:
+            item["source_url"] = record.get("source_url")
+            item["reference"] = projection.pick(record.get("reference", {}), (
+                "doi", "patent_number", "raw_reference",
+            ), f"$.result.records[{index}].reference")
+            if view is not None:
+                item["source_locator"] = projection.pick(record.get("source_locator", {}), (
+                    "source_dataset", "source_record_id", "source_row_number", "source_location",
+                    "table", "entry", "plate", "well",
+                ), f"$.result.records[{index}].source_locator")
+                item["missing_fields"] = record.get("missing_fields", [])
+                item["reported_outcome_count"] = len(record.get("reported_outcomes", []))
+        return item
+
+    result["records"] = projection.preview(order, "$.result.records", row, limit=limit)
+    result["records_omitted"] = len(records) - len(result["records"])
+    result["hint"] = (
+        "Indices refer to saved result.records. The preview prioritizes zero, trace and warnings. "
+        "Inspect each record_path for the procedure, assays and citation. "
+        "A graph match may be an unsuccessful attempt. Missing records are neutral."
+    )
+    return result
+
+
 def experimental_sequence_preview(
     source: Mapping[str, Any], *, limit: int, view: _Projection | None = None,
     locators_only: bool = False,

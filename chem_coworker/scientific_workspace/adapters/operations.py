@@ -93,6 +93,12 @@ class ScientificOperations:
         OperationDefinition("get_precedents", contract_version="2", required_artifacts=("condition_index", "shared_core_index")),
         OperationDefinition("get_observations", required_artifacts=("evidence_catalog",)),
         OperationDefinition(
+            "lookup_reported_experiments", required_artifacts=("evidence_catalog",),
+            usage_policy="Optionally look up an exact drafted step before broadening to analogues. "
+                         "Inspect source procedures and target-specific assays, including zero and trace. "
+                         "A matching graph can describe an attempted reaction. Missing records are neutral.",
+        ),
+        OperationDefinition(
             "trace_experimental_sequence", required_artifacts=("evidence_catalog",),
             usage_policy="Optionally follow an experimental hit after drafting. Links are inferred. "
                          "Verify each original experiment and treat steps beyond a gap as separate leads.",
@@ -281,7 +287,7 @@ class ScientificOperations:
             )
         return self._recommender
 
-    def _reported_experiments(self, reaction_smiles: str) -> dict[str, Any]:
+    def _reported_experiments(self, reaction_smiles: str, limit: int = 20) -> dict[str, Any]:
         """Look up the submitted reaction in this investigation's pinned evidence catalog."""
         from condition_recommender.reported_experiments import lookup_reported_experiments
 
@@ -292,7 +298,19 @@ class ScientificOperations:
             reaction_smiles,
             catalog["path"] if catalog.get("status") == "present" else None,
             fragment_index=fragment["path"] if fragment.get("status") == "present" else None,
+            limit=limit,
         ).to_dict()
+
+    def lookup_reported_experiments(self, reaction_smiles: str, limit: int = 20) -> dict[str, Any]:
+        """Find reported experiments matching the complete precursor and product graphs.
+
+        Supply one forward reaction SMILES. The result limit is 1 to 512.
+        A legacy v2 catalog also needs a pinned fragment_index. Check scope,
+        lookup_complete, query_warnings and each record's warnings before use.
+        A graph match leaves the method, outcome and feasibility to review.
+        """
+        self._path("evidence_catalog")
+        return self._reported_experiments(reaction_smiles, limit=limit)
 
     def analyze_reaction(self, reaction_smiles: str) -> Any:
         """Observe and interpret structures, preserving ambiguity and supplied mapping evidence."""

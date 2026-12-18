@@ -7,6 +7,7 @@ from contextlib import closing
 import pytest
 
 from condition_recommender.fragment_index import build_fragment_index
+from condition_recommender.conversion.references import publication_url
 from condition_recommender.processed_catalog import ProcessedCatalog, build_processed_catalog
 from condition_recommender.reported_experiments import lookup_reported_experiments
 
@@ -183,3 +184,86 @@ def test_legacy_common_product_scan_is_independent_of_display_limit(tmp_path):
     report = lookup_reported_experiments(REACTION, db, fragment_index=fragment, limit=1)
     assert report.lookup_complete and not report.truncated and report.candidates_examined == 6
     assert [(r.observation_id, r.yield_pct) for r in report.records] == [("exact", 71)]
+
+
+@pytest.mark.parametrize("reaction", [
+    "O.CCBr>>CCO trailing name", "O.CCBr>>CCO\nfoo", "O.CCBr>O..N>CCO", "O.CCBr>* >CCO",
+    "O.CCBr>>CC*", "O.CCBr>>CCO |$a;b;c$|", "O.CCBr>O>CC~O", "O.CCBr.>>CCO", None,
+])
+def test_ambiguous_or_malformed_input_cannot_be_a_lookup_miss(reaction):
+    result = lookup_reported_experiments(reaction, None)
+    assert result.status == "invalid_query" and not result.lookup_complete
+
+
+def test_direct_mapping_conflict_keeps_outcome_but_withholds_transfer(tmp_path):
+    reaction = "[CH3:1][CH2:2][CH2:3][OH:4]>>[CH3:3][CH2:2][CH:1]=[O:4]"
+    row = source_record("conflict", reaction=reaction, outcomes=[assay(0, "CCC=O")])
+    row.update(admission_tier="review", admission_reasons=["ambiguous_mapping"])
+    row["reference_identity"] = {"reference_id": "ref", "patent_number": "US05888941"}
+    db = catalog(tmp_path, [row])
+    result = lookup_reported_experiments(reaction, db)
+    assert result.schema_version == "reported_experiments.v2"
+    assert "SUPPLIED_MAPPING_CONFLICT" in result.query_warnings
+    observation, = result.records
+    assert observation.source_transfer_blocked
+    assert {"SOURCE_EVIDENCE_REQUIRES_REVIEW", "SUPPLIED_MAPPING_CONFLICT"} <= set(observation.warnings)
+    assert observation.admission_tier == "review" and observation.admission_reasons == ("ambiguous_mapping",)
+    assert observation.source_url == "https://patents.google.com/patent/US5888941A/en"
+    assert observation.yield_pct == 0 and observation.outcome_status == "measured"
+    plain = lookup_reported_experiments("CCCO>>CCC=O", db)
+    assert plain.records == result.records and not plain.query_warnings
+
+
+def test_publication_links_preserve_kind_and_escape_identifier():
+    assert publication_url(doi="10.5555/a?b#c") == "https://doi.org/10.5555/a%3Fb%23c"
+    assert publication_url(patent_number="US06441006B2") == "https://patents.google.com/patent/US6441006B2/en"
+    assert publication_url(patent_number="EP0012345A1") == "https://patents.google.com/patent/EP0012345A1/en"
+    for bad in ("US7000000", "US7000000B2/extra", "US", "javascript:alert(1)"):
+        assert publication_url(patent_number=bad) is None
+    assert publication_url(doi="https://invalid.test/") is None
+
+
+def test_conflicting_reference_never_borrows_a_publication(tmp_path):
+    first, second, third = (source_record(name) for name in ("first", "second", "third"))
+    first["reference_identity"] = {"reference_id": "ref", "doi": "10.1234/first"}
+    second["reference_identity"] = {"reference_id": "ref", "doi": "10.1234/other"}
+    third["reference_identity"] = {"reference_id": "different", "doi": "10.1234/first"}
+    db = catalog(tmp_path, [first, second, third])
+    ok, *conflicts = lookup_reported_experiments(REACTION, db).records
+    assert ok.source_url == "https://doi.org/10.1234/first"
+    assert len(conflicts) == 2
+    for row in conflicts:
+        assert not row.reference and row.source_url is None
+        assert "CONFLICTING_REFERENCE_IDENTITY" in row.warnings
+
+
+@pytest.mark.parametrize("corruption", ["missing", "payload", "link", "identity"])
+def test_legacy_damaged_candidate_can_never_prove_absence(tmp_path, corruption):
+    db = catalog(tmp_path, [source_record("exact")])
+    with closing(sqlite3.connect(db)) as conn:
+        metadata = json.loads(conn.execute("SELECT payload FROM metadata").fetchone()[0])
+        metadata["schema_version"] = "processed_evidence_catalog.v2"
+        conn.execute("UPDATE metadata SET payload=?", (json.dumps(metadata),))
+        conn.commit()
+    fragment = tmp_path / "fragment.sqlite"
+    build_fragment_index(tmp_path / "source.jsonl", fragment, evidence_catalog=db)
+    with closing(sqlite3.connect(fragment)) as conn:
+        conn.execute({
+            "missing": "DELETE FROM observations",
+            "payload": "UPDATE observations SET payload=x'00'",
+            "link": "UPDATE observations SET reference_id='wrong'",
+            "identity": "UPDATE observations SET reaction_id='wrong'",
+        }[corruption])
+        conn.commit()
+    result = lookup_reported_experiments(REACTION, db, fragment_index=fragment)
+    assert result.status == "incomplete" and not result.lookup_complete and not result.records
+
+
+def test_hydrated_observation_id_must_match_the_index(tmp_path):
+    db = catalog(tmp_path, [source_record("first"), source_record("other")])
+    with closing(sqlite3.connect(db)) as conn:
+        conn.execute("UPDATE observations SET payload=(SELECT payload FROM observations WHERE id='other') "
+                     "WHERE id='first'")
+        conn.commit()
+    lookup = lookup_reported_experiments(REACTION, db)
+    assert lookup.status == "unavailable" and not lookup.records

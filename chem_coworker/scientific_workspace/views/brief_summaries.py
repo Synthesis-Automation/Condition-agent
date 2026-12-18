@@ -12,7 +12,7 @@ from core_retrosynthesis.route_constructions import shared_construction_coverage
 from ..adapters.route_step_review import CLOSEST_MATCH_FIELDS
 from .projection import (
     _MIGRATION_GEOMETRY, alternative_branch_preview, experimental_sequence_preview, route_consistency_preview,
-    route_distinction_preview, validity_migration_geometry,
+    reported_experiments_preview, route_distinction_preview, validity_migration_geometry,
 )
 
 
@@ -520,6 +520,8 @@ def summarize_call_brief(payload: Mapping[str, Any]) -> dict[str, Any]:
             "precursor_smiles", "proposed_reaction_smiles", "forward_validation_status", "abstraction_level"))
             for arm in transfer.get("arms", []) for candidate in arm.get("candidates", [])][:3]
         overview["hint"] = "Inspect source, comparison and transfer paths for full procedures, differences and diagnostics."
+    elif operation == "lookup_reported_experiments":
+        overview.update(reported_experiments_preview(source, limit=4))
     elif operation == "trace_experimental_sequence":
         overview.update(experimental_sequence_preview(source, limit=2))
     elif operation == "get_routes":
@@ -748,10 +750,17 @@ def bound_call_summary(summary: dict[str, Any], payload: Mapping[str, Any]) -> d
         return summary
     if payload.get("operation") in {
         "find_alternative_branches", "trace_experimental_sequence", "compare_route_constructions",
+        "lookup_reported_experiments",
     } and isinstance(
         payload.get("result"), Mapping,
     ):
-        if payload["operation"] == "compare_route_constructions":
+        attempts = ((1, False), (6, True), (1, True))
+        if payload["operation"] == "lookup_reported_experiments":
+            preview = reported_experiments_preview
+            # Keep both a measured zero and a trace visible when URLs are large.
+            attempts = ((3, False), (6, True), (2, True), (1, True))
+            hint = "Inspect result.records at the saved indices for source URLs, assays, warnings and procedures."
+        elif payload["operation"] == "compare_route_constructions":
             preview = route_distinction_preview
             hint = "Inspect result.routes[i].checks[j] for complete search arguments and submitted reviews."
         elif payload["operation"] == "trace_experimental_sequence":
@@ -760,7 +769,7 @@ def bound_call_summary(summary: dict[str, Any], payload: Mapping[str, Any]) -> d
         else:
             preview = alternative_branch_preview
             hint = "Inspect result.alternatives and result.branches for steps. Document leads only locate sources."
-        for limit, locators_only in ((1, False), (6, True), (1, True)):
+        for limit, locators_only in attempts:
             compact = {**summary, "result_summary": preview(
                 payload["result"], limit=limit, locators_only=locators_only,
             ), "inspection": {

@@ -81,6 +81,7 @@ def test_route_decision_checks_are_in_prompt_without_loading_guides(prompt_conte
         "route_connections.leads", "get_routes_args", "route_selection.review", "input_refs",
         "check_route_consistency", "experimental feasibility open",
         "compare_route_constructions", "distinguishing_steps", "compare_route_proposals",
+        "lookup_reported_experiments", "query_warnings", "zero and trace",
         "find_alternative_branches", "new_bond_options", "known_route_joins",
         "trace_experimental_sequence", "document_leads", "strategic_steps", "gap_reasons",
     ):

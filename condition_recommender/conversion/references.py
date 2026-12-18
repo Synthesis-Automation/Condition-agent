@@ -6,6 +6,7 @@ import hashlib
 import re
 import unicodedata
 from typing import Optional
+from urllib.parse import quote
 
 from ..models import ReferenceIdentity
 
@@ -93,4 +94,28 @@ def normalize_reference(reference: str) -> ReferenceIdentity:
     )
 
 
-__all__ = ["normalize_reference"]
+def publication_url(*, doi: str | None = None, patent_number: str | None = None) -> str | None:
+    """Make a document lead from a structured identifier, without resolving it online."""
+    if doi:
+        if not isinstance(doi, str) or not re.fullmatch(r"10\.\d{4,9}/[^\s]+", doi):
+            return None
+        return "https://doi.org/" + quote(doi, safe="/")
+    if not isinstance(patent_number, str):
+        return None
+    match = _PATENT_RE.fullmatch(patent_number)
+    if not match:
+        return None
+    country, number, kind = match.groups()
+    country = country.upper()
+    if country == "US":
+        number = number.lstrip("0")
+        # Older USPTO exports zero-pad grants and omit their kind. Grant
+        # 6,000,000 was issued in 1999, before the 2001 change to B1/B2.
+        if not kind and len(number) == 7 and int(number) <= 6_000_000:
+            kind = "A"
+    if not kind or not number.isascii() or not number:
+        return None
+    return f"https://patents.google.com/patent/{country}{number}{kind.upper()}/en"
+
+
+__all__ = ["normalize_reference", "publication_url"]

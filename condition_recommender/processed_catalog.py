@@ -11,6 +11,7 @@ import hashlib
 import json
 from pathlib import Path
 import sqlite3
+import zlib
 from typing import Any, Iterable, Callable
 import zstandard
 
@@ -338,7 +339,10 @@ class ProcessedCatalog:
         if fields is not None:
             selected = set(fields) | {"observation_id", "reaction_id"}
             value = {k: v for k, v in value.items() if k in selected}
-        return self.restore(value)
+        observation = self.restore(value)
+        if observation.get("observation_id") != identity:
+            raise ValueError("Stored observation does not match the requested ID")
+        return observation
 
     def reference_reactions(
         self, reference_id: str, *, limit: int = 2048,
@@ -497,21 +501,45 @@ class ProcessedCatalog:
             ).fetchall()
             capped = len(occurrences) > scan_limit
             visited = set()
-            matched = []
+            matched: dict[str, tuple[str, str]] = {}
+            intact = True
             for (obs_id,) in occurrences[:scan_limit]:
                 if obs_id in visited:
                     continue
                 visited.add(obs_id)
-                packed = fragment_db.execute("SELECT payload FROM observations WHERE id=?", (obs_id,)).fetchone()
-                source = canonical_reaction_identity(unpack(packed[0])["reaction_smiles"])
-                if source is not None and source.reaction_id == reaction_id:
-                    matched.append(obs_id)
+                packed = fragment_db.execute(
+                    "SELECT reaction_id,reference_id,payload FROM observations WHERE id=?", (obs_id,),
+                ).fetchone()
+                if packed is None:
+                    intact = False
+                    continue
+                try:
+                    row = unpack(packed[2])
+                except (ValueError, TypeError, zlib.error):
+                    intact = False
+                    continue
+                if (not isinstance(row, dict) or row.get("observation_id") != obs_id
+                        or row.get("reaction_id", "") != packed[0] or row.get("reference_id", "") != packed[1]):
+                    intact = False
+                    continue
+                source = canonical_reaction_identity(row.get("reaction_smiles", ""))
+                if source is None or products[0] not in source.products:
+                    intact = False
+                    continue
+                if source.reaction_id == reaction_id:
+                    matched[obs_id] = (packed[0], packed[1])
                     if len(matched) > limit:
                         capped = True
                         break
-        records = tuple(self.observation(i, EXPERIMENT_FIELDS) for i in matched[:limit])
-        return ExperimentLookup(records, capped, len(visited),
-                                not capped and bool(fragment.get("source_coverage_complete")),
+        records = []
+        for oid in list(matched)[:limit]:
+            row = self.observation(oid, EXPERIMENT_FIELDS)
+            if (row.get("reaction_id", ""), row.get("reference_id", "")) != matched[oid]:
+                intact = False
+                continue
+            records.append(row)
+        return ExperimentLookup(tuple(records), capped, len(visited),
+                                intact and not capped and bool(fragment.get("source_coverage_complete")),
                                 "bound_fragment_exact_graph")
 
     def references(self, identities: Iterable[str]) -> dict[str, dict[str, Any]]:

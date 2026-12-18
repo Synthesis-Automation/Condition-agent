@@ -6,7 +6,27 @@ import re
 
 from rdkit import Chem
 
+from .rdkit_utils import parse_smiles
+
 _RELATIVE_GROUP = re.compile(r"(?:\||,)(?:&\d+|o\d+):(\d+(?:,\d+)*)")
+
+
+def concrete_material_side(smiles: str) -> bool:
+    """Require a complete SMILES side, disallowing names, dummy atoms and empty components.
+
+    Only stereo groups are accepted as CX extensions for exact material matching.
+    The ordinary RDKit parser can otherwise silently accept a trailing molecule name.
+    """
+    if not isinstance(smiles, str) or not smiles.isascii() or not smiles.isprintable():
+        return False
+    plain, sep, extension = smiles.partition("|")
+    if sep and not re.fullmatch(r"(?:a|o\d+|&\d+):\d+(?:,(?:(?:a|o\d+|&\d+):)?\d+)*\|", extension):
+        return False
+    raw = plain.rstrip() if sep else plain
+    if not raw or any(c.isspace() or c in "*~" for c in raw) or not all(raw.split(".")):
+        return False
+    mol = parse_smiles(smiles)
+    return bool(mol and not mol.HasProp("_Name") and all(a.GetAtomicNum() for a in mol.GetAtoms()))
 
 
 def _material_smiles(mol: Chem.Mol) -> str:

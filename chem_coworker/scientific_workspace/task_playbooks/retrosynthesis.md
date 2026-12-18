@@ -1,4 +1,4 @@
-# Retrosynthesis investigation adviser v21
+# Retrosynthesis investigation adviser v22
 
 This is an optional menu. Choose the questions that matter to the user's decision;
 skip, reorder, repeat or replace suggestions. Shared scientific contracts still apply.
@@ -42,6 +42,14 @@ Inspect `result.routes[i].checks[j]` in the saved artifact. With a pinned
 bond under comparable conditions, including all new joins in a ring closure.
 An experiment on a shared final amidation leaves a different upstream ring
 construction open. Check the original procedure for repeated patent examples.
+
+For an exact reaction, optionally try
+`w.run_summary("lookup_reported_experiments", {"reaction_smiles": step})`
+with a pinned `evidence_catalog`. A legacy v2 catalog also needs `fragment_index`.
+Check `scope`, `lookup_complete`, `query_warnings` and individual record warnings.
+Open the saved `record_path` or `procedure_path` and verify the source experiment
+at `source_url` when available. Distinguish zero and trace from unreported assays.
+An exact graph can describe an unsuccessful attempt. Missing records are neutral.
 
 After reading the source, optionally repeat the comparison with an `evidence`
 list in the relevant draft. Each entry gives `step` (one-based), that exact
