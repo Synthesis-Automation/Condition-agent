@@ -155,6 +155,45 @@ def test_molecular_tool_invalid_selection_remains_a_recorded_error(workspace: Sc
     assert "canonical atom IDs" in result["error"]["message"]
 
 
+def test_route_consistency_is_optional_replayable_and_index_free(workspace: ScientificWorkspace) -> None:
+    from reactive_taxonomy.route_consistency import check_route_consistency
+
+    operation = "check_route_consistency"
+    assert workspace.help([operation])[0]["required_artifacts"] == []
+    assert workspace.capabilities()["operation_readiness"][operation]["missing_artifacts"] == []
+    arguments = {"reactions": ["CCBr.N>>CCN", "CCN>>CCNC"], "target_smiles": "CCNC"}
+    event = workspace.run(operation, arguments)
+    recorded = workspace.store.read_artifact(event.artifact_ref)
+    assert recorded["execution_status"] == "completed"
+    assert canonical_bytes(recorded["result"]) == canonical_bytes(check_route_consistency(**arguments).to_dict())
+    for detailed in (False, True):
+        view = workspace.call_summary(event, detailed=detailed)["result_summary"]
+        assert view["status"] == "review"
+        assert view["step_count"] == 2 and view["target_match"] == "exact"
+        assert view["ranking_impact"] == "none"
+        gap = next(item for item in view["findings"] if item["code"] == "CARBON_SOURCE_GAP")
+        assert gap["step"] == 2
+        assert recorded["result"]["findings"][gap["finding_index"]]["message"] == gap["message"]
+    replay = workspace.replay(event.artifact_ref)
+    assert workspace.store.read_artifact(replay.artifact_ref)["matches"] is True
+
+
+def test_route_check_distinguishes_invalid_structures_from_invocation_errors(
+    workspace: ScientificWorkspace,
+) -> None:
+    operation = "check_route_consistency"
+    malformed = workspace.run_summary(operation, {"reactions": ["CC>>C1"]})
+    assert malformed["execution_status"] == "completed"
+    assert malformed["result_summary"]["status"] == "invalid"
+    assert malformed["result_summary"]["findings"][0]["severity"] == "error"
+    empty = workspace.run_summary(operation, {"reactions": []})
+    assert empty["execution_status"] == "error"
+    clean = workspace.run_summary(operation, {"reactions": ["CCBr.N>>CCN"]})
+    assert clean["result_summary"]["status"] == "no_findings"
+    assert clean["result_summary"]["target_match"] == "not_requested"
+    assert clean["result_summary"]["finding_count"] == 0
+
+
 def test_custom_files_are_snapshotted_without_execution(workspace: ScientificWorkspace, tmp_path: Path) -> None:
     script = tmp_path / "analysis.py"
     script.write_text("raise RuntimeError('must not execute')\n", "utf-8")

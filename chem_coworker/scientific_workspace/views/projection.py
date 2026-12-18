@@ -47,6 +47,110 @@ _PRECEDENT = (
 _MIGRATION_GEOMETRY = ("audit_id", "status", "summary", "alternative_product_smiles")
 
 
+def alternative_branch_preview(
+    source: Mapping[str, Any], *, limit: int, view: _Projection | None = None,
+    locators_only: bool = False,
+) -> dict[str, Any]:
+    """Keep complete join sets and reaction strings. Page whole examples and steps."""
+    projection = view or _Projection()
+
+    def fields(item: Mapping[str, Any], keys: tuple[str, ...]) -> dict[str, Any]:
+        # A clipped SMILES or the first few bonds of a placement can describe
+        # different chemistry. The console byte limit falls back to locators.
+        return {key: item[key] for key in keys if key in item}
+
+    result = fields(source, (
+        "schema_version", "definition_version", "query_id", "search_status", "stop_reason",
+        "returned_count", "sources", "excluded", "screened_patterns", "retrieval_exclusions",
+        "fragment_definition_version", "strategic_definition", "document_lead_count", "warnings", "limitations",
+    ))
+    if "intermediate_search" in source:
+        result["intermediate_search"] = fields(source["intermediate_search"], (
+            "search_status", "stop_reason", "returned_count", "warnings", "exclusions",
+        )) if locators_only else source["intermediate_search"]
+    if not locators_only:
+        result.update(fields(source, (
+            "target_smiles", "core_smiles", "known_route_joins", "intermediates",
+        )))
+
+    def alternative(item: Mapping[str, Any], _: str) -> dict[str, Any]:
+        row = fields(item, ("observation_id", "reaction_id", "reference_id", "citation", "admission_tier"))
+        if not locators_only:
+            row.update(fields(item, (
+                "reactants_smiles", "product_smiles", "product_bonds", "admission_reasons",
+                "target_bond_options", "new_bond_options",
+                "comparison", "transfer_cautions", "route_context", "warnings", "sources",
+            )))
+            if "transfer_context" in item:
+                context = item["transfer_context"]
+                row["transfer_context"] = fields(context, (
+                    "max_different_sites", "changes_at_join", "stereo_review",
+                ))
+                row["transfer_context"]["alignment_count"] = len(context.get("alignments", []))
+        return row
+
+    def branch(item: Mapping[str, Any], child: str) -> dict[str, Any]:
+        row = fields(item, ("route_id", "citation", "reference_id", "observation_id"))
+        steps = item.get("steps", [])
+        row["saved_step_count"] = len(steps)
+        if not locators_only:
+            row.update(fields(item, (
+                "product_smiles", "reaction_count", "connectivity_scope", "transfer_cautions", "warnings",
+            )))
+            def step_fields(step: Mapping[str, Any], _: str) -> dict[str, Any]:
+                return fields(step, (
+                    "step", "step_id", "depends_on", "observation_id", "reaction_id", "reaction_smiles",
+                    "reference_id", "citation", "admission_tier", "admission_reasons", "warnings",
+                ))
+
+            row["steps"] = projection.preview(steps, child + ".steps", step_fields, limit=limit)
+            row["steps_omitted"] = len(steps) - len(row["steps"])
+            if row["steps_omitted"]:
+                row["terminal_step"] = step_fields(steps[-1], child + ".steps[-1]")
+        return row
+
+    def document(item: Mapping[str, Any], _: str) -> dict[str, Any]:
+        row = fields(item, ("observation_id", "citation", "reference_id", "scope", "caution", "admission_tier"))
+        if not locators_only:
+            row.update(fields(item, ("reactants_smiles", "product_smiles", "admission_reasons", "warnings")))
+        return row
+
+    for key, project in (("alternatives", alternative), ("branches", branch), ("document_leads", document)):
+        if key in source:
+            result[key] = projection.preview(source[key], f"$.result.{key}", project, limit=limit)
+            result[f"{key}_omitted"] = len(source[key]) - len(result[key])
+    return result
+
+
+def route_consistency_preview(
+    source: Mapping[str, Any], *, limit: int, view: _Projection | None = None,
+) -> dict[str, Any]:
+    """Keep urgent findings visible, with indices into the original saved list."""
+    projection = view or _Projection()
+    overview = projection.pick(source, (
+        "schema_version", "definition_version", "rdkit_version", "step_count",
+        "target_match", "ranking_impact",
+    ), "$.result")
+    findings = source.get("findings", [])
+    priorities = {"error": 0, "review": 1, "notice": 2}
+    ordered = sorted(enumerate(findings), key=lambda pair: priorities.get(pair[1]["severity"], 3))
+
+    def finding(pair: tuple[int, Mapping[str, Any]], _: str) -> dict[str, Any]:
+        index, item = pair
+        fields = ("step", "severity", "code", "message") + tuple(
+            name for name in ("reactant_atom", "product_atom") if item.get(name) is not None
+        )
+        return {"finding_index": index, **projection.pick(item, fields, f"$.result.findings[{index}]")}
+
+    overview["findings"] = projection.preview(ordered, "$.result.findings", finding, limit=limit)
+    overview["finding_count"] = len(findings)
+    overview["findings_omitted"] = len(findings) - len(overview["findings"])
+    overview["severity_counts"] = {
+        level: sum(item["severity"] == level for item in findings) for level in priorities
+    }
+    return overview
+
+
 def validity_migration_geometry(validity: Mapping[str, Any]) -> Mapping[str, Any] | None:
     """Read the structural review from current and historical validity payloads."""
     assessment = validity.get("structural_assessment") or {}

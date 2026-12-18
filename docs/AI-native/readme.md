@@ -17,7 +17,70 @@ with one optional operation, `find_alternative_constructions`. It searches both
 mapped fragment examples and steps inside multistep trees, with exclusions for
 previously proposed joins. This requires an additional route-step index.
 
+After an independent first proposal, use
+[`find_alternative_branches`](alternative_constructions.md#after-an-independent-draft)
+to ask for a previously unused bond site in a chosen core and for source
+preparations of specific intermediates. It uses the same indexes. Check
+peripheral document leads for earlier experiments on the core. None of
+these results affect feasibility scores.
+
 ### Reviewing competing retrosynthesis routes
+
+Use `check_route_consistency` to check a proposed route before or after a repair.
+It works without a dataset or template library. Supply one forward reaction
+SMILES per step, in preparation order, including branches. The optional target
+lets the checker compare the final product with the intended structure.
+
+```python
+audit = w.run_summary("check_route_consistency", {
+    "reactions": ["CCBr.N>>CCN", "CCN>>CCNC"],
+    "target_smiles": "CCNC",
+})
+review = audit["result_summary"]
+print(review["status"], review["target_match"], review["severity_counts"])
+for item in review["findings"]:
+    print(item["step"], item["message"])
+    print(w.inspect_artifact(audit["event"]["artifact_ref"],
+                             ["result", "findings", item["finding_index"]]))
+```
+
+In this draft the final product matches the target, but the second step lacks
+a source for its extra carbon. Confirm the intended reaction and the actual
+inputs before revising the drawing. Update affected downstream structures and
+rerun the complete route. The brief view shows up to four findings, errors and
+review items first. The saved call retains all findings and step observations.
+An `invalid` report is a completed structural assessment. A `review` finding
+can have a legitimate chemical explanation. A `no_findings` result leaves
+feasibility open. This operation never alters route ranking.
+
+The checker compares the full isomeric product with the target. An additional
+stereo assignment at a position left unspecified by the target is reported as
+`more_specific_stereo`. This does not establish that the proposed selectivity
+can be achieved. Use plain reaction SMILES, including counterions on each side.
+Put any auxiliary agents in the middle field. Names, procedures, CXSMILES and
+wildcards are outside this input contract. The last product represents the
+target, and every preceding product must occur as a complete input material
+in the chain of dependencies feeding it. List one product material per step.
+
+Two useful review prompts are `ADDITIONAL_SKELETAL_EDIT` and
+`RETAINED_CENTER_INVERSION`. The first asks whether a supposed single cleavage
+would also require insertion or deletion of an internal carbon. The second
+compares relative ligand order. When `basis` is `inferred_single_cleavage`, the
+assignment is conditional on loss of one terminal fragment. Verify this
+assumption against the intended step. An alkene geometry warning likewise
+needs review for intentional isomerization.
+
+The full record distinguishes carbon counts, carbon skeleton changes, ring
+inventories, distant mapped bond edits, stereochemical reversals and broken
+material handoffs. Some warnings reflect real chemistry such as a rearrangement.
+Partial or conflicting atom maps are flagged and cannot support inferred stereo
+comparisons. For unmapped reactions, the stereo screen requires a single
+product, coverage of every product atom and agreement on the local ligands
+across a bounded search of at most 80 reactant atoms and 64 distinct matches.
+An unassigned or ambiguous site may yield no finding. See
+`reactive_taxonomy.route_consistency.check_route_consistency` for direct use
+without a workspace. Step numbers start at one. Component and atom coordinates
+start at zero within the submitted side and parsed RDKit component.
 
 Restart the scientific chat server and start a new investigation to use the
 updated search and evidence contracts. Existing saved answers remain readable.

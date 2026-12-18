@@ -255,10 +255,25 @@ def find_alternative_constructions(
     """
     if type(limit) is not int or not 1 <= limit <= 6:
         raise ValueError("limit must be an integer from 1 through 6")
+    region = _region(target_smiles, core_smiles, known_constructions, known_route_joins)
+    return _search_region(
+        region, target_smiles=target_smiles, core_smiles=core_smiles, index_path=index_path,
+        route_step_index=route_step_index, route_catalog=route_catalog,
+        evidence_catalog=evidence_catalog, expected_route_catalog_sha256=expected_route_catalog_sha256,
+        limit=limit, timeout_seconds=timeout_seconds, progress=progress, _session=_session,
+    )
+
+
+def _search_region(
+    region: _Region, *, target_smiles: str, core_smiles: str, index_path: str | Path,
+    route_step_index: str | Path, route_catalog: str | Path, evidence_catalog: str | Path,
+    expected_route_catalog_sha256: str, limit: int, timeout_seconds: int,
+    progress: Callable[[dict[str, Any]], None] | None, _session: FragmentSearchSession | None,
+) -> dict[str, Any]:
+    """Share one validated retrieval path before each consumer applies its display limit."""
     if type(timeout_seconds) is not int or not 1 <= timeout_seconds <= 120:
         raise ValueError("timeout_seconds must be an integer from 1 through 120")
     start = monotonic()
-    region = _region(target_smiles, core_smiles, known_constructions, known_route_joins)
     if progress:
         progress({"stage": "searching_route_steps"})
     routes = search_route_constructions(

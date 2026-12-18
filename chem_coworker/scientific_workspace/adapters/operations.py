@@ -71,6 +71,10 @@ class ScientificOperations:
         ),
         OperationDefinition("analyze_reaction"),
         OperationDefinition("analyze_molecule", contract_version="2"),
+        OperationDefinition(
+            "check_route_consistency",
+            usage_policy="Structural review only. A clear screen gives no experimental support or ranking bonus.",
+        ),
         OperationDefinition("prepare_literature_reaction", contract_version="3", evidence_arguments=("source_ref", "indexed_ref"),
                             result_evidence_field="evidence_refs"),
         OperationDefinition("recommend_conditions", required_artifacts=("condition_index", "shared_core_index")),
@@ -111,6 +115,15 @@ class ScientificOperations:
             replay_projection=_discovery_replay_result,
             usage_policy="When routes converge, search for other ways to build the core. "
                          "Compare ring atom origins and major fragment joins. Verify the source experiment.",
+        ),
+        OperationDefinition(
+            "find_alternative_branches",
+            required_artifacts=("fragment_index", "route_step_index", "route_catalog", "evidence_catalog"),
+            execution_status_field="execution_status",
+            replay_comparison="scientific_result_excluding_discovery_execution_telemetry",
+            replay_projection=_discovery_replay_result,
+            usage_policy="Optionally revisit a drafted route using different core joins or preparations "
+                         "of its exact intermediates. Verify source experiments, transfer and independence.",
         ),
         OperationDefinition("find_synthesis_precedents", contract_version="2", required_artifacts=("fragment_index",),
                             execution_status_field="execution_status",
@@ -281,6 +294,19 @@ class ScientificOperations:
         from reactive_taxonomy import audit_target
 
         return audit_target(smiles)
+
+    def check_route_consistency(
+        self, reactions: list[str], target_smiles: str | None = None,
+    ) -> dict[str, Any]:
+        """Check a proposed sequence of forward reaction SMILES for structural inconsistencies.
+
+        Send one ordered route per call, with branch steps before their consumers.
+        Supply target_smiles to check the final structure. Inspect the saved findings
+        and steps for details, then rerun the full sequence after correcting a drawing.
+        """
+        from reactive_taxonomy.route_consistency import check_route_consistency
+
+        return check_route_consistency(reactions, target_smiles=target_smiles).to_dict()
 
     def _stock_sources(self) -> StockSources:
         from cas_tools.stock_check import StockSources
@@ -592,11 +618,42 @@ class ScientificOperations:
             "target_smiles": target_smiles, "core_smiles": core_smiles,
             "known_constructions": known_constructions, "limit": limit, "timeout_seconds": timeout_seconds,
             "known_route_joins": known_route_joins,
+            **self._alternative_indexes(),
+        })
+
+    def find_alternative_branches(
+        self, target_smiles: str, core_smiles: str, known_route_joins: list[list[list[int]]],
+        intermediates: list[str] | None = None, limit: int = 3, timeout_seconds: int = 90,
+    ) -> dict[str, Any]:
+        """Find alternative core joins and source preparations of proposed intermediates.
+
+        After drafting, choose a connected target core with complete rings.
+        Provide at least one combined set of bonds made per route, e.g.
+        [[[1,2],[2,11]], [[13,14]]], using zero-based RDKit indices on the
+        supplied target. Optionally include up to 12 exact intermediate SMILES.
+        Check placements, transfer and original procedures independently.
+        Matching an intermediate gives no route diversity credit on its own.
+        Limit 1–6, timeout 1–120 seconds including worker startup.
+        """
+        from .fragment_search import run_fragment_search
+
+        return run_fragment_search(self, {
+            "operation": "find_alternative_branches",
+            "target_smiles": target_smiles, "core_smiles": core_smiles,
+            "known_route_joins": known_route_joins,
+            "intermediates": [] if intermediates is None else intermediates,
+            "limit": limit, "timeout_seconds": timeout_seconds,
+            **self._alternative_indexes(),
+        })
+
+    def _alternative_indexes(self) -> dict[str, str]:
+        """Bind both searches to the same pinned catalogs and route index."""
+        return {
             "route_step_index": str(self._path("route_step_index")),
             "route_catalog": str(self._path("route_catalog")),
             "evidence_catalog": str(self._path("evidence_catalog")),
             "expected_route_catalog_sha256": self.store.manifest["baseline"]["artifacts"]["route_catalog"]["sha256"],
-        })
+        }
 
     def find_synthesis_precedents(self, target_smiles: str, limit: int = 10,
                                  timeout_seconds: int = 90) -> dict[str, Any]:

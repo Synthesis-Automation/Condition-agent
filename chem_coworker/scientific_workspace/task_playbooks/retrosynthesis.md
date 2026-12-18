@@ -1,4 +1,4 @@
-# Retrosynthesis investigation adviser v19
+# Retrosynthesis investigation adviser v20
 
 This is an optional menu. Choose the questions that matter to the user's decision;
 skip, reorder, repeat or replace suggestions. Shared scientific contracts still apply.
@@ -38,6 +38,16 @@ of step order. Treat `target_bond_options` as possible placements. Inspect
 differences. A partial trace cannot establish novelty. Verify the experiment
 before crediting a distinct route.
 
+After drafting a route, consider `find_alternative_branches` with target and
+core SMILES, one nonempty `known_route_joins` set per prior route and optional
+`intermediates` (up to 12 exact SMILES from the draft). Compare the reported
+substrates and product against each `new_bond_options` placement. Inspect
+`branches` for source steps leading to a proposed intermediate. A peripheral
+`document_leads` hit may point to a source describing how the starting core
+was made. Credit only the experiment you actually verify. Check the
+original experiment, connectivity and transfer. An alternative may share
+the same critical step. Leave missing evidence neutral.
+
 Inspect `exact_target` and `route_connections` from `find_synthesis_precedents`.
 Call `get_routes` with a lead's `get_routes_args`. Check the neighboring reactions
 in `observation_context` for the substituent needed later. Confirm supporting
@@ -72,6 +82,13 @@ route assessment runs the precedent check automatically for structurally eligibl
 steps. Use `assess_step_plausibility` for more source observations or a different
 search limit. Use the weakest-step basis and the explicit gaps to explain which
 uncertainty could change the route choice.
+
+For a written route, try `w.run_summary("check_route_consistency", {"reactions": steps, "target_smiles": target})`.
+Use an ordered list of forward reaction SMILES, including upstream branches.
+Inspect `result.findings` in the saved artifact using each preview's `finding_index`.
+Check whether the step explains the flagged structural change. When correcting an
+intermediate, update every occurrence and check the whole revised route again.
+Keep experimental support and unresolved selectivity separate from these checks.
 
 Start with the general molecular audit, then focused graph inspection, then custom
 RDKit only for a named unanswered question. Preserve canonical/input atom projection,

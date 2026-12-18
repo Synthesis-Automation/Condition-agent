@@ -35,6 +35,11 @@ searches both sources. Optional groups use zero-based input target atom indices,
 with one list of bonds formed together per construction. Optional `known_route_joins`
 groups all core bonds made across each prior route. Inspect `origin_review` and
 its coverage before interpreting the projections.
+After drafting, those indexes also support
+`w.run_summary("find_alternative_branches", {"target_smiles": target, "core_smiles": core, "known_route_joins": joins})`.
+Supply at least one combined core bond set per route. Optionally add
+`intermediates` with up to 12 exact SMILES. Check the original experiment and
+transfer for each branch or proposed alternative join before relying on it.
 
 Reuse saved calls for unchanged inputs: `w.call_summary(ref)` reads their brief
 decision views. `w.inspect_artifact(ref, path=('result', 'hits'), offset=0, limit=3)`

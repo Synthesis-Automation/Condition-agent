@@ -16,6 +16,8 @@ from .projection import (
     _PRECEDENT,
     _RECOMMENDATION,
     _Projection,
+    alternative_branch_preview,
+    route_consistency_preview,
     validity_migration_geometry,
 )
 
@@ -64,6 +66,8 @@ def _result_summary(operation: str, value: Mapping[str, Any], view: _Projection)
             view.add_list(summary, value, key, fields, path)
     elif operation == "check_level1_stock_access":
         summary.update(view.pick(value, ("path", "scope", "registry_included", "error", "status"), path))
+    elif operation == "check_route_consistency":
+        summary.update(route_consistency_preview(value, limit=8, view=view))
     elif operation == "assess_starting_material":
         summary.update(view.pick(value, (
             "canonical_smiles", "stop_expansion", "stop_reason", "availability",
@@ -453,6 +457,8 @@ def _result_summary(operation: str, value: Mapping[str, Any], view: _Projection)
             "target_smiles", "core_smiles", "relationship_counts", "group_count_scope",
             "resolved_pattern_count", "returned_count", "constructions",
         ), path))
+    elif operation == "find_alternative_branches":
+        summary.update(alternative_branch_preview(value, limit=6, view=view))
     elif operation == "find_alternative_constructions":
         summary.update(view.pick(value, (
             "search_status", "stop_reason", "excluded", "returned_count",

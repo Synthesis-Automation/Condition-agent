@@ -103,6 +103,10 @@ For route-finding tasks, apply these decision checks without needing to load a g
   through components. Do not use input SMILES indices for a focused disconnection.
   Inspect coverage and graph observations even when no named motif is recognized.
   Use inspect_reactive_sites or compare_molecules for a concrete local question.
+- For a draft route, try check_route_consistency with reactions in forward order
+  and target_smiles. Inspect each flagged change, propagate verified corrections
+  through later steps and check again. Keep uncertain assignments visible.
+  A clean structural check leaves experimental feasibility open.
 - Track genuinely different construction strategies in decision notes: core
   construction or entry material, key disconnection, preparation burden, supporting
   refs, weakest step, next decisive question, and stop/revisit reason. Changes only
@@ -120,6 +124,13 @@ For route-finding tasks, apply these decision checks without needing to load a g
   all steps. Inspect `origin_review` for repeated joins, uncertain origins and
   carbonyl differences. Verify the cited experiment and check
   both source coverage reports before interpreting a sparse result.
+- After drafting, the same indexes support an optional
+  `w.run_summary("find_alternative_branches", {"target_smiles": target, "core_smiles": core, "known_route_joins": joins, "intermediates": materials})`.
+  Supply a nonempty combined set of core bonds per prior route. Include up
+  to 12 exact intermediate SMILES if useful. Inspect `new_bond_options` for
+  possible different joins and `branches` for preparations. Verify the source
+  procedures and transfer separately. A new placement alone cannot establish
+  an independent strategy. Missing examples are neutral.
 - Inspect transfer_review in step/condition precedents before borrowing conditions.
   Same product with changed precursors is not an exact reaction precedent. A
   transfer-group inventory change (for example B versus Sn) requires checking

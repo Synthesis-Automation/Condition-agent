@@ -30,6 +30,29 @@ def _call(operation, result):
             "duration_seconds": 1.234, "result_bytes": 9876}
 
 
+@pytest.mark.parametrize("summarize,limit", [(summarize_call, 8), (summarize_call_brief, 4)])
+def test_route_findings_preserve_late_errors_and_original_indices(summarize, limit):
+    source = {
+        "status": "invalid", "step_count": 12, "target_match": "unavailable",
+        "findings": [
+            {"step": i, "code": "NOTICE", "message": "Check manually.", "severity": "notice"}
+            for i in range(1, 11)
+        ] + [
+            {"step": 11, "code": "REVIEW", "message": "Review atom 2.", "severity": "review",
+             "reactant_atom": [0, 2], "product_atom": [1, 3]},
+            {"step": 12, "code": "ERROR", "message": "Invalid product.", "severity": "error"},
+        ],
+    }
+    original = deepcopy(source)
+    summary = summarize(_call("check_route_consistency", source))["result_summary"]
+    assert summary["finding_count"] == 12 and summary["findings_omitted"] == 12 - limit
+    assert summary["severity_counts"] == {"error": 1, "review": 1, "notice": 10}
+    shown = summary["findings"]
+    assert [row["finding_index"] for row in shown[:3]] == [11, 10, 0]
+    assert shown[1]["reactant_atom"] == [0, 2] and shown[1]["product_atom"] == [1, 3]
+    assert source == original
+
+
 @pytest.mark.parametrize("summarize", [summarize_call, summarize_call_brief])
 def test_disconnection_summary_shows_geometry_and_the_alternative_product(summarize):
     geometry = {"status": "unspecified", "summary": "The cyclic oxime has unspecified C=N geometry.",

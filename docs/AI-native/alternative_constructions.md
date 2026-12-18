@@ -164,3 +164,69 @@ Check the substrate, competing sites, selectivity and access to starting
 materials. A record admitted for review remains a lead, even when both
 searches retrieve it. This development tool does not satisfy the independent
 chemist review or untouched evaluation gates.
+
+## After an independent draft
+
+Use `find_alternative_branches` in a scientific workspace configured as above.
+The standalone experiment server exposes the earlier construction search only.
+Keep an independent first proposal. Identify the important joins on the
+target, including earlier steps of each proposed route, then search a
+specific core. The following example describes a hydrazine annulation
+on a pyridyl ketone and asks about another way to make that fused ring.
+
+```python
+event = w.run("find_alternative_branches", {
+    "target_smiles": "COc1ccccc1-c1n[nH]c2cc(F)cnc12",
+    "core_smiles": "c1n[nH]c2cc(F)cnc12",
+    "known_route_joins": [[[8, 9], [10, 11]]],
+    "intermediates": ["COc1ccccc1C(=O)c1c(F)cc(F)cn1"],
+    "limit": 3,
+})
+call = w.store.read_artifact(event.artifact_ref)
+if call["execution_status"] == "completed":
+    result = call["result"]
+    print(result["search_status"], result["stop_reason"], result["warnings"])
+    for item in result["alternatives"]:
+        print(item["citation"], item["new_bond_options"], item["transfer_cautions"])
+    for branch in result["branches"]:
+        print(branch["product_smiles"], branch["route_id"], branch["steps"])
+    for lead in result["document_leads"]:
+        print(lead["citation"], lead["observation_id"], lead["caution"])
+```
+
+Give one nonempty bond set per previous route, in zero-based atom indices
+on the submitted target. Include only bonds in the chosen core. Omitted
+joins can create apparent novelty. Keep unresolved histories explicit.
+
+* `alternatives` gives mapped examples on other products. Every retained
+  placement must include a bond absent from **all** supplied histories.
+  Regrouping old sites or using symmetry-equivalent positions cannot
+  qualify. An acyclic cut must separate the chosen core into two fragments
+  meeting the strategic complexity definition's minimum heavy atom count
+  (currently three each). Include both important fragments in the query.
+  The search defers to the existing
+  source mapping, provenance and ambiguity checks. An example with a
+  conflicting or incomplete core trace is withheld. Inspect
+  `origin_review.projections` for fragments and `transfer_context.alignments`
+  for substituent differences at each possible placement. The neighbor
+  description records bond type, element, formal charge and aromaticity.
+  Matching immediate neighbors says little about distant or steric effects.
+* `branches` gives preparations of up to twelve requested exact intermediate
+  graphs from the indexed multistep trees. Each branch is in forward order
+  with direct dependencies and observation IDs. An indexed tree can infer
+  adjacency from molecular identity. Check source procedures and each
+  step’s admission flags. An exact intermediate can support the current
+  proposal without changing its strategy.
+* `document_leads` lists distinct references found through peripheral
+  reactions on this core. Check earlier examples for the preparation of
+  that starting material. Cite the actual example and its substrate. The
+  peripheral step itself supplies no evidence for a new construction.
+  These links are counted separately from `returned_count`.
+
+The limit applies separately to each list. Inspect `sources`,
+`intermediate_search.coverage`, `retrieval_exclusions` and `excluded` before
+interpreting a short list. A smaller model core omits structural context.
+If you search it as a new target, recalculate indices, disclose what changed
+and recheck the full target. Keep a second route only after checking its
+principal construction, access to advanced precursors, structural consistency
+and the original pivotal experiment. Missing coverage carries no penalty.

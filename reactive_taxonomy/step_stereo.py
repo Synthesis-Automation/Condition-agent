@@ -18,6 +18,11 @@ from rdkit import Chem
 from .chemistry.molecule_components import canonical_molecule_components
 from .chemistry.rdkit_utils import parse_smiles
 from .chemistry.reaction_smiles import split_reaction_fields
+from .chemistry.stereo_retention import (
+    VIRTUAL_HYDROGEN as _HYDROGEN,
+    tetrahedral_inverted,
+    tetrahedral_neighbors,
+)
 from .reaction_api import featurize_reaction
 from .reaction_edits import normalize_inferred_scaffold_edits
 from .reaction_models import ReactionAnalysis, ReactionEdit
@@ -26,7 +31,6 @@ from .reaction_models import ReactionAnalysis, ReactionEdit
 _DEFINITION = Path(__file__).with_name("definitions") / "step_stereo.v1.json"
 _Key = tuple[int, int]
 _Atoms = dict[_Key, Chem.Atom]
-_HYDROGEN = (-1, -1)  # Virtual H occupies the last slot in RDKit tetrahedral order.
 _TETRAHEDRAL = (Chem.ChiralType.CHI_TETRAHEDRAL_CW, Chem.ChiralType.CHI_TETRAHEDRAL_CCW)
 
 
@@ -118,11 +122,6 @@ def _distance(atom: Chem.Atom, component: int, anchors: set[_Key]) -> int | None
     )
 
 
-def _neighbors(atom: Chem.Atom, component: int) -> list[_Key]:
-    neighbors = [(component, a.GetIdx()) for a in atom.GetNeighbors()]
-    return neighbors + [_HYDROGEN] * atom.GetTotalNumHs()
-
-
 def _has_edit(edits: tuple[ReactionEdit, ...], kind: str, a: _Key, b: _Key) -> bool:
     return any(
         edit.edit_type == kind and edit.atom_2 is not None
@@ -147,8 +146,8 @@ def _geometry(
         return "created", "product_only_assignment"
     if new_tag == Chem.ChiralType.CHI_UNSPECIFIED:
         return "lost", "reactant_only_assignment"
-    old = _neighbors(before, r[0])
-    product = _neighbors(after, p[0])
+    old = tetrahedral_neighbors(before, r[0])
+    product = tetrahedral_neighbors(after, p[0])
     if len(set(old)) != 4 or len(set(product)) != 4 or len(old) != 4 or len(product) != 4:
         return "unresolved", "unsupported_coordination"
     if any(atom != _HYDROGEN and atom not in reverse for atom in product):
@@ -164,9 +163,7 @@ def _geometry(
             return "unresolved", "unverified_substitution"
         new[new.index(enter)] = leave
         comparison = "single_substitution"
-    order = [old.index(a) for a in new]
-    swaps = sum(a > b for i, a in enumerate(order) for b in order[i + 1:])
-    if (old_tag != new_tag) != bool(swaps % 2):
+    if tetrahedral_inverted(before, after, old, new):
         return "inverted", comparison
     if distance is None:
         return "unresolved", "disconnected_from_edits"

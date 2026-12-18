@@ -51,7 +51,7 @@ def _connectivity(mol: Chem.Mol) -> str:
 
 def _steps(
     tree: ReactionRouteTree, members: list[dict[str, Any]], evidence: ProcessedCatalog,
-    query_graph: str,
+    query_graph: str, *, branch_nodes: set[str] | None = None,
 ) -> list[dict[str, Any]]:
     """Join by source occurrence, verify both graph sides, and order by dependencies."""
     by_id = {m["reaction_id"]: m for m in members}
@@ -66,7 +66,9 @@ def _steps(
         if _connectivity(mol) == query_graph:
             raise _Excluded("exact_target_occurrence")
         rxn = node.reaction
-        if not rxn:
+        # Always screen the full source tree for the query, even when hydrating
+        # only the connected upstream preparations of one internal occurrence.
+        if not rxn or (branch_nodes is not None and node.occurrence_id not in branch_nodes):
             continue
         rid = rxn.evidence.source_reaction_id
         member = by_id.pop(rid, None)
@@ -75,7 +77,8 @@ def _steps(
                 or member.get("structural_disposition", "structural_precedent") != "structural_precedent"):
             raise _Excluded("unresolved_step_membership")
         oid, = member["observation_ids"]
-        row = evidence.observation(oid, _FIELDS)
+        fields = _FIELDS if branch_nodes is None else _FIELDS + ("reference_id", "warnings")
+        row = evidence.observation(oid, fields)
         if row.get("reaction_id") != rid or row.get("observation_id") != oid:
             raise _Excluded("source_identity_mismatch")
         patent = (row.get("reference_identity") or {}).get("patent_number")
@@ -103,6 +106,9 @@ def _steps(
             "admission_tier": row.get("admission_tier"),
             "admission_reasons": row.get("admission_reasons", []),
         })
+        if branch_nodes is not None:
+            # Private for the branch caller's additional origin and citation checks.
+            steps[-1]["_joined_observation"] = row
     return steps
 
 

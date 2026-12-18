@@ -10,7 +10,10 @@ from typing import Any
 from core_retrosynthesis.route_constructions import shared_construction_coverage
 
 from ..adapters.route_step_review import CLOSEST_MATCH_FIELDS
-from .projection import _MIGRATION_GEOMETRY, validity_migration_geometry
+from .projection import (
+    _MIGRATION_GEOMETRY, alternative_branch_preview, route_consistency_preview,
+    validity_migration_geometry,
+)
 
 
 def summarize_call_brief(payload: Mapping[str, Any]) -> dict[str, Any]:
@@ -94,6 +97,8 @@ def summarize_call_brief(payload: Mapping[str, Any]) -> dict[str, Any]:
         overview["warnings"] = []
     if operation == "check_level1_stock_access":
         overview.update(_brief_fields(source, ("path", "scope", "registry_included")))
+    elif operation == "check_route_consistency":
+        overview.update(route_consistency_preview(source, limit=4))
     elif operation == "search_captured_sources":
         overview.update({key: source.get(key) for key in ("total", "offset", "next_offset", "scope")})
         overview["matches"] = [{**_brief_fields(item, ("source_ref", "query", "start", "end", "claim_support")),
@@ -544,6 +549,8 @@ def summarize_call_brief(payload: Mapping[str, Any]) -> dict[str, Any]:
         overview.update(_brief_fields(source, ("core_smiles", "resolved_pattern_count")))
         overview["relationship_counts"] = source.get("relationship_counts", {})
         overview["constructions"] = source.get("constructions", [])[:3]
+    elif operation == "find_alternative_branches":
+        overview.update(alternative_branch_preview(source, limit=3))
     elif operation == "find_alternative_constructions":
         # A partial bond set could describe another construction altogether.
         # Keep each placement intact and page examples rather than slicing bonds.
@@ -722,6 +729,17 @@ def bound_call_summary(summary: dict[str, Any], payload: Mapping[str, Any]) -> d
         _construction_proposals(summary, payload)
     if size(summary) <= 16000:
         return summary
+    if payload.get("operation") == "find_alternative_branches" and isinstance(payload.get("result"), Mapping):
+        for limit, locators_only in ((1, False), (6, True)):
+            compact = {**summary, "result_summary": alternative_branch_preview(
+                payload["result"], limit=limit, locators_only=locators_only,
+            ), "inspection": {
+                "projection_only": True, "detail_available": True, "summary_truncated": True,
+                "locators_only": locators_only,
+                "hint": "Inspect result.alternatives and result.branches for steps. Document leads only locate sources.",
+            }}
+            if size(compact) <= 16000:
+                return compact
     if payload.get("operation") == "find_alternative_constructions":
         # Preserve evidence locators and both coverage reports when a large
         # route context or multiple placements exceed the console budget.
