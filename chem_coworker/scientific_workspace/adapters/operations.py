@@ -75,6 +75,12 @@ class ScientificOperations:
             "check_route_consistency",
             usage_policy="Structural review only. A clear screen gives no experimental support or ranking bonus.",
         ),
+        OperationDefinition(
+            "compare_route_constructions",
+            usage_policy="Compare independent drafts before searching for evidence. Inspect the steps that "
+                         "distinguish their constructions. A proposed search supplies no evidence by itself. "
+                         "Submitted reviews are advisory. Missing evidence is neutral.",
+        ),
         OperationDefinition("prepare_literature_reaction", contract_version="3", evidence_arguments=("source_ref", "indexed_ref"),
                             result_evidence_field="evidence_refs"),
         OperationDefinition("recommend_conditions", required_artifacts=("condition_index", "shared_core_index")),
@@ -312,6 +318,24 @@ class ScientificOperations:
         from reactive_taxonomy.route_consistency import check_route_consistency
 
         return check_route_consistency(reactions, target_smiles=target_smiles).to_dict()
+
+    def compare_route_constructions(
+        self, target_smiles: str, routes: list[dict[str, Any]],
+    ) -> dict[str, Any]:
+        """Group two to five draft routes by construction and identify steps needing evidence.
+
+        For each route supply a unique route_id and reactions in forward order
+        as reaction SMILES. Start without evidence. Checks can suggest arguments
+        for search_fragment_precedents. After inspecting original experiments,
+        optionally repeat with an evidence list on each relevant route. Each
+        review gives step (one-based), reaction_smiles from that step, product_bonds
+        (zero-based pairs on the canonical step product), url, locator, observed
+        and assessment (support, adverse or uncertain). This call runs no search.
+        Use compare_route_proposals for the comparison_ref of assessed routes.
+        """
+        from condition_recommender.route_distinctions import compare_route_constructions
+
+        return compare_route_constructions(target_smiles=target_smiles, routes=routes)
 
     def _stock_sources(self) -> StockSources:
         from cas_tools.stock_check import StockSources

@@ -149,6 +149,78 @@ additional final separations, or omit it when unknown. At route selection run
 and use `pending_inspections` to review available precedents before final prose.
 The saved comparison's target-bond coverage appears beside the route preference.
 
+#### Comparing draft constructions and checking their precedents
+
+Before spending a source-search budget, save two to five independent proposals
+for one target. Use forward reaction SMILES in preparation order, including
+branches and an exact final product. No index is needed to compare drafts.
+
+```python
+target = "c1ccccc1-c1ccc(-c2ccncc2)cc1"
+drafts = [
+    {"route_id": "A", "reactions": ["Brc1ccccc1.OB(O)c1ccc(-c2ccncc2)cc1>>" + target]},
+    {"route_id": "B", "reactions": ["Brc1ccncc1.OB(O)c1ccc(-c2ccccc2)cc1>>" + target]},
+]
+args = {"target_smiles": target, "routes": drafts}
+event = w.run("compare_route_constructions", args)
+comparison = w.store.read_artifact(event.artifact_ref)["result"]
+print(comparison["groups"], comparison["pairs"])
+for route in comparison["routes"]:
+    for check in route["checks"]:
+        if check["distinguishes_from"] or check["possible_difference_from"]:
+            print(route["route_id"], check["step"], check["product_bonds"])
+            for request in check["searches"]:
+                # Optional, with the fragment index pinned in this workspace.
+                leads = w.run_summary("search_fragment_precedents", request)
+                print(leads["result_summary"])
+```
+
+In this example the two routes form different biaryl bonds. Check access to
+the other, preformed biaryl fragment separately. For a route to an intermediate,
+search its own step product. The search core can omit remote substituents.
+Review the original reactants, competing sites, all bonds of an annulation,
+stereo, procedure and outcome. Count repeated publications of an experiment
+once. A missing match is neutral.
+
+The comparison uses canonical isomeric target coordinates and retains ring
+bonds and cuts with at least three heavy atoms on each side under the
+strategic complexity policy. It aligns entire sets under target symmetry.
+`same_construction` groups variants by the **observed set of joins**.
+`nested_scope` can reflect an advanced starting material. Empty sets and
+unresolved symmetry can leave the comparison `indeterminate`. A group count
+alone is never a count of viable routes. All supplied routes remain available.
+
+Check `comparison_complete_in_model`, `unresolved_steps`, the trace basis and
+warnings. When either draft has unresolved steps, `relation` stays
+`indeterminate`. Use `observed_relation` and `possible_distinguishing_steps`
+as leads for inspection only. These partial comparisons cannot merge drafts
+or promote them. Use plain isomeric SMILES. Extended stereo annotations are
+rejected. Validated maps take precedence. For unmapped drafts the checker
+tries removing up to two product bonds and seeks consensus over minimum-cut
+embeddings of the remaining element and isotope skeleton in the inputs.
+These are graph hypotheses. Bond order, charge and stereochemistry are outside
+that skeleton model. Handoffs and the target still require exact isomeric
+graphs. Single-product steps are required. The search is bounded at 64 product
+bonds, 144 input atoms and 512 placements. Ambiguity, competing maps and
+limits can prevent attribution. Confirm the interpretation independently.
+
+After inspecting an experiment, add a review to the corresponding draft's
+`evidence` list and call the comparison again. Copy `step`, `reaction_smiles`
+and the complete `product_bonds` from the saved check. Supply `url`, `locator`,
+`observed` and `assessment` (`support`, `adverse` or `uncertain`). Step numbers
+start at one. Atom pairs index the returned canonical step product from zero.
+An edited step, wrong site or partial claim appears under `unmatched_reviews`.
+The checker verifies scope. The reviewer owns the scientific assessment.
+
+`promoted_route_ids` highlights candidates with positive reviews of every
+distinguishing check, a resolved comparison within the model and no adverse
+or conflicting checked step. Supporting a shared step alone cannot promote a
+route. This advisory list leaves route scores unchanged. No check establishes
+experimental feasibility. Use the assessed comparison below for a bound
+`comparison_ref` when publishing a route answer.
+
+#### Comparing assessed routes
+
 Use `compare_route_proposals` to see which proposed steps form the same bond in
 the target, even when their intermediates differ. Each shared bond identifies
 its steps. A mapped path follows validated atom correspondences. A local match

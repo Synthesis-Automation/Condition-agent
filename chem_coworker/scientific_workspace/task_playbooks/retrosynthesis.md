@@ -1,4 +1,4 @@
-# Retrosynthesis investigation adviser v20
+# Retrosynthesis investigation adviser v21
 
 This is an optional menu. Choose the questions that matter to the user's decision;
 skip, reorder, repeat or replace suggestions. Shared scientific contracts still apply.
@@ -28,6 +28,28 @@ or availability might change the choice. Assess those variants alongside the
 new constructions before favoring a branch.
 Group variants by shared construction and explain how a backup bypasses a
 specific failure mode. If no independent route survives, say so.
+
+For two to five independently drafted routes to the same target, try
+`w.run_summary("compare_route_constructions", {"target_smiles": target, "routes": drafts})`.
+Give each draft a unique `route_id` and a list of forward reaction SMILES in
+`reactions`. Start without evidence. Read `groups`, `pairs` and each route's
+`distinguishing_steps`. Check warnings about unresolved steps and advanced inputs
+before treating apparent differences as independent constructions.
+
+Inspect `result.routes[i].checks[j]` in the saved artifact. With a pinned
+`fragment_index`, pass a complete item from `searches` to
+`search_fragment_precedents`. Check whether the source made the distinguishing
+bond under comparable conditions, including all new joins in a ring closure.
+An experiment on a shared final amidation leaves a different upstream ring
+construction open. Check the original procedure for repeated patent examples.
+
+After reading the source, optionally repeat the comparison with an `evidence`
+list in the relevant draft. Each entry gives `step` (one-based), that exact
+`reaction_smiles`, `product_bonds` (zero-based RDKit pairs in canonical step
+product order), `url`, `locator`, `observed` and `assessment` (`support`, `adverse`
+or `uncertain`). Read `promoted_route_ids` as advisory support based on the
+submitted reviews. Retain alternatives with missing evidence. Recheck revised
+steps. Use `compare_route_proposals` to obtain the assessed `comparison_ref`.
 
 If plans converge, try `find_alternative_constructions` on a complete ring
 system or major join. Pass known bonds formed together as one group, such as

@@ -19,6 +19,7 @@ from .projection import (
     alternative_branch_preview,
     experimental_sequence_preview,
     route_consistency_preview,
+    route_distinction_preview,
     validity_migration_geometry,
 )
 
@@ -69,6 +70,8 @@ def _result_summary(operation: str, value: Mapping[str, Any], view: _Projection)
         summary.update(view.pick(value, ("path", "scope", "registry_included", "error", "status"), path))
     elif operation == "check_route_consistency":
         summary.update(route_consistency_preview(value, limit=8, view=view))
+    elif operation == "compare_route_constructions":
+        summary.update(route_distinction_preview(value, limit=6, view=view))
     elif operation == "assess_starting_material":
         summary.update(view.pick(value, (
             "canonical_smiles", "stop_expansion", "stop_reason", "availability",

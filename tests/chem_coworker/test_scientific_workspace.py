@@ -178,6 +178,67 @@ def test_route_consistency_is_optional_replayable_and_index_free(workspace: Scie
     assert workspace.store.read_artifact(replay.artifact_ref)["matches"] is True
 
 
+def test_draft_comparison_without_indexes_records_and_replays_domain_result(
+    workspace: ScientificWorkspace,
+) -> None:
+    from condition_recommender.route_distinctions import compare_route_constructions
+
+    operation = "compare_route_constructions"
+    help_entry, = workspace.help([operation])
+    assert help_entry["required_artifacts"] == []
+    assert "advisory" in help_entry["usage_policy"]
+    assert workspace.capabilities()["operation_readiness"][operation]["missing_artifacts"] == []
+    target = "c1ccccc1-c1ccc(-c2ccncc2)cc1"
+    args = {"target_smiles": target, "routes": [
+        {"route_id": "A", "reactions": ["Brc1ccccc1.OB(O)c1ccc(-c2ccncc2)cc1>>" + target]},
+        {"route_id": "B", "reactions": ["Brc1ccncc1.OB(O)c1ccc(-c2ccccc2)cc1>>" + target]},
+    ]}
+    event = workspace.run(operation, args)
+    saved = workspace.store.read_artifact(event.artifact_ref)
+    assert saved["execution_status"] == "completed", saved.get("error")
+    assert saved["arguments"] == args
+    result = saved["result"]
+    assert canonical_bytes(result) == canonical_bytes(compare_route_constructions(**args))
+    for detailed in (False, True):
+        summary = workspace.call_summary(event, detailed=detailed)["result_summary"]
+        assert summary["schema_version"] == "route_distinctions.v1"
+        assert summary["target_smiles"] == result["target_smiles"]
+        assert summary["promoted_route_ids"] == []
+        assert summary["limitations"] == result["limitations"]
+        assert summary["groups"] == result["groups"]
+        assert [route["route_id"] for route in summary["routes"]] == ["A", "B"]
+        assert summary["pairs"][0]["relation"] == "different_construction"
+        assert summary["pairs"][0]["comparison_complete_in_model"] is True
+        for route, original in zip(summary["routes"], result["routes"], strict=True):
+            assert route["distinguishing_steps"] == [1]
+            assert route["status"] == original["status"]
+            check, = route["checks"]
+            assert check["status"] == "unreviewed" and check["basis"] == "graph_hypothesis"
+            assert check["product_bonds"] == original["checks"][0]["product_bonds"]
+            assert check["searches"] and check["searches"] == original["checks"][0]["searches"]
+    replay = workspace.replay(event.artifact_ref)
+    assert workspace.store.read_artifact(replay.artifact_ref)["matches"] is True
+    step = result["routes"][0]["checks"][0]
+    review = {
+        "step": 1, "reaction_smiles": step["reaction_smiles"], "product_bonds": step["product_bonds"],
+        "url": "https://example.org/study", "locator": "Example 1", "observed": "Test review of A",
+        "assessment": "support",
+    }
+    # The same reference on B cannot establish support for its different step.
+    drafts = [{**route, "evidence": [review]} for route in args["routes"]]
+    reviewed = workspace.run_summary(operation, {**args, "routes": drafts}, evidence_refs=(event.artifact_ref,))
+    overview = reviewed["result_summary"]
+    assert overview["promoted_route_ids"] == ["A"]
+    assert overview["experimental_feasibility"] == "not_established"
+    first, second = overview["routes"]
+    assert first["checks"][0]["status"] == "supported_by_review"
+    assert first["checks"][0]["review_count"] == 1
+    assert second["checks"][0]["status"] == "unreviewed"
+    assert second["unmatched_review_count"] == 1
+    invalid = workspace.run_summary(operation, {**args, "routes": args["routes"][:1]})
+    assert invalid["execution_status"] == "error"
+
+
 def test_route_check_distinguishes_invalid_structures_from_invocation_errors(
     workspace: ScientificWorkspace,
 ) -> None:

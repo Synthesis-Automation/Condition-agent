@@ -7,7 +7,7 @@ import json
 import pytest
 
 from chem_coworker.scientific_workspace.views.call_summaries import summarize_call
-from chem_coworker.scientific_workspace.views.brief_summaries import summarize_call_brief
+from chem_coworker.scientific_workspace.views.brief_summaries import bound_call_summary, summarize_call_brief
 from condition_recommender import assess_reaction_recipe
 from condition_recommender.models import GenericRecommendationResult
 from core_retrosynthesis.external_route_admission import (
@@ -51,6 +51,48 @@ def test_route_findings_preserve_late_errors_and_original_indices(summarize, lim
     assert [row["finding_index"] for row in shown[:3]] == [11, 10, 0]
     assert shown[1]["reactant_atom"] == [0, 2] and shown[1]["product_atom"] == [1, 3]
     assert source == original
+
+
+@pytest.mark.parametrize("summarize,omitted", [(summarize_call, 0), (summarize_call_brief, 1)])
+def test_draft_comparison_keeps_checks_and_shows_only_complete_searches(summarize, omitted):
+    searches = [
+        {"query": "CCCCCCC", "target_smiles": "CCCCCCCC", "required_formed_bond": [i, i + 1], "limit": 5}
+        for i in [1, 2, 3]
+    ]
+    source = {
+        "schema_version": "route_distinctions.v1", "target_smiles": "CCCCCCCC",
+        "groups": [{"route_ids": ["one", "two"]}, {"route_ids": ["three"]}],
+        "pairs": [{"left": "one", "right": "three", "relation": "different"}],
+        "routes": [{
+            "route_id": "one", "status": "partial", "warnings": ["Unresolved joins"],
+            "distinguishing_steps": [1, 4], "checks": [
+                {"step": 1, "status": "unreviewed", "product_bonds": [[2, 3], [4, 5]], "searches": searches},
+                {"step": 4, "status": "conflicting", "searches": []},
+            ],
+        }],
+        "promoted_route_ids": ["three"], "limitations": ["Agent-reviewed only."],
+    }
+    original = deepcopy(source)
+    call = _call("compare_route_constructions", source)
+    view = summarize(call)["result_summary"]
+    for key in ("groups", "pairs", "promoted_route_ids", "limitations"):
+        assert view[key] == source[key]
+    route, = view["routes"]
+    assert route["warnings"] == ["Unresolved joins"]
+    assert route["distinguishing_steps"] == [1, 4]
+    first, last = route["checks"]
+    assert first["product_bonds"] == [[2, 3], [4, 5]]
+    assert first["searches"] == searches[:3 - omitted] and first["searches_omitted"] == omitted
+    assert last["step"] == 4 and last["status"] == "conflicting"
+    assert source == original
+
+    searches[0]["query"] = "C" * 17000
+    compact = bound_call_summary(summarize(call), call)
+    assert compact["inspection"]["locators_only"]
+    first, last = compact["result_summary"]["routes"][0]["checks"]
+    assert "searches" not in first and first["searches_omitted"] == 3
+    assert last["step"] == 4 and last["status"] == "conflicting"
+    assert compact["result_summary"]["promoted_route_ids"] == ["three"]
 
 
 @pytest.mark.parametrize("summarize", [summarize_call, summarize_call_brief])

@@ -171,6 +171,64 @@ def alternative_branch_preview(
     return result
 
 
+def route_distinction_preview(
+    source: Mapping[str, Any], *, limit: int, view: _Projection | None = None,
+    locators_only: bool = False,
+) -> dict[str, Any]:
+    """Preserve each draft and check status. Page only complete follow-up searches."""
+    projection = view or _Projection()
+
+    def fields(item: Mapping[str, Any], keys: tuple[str, ...]) -> dict[str, Any]:
+        return {key: item[key] for key in keys if key in item}
+
+    result = fields(source, (
+        "schema_version", "definition_version", "strategic_policy", "symmetry_limit_reached",
+        "promoted_route_ids", "ranking", "experimental_feasibility", "limitations",
+    ))
+    if not locators_only:
+        result.update(fields(source, ("target_smiles",)))
+    result["groups"] = [fields(g, (
+        "route_ids", "representative", "comparison_complete_in_model",
+    )) for g in source.get("groups", [])]
+    result["pairs"] = [fields(p, (
+        "left", "right", "relation", "observed_relation", "comparison_complete_in_model", "alignment_ambiguous",
+    )) for p in source.get("pairs", [])]
+
+    def check(item: Mapping[str, Any], path: str) -> dict[str, Any]:
+        row = fields(item, ("step", "status", "pairing_ambiguous", "distinguishes_from", "possible_difference_from"))
+        row["review_count"] = len(item.get("reviews", []))
+        searches = item.get("searches", [])
+        if not locators_only:
+            row.update(fields(item, ("product_smiles", "product_bonds", "target_bonds", "basis")))
+            # A clipped SMILES or partial bond pair can select another structure.
+            row["searches"] = projection.preview(
+                searches, path + ".searches", lambda query, _: query, limit=limit,
+            )
+        row["searches_omitted"] = len(searches) - len(row.get("searches", []))
+        return row
+
+    def route(item: Mapping[str, Any], path: str) -> dict[str, Any]:
+        row = fields(item, (
+            "route_id", "status", "comparison_complete_in_model", "distinguishing_steps",
+            "possible_distinguishing_steps", "unresolved_steps",
+        ))
+        row["unmatched_review_count"] = len(item.get("unmatched_reviews", []))
+        warnings = item.get("warnings", [])
+        row["warnings"] = projection.preview(warnings, path + ".warnings", limit=limit)
+        row["warnings_omitted"] = len(warnings) - len(row["warnings"])
+        row["checks"] = [
+            check(entry, f"{path}.checks[{i}]") for i, entry in enumerate(item.get("checks", []))
+        ]
+        return row
+
+    result["routes"] = projection.preview(source.get("routes", []), "$.result.routes", route)
+    result["hint"] = (
+        "Inspect result.routes[i].checks[j] for each distinguishing step. "
+        "Searches are suggestions only. Submitted evidence reflects the reviewer's judgment."
+    )
+    return result
+
+
 def route_consistency_preview(
     source: Mapping[str, Any], *, limit: int, view: _Projection | None = None,
 ) -> dict[str, Any]:

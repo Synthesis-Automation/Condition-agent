@@ -12,7 +12,7 @@ from core_retrosynthesis.route_constructions import shared_construction_coverage
 from ..adapters.route_step_review import CLOSEST_MATCH_FIELDS
 from .projection import (
     _MIGRATION_GEOMETRY, alternative_branch_preview, experimental_sequence_preview, route_consistency_preview,
-    validity_migration_geometry,
+    route_distinction_preview, validity_migration_geometry,
 )
 
 
@@ -99,6 +99,8 @@ def summarize_call_brief(payload: Mapping[str, Any]) -> dict[str, Any]:
         overview.update(_brief_fields(source, ("path", "scope", "registry_included")))
     elif operation == "check_route_consistency":
         overview.update(route_consistency_preview(source, limit=4))
+    elif operation == "compare_route_constructions":
+        overview.update(route_distinction_preview(source, limit=2))
     elif operation == "search_captured_sources":
         overview.update({key: source.get(key) for key in ("total", "offset", "next_offset", "scope")})
         overview["matches"] = [{**_brief_fields(item, ("source_ref", "query", "start", "end", "claim_support")),
@@ -744,10 +746,15 @@ def bound_call_summary(summary: dict[str, Any], payload: Mapping[str, Any]) -> d
         _construction_proposals(summary, payload)
     if size(summary) <= 16000:
         return summary
-    if payload.get("operation") in {"find_alternative_branches", "trace_experimental_sequence"} and isinstance(
+    if payload.get("operation") in {
+        "find_alternative_branches", "trace_experimental_sequence", "compare_route_constructions",
+    } and isinstance(
         payload.get("result"), Mapping,
     ):
-        if payload["operation"] == "trace_experimental_sequence":
+        if payload["operation"] == "compare_route_constructions":
+            preview = route_distinction_preview
+            hint = "Inspect result.routes[i].checks[j] for complete search arguments and submitted reviews."
+        elif payload["operation"] == "trace_experimental_sequence":
             preview = experimental_sequence_preview
             hint = "Inspect result.paths for full steps and gaps. Verify each link against the original publication."
         else:

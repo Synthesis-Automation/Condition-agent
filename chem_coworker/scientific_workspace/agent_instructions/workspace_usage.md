@@ -107,6 +107,13 @@ For route-finding tasks, apply these decision checks without needing to load a g
   and target_smiles. Inspect each flagged change, propagate verified corrections
   through later steps and check again. Keep uncertain assignments visible.
   A clean structural check leaves experimental feasibility open.
+- After drafting independently, try compare_route_constructions with target_smiles
+  and two to five routes, each with a unique route_id and forward reactions.
+  Inspect distinguishing_steps and checks. With a pinned fragment_index, try
+  search_fragment_precedents using a check's searches. Verify an experiment on
+  the differing bond or ring construction itself. Keep shared finishing steps
+  separate. Optional submitted reviews are advisory. A missing hit is neutral.
+  Use compare_route_proposals for the final assessed comparison_ref.
 - Track genuinely different construction strategies in decision notes: core
   construction or entry material, key disconnection, preparation burden, supporting
   refs, weakest step, next decisive question, and stop/revisit reason. Changes only
