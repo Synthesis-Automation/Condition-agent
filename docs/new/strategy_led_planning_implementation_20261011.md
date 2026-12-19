@@ -28,9 +28,8 @@ planner or unvalidated route-ranking score is introduced.
    rule coverage, and retain source procedure/quantity gaps. `no_known_conflict`
    is never promoted to experimental feasibility.
 
-These decision checks are included directly in the Normal and Tools + guidance
-workspace prompt. The optional retrosynthesis adviser contains further details.
-The ablation modes that intentionally omit guidance retain that behavior.
+The scientific workspace prompt includes these decision checks. The optional
+retrosynthesis adviser contains further details.
 
 ## Molecular contract
 

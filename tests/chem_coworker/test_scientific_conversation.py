@@ -40,7 +40,7 @@ class RecordedRuntime:
     def describe(self) -> dict[str, Any]:
         return {"runtime": "test_double", "version": "1", "model": "none"}
 
-    def run(self, *, prompt, workspace, turn_directory, thread_id, cancel, on_event, mode=None):
+    def run(self, *, prompt, workspace, turn_directory, thread_id, cancel, on_event):
         self.threads.append(thread_id)
         assert "Do not invent" in prompt
         on_event({"type": "thread.started", "thread_id": "test-thread"})
@@ -148,8 +148,28 @@ def test_real_evidence_answer_and_follow_up_survive_service_restart(service: Con
         reopened.close()
 
 
+def test_archived_text_chat_can_be_read_without_creating_a_workspace(service: ConversationService) -> None:
+    identity, turn_id = "1" * 32, "2" * 32
+    directory = service.root / identity
+    turn = directory / "turns" / turn_id
+    turn.mkdir(parents=True)
+    metadata = {"id": identity, "title": "Saved chat", "created_at": "2026-10-01", "workspace_mode": "pure_agent"}
+    (directory / "conversation.json").write_text(json.dumps(metadata), "utf-8")
+    (turn / "turn.json").write_text(json.dumps({
+        "id": turn_id, "status": "completed", "created_at": "2026-10-01", "question": "Old question",
+        "answer": {"schema_version": "agent_text.v1", "answer_markdown": "Historical answer"},
+    }), "utf-8")
+    saved = service.get(identity)
+    assert saved["read_only"]
+    assert saved["turns"][0]["answer"]["answer_markdown"] == "Historical answer"
+    with pytest.raises(ValueError, match="Start a new chat"):
+        service.submit("Continue", identity)
+    assert not (directory / "investigation.json").exists()
+    assert service.runtime.threads == []
+
+
 def test_turn_records_application_context_and_exact_prompt(service: ConversationService) -> None:
-    identity = service.submit("Analyze CCBr.N>>CCN", mode="normal")["conversation_id"]
+    identity = service.submit("Analyze CCBr.N>>CCN")["conversation_id"]
     turn = finish(service, identity)
     assert turn["status"] == "completed", turn
     context = service.artifact(identity, turn["application_context_ref"])
@@ -157,6 +177,11 @@ def test_turn_records_application_context_and_exact_prompt(service: Conversation
     assert context["runtime"] == turn["runtime_requested"]
     assert context["scientific_identity"] == turn["scientific_identity"]
     assert context["resources"]["agent_instructions/core.md"]["text"]
+    assert context["resources"]["agent_instructions/answer_authoring.md"]["text"]
+    assert context["resources"]["task_playbooks/retrosynthesis.md"]["text"]
+    assert context["resources"]["presentation/default.md"]["text"]
+    for record in (service.get(identity), turn, context, turn["answer"], turn["runtime_requested"]):
+        assert "workspace_mode" not in record and "mode_policy" not in record
     assert turn["answer"]["application_context_ref"] == turn["application_context_ref"]
     trace = turn["answer"]["trace_files_sha256"]
     assert trace["investigation-prompt.txt"] == turn["prompt_sha256"]
@@ -179,7 +204,7 @@ def test_guide_upgrade_starts_new_thread_and_retains_scientific_evidence(
         "code_files": code_manifest(repository), "environment": environment_versions(),
         "artifacts": {}, "validation_status": "development_snapshot_not_release_validated",
     })
-    identity = service.submit("Analyze CCBr.N>>CCN", mode="normal")["conversation_id"]
+    identity = service.submit("Analyze CCBr.N>>CCN")["conversation_id"]
     first = finish(service, identity)
     assert first["status"] == "completed", first
     initial_context = service.artifact(identity, first["application_context_ref"])
@@ -377,7 +402,7 @@ def test_live_commentary_and_errors_have_downloadable_timestamped_debug_log(serv
             raise RuntimeError("Debug fixture failure")
 
     service.runtime = ProgressRuntime()
-    submitted = service.submit("Check this synthesis", mode="normal")
+    submitted = service.submit("Check this synthesis")
     identity, turn_id = submitted["conversation_id"], submitted["turn_id"]
     client = TestClient(create_app(runtime=object(), scientific_service=service, recommendation_only=False), base_url="http://127.0.0.1")
     endpoint = f"/api/v1/scientific/conversations/{identity}/turns/{turn_id}/debug-log"
@@ -512,7 +537,7 @@ print(json.dumps({"type": "turn.completed", "usage": {"output_tokens": 20}}), fl
     runtime.timeout_seconds = 10
     threads = []
 
-    def command(workspace, turn_directory, thread_id, mode=None):
+    def command(workspace, turn_directory, thread_id):
         threads.append(thread_id)
         return [sys.executable, str(script), str(turn_directory)]
 
@@ -647,7 +672,7 @@ def test_worker_finishing_during_status_read_is_not_reported_interrupted(service
         raise ValueError("Recorded worker failure")
 
     monkeypatch.setattr(service.runtime, "run", run)
-    identity = service.submit("Run once", mode="pure_agent")["conversation_id"]
+    identity = service.submit("Run once")["conversation_id"]
     try:
         assert running.wait(10)
         original_read = conversation._read_json
@@ -716,10 +741,14 @@ def test_optional_web_profile_origin_token_and_evidence(service: ConversationSer
     client = TestClient(create_app(runtime=object(), scientific_service=service, recommendation_only=False), base_url="http://127.0.0.1")
     assert client.get("/scientific").status_code == 200
     assert "Ask a chemistry question" in client.get("/scientific").text
-    token = client.get("/api/v1/scientific/config").json()["token"]
+    assert "workspace-mode" not in client.get("/scientific").text
+    config = client.get("/api/v1/scientific/config").json()
+    assert "workspace_modes" not in config and "default_workspace_mode" not in config
+    token = config["token"]
     endpoint = "/api/v1/scientific/turns"
     assert client.post(endpoint, json={"question": "Hello"}).status_code == 403
     headers = {"x-scientific-token": token}
+    assert client.post(endpoint, json={"question": "Hello", "mode": "pure_agent"}, headers=headers).status_code == 422
     assert client.post(endpoint, json={"question": "Hello"}, headers={**headers, "origin": "https://attacker.example"}).status_code == 403
     assert client.get("/api/v1/scientific/config", headers={"host": "attacker.example"}).status_code == 403
     response = client.post(endpoint, json={"question": "Analyze CCBr.N>>CCN"}, headers=headers)

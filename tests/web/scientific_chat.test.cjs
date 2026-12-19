@@ -121,6 +121,42 @@ function harness() {
   return {ids, context, run, respond};
 }
 
+test('new chat environment shows the two optional index files independently', async () => {
+  const {ids, run, respond} = harness();
+  respond(route => {
+    if (route === '/config') return {artifacts:{route_similarity_index:true}};
+    if (route === '/activity') return {active:null};
+    if (route === '/conversations') return [];
+    assert.fail(route);
+  });
+  await run('initialize()');
+  assert.ok(ids.environment.children.some(node => node.textContent.includes(
+    'new chats · Route similarity present · Route steps unavailable')));
+  assert.equal(ids.error.textContent, '');
+});
+
+test('an exact zero or trace stays visible alongside supporting analogues and missing measurements', () => {
+  const {run, context} = harness();
+  const steps = {
+    1:{exact_observations:[{outcome_status:'measured', yield_pct:0}, {yield_pct:75}],
+       grade:'transferable_precedent', stereo_transfer_unverified:true},
+    2:{exact_observations:[{outcome_status:'trace', yield_pct:null}]},
+    3:{exact_observations:[{outcome_status:'unreported', yield_pct:null}]},
+  };
+  context.comparison = {alternatives:[{id:'a', bonds:[], coverage:'partial', evidence_status:'recorded',
+    summary:{graded_count:1, supported_step_ids:[1]}, steps}]};
+  context.view = {routes:[{id:'a', title:'Route A', step_ids:['a1','a2','a3']}]};
+  const section = run('routeComparison(view, comparison)');
+  const fields = Object.fromEntries(section.descendants().filter(node => node.className === 'comparison-field')
+    .map(row => row.children.map(cell => cell.textContent)));
+  assert.equal(fields['Exact match with 0% or trace'], 'Steps 1, 2');
+  assert.equal(fields['Supporting source groups'], 'Step 1');
+  const label = n => run("stepEvidencePanel(comparison.alternatives[0].steps[" + n + "], 'step')").firstElementChild.textContent;
+  assert.match(label(1), /Exact match with 0% or trace.*Stereo transfer unverified/);
+  assert.match(label(2), /0% or trace/);
+  assert.doesNotMatch(label(3), /0% or trace/);
+});
+
 test('compared alternatives align missing evidence and separate operator examples from substrate support', () => {
   const {run, context} = harness();
   context.view = {routes:[{id:'a', title:'First', step_ids:['a1','a2']}, {id:'b', title:'Second', step_ids:['b1']}]};
@@ -181,51 +217,42 @@ test('source outcomes preserve zero, missing fields, support and limitations on 
   assert.ok(analogue.descendants().some(node=>node.textContent==='Source outcome · trace'));
 });
 
-test('workspace mode is selectable for new chats and locked to a reopened conversation', async () => {
+test('history without a scientific store opens read-only and links to a fresh chat', async () => {
   const {ids, run, respond} = harness();
-  run('loaded=true; updateControls()');
-  assert.equal(ids['workspace-mode'].value, 'normal');
-  assert.equal(ids['workspace-mode'].disabled, false);
-  ids['workspace-mode'].value = 'pure_agent';
-  ids['workspace-mode'].onchange();
-  run("identity='saved'; renderConversation({title:'Saved',workspace_mode:'tools_only',turns:[]})");
-  assert.equal(ids['workspace-mode'].value, 'tools_only');
-  assert.equal(ids['workspace-mode'].disabled, true);
-  assert.match(ids['workspace-mode'].title, /new chat to change mode/);
-  run("renderConversation({title:'Legacy',turns:[]})");
-  assert.equal(ids['workspace-mode'].value, 'normal');
   respond(async () => []);
-  run('newChat()');
-  assert.equal(ids['workspace-mode'].value, 'pure_agent');
-  assert.equal(ids['workspace-mode'].disabled, false);
+  run("loaded=true; identity='history'; renderConversation({title:'History',read_only:true,turns:[]})");
+  assert.equal(ids.form.hidden, true);
+  assert.equal(ids['history-only'].hidden, false);
+  ids['start-fresh'].onclick();
+  assert.equal(ids.form.hidden, false);
+  assert.equal(ids['history-only'].hidden, true);
+  assert.equal(run('identity'), null);
 });
 
-for (const mode of ['tools_only', 'tools_formatting', 'tools_guidance']) {
-test(`submitting preserves and locks the selected mode: ${mode}`, async () => {
+test('a saved text answer reopens with its original title and accepts a follow-up', async () => {
   const {ids, run, respond} = harness();
-  run(`loaded=true; newMode='${mode}'; updateControls()`);
-  ids.question.value = 'Compare the chemistry';
+  const saved = {id:'chat', title:'Compare the chemistry'};
   let sent;
   respond(async (route, options) => {
     if (route === '/turns') {
       sent = JSON.parse(options.body);
-      assert.equal(ids['workspace-mode'].disabled, true);
-      return {conversation_id:'chat',turn_id:'turn'};
+      return {conversation_id:'chat',turn_id:'next'};
     }
-    if (route === '/conversations/chat') return {id:'chat',title:'Comparison',workspace_mode:mode,turns:[{
+    if (route === '/conversations/chat') return {...saved, turns:[{
       id:'turn',question:'Compare the chemistry',status:'completed',answer:{schema_version:'agent_text.v1',answer_markdown:'Free text.'},
     }]};
-    if (route === '/conversations') return [];
+    if (route === '/conversations') return [saved];
     if (route === '/activity') return {active:null};
     throw new Error('Unexpected route: ' + route);
   });
-  await ids.form.onsubmit({preventDefault() {}});
-  assert.deepEqual(sent, {question:'Compare the chemistry',conversation_id:null,mode});
-  assert.equal(ids['workspace-mode'].value, mode);
-  assert.equal(ids['workspace-mode'].disabled, true);
+  await run("loaded=true; openConversation('chat')");
+  assert.equal(ids.saved.firstElementChild.title, saved.title);
   assert.ok(ids.messages.descendants().some(node => node.textContent === 'Free text.'));
+  ids.question.value = 'Show sources';
+  await ids.form.onsubmit({preventDefault() {}});
+  assert.deepEqual(sent, {question:'Show sources',conversation_id:'chat'});
+  assert.equal(ids.error.textContent, '');
 });
-}
 
 test('Stop remains available in another chat and cancels the actual owner', async () => {
   const {ids, run, respond} = harness();
@@ -733,7 +760,7 @@ test('sending a question opens its chat and replaces Send with live progress and
     throw new Error('Unexpected route: ' + route);
   });
   await ids.form.onsubmit({preventDefault() {}});
-  assert.deepEqual(submitted, {question:'Analyze CCO',conversation_id:null,mode:'normal'});
+  assert.deepEqual(submitted, {question:'Analyze CCO',conversation_id:null});
   assert.equal(ids.question.value, '');
   assert.equal(run('identity'), 'created');
   assert.equal(ids.cancel.hidden, false);

@@ -254,7 +254,6 @@ scientific prose containing `%`, rather than percent interpolation.
 
 Restart the scientific-chat server and start a new investigation after updating
 the scientific adapter, audit or answer validators. No corpus rebuild is required.
-Old investigations remain readable. Prompt improvements cover both normal and
-tools-only modes. This reduces avoidable output and script overhead; a faster
-end-to-end agent run remains to be measured independently. No search quota,
+Old investigations remain readable. The guided prompt reduces avoidable
+output and script overhead. End-to-end timing still needs independent review. No search quota,
 chemistry filter, condition-ranking rule or release gate is relaxed.

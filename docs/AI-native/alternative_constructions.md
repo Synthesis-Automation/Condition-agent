@@ -6,6 +6,41 @@ RDKit and live literature search available. The operation returns experimental
 leads for the agent to inspect. It does not plan an entire route or certify
 that a transfer will work.
 
+## Use both indexes in scientific chat
+
+The default scientific chat launcher recognizes two optional files outside
+the published dataset. It uses `datasets/route_indexes/routes.sqlite` for
+whole-route similarity and `datasets/route_indexes/steps.sqlite` for searches
+over individual steps and intermediate preparations. Both are local generated
+files excluded from Git. Existing stock, weak-label and processed inputs stay
+configured. A configured file does not establish a match for any given target.
+
+On a new installation, build the indexes with the two commands in
+[Start a new investigation](#start-a-new-investigation) or use existing
+matching builds. From the repository root, copy the files into a **new**
+directory and start the chat server.
+
+```powershell
+$destination = New-Item -ItemType Directory -Path datasets/route_indexes -ErrorAction Stop
+Copy-Item -LiteralPath 'results/ai_native/routes/routes.sqlite','results/ai_native/alternatives/steps.sqlite' -Destination $destination.FullName -ErrorAction Stop
+python -m app.web_api --scientific-chat --port 8011
+```
+
+Open `/scientific` and expand **Agent & environment**. The launcher checks
+catalog identity, chemistry versions and counts using the existing readers.
+If both files pass, the step index must also name the selected similarity
+index. A failed optional check produces a startup warning and leaves that
+file out. Other searches remain available with their own prerequisites.
+Restart after changing the active release or installed files and start a
+new chat. Keep files used by older investigations intact for replay.
+
+An explicit `--chat-artifacts FILE` bypasses automatic additions. To pin both
+indexes manually, include `route_similarity_index` and `route_step_index`
+alongside the other entries in your JSON file. This also allows switching
+to a new version while retaining older files in their original locations.
+An explicit configuration is checked at baseline capture and by the
+individual operations. It does not go through the optional startup probes.
+
 ## Start a new investigation
 
 Run these commands from the repository root with RDKit and the active processed

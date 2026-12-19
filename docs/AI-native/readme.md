@@ -2,6 +2,34 @@
 
 Status: local development implementation; independent chemistry review remains pending.
 
+## Retrosynthesis in scientific chat
+
+For open route design, start with independent drafts. Compare
+the rings and large fragment joins made throughout each route before showing
+the agent more leads. Use local data and web search selectively to challenge
+convergent proposals or investigate a critical step. A question about a
+specific reported experiment can start at its source.
+
+The [short route guide](../../chem_coworker/scientific_workspace/task_playbooks/retrosynthesis.md)
+and [search reference](../../chem_coworker/scientific_workspace/task_playbooks/retrosynthesis_search.md)
+are advisory. Every scientific chat uses the same workflow with project
+tools, task guidance and structured answers. The main prompt includes the
+decision guidance. Detailed guides remain available on demand.
+
+Prefer distinct strategies with relevant experimental support. Keep exact
+structure matches, measured outcomes, recipe changes and analogue transfers
+separate. Inspect the original experiment and the full exact lookup for
+critical steps, including blocked records and unverified stereo. The comparison
+shows exact zero or trace results separately, even with supporting analogues.
+Keep search gaps neutral and incomplete bond histories unresolved. Neither
+the comparison nor the agent's preference certifies feasibility.
+
+The default scientific chat launcher checks the optional local route indexes
+at startup. See [setting up both indexes](alternative_constructions.md#use-both-indexes-in-scientific-chat).
+The **Agent & environment** panel shows file availability for new chats.
+Each prompt marks operations with missing or incompatible prerequisites
+according to the saved workspace. Scientific checks still run on use.
+
 For a single optional tool alongside Python, RDKit and web search, see
 [Experiment A · finding how a scaffold was built](scaffold_pilot.md).
 The agent selects a connected core. The search groups source reactions by
@@ -105,7 +133,7 @@ start at zero within the submitted side and parsed RDKit component.
 
 Restart the scientific chat server and start a new investigation to use the
 updated search and evidence contracts. Existing saved answers remain readable.
-No index rebuild is needed. In Normal mode, ask for alternatives that address
+No index rebuild is needed. Ask for alternatives that address
 different synthetic risks and for a step-by-step check of the closest supporting
 and adverse experiments. The agent chooses branches and explains its preference.
 
@@ -432,8 +460,8 @@ or dossier. These helpers are optional and do not impose a task sequence.
 
 2026-10-11 [completion fix](../new/workspace_completion_fix_20261011.md): prompt
 startup now checks SQLite condition-index metadata. Incompatible optional condition
-enrichment no longer aborts selected-step/source inspection. Normal and Tools +
-formatting receive a finalization deadline; a timed-out attempt can display its own
+enrichment no longer aborts selected-step/source inspection. Each turn has a
+finalization deadline. A timed-out attempt can display its own
 saved draft only after baseline, answer-schema and evidence checks, explicitly
 marked incomplete and unreviewed. Cancelled runs and invalid drafts are not published.
 Restart the server and start a new investigation. The current condition index still
@@ -446,7 +474,7 @@ The optional [RetroChimera supplier](../new/retrochimera_supplier.md) adds recor
 isolated installation and checkpoint, pin it as `retrochimera_config`, and start a
 new investigation. The persistent console reuses the model; predictions remain
 unverified and model scores are not chemistry confidence. Existing defaults stay
-unchanged. Tools + guidance is suitable for exploratory supplier comparisons.
+unchanged.
 
 2026-10-10: automatic precedent discovery now tries bounded queries retaining
 one attached region at a time before combining all peripheral context. The
@@ -455,19 +483,11 @@ sibling queries reuse only completely enumerated ancestor results. Earlier
 partial searches remain partial and cannot authorize transfer. No index rebuild
 is required; restart the server and start a new investigation for scientific calls.
 
-New chats default to **Normal**, enabling recorded optional planning guides and
-structured answers. Explicit mode selections and existing conversations retain
-their mode. Normal and Tools + guidance include essential route decision checks
-directly in the recorded prompt, without an optional guide call: investigate the
-shared bottleneck, establish starting-material access, and retry consequential
-incomplete searches explicitly. Follow-up work remains bounded, with attempted
-checks and stopping reasons recorded. Detailed guides remain optional. Compact
-disconnection summaries now expose existing precursor-complexity evidence; ranking weights, admission
-and chemistry release gates are unchanged. A brief route preference can be saved
-in `route_answer.summary` and is displayed below the route diagram. Persistent-console
-startup and event-reference examples are included directly in the prompt to reduce
-setup/serialization mistakes. These changes are engineering corrections, not
-evidence of improved chemist acceptance or measured model-run latency.
+Each chat records the prompt, scientific inputs and application context.
+The agent checks shared bottlenecks, access to starting materials and
+consequential gaps in precedent searches. A brief route preference saved in
+`route_answer.summary` appears below the route diagram. Chemistry release
+gates, admission and ranking weights are unchanged.
 
 Saved `find_synthesis_precedents` hits now feed `investigate_fragment_precedent`
 directly. Inspection binds the selected observation to its original recorded query;
@@ -818,7 +838,13 @@ python -m app.web_api --scientific-chat --port 8011
 ```
 
 Open **http://127.0.0.1:8011/scientific**. No frontend build is needed for this
-page. The existing reaction workbench remains available at `/` when its frontend
+page. The turns API accepts `question` and optional `conversation_id`.
+Clients should omit the retired `mode` field. Existing answers stay readable.
+A follow-up keeps its original scientific inputs if compatible. Start a new
+investigation to pick up new dataset files or to continue a conversation
+that has no scientific baseline.
+
+The existing reaction workbench remains available at `/` when its frontend
 has been built. This flag enables the research profile; the default focused
 recommendation deployment does not expose the agent routes.
 
@@ -1073,9 +1099,13 @@ Requirements and configuration:
   and `runtime-observations.json`; stderr is used when no JSONL reason exists.
   `runtime-request.json` records the selected executable and version. The
   adapter never retries a provider rejection with a different model.
-- `--chat-artifacts FILE` selects the data configuration. The default is
-  [artifacts.local.example.json](../../examples/ai_native/artifacts.local.example.json).
-  Missing datasets are recorded, and dependent calls fail explicitly.
+- Without `--chat-artifacts`, scientific chat uses
+  [artifacts.local.example.json](../../examples/ai_native/artifacts.local.example.json)
+  plus compatible files installed in `datasets/route_indexes/`. With
+  `--chat-artifacts FILE`, the file selects the configuration exactly. The
+  selected processed release still supplies its catalogues. Include both route
+  index paths in a custom configuration to keep the corresponding searches.
+  CLI investigations and research scripts continue to use their explicit inputs.
 - `--chat-root DIRECTORY` defaults to `results/ai_native/conversations`.
   `--agent-timeout SECONDS` overrides the chosen profile, excluding baseline preparation.
   This is a per-attempt wall-clock bound, not a token or spending cap. A turn with

@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import json
-from pathlib import Path
 import shutil
 import subprocess
 
@@ -26,7 +24,7 @@ def main() -> None:
     )
     parser.add_argument("--scientific-chat", action="store_true", help="Enable local agent conversations at /scientific")
     parser.add_argument("--chat-root", default="results/ai_native/conversations")
-    parser.add_argument("--chat-artifacts", default="examples/ai_native/artifacts.local.example.json")
+    parser.add_argument("--chat-artifacts", help="Use this exact JSON configuration instead of local chat defaults")
     parser.add_argument("--codex", default=None, help="Native Codex executable; otherwise auto-discover")
     parser.add_argument("--agent-model", default=None, help="Optional model override; otherwise use Codex configuration")
     from chem_coworker.scientific_workspace.runtime.research_profiles import (
@@ -58,6 +56,7 @@ def main() -> None:
             parser.error("Scientific chat currently supports loopback hosts only")
         from chem_coworker.scientific_workspace.runtime.agent_runtime import CodexRuntime
         from chem_coworker.scientific_workspace.runtime.conversation import ConversationService
+        from .scientific_data import chat_artifacts
 
         try:
             scientific_service = ConversationService(
@@ -67,7 +66,7 @@ def main() -> None:
                     reasoning_effort=args.agent_reasoning_effort,
                     web_search=args.agent_web_search, timeout_seconds=args.agent_timeout,
                 ),
-                artifacts=json.loads(Path(args.chat_artifacts).read_text("utf-8")),
+                artifacts=chat_artifacts(args.chat_artifacts),
             )
         except (OSError, ValueError, RuntimeError) as exc:
             parser.error(str(exc))

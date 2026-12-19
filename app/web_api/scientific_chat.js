@@ -6,17 +6,7 @@ let token = '', identity = null, active = null, conversation = null, displayed =
 let loaded = false, submitting = false, polling = false, pollAgain = false;
 let pollTimer = null, navigation = 0, stopping = null, sidebarOpen = false, activityVersion = 0;
 const drafts = new Map();
-let workspaceModes = [], newMode = 'normal';
-function updateMode() {
-  const selected = identity ? (conversation?.workspace_mode || 'normal') : newMode;
-  $('workspace-mode').value = selected;
-  $('workspace-mode').disabled = !loaded || submitting || !!identity;
-  const description = workspaceModes.find(item => item.mode === selected)?.description || '';
-  const hint = description + (identity ? ' Start a new chat to change mode.' : ' Mode is fixed when you send the first message.');
-  $('workspace-mode').title = hint;
-  $('mode-description').textContent = hint;
-}
-$('workspace-mode').onchange = () => { newMode = $('workspace-mode').value; updateMode(); };
+
 function updateThemeButton() {
   const dark = document.documentElement.dataset.theme === 'dark';
   $('theme').textContent = dark ? 'Light mode' : 'Dark mode';
@@ -388,6 +378,10 @@ function routeStepCheck(step) {
   return {checked:true, needsReview:!!problems.length, precedent, note:problems.length
     ? 'Structural review needed (' + verdicts.join(', ') + ').' : ''};
 }
+function hasExactZeroOrTrace(row) {
+  return (row.exact_observations || []).some(record =>
+    record.yield_pct === 0 || record.outcome_status === 'trace');
+}
 function stepEvidencePanel(row, key) {
   const body = element('div', '', 'comparison-evidence');
   const grade = row.grade ? row.grade.replaceAll('_', ' ') : 'ungraded';
@@ -429,7 +423,7 @@ function stepEvidencePanel(row, key) {
       match.missing_source_fields.map(field => field.replaceAll('_', ' ')).join(', ')));
   }
   for (const record of row.exact_observations || []) {
-    body.append(element('p', 'Exact source experiment · ' + (record.yield_pct == null ?
+    body.append(element('p', 'Exact structure match · ' + (record.yield_pct == null ?
       (record.outcome_status || 'yield unknown') : record.yield_pct + '% source yield') +
       ' · ' + [record.reference_id, record.observation_id].filter(Boolean).join(' · ')));
   }
@@ -437,7 +431,9 @@ function stepEvidencePanel(row, key) {
   scientificNotes(body, row.recipe_conflicts || []);
   body.append(element('p', 'Outcomes apply to the source substrates and recipe. Supplied recipe check · ' +
     (row.recipe_status || 'not assessed').replaceAll('_', ' '), 'muted'));
-  return disclosure('Local evidence · ' + grade + (row.has_adverse ? ' · Adverse outcome' : ''), key + ':evidence', body);
+  const cautions = [row.has_adverse && 'Adverse outcome', hasExactZeroOrTrace(row) && 'Exact match with 0% or trace',
+    row.stereo_transfer_unverified && 'Stereo transfer unverified'];
+  return disclosure(['Local evidence', grade, ...cautions].filter(Boolean).join(' · '), key + ':evidence', body);
 }
 
 function routeComparison(view, comparison) {
@@ -454,7 +450,9 @@ function routeComparison(view, comparison) {
   const grades = [['No qualifying precedent', 'no_qualified_precedent'],
     ['Structural analogue', 'structural_analogue'], ['Context supported', 'context_supported']]
     .filter(([, grade]) => comparison.alternatives.some(row => gradeSteps(row, grade).length));
-  const flags = [['Exact source observations', 'exact_observation_step_ids'],
+  const exactLowSteps = row => Object.keys(row.steps || {}).filter(number => hasExactZeroOrTrace(row.steps[number]));
+  const showExactLow = comparison.alternatives.some(row => exactLowSteps(row).length);
+  const flags = [['Exact structure matches', 'exact_observation_step_ids'],
     ['Hard conflicts', 'conflict_step_ids'], ['Adverse outcomes', 'adverse_step_ids'],
     ['Compatibility alerts', 'alert_step_ids'], ['Ungraded', 'ungraded_step_ids'],
     ['Stereo transfer unverified', 'stereo_gap_step_ids'], ['Search capped', 'capped_step_ids'],
@@ -495,6 +493,7 @@ function routeComparison(view, comparison) {
       field('Operator examples', steps(summary.operator_example_step_ids));
       for (const [label, grade] of grades) field(label, steps(gradeSteps(row, grade)));
       field('Supporting source groups', steps(summary.supported_step_ids));
+      if (showExactLow) field('Exact match with 0% or trace', steps(exactLowSteps(row)));
       field('Source yield meets threshold', steps(summary.measured_at_threshold_step_ids));
       for (const [label, key] of flags) field(label, steps(summary[key]));
     } else card.append(element('p', 'Comparable step reviews unavailable.', 'muted'));
@@ -828,7 +827,6 @@ function toBottom() { $('scroll-area').scrollTop = $('scroll-area').scrollHeight
 function renderConversation(data) {
   const firstLoad = conversation === null;
   conversation = data;
-  updateMode();
   document.title = data.title + ' · Scientific workspace';
   const signature = JSON.stringify(data.turns.map(t => [t.id, t.status, t.answer_ref, t.error]));
   if (signature !== displayed) {
@@ -854,7 +852,7 @@ function renderConversation(data) {
     if (follow) requestAnimationFrame(toBottom);
     else $('scroll-area').scrollTop = position;
   }
-  updateProgress();
+  updateControls();
 }
 
 function elapsedText(start) {
@@ -1045,7 +1043,8 @@ function resizeInput() {
   $('question').style.height = 'auto'; $('question').style.height = Math.min($('question').scrollHeight, 140) + 'px';
 }
 function updateControls() {
-  updateMode();
+  $('history-only').hidden = !conversation?.read_only;
+  $('form').hidden = !!conversation?.read_only;
   $('send').disabled = !loaded || submitting || !!active || !$('question').value.trim();
   $('send').hidden = !!active; $('cancel').hidden = !active;
   $('cancel').disabled = !!stopping; $('cancel').setAttribute('aria-label', stopping ? 'Stopping investigation' : 'Stop investigation');
@@ -1061,8 +1060,7 @@ async function list() {
   const rows = await request('/conversations'); $('saved').replaceChildren();
   for (const row of rows) {
     const button = element('button', '', 'saved');
-    const modeLabel = workspaceModes.find(item => item.mode === (row.workspace_mode || 'normal'))?.label || '3. Normal';
-    button.title = row.title + ' — ' + modeLabel;
+    button.title = row.title;
     button.setAttribute('aria-current', identity === row.id ? 'page' : 'false');
     if (active?.conversation_id === row.id) { const dot = element('span', '', 'running-dot'); dot.setAttribute('aria-label', 'Running'); button.append(dot); }
     button.append(element('span', row.title, 'saved-title'));
@@ -1135,6 +1133,7 @@ async function stopActive() {
 }
 
 $('new').onclick = newChat;
+$('start-fresh').onclick = newChat;
 $('menu').onclick = () => setSidebar(!sidebarOpen);
 $('backdrop').onclick = () => { setSidebar(false); $('menu').focus(); };
 document.addEventListener('keydown', event => { if (event.key === 'Escape' && matchMedia('(max-width:760px)').matches) { setSidebar(false); $('menu').focus(); } });
@@ -1156,11 +1155,10 @@ window.addEventListener('hashchange', () => {
 });
 $('form').onsubmit = async event => {
   event.preventDefault(); const question = $('question').value.trim();
-  if (!question || !loaded || active || submitting) return;
+  if (!question || !loaded || active || submitting || conversation?.read_only) return;
   const source = identity; submitting = true; activityVersion++; updateControls(); $('error').textContent = '';
   try {
-    const mode = source ? (conversation?.workspace_mode || 'normal') : newMode;
-    const turn = await request('/turns', {method:'POST', body:JSON.stringify({question, conversation_id:source, mode})});
+    const turn = await request('/turns', {method:'POST', body:JSON.stringify({question, conversation_id:source})});
     $('question').value = ''; drafts.delete(source || 'new');
     activityVersion++;
     active = {conversation_id:turn.conversation_id, id:turn.turn_id, status:'queued', created_at:new Date().toISOString(), progress:[]};
@@ -1176,7 +1174,6 @@ async function initialize() {
   setSidebar(!matchMedia('(max-width:760px)').matches);
   try {
     const config = await request('/config'); token = config.token;
-    workspaceModes = config.workspace_modes || [];
     $('environment').replaceChildren(element('p', 'Agent: ' + config.runtime), element('p', 'Model: ' + config.model),
       element('p', 'Questions and tool context may be sent to your configured model provider. Investigation records stay local.'));
     if (config.research_settings) {
@@ -1185,6 +1182,11 @@ async function initialize() {
         ' · reasoning ' + (settings.requested.reasoning_effort || 'inherited') +
         ' · web search ' + (settings.requested.web_search || 'inherited') +
         ' (requested; access is checked during each investigation).'));
+    }
+    if (config.artifacts) {
+      const state = key => config.artifacts[key] ? 'present' : 'unavailable';
+      $('environment').append(element('p', 'Local indexes for new chats · Route similarity ' +
+        state('route_similarity_index') + ' · Route steps ' + state('route_step_index') + '.'));
     }
     active = (await request('/activity')).active; await list(); loaded = true; updateControls();
     const id = location.hash.slice(1);

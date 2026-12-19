@@ -39,10 +39,9 @@ Retain the existing dataset entries in the merged JSON to compare suppliers and
 inspect precedents. Model assets remain local generated dependencies, not files
 to commit with the wrapper.
 
-## Use in Tools + guidance or Normal mode
+## Use in scientific chat
 
-The operation appears in the standard capability catalogue. Tools + guidance is
-useful for exploratory supplier comparison; Normal also provides structured
+The operation appears in the standard capability catalogue alongside structured
 route authoring. An agent may compare the existing `disconnect_target` results
 with these predictions, expand a selected precursor, and review critical steps.
 

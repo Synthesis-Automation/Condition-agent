@@ -35,6 +35,38 @@ def _runtime():
     return runtime
 
 
+def test_isolated_script_verifies_server_exclusion(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    def command(argv, **kwargs):
+        enabled = "mcp_servers.local_data.enabled=false" not in argv
+        return SimpleNamespace(stdout=json.dumps([{"name": "local_data", "enabled": enabled}]))
+
+    runtime = _runtime()
+    monkeypatch.setattr("subprocess.run", command)
+    assert "mcp_servers.local_data.enabled=false" in runtime.without_inherited_servers(tmp_path, [])
+    monkeypatch.setattr("subprocess.run", lambda argv, **kwargs: command([]))
+    with pytest.raises(RuntimeError, match="could not disable"):
+        runtime.without_inherited_servers(tmp_path, [])
+
+
+def test_isolated_script_preserves_parent_environment_and_rejects_stale_output(tmp_path):
+    from chem_coworker.scientific_workspace.answers.answer_handoff import load_text_answer, prepare_answer_handoff
+    from chem_coworker.scientific_workspace.runtime.runtime_environment import runtime_environment
+
+    original = {"PYTHONPATH": str(tmp_path), "PYTHONSTARTUP": "injected.py", "PATH": "tools"}
+    child = runtime_environment(None, search_tool={}, environment=original)
+    assert "PYTHONPATH" not in child and "PYTHONSTARTUP" not in child
+    assert original["PYTHONPATH"] == str(tmp_path)
+    output = tmp_path / "agent-final.txt"
+    output.write_text("Old answer", "utf-8")
+    with pytest.raises(RuntimeError, match="already contains output"):
+        prepare_answer_handoff(tmp_path, tmp_path)
+    (tmp_path / "other.txt").hardlink_to(output)
+    with pytest.raises(ValueError, match="not a link"):
+        load_text_answer(tmp_path, tmp_path)
+
+
 def test_pilot_keeps_python_and_web_but_only_offers_one_agent_the_mcp(tmp_path, monkeypatch):
     runtime = _runtime()
     monkeypatch.setattr(runtime, "without_inherited_servers",

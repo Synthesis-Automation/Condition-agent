@@ -96,177 +96,119 @@ repeat across different concrete precursor sets. Select with strategy_id AND
 precursor_smiles from the chosen saved candidate for inspect_step_precedents or
 assess_retro_validity. Ambiguous IDs are rejected, not silently selected.
 
-For route-finding tasks, apply these decision checks without needing to load a guide:
+For route-finding tasks, adapt the following advice to the user's goal and
+constraints. Choose checks that could change the decision. For an existing
+route, a literature lookup or a single disconnection, start with that question.
+For detailed examples see w.task_guide('retrosynthesis') when available.
 
-- Establish chemical identity with analyze_molecule. Its v2 atom IDs refer to the
-  map-free canonical SMILES; motif/site indices are component-local and project
-  through components. Do not use input SMILES indices for a focused disconnection.
-  Inspect coverage and graph observations even when no named motif is recognized.
-  Use inspect_reactive_sites or compare_molecules for a concrete local question.
-- For a draft route, try check_route_consistency with reactions in forward order
-  and target_smiles. Inspect each flagged change, propagate verified corrections
-  through later steps and check again. Keep uncertain assignments visible.
+**Generate independent ideas.**
+
+- Establish target identity, form, protecting groups and stereochemistry with
+  analyze_molecule. Its v2 atom IDs use map-free canonical SMILES. Project
+  component-local motif indices through components. Check inspect_reactive_sites
+  or compare_molecules before focusing on a bond. An absent motif may reflect
+  dictionary coverage.
+- Define acceptable starting materials and step limits. For Level 1 stock run
+  check_level1_stock_access in the worker before route search. Check exact
+  candidate structures with assess_starting_material. Preserve access errors
+  and registry gaps. List membership leaves actual availability and quantity open.
+- For open-ended design, draft independently with chemical reasoning and RDKit
+  before looking up routes or templates. Explore different ring closures or
+  major fragment joins and credible entries. Keep the original drafts. Identify
+  the shared synthesis bottleneck and a competing site, product or stereoisomer
+  before expanding routine finishing steps.
+- Try check_route_consistency with target_smiles and forward reactions in
+  preparation order, branches first. Represent a required resolution explicitly
+  at the stereo handoff. Never silently assign a configuration between steps.
   A clean structural check leaves experimental feasibility open.
-- After drafting independently, try compare_route_constructions with target_smiles
-  and two to five routes, each with a unique route_id and forward reactions.
-  Inspect distinguishing_steps and checks. With a pinned fragment_index, try
-  search_fragment_precedents using a check's searches. Verify an experiment on
-  the differing bond or ring construction itself. Keep shared finishing steps
-  separate. Optional submitted reviews are advisory. A missing hit is neutral.
-  Use compare_route_proposals for the final assessed comparison_ref.
-- Optionally call collect_route_evidence on one to five drafts for the same
-  target. Keep the original leads alongside later reviews. Use previous_ref
-  after edits and lookup_refs for saved exact lookups. Inspect unmatched and
-  adverse claims. A shared citation does not verify the proposed conditions.
-- With a pinned evidence_catalog, optionally try lookup_reported_experiments
-  for the whole proposed reaction_smiles. Check lookup_complete, query_warnings
-  and record warnings. Verify the procedure and assay against the original source.
-  Include zero and trace outcomes. Missing evidence is neutral.
-- Track genuinely different construction strategies in decision notes: core
-  construction or entry material, key disconnection, preparation burden, supporting
-  refs, weakest step, next decisive question, and stop/revisit reason. Changes only
-  in halide, boron form or catalyst are usually realizations of the same strategy.
-  Consider alternative core construction and literature-derived intermediates;
-  use focused SSR to test concrete precursor choices. Keep a bounded open SSR
-  probe when it could reveal an overlooked strategy; supplier agreement is not
-  independent experimental support. Do not require every tool for every target.
-- When plans repeat and `fragment_index`, `route_step_index`, `route_catalog` and
-  `evidence_catalog` are pinned, try
-  `w.run_summary("find_alternative_constructions", {"target_smiles": target, "core_smiles": core, "known_constructions": groups})`.
-  Choose a whole ring system or major join. Group bonds formed together in each
-  step, using zero-based RDKit indices on the supplied target SMILES. Pass
-  `known_route_joins` separately with one combined bond set per route across
-  all steps. Inspect `origin_review` for repeated joins, uncertain origins and
-  carbonyl differences. Verify the cited experiment and check
-  both source coverage reports before interpreting a sparse result.
-- After drafting, the same indexes support an optional
-  `w.run_summary("find_alternative_branches", {"target_smiles": target, "core_smiles": core, "known_route_joins": joins, "intermediates": materials})`.
-  Or replace known_route_joins with routes (route_id and ordered reactions)
-  to trace all earlier drafts. Inspect draft_history and review_only for
-  unresolved comparisons. When specifying bonds, supply one combined set
-  of core bonds per prior route. Include up
-  to 12 exact intermediate SMILES if useful. Inspect `new_bond_options` for
-  possible different joins and `branches` for preparations. Verify the source
-  procedures and transfer separately. A new placement alone cannot establish
-  an independent strategy. Missing examples are neutral.
-- For related substrates after drafting, use
-  `w.run_summary("find_analogue_constructions", {"target_smiles": target, "routes": drafts})`.
-  The search selects up to four cores. To focus on an upstream preparation
-  add `intermediate_smiles` from the drafts. Inspect `transfer_context` and
-  `possible_new_bond_options` in the returned focus coordinates. Check all
-  placements, the original experimental product and the differences in
-  substrate and stereo. Keep `review_only` leads separate. No support for
-  the target reaction follows automatically from an analogue.
-- For a different preparation of a shared intermediate, try
-  `w.run_summary("find_intermediate_alternatives", {"target_smiles": target, "routes": drafts})`.
-  This compares whole branches at the handoff. Inspect each original experiment
-  for the actual isolated product. A deposited product alone is a lead.
-  Repeat with step-specific reviews and check blocked_observations. Only
-  supported_branch entries contain checked replacement proposals. Preserve
-  independent drafts and verify the remaining steps separately.
-- To follow an observation or peripheral `document_leads` hit after drafting,
-  use the pinned `evidence_catalog` with
-  `w.run_summary("trace_experimental_sequence", {"observation_id": hit["observation_id"], "target_smiles": target})`.
-  Optionally focus on one exact reactant with `precursor_smiles`. Each path
-  lists earlier steps in forward order, excluding the seed. Inspect
-  `strategic_steps` (one-based) and `gap_reasons`. Links within a publication
-  are inferred. Verify original experiments and keep leads across a gap separate.
-- Inspect transfer_review in step/condition precedents before borrowing conditions.
-  Same product with changed precursors is not an exact reaction precedent. A
-  transfer-group inventory change (for example B versus Sn) requires checking
-  the actual donor and reaction center. Equal inventories are not proof of transfer.
-  Record exact inspected experiment, inspected analogue with explicit differences,
-  generic transformation support, or unsupported proposal separately from graph
-  admission. No automatic similarity threshold establishes a close analogue.
-  For a decisive step with a published substrate series, compare examples sharing
-  the bond edits. Use compare_molecules on the reacting substrates and products to
-  identify substrates with similar nearby groups and ring junctions. If a later
-  step needs a handle at a specific position, include that handle and its position
-  in core_smiles, with the complete attached ring system as it exists at this
-  step. Compare against the proposed intermediate at this stage. Inspect the
-  matching row in the substrate table and trace that
-  handle through intervening steps. Record any untested retention as a gap. Inspect poor
-  outcomes on those substrates alongside successes on simpler ones. If changing
-  conditions changes the outcome, retain both experiments. Add each to the step's
-  support with its locator, analogue substrate, reported conditions and outcome.
-  Explain remaining substrate differences in the note. For mixtures, include
-  the competing site, observed ratio and isolation status.
-- A recipe's no_known_conflict only means the covered rules found no conflict.
-  Inspect compatibility.coverage and missing procedures/operating fields; do not
-  turn not_covered into a positive feasibility judgment. Reconcile formula, chemical
-  form and source quantities before converting them into a proposed protocol.
-- For a Level 1 stock constraint, run check_level1_stock_access in the investigation
-  worker before route search. Use assess_starting_material on candidate entries and
-  inspect_route_inputs on the selected routes. Check the local and registry source
-  outcomes explicitly. If the index is unavailable, record the error and the provenance
-  of any alternative exact-structure stock evidence. List membership leaves quantity open.
-- For a step limit, count preparations on every branch and any separate isolation of
-  the target stereoisomer. Track the longest branch separately. Carry unknown separation
-  requirements forward when choosing a route.
-- For alternative routes, use disconnect_target with diverse_constructions=True
-  and top_k=5 on the target or a pivotal intermediate. Keep the best baseline
-  and explore different verified ring closures or fragment joins before filling
-  in routine steps. A new donor or protecting group alone is a variant. A shared
-  target bond may still admit a different construction that bypasses a key risk.
-  Check displaced_baseline for variants with potentially better substrate or
-  material evidence before deciding. Use construction_proposals[i].proposal or
-  displaced_baseline[i].proposal with its saved_candidate in route assessments,
-  adding external_step_id. Cite the search in the operation's evidence_refs
-  for mapping recovery. Respect the validation budget and report shortfalls.
-  Inspect find_synthesis_precedents exact_target and route_connections.leads.
-  Use get_routes with a promising lead's get_routes_args to check the reported
-  sequence and retained handles. An exact product hit alone cannot verify a step.
-- Identify the shared synthesis bottleneck and a credible starting-material entry
-  before expanding finishing variants. In compare_route_proposals, check shared
-  target bonds across steps and the entry fragments each route assumes. Read
-  weakest_steps and the individual step_reviews for conflicts, detector coverage
-  and the closest precedent's substrate differences and measured outcome.
-  Before filling in routine steps, draw the proposed core-forming reaction and its
-  plausible competing site, product or stereoisomer. Seek an experiment on that
-  competition, including adverse outcomes. When useful, assess the competing
-  proposal explicitly. State which unresolved result would change the preference.
-  For a separate or expanded precedent check, give assess_step_plausibility the
-  proposed reaction SMILES directly or select a saved route step by ID.
-  If the final answer starts at a later intermediate, use revise_route_branch to
-  remove the upstream steps, inspect the revised inputs and compare the final
-  alternatives. Pass the resulting comparison_ref to route_answer.
-  Supply the exact inspect_route_inputs refs as input_refs in compare_route_proposals.
-  Consult step_evidence and preflight route_selection.review for weak constructions.
-  For a material risk, seek the closest supporting and adverse experiments and
-  revise the branch if a credible alternative addresses it. Explain which risk
-  changes and why the preferred route merits investigation, or state a tie.
-  Separate operator examples, transferable support and measured outcomes.
-  Never average grades or multiply analogue yields into a success estimate.
-- Before stopping at advanced route inputs, use inspect_route_inputs on the saved
-  route assessment, supplying leaf_queries=[{'smiles': leaf, 'terms': [source_name]}].
-  For unresolved preparation or supply, search exact structures/names in captured
-  sources and accessible primary literature. Inspect the passages behind a lead;
-  a name match, molecular-weight stop or vendor listing does not establish access.
-  If a plausible upstream preparation or alternative entry addresses the gap,
-  assign explicit structures, assess it and revise the branch. A limitation note
-  alone should not replace an available decision-changing check.
-- To check one proposed bond formation with search_fragment_precedents, give
-  target_smiles for the step product and required_formed_bond=[i,j] in zero-based
-  query atom order. Keep the site and critical feature together in one product
-  SMILES fragment, omitting peripheral groups and specifying relevant stereo.
-  Only bond_evidence=formed identifies an unambiguous mapped site. Check the
-  experiment for selectivity and outcome. Missing evidence is neutral.
-- If discovery is partial or transfer reports incomplete_search, keep the source
-  as a lead. When transfer could change the route choice, run an explicit
-  search_fragment_precedents query using the promising hit's discovery.query,
-  query_format and topology, with the target. Narrow a still-broad query to one
-  relevant attached region while preserving the core and substitution position.
-  Investigate the new search result; inspecting an old artifact does not complete
-  a search. Never clear a partial flag or infer absence from a bounded empty result.
-- Compare precursor complexity and preparation burden, including protection and
-  deprotection costs, alongside structural support. Reassess a proposed change;
-  more references or structural admission do not establish experimental feasibility.
-- Keep follow-up work bounded to a question that could change the decision. Stop
-  when evidence resolves it or distinct reasonable searches leave an explicit gap;
-  record the attempted check, remaining uncertainty and reason for stopping. If
-  upstream access remains unresolved, label the proposal as a route from advanced
-  inputs and compare alternatives on that same starting scope. State the preferred
-  route and its shared bottleneck in the concise answer summary.
+- Compare two to five drafts without evidence using compare_route_constructions
+  with target_smiles and routes (unique route_id and ordered reactions each).
+  Inspect distinguishing_steps and checks. Trace strategic bonds across the
+  full routes. Group reorderings, donor swaps and protecting-group variants
+  that repeat the same construction. Count upstream replacements separately.
+  Leave incomplete comparisons unresolved.
+
+**Search where it can change the plan.**
+
+Check operation_readiness and respect the user's search restrictions. Choose
+among local evidence, targeted web search of primary sources when available
+and another independent attempt. Preserve promising ideas when tools lack
+coverage. See w.task_guide('retrosynthesis_search') for call details.
+
+- For known chemistry try find_synthesis_precedents, then inspect exact_target
+  and route_connections.leads with get_routes and the lead's get_routes_args.
+  For related targets, find_similar_routes can suggest another sequence.
+- If ideas converge, try find_alternative_constructions on a whole ring system
+  or major join. Use find_alternative_branches with earlier drafts or
+  known_route_joins. Inspect draft_history, new_bond_options and review_only.
+- For sparse exact coverage try find_analogue_constructions on the target or
+  a pivotal draft intermediate. Check possible_new_bond_options in every
+  alignment and transfer_context for differences at the join and nearby.
+- For the same intermediate, find_intermediate_alternatives compares upstream
+  preparations. Verify isolated products before submitting reviews. Inspect
+  blocked_observations. A supported_branch covers only its replacement steps.
+  Follow document_leads via trace_experimental_sequence. Verify strategic_steps
+  in the original document and keep observations across gap_reasons separate.
+- For a missed bond try disconnect_target with required_disconnection_bond
+  indexed on the saved canonical focus_target_smiles. For a broader probe
+  try diverse_constructions=True and top_k=5. Inspect
+  displaced_baseline and construction_proposals. Retain the selected proposal's
+  saved_candidate, add external_step_id and cite the call in evidence_refs.
+- For a key construction try search_fragment_precedents with a comparison's
+  searches or the step product and required_formed_bond=[i,j] in zero-based
+  query order. Preserve the relevant substituent and position. Only
+  bond_evidence=formed identifies an unambiguous mapped site. For partial
+  discovery or incomplete_search, rerun a focused query if consequential.
+  Inspecting an earlier hit cannot complete the search.
+
+**Verify the distinguishing experiment.**
+
+- Even with strong analogue support, check exact observations for a critical
+  step with lookup_reported_experiments on reaction_smiles when available.
+  Inspect lookup_complete, query_warnings, record warnings, source_transfer_blocked
+  and target assays in the full record. A compact preflight can omit 0% or trace
+  outcomes and unresolved stereochemical transfer. Keep blocked records under
+  review. Read the original scheme and procedure. Compare both partners, product,
+  substitution positions, retained handles, stereo and isolation. Sequence
+  endpoints alone cannot verify each intermediate. Cite the precise locator.
+- Separate exact observations, close analogues with explicit differences,
+  broader precedent and untested proposals. Look for adverse results on the
+  closest substrates, including zero and trace outcomes or competing products.
+  Keep each outcome with its procedure, assay basis and selectivity. Inspect
+  transfer_review and assess a changed recipe separately. A no_known_conflict
+  result covers only the evaluated rules. Check compatibility.coverage.
+- Use collect_route_evidence to keep leads and reviews with each reaction.
+  Check unmatched, blocked and adverse records. Pass lookup_refs for exact
+  lookups and previous_ref after edits. A shared citation carries no automatic
+  support for a different reaction or set of conditions.
+- Use assess_step_plausibility for a proposed reaction SMILES or saved step,
+  and assess_route_step_forward for consequential product competition when
+  eligible. Strong support can promote a route. Missing evidence is neutral.
+  Address actual contradictions separately. Never convert grades or analogue
+  yields into probabilities of success.
+
+**Compare feasible entries and explain the choice.**
+
+- For assess_route_proposal pass proposal={"target_smiles": target, "steps": steps}.
+  Each step needs external_step_id, target_smiles for its product, and
+  precursor_smiles as one dot-separated string, e.g. "CCBr.N". Check the saved
+  call's execution_status before using its artifact_ref for inspect_route_inputs
+  or comparison. Fix a failed assessment before running dependent calls.
+- Compare routes from equally accessible starting materials. For advanced
+  leaves, search exact structures and names in primary
+  sources. If a credible preparation addresses a gap, revise the branch with
+  revise_route_branch. Otherwise label the scope as a route from advanced
+  inputs. A vendor listing alone cannot establish supply.
+- Recheck the whole route after edits, including downstream structures,
+  input checks and evidence for changed steps. Count preparations on every
+  branch and separate stereoisomer isolation once. Track longest branch separately.
+- For assessed alternatives use compare_route_proposals with the exact input_refs
+  from inspect_route_inputs. Review weakest_steps, step_evidence and preflight
+  route_selection.review. Use the resulting comparison_ref for those routes.
+- Stop when another check is unlikely to change the decision. Record branch
+  choices, evidence, remaining gaps and reason for stopping. Briefly explain the
+  preferred route or tie, its key risk, a credible backup that changes that risk
+  if one exists, and the next decisive test. Follow the active answer format.
 
 Notes use w.store.note(kind, text, evidence_refs=(ref,)); kinds are 'hypothesis',
 'decision', 'question', 'limitation' and 'review'. Record branch choices as 'decision'.
@@ -281,9 +223,11 @@ w.store.attach_file and label derived analysis. For recorded calculations:
 event = w.run_python('analysis.py', parameters,
                      evidence_refs=(source_ref,), timeout_seconds=60)
 ```
-The script receives input.json and output.json paths as sys.argv[1:3]. Read parameters
-and evidence from the input and write JSON output. Code, inputs, exit status and
-output are recorded. Execution records a calculation, not its correctness.
+The script receives input.json and output.json paths as sys.argv[1:3]. Use
+encoding="utf-8" for both, including on Windows. Read parameters and evidence
+from the input and write JSON output. Check execution_status in the saved
+artifact before citing result. For a failed run inspect error, stderr and
+returncode when available. The record documents the calculation only.
 
 Literature access is an application capability, independent of deterministic chemistry:
 - w.fetch_source(url, title=title) saves a raw HTML/text/PDF snapshot and extracted

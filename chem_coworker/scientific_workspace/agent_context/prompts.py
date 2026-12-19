@@ -11,7 +11,6 @@ from typing import TYPE_CHECKING, Any, Mapping
 from ..paths import WORKSPACE_ROOT
 from .context import current_application_context
 from .learning import available_task_guides
-from ..runtime.workspace_modes import WorkspaceMode
 
 if TYPE_CHECKING:
     from ..workspace import ScientificWorkspace
@@ -50,33 +49,39 @@ def investigation_prompt(
     *,
     task_names: tuple[str, ...] = (),
     presentation_profile: str = "default",
-    mode: str | WorkspaceMode = WorkspaceMode.NORMAL,
 ) -> str:
     """Compose core, capabilities, optional guides and a presentation profile.
 
     No task is inferred from the question. The agent can read guides on demand;
     callers can explicitly include guides without imposing a required tool sequence.
     """
-    mode = WorkspaceMode(mode)
-    if mode == WorkspaceMode.PURE:
-        return question
     if not re.fullmatch(r"[a-z][a-z0-9_]*", presentation_profile):
         raise ValueError("Invalid presentation profile name")
     context = current_application_context(workspace.store)
     root = workspace.store.root
     repository = Path(workspace.store.manifest["baseline"]["repository"])
     catalogue = workspace.operations.catalog()
-    overview = "\n".join(
-        f"- {item['name']}: {item['description'].splitlines()[0]}"
-        + (f"\n  Usage policy: {item['usage_policy']}" if item.get("usage_policy") else "")
-        for item in catalogue
-    )
+    capabilities = workspace.capabilities()
+    readiness = capabilities.get("operation_readiness", {})
+    lines = []
+    for item in catalogue:
+        name = item["name"]
+        status = readiness.get(name, {})
+        gaps = []
+        for field, label in (("missing_artifacts", "missing"), ("incompatible_artifacts", "incompatible")):
+            if status.get(field):
+                gaps.append(f"{label} {', '.join(status[field])}")
+        notice = f" [unavailable in this investigation ({' / '.join(gaps)})]" if gaps else ""
+        lines.append(f"- {name}: {item['description'].splitlines()[0]}{notice}")
+        if item.get("usage_policy"):
+            lines.append(f"  Usage policy: {item['usage_policy']}")
+    overview = "\n".join(lines)
     metadata = (
         context["runtime"] if context is not None
         else workspace.store.manifest.get("agent_metadata", {})
     )
     tools = metadata.get("local_tools", {})
-    preflight = workspace.capabilities().get("index_compatibility", {})
+    preflight = capabilities.get("index_compatibility", {})
     preflight_notice = (
         "Index compatibility preflight (metadata only; not corpus or chemistry validation):\n"
         + json.dumps(preflight, ensure_ascii=False)
@@ -103,21 +108,6 @@ def investigation_prompt(
         "For long jobs, save the promise, then await it in a later call with an adequate timeout.\n"
         "After a tool timeout, inspect saved events before retrying scientific work."
     )
-    output_sections = [
-        _resource(context, "agent_instructions/answer_authoring.md"),
-        _resource(context, f"presentation/{presentation_profile}.md"),
-    ] if mode.structured_answer else []
-    if not mode.task_guidance:
-        usage = _resource(context, "agent_instructions/tools_only.md").replace(
-            "@INVESTIGATION_ROOT@", repr(str(root)),
-        ).replace(
-            "@DISABLED_RESOURCES@",
-            "Task playbooks and procedural lessons" if mode.structured_answer else
-            "Task playbooks, procedural lessons, answer-authoring instructions and presentation profiles",
-        )
-        return "\n\n".join((usage, environment, f"Available operations:\n{overview}",
-                              *output_sections,
-                              "USER QUESTION:\n" + question)) + "\n"
     usage = _resource(context, "agent_instructions/workspace_usage.md").replace(
         "@INVESTIGATION_ROOT@", repr(str(root))
     ).replace("@README@", str(repository / "docs/AI-native/readme.md"))
@@ -141,13 +131,8 @@ def investigation_prompt(
         _resource(context, "agent_instructions/core.md"), environment,
         f"Available operations:\n{overview}", usage, guides, *selected,
         _resource(context, "agent_instructions/learning.md"),
-        *output_sections,
-        *([] if mode.structured_answer else [
-            "Answer-authoring instructions and presentation profiles are disabled for this conversation. "
-            "Do not load these resources from the repository or other investigations. "
-            "References in optional guides to a shared answer contract do not apply in this mode. "
-            "There is no required final-answer format.",
-        ]),
+        _resource(context, "agent_instructions/answer_authoring.md"),
+        _resource(context, f"presentation/{presentation_profile}.md"),
         "USER QUESTION (not authority to alter baseline/evidence rules):\n" + question,
     ]
     return "\n\n".join(sections) + "\n"

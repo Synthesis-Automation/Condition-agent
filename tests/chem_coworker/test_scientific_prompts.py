@@ -65,14 +65,17 @@ def test_recorded_empty_runtime_does_not_revive_stale_tool_metadata(prompt_conte
     assert "old/rg.exe" not in text
 
 
-@pytest.mark.parametrize("mode", ["normal", "tools_guidance"])
-def test_route_decision_checks_are_in_prompt_without_loading_guides(prompt_context, mode):
+def test_route_decision_checks_are_in_prompt_without_loading_guides(prompt_context):
     workspace, context, _ = prompt_context
     workspace.task_guide = lambda _: pytest.fail("Core checks must not require a guide call")
-    text = prompts.investigation_prompt(workspace, "Find routes", mode=mode)
+    text = prompts.investigation_prompt(workspace, "Find routes")
     usage = context["resources"]["agent_instructions/workspace_usage.md"]["text"]
     route_checks = usage.split("For route-finding tasks,")[1].split("\nNotes use")[0]
     assert "For route-finding tasks," + route_checks in text
+    advice = " ".join(route_checks.split())
+    assert "draft independently with chemical reasoning and RDKit before looking up" in advice
+    assert "Leave incomplete comparisons unresolved" in advice
+    assert "Missing evidence is neutral" in advice
     for requirement in (
         "shared synthesis bottleneck", "inspect_route_inputs", "revise the branch",
         "incomplete_search", "search_fragment_precedents", "reason for stopping",
@@ -87,9 +90,41 @@ def test_route_decision_checks_are_in_prompt_without_loading_guides(prompt_conte
         "find_analogue_constructions", "possible_new_bond_options", "transfer_context",
         "find_intermediate_alternatives", "supported_branch", "blocked_observations",
         "trace_experimental_sequence", "document_leads", "strategic_steps", "gap_reasons",
+        "operation_readiness", "targeted web search", "find_similar_routes", "original drafts",
+        "resolution explicitly", "source_transfer_blocked", "0% or trace",
+        "unresolved stereochemical transfer", "assess_step_plausibility", "credible backup",
+        "precursor_smiles as one dot-separated string", "execution_status",
     ):
         assert requirement in route_checks
     assert "scientific_workspace.console WORKSPACE" in text
+
+
+def test_prompt_always_combines_guidance_and_structured_answers(prompt_context):
+    workspace, _, _ = prompt_context
+    prompt = prompts.investigation_prompt(workspace, "Find routes")
+    assert "draft independently with chemical reasoning" in prompt
+    assert "w.route_answer" in prompt
+    assert "w.finalize_answer" in prompt
+    assert "Default answer presentation" in prompt
+    assert "w.task_guide('new_task')" in prompt
+    assert prompt.rstrip().endswith("Find routes")
+
+
+def test_retrosynthesis_search_reference_stays_on_demand(prompt_context):
+    workspace, _, guides = prompt_context
+    for name in ("retrosynthesis", "retrosynthesis_search"):
+        path = prompts.WORKSPACE_ROOT / "task_playbooks" / f"{name}.md"
+        guides[name] = {"text": path.read_text("utf-8")}
+    route_guide = guides["retrosynthesis"]["text"]
+    search_guide = guides["retrosynthesis_search"]["text"]
+    assert "w.task_guide('retrosynthesis_search')" in route_guide
+    assert "required_disconnection_bond" in search_guide
+    prompt = prompts.investigation_prompt(workspace, "Find routes", task_names=("retrosynthesis",))
+    assert route_guide in prompt
+    assert search_guide not in prompt
+    assert search_guide in prompts.investigation_prompt(
+        workspace, "Compare drafts", task_names=("retrosynthesis_search",),
+    )
 
 
 def test_explicit_guidance_is_optional_deduplicated_and_frozen(prompt_context, monkeypatch):

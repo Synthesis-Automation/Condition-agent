@@ -36,7 +36,7 @@ chemical feasibility or semantic support for an agent's claims.
 
 ## Use and remaining data migration
 
-Restart the scientific-chat server, refresh the browser and create a new **Normal**
+Restart the scientific-chat server, refresh the browser and create a new
 investigation. Do not change a pinned investigation's baseline to continue with new
 scientific code. Source-led planning can continue with explicit condition-data gaps.
 

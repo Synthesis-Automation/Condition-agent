@@ -118,10 +118,10 @@ def _verify_published_record(record: Mapping[str, Any], baseline: Mapping[str, A
 
 
 def disabled_learning_context() -> dict[str, Any]:
-    """An explicit empty snapshot for conversations without the suggestion layer."""
+    """Return an empty snapshot for standalone baselines built without guidance."""
     payload = {"schema_version": "scientific_learning_context.v1", "enabled": False,
                "lesson_store": None, "guides": {}, "lessons": {task: [] for task in TASKS},
-               "warnings": [], "authority": "disabled_by_workspace_mode"}
+               "warnings": [], "authority": "disabled_by_baseline_configuration"}
     return {**payload, "sha256": _digest(payload)}
 
 

@@ -1,4 +1,4 @@
-"""Recorded development smoke test or Tools + guidance supplier investigation.
+"""Recorded development smoke test or scientific workspace supplier investigation.
 
 This is not a blind chemistry benchmark or an independent release evaluation.
 """
@@ -16,9 +16,9 @@ from chem_coworker.scientific_workspace.adapters.operations import ScientificOpe
 from chem_coworker.scientific_workspace.adapters.retrochimera import RetroChimeraWorker
 from chem_coworker.scientific_workspace.agent_context.context import record_application_context
 from chem_coworker.scientific_workspace.agent_context.prompts import investigation_prompt
-from chem_coworker.scientific_workspace.core.baseline import capture_baseline
+from chem_coworker.scientific_workspace.answers.answer_contracts import ScientificAnswer, validate_answer_evidence
+from chem_coworker.scientific_workspace.core.baseline import capture_baseline, verify_baseline
 from chem_coworker.scientific_workspace.runtime.agent_runtime import CodexRuntime
-from chem_coworker.scientific_workspace.runtime.workspace_modes import WorkspaceMode, runtime_configuration
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -42,7 +42,7 @@ def main() -> None:
     store = InvestigationStore.create(
         args.output, objective="Evaluate the optional RetroChimera supplier on development targets",
         baseline=baseline, constraints=("Development only; no independent chemistry validation claim",),
-        agent_metadata={"pilot": "retrochimera_supplier", "mode": "tools_guidance" if args.agent else "authored_smoke"},
+        agent_metadata={"pilot": "retrochimera_supplier", "agent_requested": args.agent},
     )
     store.attach_file(__file__, description="Supplier pilot harness")
     if not args.agent:
@@ -59,12 +59,11 @@ def main() -> None:
         store.set_status("completed" if all(s["status"] == "completed" for s in summaries) else "failed", "Authored live supplier smoke complete")
         return
     runtime = CodexRuntime(profile="research", reasoning_effort="high", timeout_seconds=args.seconds)
-    mode = WorkspaceMode.TOOLS_GUIDANCE
-    record_application_context(store, turn_id="supplier-pilot", runtime=runtime_configuration(runtime.describe(), mode))
+    record_application_context(store, turn_id="supplier-pilot", runtime=runtime.describe())
     w = ScientificWorkspace(store.root)
     question = f"""User-authorized development test of an additional single-step supplier.
 Target: {args.target}
-Use Tools + guidance mode and finish within {args.seconds} seconds. Do not modify source,
+Finish within {args.seconds} seconds. Do not modify source,
 install packages, read prior generated answers, or change pinned artifacts. Research only.
 Compare disconnect_target and predict_retrochimera on this target. The new supplier is
 experimental: its model probability is NOT feasibility confidence. Use the persistent
@@ -81,7 +80,7 @@ Explain what each supplier actually contributed. Distinguish a new supplier sugg
 from a route idea you already knew, and variation in reagents from a new disconnection.
 Use at most two short proposed routes, clearly identifying incomplete branches. Record
 calls and review notes in the workspace. Close the console with quit when finished.
-Reserve the last 120 seconds for reporting. Final response: concise Markdown with a
+Reserve the last 120 seconds for reporting. Include in answer_markdown a concise
 supplier comparison, explicit reaction SMILES, critical review findings, call references,
 timings where recorded, and a recommendation. This is one development case, not evidence
 of general superiority. Do not create or modify application files.
@@ -92,19 +91,21 @@ of general superiority. Do not create or modify application files.
     started = monotonic()
     try:
         result = runtime.run(
-            prompt=investigation_prompt(w, question, mode=mode), workspace=store.root,
+            prompt=investigation_prompt(w, question), workspace=store.root,
             turn_directory=turn, thread_id=None, cancel=Event(),
             on_event=lambda event: print(json.dumps({"type": event.get("type")}), flush=True)
             if event.get("type") in {"turn.completed", "turn.failed"} else None,
-            mode=mode,
         )
+        verify_baseline(baseline)
+        answer = ScientificAnswer.model_validate(result.answer)
+        answer.evidence_refs = validate_answer_evidence(answer, store)
         report = {"status": "completed", "elapsed_seconds": monotonic() - started,
-                  "mode": mode.value, "usage": result.usage, "answer": result.answer}
-        (store.root / "assistant_review.md").write_text(result.answer.get("answer_markdown", ""), "utf-8")
-        store.set_status("completed", "Tools + guidance development investigation completed; chemistry review remains provisional")
+                  "usage": result.usage, "answer": answer.model_dump()}
+        (store.root / "assistant_review.md").write_text(answer.answer_markdown, "utf-8")
+        store.set_status("completed", "Workspace investigation completed. Chemistry review remains provisional.")
     except Exception as exc:
         report = {"status": "error", "elapsed_seconds": monotonic() - started,
-                  "mode": mode.value, "error": {"type": type(exc).__name__, "message": str(exc)}}
+                  "error": {"type": type(exc).__name__, "message": str(exc)}}
         store.set_status("failed", "Agent runtime did not complete; inspect preserved calls and logs")
     (store.root / "pilot_report.json").write_text(json.dumps(report, indent=2), "utf-8")
     print(json.dumps({k: v for k, v in report.items() if k != "answer"}), flush=True)
