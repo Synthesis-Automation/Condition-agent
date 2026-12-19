@@ -379,6 +379,29 @@ def _valid_fields(smiles: str) -> bool:
             and (not sides[1] or concrete_material_side(sides[1])))
 
 
+@dataclass(frozen=True)
+class ExperimentQuery:
+    """Directed, map-free material multisets. A catalog key alone can lose enhanced stereo."""
+
+    materials: tuple[str, str]
+    reaction_id: str
+    warnings: tuple[str, ...]
+
+
+def experiment_query(reaction_smiles: str) -> ExperimentQuery:
+    """Validate a whole reaction for direct lookup or cross-draft source comparison."""
+    if not isinstance(reaction_smiles, str) or not _valid_fields(reaction_smiles):
+        raise ValueError("invalid_reaction_graph")
+    identity = canonical_reaction_identity(reaction_smiles)
+    if identity is None:
+        raise ValueError("invalid_reaction_graph")
+    left, _, right = split_reaction_fields(reaction_smiles)
+    reactants, products = canonical_material_side(left), canonical_material_side(right)
+    if not reactants or not products:
+        raise ValueError("unsupported_material_graph")
+    return ExperimentQuery((reactants, products), identity.reaction_id, _mapping_warnings(reaction_smiles))
+
+
 def lookup_reported_experiments(
     reaction_smiles: str, catalog: ProcessedCatalog | str | Path | None, *,
     fragment_index: str | Path | None = None, limit: int = 20,
@@ -386,17 +409,13 @@ def lookup_reported_experiments(
     """Look up the exact whole reaction and bind reported fields to individual observations."""
     if type(limit) is not int or not 1 <= limit <= 512:
         raise ValueError("experiment candidate limit must be between 1 and 512")
-    if not isinstance(reaction_smiles, str) or not _valid_fields(reaction_smiles):
-        return ReportedExperimentLookup("invalid_query", "invalid_reaction_graph", False, False, 0, ())
-    identity = canonical_reaction_identity(reaction_smiles)
-    if identity is None:
-        return ReportedExperimentLookup("invalid_query", "invalid_reaction_graph", False, False, 0, ())
-    left, _, right = split_reaction_fields(reaction_smiles)
-    target = canonical_material_side(left), canonical_material_side(right)
-    if not all(target):
-        return ReportedExperimentLookup("invalid_query", "unsupported_material_graph", False, False, 0, ())
+    try:
+        identity = experiment_query(reaction_smiles)
+    except ValueError as exc:
+        return ReportedExperimentLookup("invalid_query", str(exc), False, False, 0, ())
+    target = identity.materials
     has_relative_stereo = any("|" in side for side in target)
-    warnings = _mapping_warnings(reaction_smiles)
+    warnings = identity.warnings
     if catalog is None:
         return ReportedExperimentLookup.unavailable(query_warnings=warnings)
     try:

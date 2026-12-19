@@ -1,4 +1,4 @@
-# Retrosynthesis investigation adviser v22
+# Retrosynthesis investigation adviser v23
 
 This is an optional menu. Choose the questions that matter to the user's decision;
 skip, reorder, repeat or replace suggestions. Shared scientific contracts still apply.
@@ -51,6 +51,16 @@ Open the saved `record_path` or `procedure_path` and verify the source experimen
 at `source_url` when available. Distinguish zero and trace from unreported assays.
 An exact graph can describe an unsuccessful attempt. Missing records are neutral.
 
+To keep step-specific sources across revisions, try `collect_route_evidence`
+with the target and one to five drafts. In each draft's `evidence` supply
+`step`, `reaction_smiles`, `url` and `locator`. Save leads even when the
+subsequent web review concentrates on another step. Add `observed`,
+`assessment` and `scope` after inspecting the source. Link repeated reports
+with the same `experiment_id` only after checking quantities, procedure and
+outcome. Use `previous_ref` for the earlier collection and `lookup_refs` for
+saved direct searches. Review adverse, blocked, detached and unmatched
+records. Different drafts can share pointers without sharing conditions.
+
 After reading the source, optionally repeat the comparison with an `evidence`
 list in the relevant draft. Each entry gives `step` (one-based), that exact
 `reaction_smiles`, `product_bonds` (zero-based RDKit pairs in canonical step
@@ -69,8 +79,11 @@ differences. A partial trace cannot establish novelty. Verify the experiment
 before crediting a distinct route.
 
 After drafting a route, consider `find_alternative_branches` with target and
-core SMILES, one nonempty `known_route_joins` set per prior route and optional
+core SMILES, all earlier `routes` (route_id and ordered reactions) and optional
 `intermediates` (up to 12 exact SMILES from the draft). Compare the reported
+joins in `draft_history` against each draft. Inspect `review_only` separately
+when earlier joins are unresolved. If you already know the bond sets you can
+supply `known_route_joins` in place of routes. Compare the reported
 substrates and product against each `new_bond_options` placement. Inspect
 `branches` for source steps leading to a proposed intermediate. A peripheral
 `document_leads` hit may point to a source describing how the starting core

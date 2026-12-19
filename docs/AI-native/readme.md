@@ -212,6 +212,63 @@ also stop before a procedure described on the next line of the patent.
 When comparing drafts, keep the original leads alongside the final citations.
 Record which exact reactions and which conditions each source establishes.
 
+#### Keeping step evidence across drafts
+
+Use `collect_route_evidence` before revising a portfolio and again after
+edits. Supply one to five drafts ending at the same target. This call
+works offline without an index. Add prior web claims under the appropriate
+draft's `evidence` and link completed `lookup_reported_experiments` calls
+from the same investigation through `lookup_refs`.
+
+```python
+reaction = "CCBr.O>>CCO"
+lead = {
+    "step": 1, "reaction_smiles": reaction,
+    "url": "https://example.org/source", "locator": "Example 7",
+}
+first = w.run("collect_route_evidence", {
+    "target_smiles": "CCO",
+    "routes": [{"route_id": "initial", "reactions": [reaction], "evidence": [lead]}],
+})
+# The URL above is a placeholder for a draft lead.
+updated = w.run("collect_route_evidence", {
+    "target_smiles": "CCO", "previous_ref": first.artifact_ref,
+    "routes": [
+        {"route_id": "reordered", "reactions": ["O.CCBr>>OCC"]},
+        {"route_id": "changed", "reactions": ["O.CCCl>>CCO"]},
+    ],
+})
+saved = w.store.read_artifact(updated.artifact_ref)["result"]
+for group in saved["groups"]:
+    print(group["positions"], group["citation_indices"], group["adverse_indices"])
+```
+
+In this example only the bromide reaction inherits the lead. Matching
+uses the directed reactant and product graphs, including multiplicity,
+charge and stereochemistry. Different agent fields can share pointers.
+Check conditions independently. Conflicting maps stay unresolved. Review
+`unmatched` for newly misassigned citations and `detached_citation_indices`
+for earlier steps that have left the portfolio. Saved indices are zero-based
+and submitted step numbers start at one.
+
+The default assessment is `lead`. For `support`, `adverse` or `uncertain`,
+include `observed` and describe any `transfer` limits. Record the source
+`origin` (`draft`, `web` or `review`) and `scope` (`exact`, `analogue` or
+`unspecified`). The operation preserves the supplied claims without checking
+the literature. `repeated_locators` identifies repeated URL and locator pairs
+within a reaction. Give matching reports a shared `experiment_id` only after
+comparing the original procedures and observations. Inspect `linked_reports`
+and keep all publication links. A lookup can include blocked, zero or trace
+observations even when a usable link is present. Coverage and citation counts
+have no ranking effect.
+
+When a review is specific to the construction, include the full
+`product_bonds` from that step's construction check. Use the position's
+`applicable_citation_indices` when reporting support. A different atom
+origin can leave the materials unchanged while changing which bond forms.
+The source remains in the reaction group and the incompatible step lists it
+under `construction_mismatch_indices`.
+
 #### Comparing draft constructions and checking their precedents
 
 Before spending a source-search budget, save two to five independent proposals

@@ -47,6 +47,46 @@ _PRECEDENT = (
 _MIGRATION_GEOMETRY = ("audit_id", "status", "summary", "alternative_product_smiles")
 
 
+def route_evidence_preview(source: Mapping[str, Any], *, limit: int) -> dict[str, Any]:
+    """Keep adverse claims, uncertain lookups and missing pointers visible in a bounded summary."""
+    groups = source.get("groups", [])
+    entries = source.get("citations", [])
+    adverse = [i for i, item in enumerate(entries) if item["assessment"] == "adverse"]
+    concerns = [i for i, group in enumerate(groups) if
+                group["adverse_indices"] or group["zero_or_trace"] or group["blocked_observations"]]
+    mismatches = [i for i, group in enumerate(groups)
+                  if any(p.get("construction_mismatch_indices") for p in group["positions"])]
+    missing = [i for i, group in enumerate(groups) if any(p["pointer"] == "none" for p in group["positions"])]
+    incomplete = [i for i, group in enumerate(groups) if group["incomplete_lookup"]]
+    order = list(dict.fromkeys([*concerns, *mismatches, *incomplete, *missing, *range(len(groups))]))
+    preview = []
+    for i in order[:limit]:
+        group = groups[i]
+        preview.append({
+            "group_path": ["result", "groups", i],
+            "positions": [[p["route_id"], p["step"], p["pointer"]] for p in group["positions"][:4]],
+            "position_count": len(group["positions"]), "citation_count": len(group["citation_indices"]),
+            "citation_indices": group["citation_indices"][:4],
+            "mixed_exact_claims": group["mixed_exact_claims"], "adverse_indices": group["adverse_indices"][:4],
+            "zero_or_trace_count": len(group["zero_or_trace"]), "blocked_count": len(group["blocked_observations"]),
+            "lookup_indices": group["lookup_indices"][:4],
+        })
+    return {
+        "group_count": len(groups), "citation_count": len(entries), "lookup_count": len(source.get("lookups", [])),
+        "unresolved_count": len(source.get("unresolved_positions", [])),
+        "unmatched_count": len(source.get("unmatched", [])),
+        "detached_count": len(source.get("detached_citation_indices", [])),
+        "detached_lookup_count": len(source.get("detached_lookup_indices", [])),
+        "unmatched_adverse_count": sum(e["citation"]["assessment"] == "adverse" for e in source.get("unmatched", [])),
+        "adverse_count": len(adverse), "adverse_indices": adverse[:20],
+        "review_group_indices": concerns, "incomplete_group_indices": incomplete, "missing_group_indices": missing,
+        "construction_mismatch_group_indices": mismatches,
+        "groups": preview, "groups_omitted": len(groups) - len(preview),
+        "hint": "Inspect saved groups, citations, lookups and unmatched claims by original index. "
+                "Each group previews up to four positions and locators. Missing evidence is neutral.",
+    }
+
+
 def reported_experiments_preview(
     source: Mapping[str, Any], *, limit: int, view: _Projection | None = None,
     locators_only: bool = False,
@@ -175,7 +215,7 @@ def alternative_branch_preview(
 
     result = fields(source, (
         "schema_version", "definition_version", "query_id", "search_status", "stop_reason",
-        "returned_count", "sources", "excluded", "screened_patterns", "retrieval_exclusions",
+        "returned_count", "review_only_count", "sources", "excluded", "screened_patterns", "retrieval_exclusions",
         "fragment_definition_version", "strategic_definition", "document_lead_count", "warnings", "limitations",
     ))
     if "intermediate_search" in source:
@@ -187,13 +227,42 @@ def alternative_branch_preview(
             "target_smiles", "core_smiles", "known_route_joins", "intermediates",
         )))
 
+    def draft(item: Mapping[str, Any], path: str) -> dict[str, Any]:
+        row = fields(item, (
+            "route_id", "status", "comparison_complete_in_model", "unresolved_steps", "trace_definition_version",
+        ))
+        row["saved_step_count"] = len(item.get("steps", []))
+        if not locators_only:
+            row.update(fields(item, ("core_joins",)))
+            warnings = item.get("warnings", [])
+            row["warnings"] = projection.preview(warnings, path + ".warnings", limit=limit)
+            row["warnings_omitted"] = len(warnings) - len(row["warnings"])
+        return row
+
+    history = source.get("draft_history")
+    if isinstance(history, Mapping):
+        result["draft_history"] = fields(history, (
+            "schema_version", "definition_version", "comparison_complete_in_model", "coordinates", "warnings",
+        ))
+        # Show unresolved steps for every draft even when paging the source leads.
+        result["draft_history"]["routes"] = projection.preview(
+            history.get("routes", []), "$.result.draft_history.routes", draft, limit=5,
+        )
+        result["hint"] = (
+            "Inspect result.draft_history.routes[i].steps for bond assignments. "
+            "Review-only leads have uncertain novelty and are excluded from returned_count."
+        )
+
     def alternative(item: Mapping[str, Any], _: str) -> dict[str, Any]:
-        row = fields(item, ("observation_id", "reaction_id", "reference_id", "citation", "admission_tier"))
+        row = fields(item, (
+            "observation_id", "reaction_id", "reference_id", "citation", "admission_tier", "comparison",
+            "needs_comparison_review",
+        ))
         if not locators_only:
             row.update(fields(item, (
                 "reactants_smiles", "product_smiles", "product_bonds", "admission_reasons",
-                "target_bond_options", "new_bond_options",
-                "comparison", "transfer_cautions", "route_context", "warnings", "sources",
+                "target_bond_options", "new_bond_options", "possible_new_bond_options",
+                "transfer_cautions", "route_context", "warnings", "sources",
             )))
             if "transfer_context" in item:
                 context = item["transfer_context"]
@@ -229,7 +298,9 @@ def alternative_branch_preview(
             row.update(fields(item, ("reactants_smiles", "product_smiles", "admission_reasons", "warnings")))
         return row
 
-    for key, project in (("alternatives", alternative), ("branches", branch), ("document_leads", document)):
+    for key, project in (
+        ("alternatives", alternative), ("review_only", alternative), ("branches", branch), ("document_leads", document),
+    ):
         if key in source:
             result[key] = projection.preview(source[key], f"$.result.{key}", project, limit=limit)
             result[f"{key}_omitted"] = len(source[key]) - len(result[key])

@@ -27,9 +27,12 @@ def _pairs(edges: Sites) -> list[list[int]]:
     return [list(e) for e in sorted(edges)]
 
 
-def _validate_drafts(routes: list[dict[str, Any]]) -> None:
-    if not isinstance(routes, list) or not 2 <= len(routes) <= 5:
-        raise ValueError("Compare two to five draft routes")
+def validate_draft_routes(routes: list[dict[str, Any]], *, minimum: int = 2) -> None:
+    """Validate draft IDs and bounded input lists. Each consumer checks its own evidence."""
+    if type(minimum) is not int or minimum not in (1, 2):
+        raise ValueError("Minimum route count must be one or two")
+    if not isinstance(routes, list) or not minimum <= len(routes) <= 5:
+        raise ValueError("Compare two to five draft routes" if minimum == 2 else "Supply one to five draft routes")
     seen: set[str] = set()
     for route in routes:
         if not isinstance(route, dict) or set(route) - {"route_id", "reactions", "evidence"}:
@@ -147,14 +150,8 @@ def _comparison(
     }
 
 
-def compare_route_constructions(target_smiles: str, routes: list[dict[str, Any]]) -> dict[str, Any]:
-    """Group observed strategic cuts, retaining uncertain drafts and site-specific source reviews.
-
-    Submit two to five drafts with route_id and ordered forward reactions. On
-    review, repeat those drafts with optional evidence copied from the exact
-    step and its complete canonical product_bonds. No external calls are made.
-    """
-    _validate_drafts(routes)
+def validate_draft_target(target_smiles: str) -> None:
+    """Reject target text that would lose information during graph normalization."""
     if not isinstance(target_smiles, str) or not target_smiles or len(target_smiles) > 2000:
         raise ValueError("Supply the intended target SMILES")
     # RDKit would silently discard a trailing molecule name or enhanced
@@ -163,6 +160,17 @@ def compare_route_constructions(target_smiles: str, routes: list[dict[str, Any]]
         c.isspace() or not c.isprintable() or c in "|~" for c in target_smiles
     ):
         raise ValueError("Supply plain target SMILES without a name or extended annotations")
+
+
+def compare_route_constructions(target_smiles: str, routes: list[dict[str, Any]]) -> dict[str, Any]:
+    """Group observed strategic cuts, retaining uncertain drafts and site-specific source reviews.
+
+    Submit two to five drafts with route_id and ordered forward reactions. On
+    review, repeat those drafts with optional evidence copied from the exact
+    step and its complete canonical product_bonds. No external calls are made.
+    """
+    validate_draft_routes(routes)
+    validate_draft_target(target_smiles)
     target, _ = indexed_product(target_smiles)
     sites = construction_sites(target)
     records = [_describe(route, trace_route_joins(route["reactions"], target), sites) for route in routes]

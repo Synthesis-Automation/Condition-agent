@@ -89,6 +89,11 @@ class ScientificOperations:
         OperationDefinition("compare_molecules"),
         OperationDefinition("inspect_reactive_sites"),
         OperationDefinition("check_level1_stock_access"),
+        OperationDefinition(
+            "collect_route_evidence", evidence_arguments=("previous_ref", "lookup_refs"),
+            usage_policy="Retain source leads and adverse reports across drafts for the same target. "
+                         "Shared pointers do not verify a procedure. Inspect the original experiment.",
+        ),
         OperationDefinition("assess_starting_material", contract_version="3"),
         OperationDefinition("get_precedents", contract_version="2", required_artifacts=("condition_index", "shared_core_index")),
         OperationDefinition("get_observations", required_artifacts=("evidence_catalog",)),
@@ -134,13 +139,13 @@ class ScientificOperations:
                          "Compare ring atom origins and major fragment joins. Verify the source experiment.",
         ),
         OperationDefinition(
-            "find_alternative_branches",
+            "find_alternative_branches", contract_version="2",
             required_artifacts=("fragment_index", "route_step_index", "route_catalog", "evidence_catalog"),
             execution_status_field="execution_status",
             replay_comparison="scientific_result_excluding_discovery_execution_telemetry",
             replay_projection=_discovery_replay_result,
-            usage_policy="Optionally revisit a drafted route using different core joins or preparations "
-                         "of its exact intermediates. Verify source experiments, transfer and independence.",
+            usage_policy="Compare candidate core joins with all earlier drafts. Keep review_only leads "
+                         "separate from alternatives. Verify source experiments, transfer and independence.",
         ),
         OperationDefinition("find_synthesis_precedents", contract_version="2", required_artifacts=("fragment_index",),
                             execution_status_field="execution_status",
@@ -354,6 +359,40 @@ class ScientificOperations:
         from condition_recommender.route_distinctions import compare_route_constructions
 
         return compare_route_constructions(target_smiles=target_smiles, routes=routes)
+
+    def collect_route_evidence(
+        self, target_smiles: str, routes: list[dict[str, Any]],
+        previous_ref: str | None = None, lookup_refs: list[str] | None = None,
+    ) -> dict[str, Any]:
+        """Group earlier and current source pointers by exact proposed reaction.
+
+        For 1–5 drafts use route_id and ordered reactions. In each optional evidence
+        list include step (one-based), reaction_smiles, url, locator. Add origin
+        (draft/web/review), assessment (lead/support/adverse/uncertain), observed,
+        scope (exact/analogue/unspecified) and transfer as known. Use experiment_id
+        only to link reports after checking the original experiment. previous_ref
+        is an earlier collect_route_evidence call. lookup_refs are completed
+        lookup_reported_experiments calls. This operation does no new searches.
+        """
+        from condition_recommender.route_evidence import RecordedLookup, collect_route_evidence
+
+        def completed(ref: str, operation: str) -> dict[str, Any]:
+            if not isinstance(ref, str):
+                raise ValueError(f"Supply a saved {operation} reference")
+            value = self.store.read_artifact(ref)
+            if (not isinstance(value, dict) or value.get("operation") != operation
+                    or value.get("execution_status") != "completed" or not isinstance(value.get("result"), dict)):
+                raise ValueError(f"Expected a completed {operation} call")
+            return value
+
+        if lookup_refs is not None and (not isinstance(lookup_refs, list) or len(lookup_refs) > 100):
+            raise ValueError("Supply up to 100 direct lookup references")
+        previous = None if previous_ref is None else completed(previous_ref, "collect_route_evidence")["result"]
+        lookups = []
+        for ref in lookup_refs or []:
+            call = completed(ref, "lookup_reported_experiments")
+            lookups.append(RecordedLookup(ref, call["arguments"]["reaction_smiles"], call["result"]))
+        return collect_route_evidence(target_smiles, routes, previous=previous, lookups=tuple(lookups))
 
     def _stock_sources(self) -> StockSources:
         from cas_tools.stock_check import StockSources
@@ -689,16 +728,19 @@ class ScientificOperations:
         })
 
     def find_alternative_branches(
-        self, target_smiles: str, core_smiles: str, known_route_joins: list[list[list[int]]],
+        self, target_smiles: str, core_smiles: str, known_route_joins: list[list[list[int]]] | None = None,
         intermediates: list[str] | None = None, limit: int = 3, timeout_seconds: int = 90,
+        *, routes: list[dict[str, Any]] | None = None,
     ) -> dict[str, Any]:
         """Find alternative core joins and source preparations of proposed intermediates.
 
-        After drafting, choose a connected target core with complete rings.
-        Provide at least one combined set of bonds made per route, e.g.
-        [[[1,2],[2,11]], [[13,14]]], using zero-based RDKit indices on the
-        supplied target. Optionally include up to 12 exact intermediate SMILES.
-        Check placements, transfer and original procedures independently.
+        Choose a connected target core with complete rings. Provide either
+        routes (1–5 drafts, each with route_id and 1–20 ordered forward reactions) or
+        known_route_joins (one combined bond set per route, e.g. [[[1,2],[2,11]],
+        [[13,14]]], using zero-based RDKit indices on the supplied target).
+        Optionally include up to 12 exact intermediate SMILES. Check draft_history
+        for unresolved steps. review_only leads are excluded from returned_count.
+        Verify placements, transfer and original procedures independently.
         Matching an intermediate gives no route diversity credit on its own.
         Limit 1–6, timeout 1–120 seconds including worker startup.
         """
@@ -707,7 +749,7 @@ class ScientificOperations:
         return run_fragment_search(self, {
             "operation": "find_alternative_branches",
             "target_smiles": target_smiles, "core_smiles": core_smiles,
-            "known_route_joins": known_route_joins,
+            "known_route_joins": known_route_joins, "routes": routes,
             "intermediates": [] if intermediates is None else intermediates,
             "limit": limit, "timeout_seconds": timeout_seconds,
             **self._alternative_indexes(),

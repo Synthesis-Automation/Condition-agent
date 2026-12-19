@@ -114,6 +114,10 @@ For route-finding tasks, apply these decision checks without needing to load a g
   the differing bond or ring construction itself. Keep shared finishing steps
   separate. Optional submitted reviews are advisory. A missing hit is neutral.
   Use compare_route_proposals for the final assessed comparison_ref.
+- Optionally call collect_route_evidence on one to five drafts for the same
+  target. Keep the original leads alongside later reviews. Use previous_ref
+  after edits and lookup_refs for saved exact lookups. Inspect unmatched and
+  adverse claims. A shared citation does not verify the proposed conditions.
 - With a pinned evidence_catalog, optionally try lookup_reported_experiments
   for the whole proposed reaction_smiles. Check lookup_complete, query_warnings
   and record warnings. Verify the procedure and assay against the original source.
@@ -137,7 +141,10 @@ For route-finding tasks, apply these decision checks without needing to load a g
   both source coverage reports before interpreting a sparse result.
 - After drafting, the same indexes support an optional
   `w.run_summary("find_alternative_branches", {"target_smiles": target, "core_smiles": core, "known_route_joins": joins, "intermediates": materials})`.
-  Supply a nonempty combined set of core bonds per prior route. Include up
+  Or replace known_route_joins with routes (route_id and ordered reactions)
+  to trace all earlier drafts. Inspect draft_history and review_only for
+  unresolved comparisons. When specifying bonds, supply one combined set
+  of core bonds per prior route. Include up
   to 12 exact intermediate SMILES if useful. Inspect `new_bond_options` for
   possible different joins and `branches` for preparations. Verify the source
   procedures and transfer separately. A new placement alone cannot establish

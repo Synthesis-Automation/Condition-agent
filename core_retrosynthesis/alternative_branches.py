@@ -14,14 +14,16 @@ from typing import Any, Callable
 from rdkit import Chem
 
 from condition_recommender.fragment_search import FragmentSearchSession
+from condition_recommender.route_distinctions import validate_draft_target
 from reactive_taxonomy.fragment_search import fragment_embeddings, fragment_search_policy
 from reactive_taxonomy.strategic_complexity import load_strategic_complexity_definition
 
-from .alternative_constructions import _Region, _region, _search_region
+from .alternative_constructions import _Region, _json_options, _region, _search_region
+from .draft_history import project_draft_history
 from .experimental_branches import find_intermediate_branches
 from .route_constructions import _marked_bonds
 
-_RULES = "alternative_branch_selection.v3"
+_RULES = "alternative_branch_selection.v4"
 # The two searches contribute at most 20 route and 2 x 10 fragment candidates.
 _POOL_LIMIT = 40
 _MAX_COMPARISONS = 64
@@ -141,7 +143,8 @@ def _select(
             excluded["peripheral_only"] += 1
             continue
         review = card["origin_review"]
-        if (review["comparison"] != "different_joins" or not review["all_core_atoms_traced"]
+        expected = "different_joins" if region.known_routes else "no_history"
+        if (review["comparison"] != expected or not review["all_core_atoms_traced"]
                 or review["competing_origins"]):
             excluded["unresolved_or_overlapping_origins"] += 1
             continue
@@ -213,7 +216,8 @@ def _document_leads(
 
 
 def find_alternative_branches(
-    *, target_smiles: str, core_smiles: str, known_route_joins: list[list[list[int]]],
+    *, target_smiles: str, core_smiles: str, known_route_joins: list[list[list[int]]] | None = None,
+    routes: list[dict[str, Any]] | None = None,
     index_path: str | Path, route_step_index: str | Path, route_catalog: str | Path,
     evidence_catalog: str | Path, expected_route_catalog_sha256: str,
     intermediates: list[str] | None = None, limit: int = 3, timeout_seconds: int = 90,
@@ -221,7 +225,10 @@ def find_alternative_branches(
 ) -> _Record:
     """Search after drafting, preserving exact intermediate and analogue evidence separately.
 
-    Supply the known joins in the selected core, grouped by proposed route.
+    Supply one to five drafts or explicit joins grouped by proposed route.
+    Drafts use route_id and ordered forward reactions. Their optional evidence
+    has no effect on the search. If any draft has unresolved steps or no
+    strategic joins in the core, retain possible leads under review_only.
     Positions use the target as submitted. The lists have separate limits.
     A new site relative to the supplied history is necessary here, but is
     insufficient to establish a distinct, feasible synthesis.
@@ -231,8 +238,15 @@ def find_alternative_branches(
     if type(timeout_seconds) is not int or not 1 <= timeout_seconds <= 120:
         raise ValueError("timeout_seconds must be an integer from 1 through 120")
     start = monotonic()
+    if routes is not None:
+        if known_route_joins is not None:
+            raise ValueError("Supply either routes or known_route_joins, never both")
+        validate_draft_target(target_smiles)
     region = _region(target_smiles, core_smiles, None, known_route_joins)
-    if not region.known_routes:
+    history = None
+    if routes is not None:
+        region, history = project_draft_history(region, routes, _peripheral_edges(region))
+    elif not region.known_routes:
         raise ValueError("Supply at least one route in known_route_joins")
     if progress:
         progress({"stage": "checking_intermediate_branches"})
@@ -260,16 +274,27 @@ def find_alternative_branches(
     warnings = list(pool["warnings"]) + list(exact["warnings"])
     if not alternatives:
         warnings.append("No qualifying new site in this sample. Keep untested strategies open.")
+    review_only = []
+    if history is not None:
+        warnings.extend(history["warnings"])
+        if not history["comparison_complete_in_model"]:
+            for card in alternatives:
+                card["comparison"] = "indeterminate"
+                card["possible_new_bond_options"] = card.pop("new_bond_options")
+                card["needs_comparison_review"] = True
+                card["transfer_cautions"].append("Some earlier constructions are unknown. Verify any difference.")
+            review_only, alternatives = alternatives, []
     reasons = [pool.get("stop_reason")]
     if exact["search_status"] != "complete":
         reasons.append("intermediate_search_incomplete")
     partial = pool["search_status"] != "complete" or exact["search_status"] != "complete"
     return {
-        "schema_version": "alternative_branches.v1", "definition_version": _RULES,
+        "schema_version": "alternative_branches.v2", "definition_version": _RULES,
         "strategic_definition": load_strategic_complexity_definition()["definition_id"],
         "fragment_definition_version": region.definition_version, "query_id": region.query_id,
         "target_smiles": target_smiles, "core_smiles": core_smiles,
-        "known_route_joins": pool.get("known_route_joins", known_route_joins),
+        "known_route_joins": _json_options(region.known_routes),
+        "draft_history": history, "review_only": review_only, "review_only_count": len(review_only),
         "search_status": "partial" if partial else "complete",
         "stop_reason": ",".join(filter(None, reasons)) or None,
         "alternatives": alternatives, "branches": exact["branches"],
@@ -286,6 +311,7 @@ def find_alternative_branches(
             "First-shell differences omit distal effects, stereochemical compatibility and reaction conditions.",
             "An exact intermediate preparation may repeat the draft. It earns no diversity credit by itself.",
             "Document leads are peripheral observations only and are excluded from returned_count.",
+            "Review-only candidates are excluded from returned_count and carry no claim of novelty.",
             "Inspect each original experiment. Inferred source connections do not establish feasibility.",
         ],
         "execution": {"elapsed_seconds": round(monotonic() - start, 4)},

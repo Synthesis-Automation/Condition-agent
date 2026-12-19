@@ -37,6 +37,37 @@ def test_real_worker_preserves_exact_intermediate_evidence(workspace_root):
         assert missing["execution_status"] == "error" and "known_route_joins" in missing["error"]["message"]
 
 
+def test_real_worker_projects_all_drafts_in_submitted_target_coordinates(workspace_root):
+    query = {
+        "target_smiles": "N1CC1C", "core_smiles": "C1CN1",
+        "routes": [
+            {"route_id": "A", "reactions": ["CC(Br)CN>>N1CC1C"]},
+            {"route_id": "B", "reactions": ["CC(N)CBr>>N1CC1C"]},
+        ],
+    }
+    with ScientificWorkspace.session(workspace_root) as w:
+        entry = next(item for item in w.operations.catalog() if item["name"] == OPERATION)
+        assert entry["contract_version"] == "2" and "routes" in entry["signature"]
+        event = w.run(OPERATION, query)
+        call = w.store.read_artifact(event.artifact_ref)
+        assert call["execution_status"] == "completed", call
+        assert call["arguments"] == query
+        for detailed in (False, True):
+            preview = w.call_summary(event, detailed=detailed)["result_summary"]
+            history = preview["draft_history"]
+            assert history["comparison_complete_in_model"] and history["warnings"]
+            assert [(r["route_id"], r["core_joins"]) for r in history["routes"]] == [
+                ("A", [[[0, 2]]]), ("B", [[[0, 1]]]),
+            ]
+            assert preview["known_route_joins"] == [[[0, 1]], [[0, 2]]]
+            assert preview["review_only_count"] == 0 and not preview["review_only"]
+        assert w.store.read_artifact(w.replay(event.artifact_ref).artifact_ref)["matches"]
+        both = w.run_summary(OPERATION, {**query, "known_route_joins": [[[0, 1]]]})
+        assert both["execution_status"] == "error" and "known_route_joins" in both["error"]["message"]
+        neither = w.run_summary(OPERATION, {k: v for k, v in query.items() if k != "routes"})
+        assert neither["execution_status"] == "error"
+
+
 def _result() -> dict:
     return {
         "search_status": "partial", "stop_reason": "source_shortlist",
@@ -57,6 +88,50 @@ def _result() -> dict:
         }],
         "limitations": ["An exact preparation alone earns no diversity credit."],
     }
+
+
+def test_review_only_leads_never_become_alternatives_when_paged(workspace_root):
+    w = ScientificWorkspace(workspace_root)
+    data = _result()
+    bonds = [[[i, i + 1] for i in range(8)]]
+    data["draft_history"] = {
+        "comparison_complete_in_model": False, "warnings": ["Incomplete comparison."],
+        "routes": [
+            {"route_id": f"R{i}", "status": "partial", "unresolved_steps": [2] if i == 4 else [],
+             "core_joins": bonds, "comparison_complete_in_model": i != 4, "warnings": [], "steps": [{}, {}]}
+            for i in range(5)
+        ],
+    }
+    lead = data["alternatives"].pop()
+    del lead["new_bond_options"]
+    lead.update(comparison="indeterminate", possible_new_bond_options=bonds, needs_comparison_review=True)
+    data.update(returned_count=1, review_only_count=4, review_only=[
+        {**lead, "observation_id": f"obs-{i}"} for i in range(4)
+    ])
+    payload = {"operation": OPERATION, "result": data, "execution_status": "completed"}
+    for oversized in (False, True):
+        if oversized:
+            data["review_only"][0]["product_smiles"] = "C" * 17000
+        event = w.store.append("call", payload)
+        for detailed in (False, True):
+            summary = w.call_summary(event, detailed=detailed)
+            preview = summary["result_summary"]
+            assert preview["returned_count"] == 1 and not preview["alternatives"]
+            assert preview["review_only_count"] == 4
+            history = preview["draft_history"]
+            assert not history["comparison_complete_in_model"]
+            assert history["routes"][-1]["route_id"] == "R4"
+            assert history["routes"][-1]["unresolved_steps"] == [2]
+            row = preview["review_only"][0]
+            assert row["comparison"] == "indeterminate" and row["needs_comparison_review"]
+            assert row["observation_id"] == "obs-0" and "new_bond_options" not in row
+            if oversized:
+                assert summary["inspection"]["locators_only"]
+                assert "product_smiles" not in row and "possible_new_bond_options" not in row
+            else:
+                assert history["routes"][-1]["core_joins"] == bonds
+                assert row["possible_new_bond_options"] == bonds
+                assert preview["review_only_omitted"] == (0 if detailed else 1)
 
 
 def test_pinned_branch_query_reuses_worker_and_replays_both_sources(workspace_root, monkeypatch):

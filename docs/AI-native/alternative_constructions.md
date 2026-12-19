@@ -169,9 +169,42 @@ chemist review or untouched evaluation gates.
 
 Use `find_alternative_branches` in a scientific workspace configured as above.
 The standalone experiment server exposes the earlier construction search only.
-Keep an independent first proposal. Identify the important joins on the
-target, including earlier steps of each proposed route, then search a
-specific core. The following example describes a hydrazine annulation
+Keep independent first proposals. Choose a connected target core with
+complete rings. Include all the earlier forward steps in each route so the
+workspace can project their retained strategic joins onto this core.
+
+```python
+target = "CCOC(=O)c1sc2ncc(C)cc2c1N"
+event = w.run("find_alternative_branches", {
+    "target_smiles": target,
+    "core_smiles": "c1sc2ncccc2c1",
+    "routes": [
+        {"route_id": "r1", "reactions": ["N#Cc1cc(C)cnc1Cl.CCOC(=O)CS>>" + target]},
+        {"route_id": "r2", "reactions": [
+            "N#CCC(N)=S.[O-]C=C(C)C=O>>N#Cc1cc(C)cnc1S",
+            "N#Cc1cc(C)cnc1S.CCOC(=O)CCl>>" + target,
+        ]},
+    ],
+    "intermediates": ["N#Cc1cc(C)cnc1S"],
+})
+call = w.store.read_artifact(event.artifact_ref)
+if call["execution_status"] == "completed":
+    result = call["result"]
+    print(result["draft_history"], result["search_status"])
+    print(result["alternatives"], result["review_only"])
+```
+
+These are development proposals. Supply one to five routes of up to
+20 steps each. The `alternative_branches.v2` result keeps the history of
+each draft and the target bonds it covers. A draft with unresolved steps
+or no qualifying join on this core leaves the comparison open. Possible
+new sites go into `review_only` and are excluded from `returned_count`.
+Even with complete history, check atom origins, access to the proposed
+precursors and the original source for the distinguishing reaction.
+Treat a partial retrieval separately from an incomplete draft comparison.
+
+If joins have already been established manually, supply `known_route_joins`
+instead of `routes`. The following example describes a hydrazine annulation
 on a pyridyl ketone and asks about another way to make that fused ring.
 
 ```python
@@ -194,7 +227,7 @@ if call["execution_status"] == "completed":
         print(lead["citation"], lead["observation_id"], lead["caution"])
 ```
 
-Give one nonempty bond set per previous route, in zero-based atom indices
+For manual input give one nonempty bond set per previous route, in zero-based atom indices
 on the submitted target. Include only bonds in the chosen core. Omitted
 joins can create apparent novelty. Keep unresolved histories explicit.
 
