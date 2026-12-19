@@ -237,6 +237,12 @@ Open **http://127.0.0.1:8011/scientific** and start a new conversation.
 **This page does not need Node.js or a frontend build.** It is served directly
 by the Python app.
 
+Choose **Model** and **Thinking level** in the top bar before sending a
+message. The usual defaults are **Codex default** and **High**. The browser
+remembers your choices. Changing either setting between messages starts a
+fresh Codex thread in the same chat, with recent context and access to the
+saved scientific evidence. You can switch again without restarting the server.
+
 Start a **New chat** and ask your question. Every new investigation has
 the same tool access, guidance and answer checks, subject to the available
 datasets and runtime settings. The agent can choose which searches matter.
@@ -248,8 +254,9 @@ route diagrams, concise conditions and step-specific sources.
 Restart the server and refresh the browser after updating. Saved answers
 remain readable. Follow-ups use the saved scientific baseline when compatible.
 Start a new chat for updated data or for an older conversation without a
-scientific investigation. The turns API accepts `question` and an optional
-`conversation_id`. Remove the retired `mode` field from client requests.
+scientific investigation. The turns API accepts `question` with optional
+`conversation_id`, `model` and `reasoning_effort`. Remove the retired `mode`
+field from client requests.
 
 The agent defaults to the `research` profile, which requests high reasoning,
 live web search and a 1,800-second per-attempt deadline. It inherits the model
@@ -385,7 +392,8 @@ Omit `--build` on subsequent starts when the frontend has not changed.
   workers. Restart the server and start a new investigation after this fix;
   existing baselines remain frozen. Older errors omit the differing fields and
   cannot establish which dependency or platform field differed.
-- **Agent exits with a model rejection:** open the failed turn's details. The
+- **Agent exits with a model rejection:** choose another model from the top bar
+  and resend your question. Open the failed turn's details for the reason. The
   runtime now reports the provider error from `runtime.jsonl`, even when stderr
   is empty. An older CLI can reject a model selected in your desktop Codex
   configuration. Restart with a current native executable using `--codex`, or

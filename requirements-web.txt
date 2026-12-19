@@ -3,6 +3,7 @@ uvicorn>=0.35,<1
 rdchiral>=1.1.0
 orjson>=3.10,<4
 markdown-it-py>=4,<5
+tomli>=2,<3; python_version < "3.11"
 pypdf>=5,<7
 Pillow>=10,<13
 -r requirements-processing.txt

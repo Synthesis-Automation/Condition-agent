@@ -72,14 +72,17 @@ class ConversationService:
 
     def submit(
         self, question: str, conversation_id: str | None = None,
+        *, runtime: AgentRuntime | None = None,
     ) -> dict[str, str]:
-        """Queue a user turn; baseline creation happens in the worker with visible progress."""
+        """Queue a turn with its own runtime, including any answer correction attempt."""
         question = question.strip()
         if not question or len(question) > 20000:
             raise ValueError("Question must contain 1 to 20000 characters")
         with self._mutex:
             if self._active is not None:
                 raise RuntimeError("An investigation is running; wait or cancel it first")
+            selected = self.runtime if runtime is None else runtime
+            requested = selected.describe()
             identity = conversation_id or uuid4().hex
             directory = self._directory(identity)
             if conversation_id:
@@ -91,7 +94,7 @@ class ConversationService:
                 directory.mkdir(exist_ok=False)
                 _write_json(directory / "conversation.json", {
                     "id": identity, "title": question[:100], "created_at": _now(),
-                    "runtime": self.runtime.describe(),
+                    "runtime": requested,
                 })
                 (directory / "turns").mkdir()
             lock_path = directory / ".conversation.lock"
@@ -108,14 +111,14 @@ class ConversationService:
                 "id": turn_id, "conversation_id": identity, "question": question,
                 "status": "queued", "created_at": _now(), "progress": [],
                 "worker_process_id": os.getpid(),
-                "runtime_requested": self.runtime.describe(),
+                "runtime_requested": requested,
             })
             cancel = Event()
             self._active = (identity, turn_id, cancel)
-            self._pool.submit(self._run, identity, turn_id, cancel)
+            self._pool.submit(self._run, identity, turn_id, cancel, selected)
             return {"conversation_id": identity, "turn_id": turn_id}
 
-    def _run(self, identity: str, turn_id: str, cancel: Event) -> None:
+    def _run(self, identity: str, turn_id: str, cancel: Event, runtime: AgentRuntime) -> None:
         from .activity import ScientificActivityCursor
 
         directory = self._directory(identity)
@@ -257,7 +260,10 @@ class ConversationService:
             })
             scientific_cursor = ScientificActivityCursor(workspace.store, after_sequence=user_event.sequence)
             save(status="running", user_ref=user_event.artifact_ref)
-            prompt = investigation_prompt(workspace, state["question"])
+            prompt = investigation_prompt(
+                workspace, state["question"],
+                prior_turns=prior_turns if changed_runtime or changed_context else (),
+            )
             attempt_usage = []
             for attempt in range(2):
                 attempt_directory = turn if attempt == 0 else turn / "repair-1"
@@ -270,7 +276,7 @@ class ConversationService:
                 save(prompt_sha256=sha256_file(prompt_path))
                 submission_error = None
                 try:
-                    result = self.runtime.run(
+                    result = runtime.run(
                         prompt=prompt, workspace=directory, turn_directory=attempt_directory,
                         thread_id=thread_id, cancel=cancel, on_event=progress,
                     )
@@ -309,7 +315,7 @@ class ConversationService:
                     _write_json(rejected_path, submitted_answer)
                     thread_id = submitted_thread
                     save(repair_attempts=1, validation_error=str(exc))
-                    prompt = investigation_prompt(workspace, state["question"]) + (
+                    prompt += (
                         f"\nYour previous submission was rejected: {str(exc)[:4000]}\n"
                         f"Rejected answer or transport diagnostics: {rejected_path}. "
                         f"The previous attempt's draft, if created, is at {attempt_directory / 'answer-draft.json'}.\n"

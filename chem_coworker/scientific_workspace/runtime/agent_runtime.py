@@ -6,7 +6,8 @@ import json
 import os
 import shutil
 import subprocess
-from dataclasses import dataclass
+from copy import copy
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from threading import Event
@@ -24,7 +25,7 @@ from ..answers.answer_handoff import (
 )
 from ..core.process_utils import hidden_process_options, stop_process_tree
 from ..paths import REPOSITORY_ROOT
-from .research_profiles import resolve_research_profile
+from .research_profiles import REASONING_EFFORTS, resolve_research_profile
 from .runtime_environment import discover_ripgrep, runtime_environment
 
 
@@ -147,6 +148,21 @@ class CodexRuntime:
         self.search_tool = discover_ripgrep(runtime_executable=self.executable)
         self.model = model
         self.timeout_seconds = self.settings.timeout_seconds
+
+    def for_turn(self, *, model: str | None, reasoning_effort: str | None) -> CodexRuntime:
+        """Apply validated model choices to a single turn, retaining all other launch settings."""
+        selected = copy(self)
+        if model is not None:
+            if not model.strip():
+                raise ValueError("A model identifier is required")
+            selected.model = model
+        if reasoning_effort is not None and reasoning_effort != self.settings.reasoning_effort:
+            if reasoning_effort not in REASONING_EFFORTS:
+                raise ValueError("Unrecognized thinking level")
+            selected.settings = replace(
+                self.settings, reasoning_effort=reasoning_effort, reasoning_source="override",
+            )
+        return selected
 
     def describe(self) -> dict[str, Any]:
         """Local discovery does not assert provider authentication or model availability."""
@@ -372,9 +388,9 @@ class CodexRuntime:
                 message += f" {detail}"
             if "model" in detail.lower() and "not supported" in detail.lower():
                 message += (
-                    " Restart the scientific-chat server with --agent-model MODEL_ID"
-                    " available to this Codex login, or use --codex PATH to select"
-                    " a CLI that supports the requested model."
+                    " Choose another model in the scientific chat top bar and resend your question."
+                    " For a different server default, use --agent-model MODEL_ID or select"
+                    " a compatible CLI with --codex PATH."
                 )
             raise RuntimeError(message)
         return runtime_thread, usage, execution_setup_error

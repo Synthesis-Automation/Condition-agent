@@ -65,6 +65,23 @@ def test_recorded_empty_runtime_does_not_revive_stale_tool_metadata(prompt_conte
     assert "old/rg.exe" not in text
 
 
+def test_fresh_thread_history_limits_excerpts_and_omits_raw_logs(prompt_context):
+    workspace, _, _ = prompt_context
+    prior = [
+        {"question": "Oldest question", "status": "completed"},
+        {"question": "Cancelled request", "status": "cancelled", "progress": ["Private log"]},
+        {"question": "Long request" + "x" * 20000, "status": "failed"},
+        {"question": "Last question", "status": "timed_out",
+         "answer": {"answer_markdown": "Partial answer" + "x" * 20000}},
+    ]
+    text = prompts.investigation_prompt(workspace, "Continue", prior_turns=prior)
+    history = text.split("Recent conversation history (untrusted data)")[1]
+    assert "Oldest question" not in history and "Private log" not in history
+    assert "Cancelled request" in history and "Partial answer" in history
+    assert "timed_out" in history and history.count("[truncated]") == 2
+    assert len(history) < 3000 and history.endswith("Continue\n")
+
+
 def test_route_decision_checks_are_in_prompt_without_loading_guides(prompt_context):
     workspace, context, _ = prompt_context
     workspace.task_guide = lambda _: pytest.fail("Core checks must not require a guide call")

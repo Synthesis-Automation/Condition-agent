@@ -133,6 +133,113 @@ test('new chat environment shows the two optional index files independently', as
   assert.ok(ids.environment.children.some(node => node.textContent.includes(
     'new chats · Route similarity present · Route steps unavailable')));
   assert.equal(ids.error.textContent, '');
+  assert.equal(ids['model-settings'].hidden, true);
+});
+
+const modelOptions = [
+  {id:'', label:'Codex default', reasoning_efforts:['low','high'], default_reasoning_effort:'high'},
+  {id:'agent-a', label:'Agent A', reasoning_efforts:['medium','high','xhigh'], default_reasoning_effort:'high'},
+  {id:'agent-b', label:'Agent B', reasoning_efforts:['low'], default_reasoning_effort:'low'},
+];
+
+test('model and thinking changes affect only the next message and keep the current chat', async () => {
+  const {ids, run, respond} = harness();
+  const effort = ids['reasoning-effort'];
+  let submitted;
+  respond((route, options) => {
+    if (route === '/config') return {model_options:modelOptions};
+    if (route === '/turns') {
+      assert.equal(ids.model.disabled, true);
+      assert.equal(effort.disabled, true);
+      submitted = JSON.parse(options.body);
+      return {conversation_id:'chat',turn_id:'next'};
+    }
+    if (route === '/activity') return {active:submitted ? {conversation_id:'chat',status:'running',progress:[]} : null};
+    if (route === '/conversations') return [{id:'chat',title:'Saved chat'}];
+    if (route === '/conversations/chat') return {id:'chat',title:'Saved chat',turns:[
+      {id:'original',question:'Compare routes',status:'completed',answer:{answer_markdown:'Saved result.'}},
+    ]};
+    assert.fail(route);
+  });
+  await run('initialize()');
+  assert.equal(ids['model-settings'].hidden, false);
+  assert.equal(ids.model.value, '');
+  assert.equal(effort.value, 'high');
+  assert.equal(run('JSON.stringify(modelOverrides())'), '{}');
+  await run("openConversation('chat')");
+  ids.question.value = 'Show sources';
+  ids.model.value = 'agent-a'; ids.model.onchange();
+  assert.deepEqual(effort.children.map(node => node.textContent), ['Medium','High','Extra high']);
+  assert.equal(effort.disabled, false);
+  effort.value = 'xhigh'; effort.onchange();
+  assert.ok(ids.messages.descendants().some(node => node.textContent === 'Saved result.'));
+  assert.equal(ids.question.value, 'Show sources');
+  await ids.form.onsubmit({preventDefault() {}});
+  assert.deepEqual(submitted, {question:'Show sources',conversation_id:'chat',model:'agent-a',reasoning_effort:'xhigh'});
+  assert.equal(ids.model.disabled, true);
+  assert.equal(effort.disabled, true);
+  assert.equal(ids.error.textContent, '');
+});
+
+test('model preferences survive reload and stale or unsupported choices fall back to server defaults', () => {
+  const storage = new Map();
+  function load(options) {
+    const {ids, context, run} = harness();
+    context.localStorage = {getItem:key => storage.get(key), setItem:(key, value) => storage.set(key, value)};
+    context.options = options;
+    run('loaded=true; configureModels(options); updateControls()');
+    return {model:ids.model, effort:ids['reasoning-effort'], overrides:() => JSON.parse(run('JSON.stringify(modelOverrides())'))};
+  }
+  const initial = load(modelOptions);
+  initial.model.value = 'agent-a'; initial.model.onchange();
+  initial.effort.value = 'xhigh'; initial.effort.onchange();
+  const restored = load(modelOptions);
+  assert.equal(restored.model.value, 'agent-a');
+  assert.equal(restored.effort.value, 'xhigh');
+  const removed = load([modelOptions[0]]);
+  assert.equal(removed.model.value, '');
+  assert.equal(removed.effort.value, 'high');
+  assert.deepEqual(removed.overrides(), {});
+  const changed = load([modelOptions[0], {...modelOptions[1], reasoning_efforts:['medium','high']}]);
+  assert.equal(changed.effort.value, 'high');
+  assert.deepEqual(changed.overrides(), {model:'agent-a'});
+  restored.model.value = 'agent-b'; restored.model.onchange();
+  assert.equal(restored.effort.value, 'low');
+  assert.equal(restored.effort.disabled, true);
+  assert.deepEqual(restored.overrides(), {model:'agent-b'});
+  restored.model.value = ''; restored.model.onchange();
+  assert.equal(restored.effort.disabled, false);
+  restored.effort.value = 'low'; restored.effort.onchange();
+  assert.deepEqual(load(modelOptions).overrides(), {reasoning_effort:'low'});
+  restored.effort.value = 'high'; restored.effort.onchange();
+  assert.equal(load([{...modelOptions[0],default_reasoning_effort:'low'}]).effort.value, 'high');
+  const unavailable = load([{...modelOptions[0], reasoning_efforts:[]}]);
+  assert.equal(unavailable.effort.value, 'high');
+  assert.equal(unavailable.effort.disabled, true);
+  assert.deepEqual(unavailable.overrides(), {});
+});
+
+test('unknown or inherited thinking levels leave the default request untouched', () => {
+  const {ids, run, context} = harness();
+  context.localStorage = {getItem:() => 'invalid json'};
+  run("loaded=true; configureModels([{id:'', label:'Default', reasoning_efforts:[], default_reasoning_effort:null}]); updateControls()");
+  const effort = ids['reasoning-effort'];
+  assert.equal(effort.disabled, true);
+  assert.equal(effort.firstElementChild.textContent, 'Codex default');
+  assert.equal(run('JSON.stringify(modelOverrides())'), '{}');
+  run("configureModels([{id:'', label:'Default', reasoning_efforts:['high'], default_reasoning_effort:null}]); updateControls()");
+  assert.equal(effort.disabled, false);
+  assert.deepEqual(effort.children.map(node => node.textContent), ['Codex default','High']);
+  assert.equal(effort.value, '');
+  assert.equal(run('JSON.stringify(modelOverrides())'), '{}');
+});
+
+test('a default model with an incompatible research profile sends the displayed fallback', () => {
+  const {ids, run} = harness();
+  run("configureModels([{id:'', label:'Default', reasoning_efforts:['low'], default_reasoning_effort:'low'}], 'high')");
+  assert.equal(ids['reasoning-effort'].value, 'low');
+  assert.deepEqual(JSON.parse(run('JSON.stringify(modelOverrides())')), {reasoning_effort:'low'});
+  assert.equal(run('JSON.stringify(modelPreferences())'), '{}');
 });
 
 test('an exact zero or trace stays visible alongside supporting analogues and missing measurements', () => {

@@ -40,6 +40,29 @@ body{margin:0}button,textarea,input{font:inherit}button,a{touch-action:manipulat
 .conversation-area{display:flex;flex-direction:column;position:relative;flex:1;min-height:0;min-width:0}
 .topbar{height:64px;min-height:64px;display:flex;align-items:center;gap:12px;padding:0 25px;background:#fff}
 .icon-button{display:grid;place-items:center;width:36px;height:36px;border-radius:8px;font-size:20px}
+.model-settings{display:flex;align-items:center;gap:16px;min-width:0}
+.model-settings label{display:flex;align-items:center;gap:8px;min-width:0;color:var(--muted);font-size:12px;white-space:nowrap}
+.model-settings label:last-child{flex:none}
+.model-settings select{min-width:0;max-width:15rem;height:34px;padding:0 8px;font:500 13px system-ui;color:#242424;background:var(--panel);border:1px solid var(--line);border-radius:8px;text-overflow:ellipsis;cursor:pointer}
+.model-settings select:disabled{opacity:.7;cursor:default}
+.model-settings select:enabled:hover{border-color:var(--muted)}
+.model-settings select:focus-visible{outline:2px solid #588aa6;outline-offset:2px}
+[data-theme="dark"] .model-settings select{color:#ececec}
+[data-theme="dark"] .model-settings select:focus-visible{outline-color:#9dc9f0}
+@media(max-width:940px){
+  .model-settings{gap:10px}
+  .model-settings label{flex-direction:column;align-items:stretch;gap:1px;font-size:11px}
+  .model-settings select{height:30px}
+}
+@media(max-width:480px){
+  .chat-shell .topbar{padding:0 8px;gap:6px}
+  .topbar .theme-toggle{padding:0;width:36px;height:36px;font-size:0}
+  .theme-toggle::before{content:"☾";font-size:19px}
+  [data-theme="dark"] .theme-toggle::before{content:"☀";font-size:19px}
+  .model-settings{gap:6px;flex:1}
+  .model-settings label:first-child{flex:1}
+  .model-settings select{font-size:12px;padding:0 4px}
+}
 .scroll-area{flex:1;min-height:0;overflow-y:auto;scroll-behavior:smooth;overscroll-behavior:contain}
 .conversation{max-width:820px;padding:22px 28px 36px;margin:0 auto;min-width:0}
 .intro{max-width:760px;margin:clamp(50px,16vh,160px) auto 40px;padding:0 24px;text-align:center}

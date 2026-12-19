@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from functools import cache
 from pathlib import Path
 import shutil
 import sys
@@ -14,6 +15,7 @@ from fastapi.testclient import TestClient
 import pytest
 
 from app.web_api.main import create_app
+from app.web_api.scientific_models import ModelChoice
 from chem_coworker.scientific_workspace import ScientificWorkspace
 from chem_coworker.scientific_workspace.runtime.activity import activity_detail
 from chem_coworker.scientific_workspace.runtime.agent_runtime import (
@@ -141,7 +143,10 @@ def test_real_evidence_answer_and_follow_up_survive_service_restart(service: Con
     reopened = ConversationService(service.root, runtime=service.runtime)
     try:
         reopened.submit("What remains unknown?", first["conversation_id"])
-        assert finish(reopened, first["conversation_id"])["status"] == "completed"
+        second = finish(reopened, first["conversation_id"])
+        assert second["status"] == "completed"
+        directory = service.root / first["conversation_id"] / "turns" / second["id"]
+        assert turn["answer_ref"] not in (directory / "investigation-prompt.txt").read_text("utf-8")
         assert service.runtime.threads == [None, "test-thread"]
         assert len(reopened.get(first["conversation_id"])["turns"]) == 2
     finally:
@@ -218,6 +223,8 @@ def test_guide_upgrade_starts_new_thread_and_retains_scientific_evidence(
     second = finish(service, identity)
     assert second["status"] == "completed", second
     assert second["thread_resume"] == "application_context_changed_new_thread"
+    directory = service.root / identity / "turns" / second["id"]
+    assert first["answer_ref"] in (directory / "investigation-prompt.txt").read_text("utf-8")
     assert service.runtime.threads == [None, None]
     assert first["scientific_identity"] == second["scientific_identity"]
     updated_context = service.artifact(identity, second["application_context_ref"])
@@ -450,7 +457,12 @@ def test_explicit_runtime_setting_change_starts_new_thread_with_saved_history(se
     assert second["thread_resume"] == "configuration_changed_new_thread"
     assert runtime.threads == [None]
     assert len(ScientificWorkspace(service.root / identity).store.events()) >= 6
-    assert (service.root / identity / "turns" / second["id"] / "capabilities.json").is_file()
+    directory = service.root / identity / "turns" / second["id"]
+    assert (directory / "capabilities.json").is_file()
+    prompt = (directory / "investigation-prompt.txt").read_text("utf-8")
+    assert first["question"] in prompt and first["user_ref"] in prompt
+    assert first["answer"]["answer_markdown"] in prompt and first["answer_ref"] in prompt
+    assert prompt.rstrip().endswith(second["question"])
 
 
 def test_call_summary_preserves_result_and_measures_execution_phases(service: ConversationService) -> None:
@@ -610,6 +622,7 @@ def test_provider_model_rejection_reaches_conversation_api(service: Conversation
     assert response.status_code == 200
     error = response.json()["turns"][-1]["error"]["message"]
     assert reason in error and "--agent-model MODEL_ID" in error
+    assert "top bar" in error
 
 
 def test_cancellation_preserves_conversation_and_prevents_concurrent_turns(service: ConversationService) -> None:
@@ -749,6 +762,8 @@ def test_optional_web_profile_origin_token_and_evidence(service: ConversationSer
     assert client.post(endpoint, json={"question": "Hello"}).status_code == 403
     headers = {"x-scientific-token": token}
     assert client.post(endpoint, json={"question": "Hello", "mode": "pure_agent"}, headers=headers).status_code == 422
+    assert config["model_options"] == []
+    assert client.post(endpoint, json={"question": "Hello", "model": "other"}, headers=headers).status_code == 422
     assert client.post(endpoint, json={"question": "Hello"}, headers={**headers, "origin": "https://attacker.example"}).status_code == 403
     assert client.get("/api/v1/scientific/config", headers={"host": "attacker.example"}).status_code == 403
     response = client.post(endpoint, json={"question": "Analyze CCBr.N>>CCN"}, headers=headers)
@@ -762,6 +777,85 @@ def test_optional_web_profile_origin_token_and_evidence(service: ConversationSer
     focused = TestClient(create_app(runtime=object(), scientific_service=service), base_url="http://127.0.0.1")
     assert focused.get("/scientific").status_code == 404
     assert focused.get("/api/v1/scientific/config").status_code == 404
+
+
+def test_web_model_and_effort_are_validated_and_scoped_to_one_turn(
+    service: ConversationService, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Change requests across turns without running a provider or losing prior evidence."""
+    from chem_coworker.scientific_workspace.runtime import agent_runtime
+
+    # Hold the repository snapshot fixed across these repeated web requests.
+    monkeypatch.setattr("chem_coworker.scientific_workspace.core.baseline.code_manifest", cache(code_manifest))
+    models = (
+        ModelChoice("first", "First", ("low", "high"), "low"),
+        ModelChoice("second", "Second", ("medium", "xhigh"), "medium"),
+    )
+    monkeypatch.setattr("app.web_api.scientific_chat.discover_models", lambda _: (models, "first"))
+    monkeypatch.setattr(agent_runtime, "find_codex", lambda _: ("codex-test", "1"))
+    monkeypatch.setattr(agent_runtime, "discover_ripgrep", lambda **_: {})
+    runtime = CodexRuntime(profile="research", web_search="disabled", timeout_seconds=117)
+    service.runtime = runtime
+    commands = []
+    recorded = RecordedRuntime(missing_reference=True)
+
+    def run(selected, **kwargs):
+        commands.append(selected.command(kwargs["workspace"], kwargs["turn_directory"], kwargs["thread_id"]))
+        result = recorded.run(**kwargs)
+        recorded.missing_reference = False  # Exercise one repair using the selected settings.
+        return result
+
+    monkeypatch.setattr(CodexRuntime, "run", run)
+    client = TestClient(create_app(runtime=object(), scientific_service=service, recommendation_only=False),
+                        base_url="http://127.0.0.1")
+    config = client.get("/api/v1/scientific/config").json()
+    options = config["model_options"]
+    assert [item["id"] for item in options] == ["", "first", "second"]
+    assert options[0]["reasoning_efforts"] == ["low", "high"]
+    assert options[0]["default_reasoning_effort"] == "high"
+    assert options[2]["default_reasoning_effort"] == "medium"
+    endpoint = "/api/v1/scientific/turns"
+    headers = {"x-scientific-token": config["token"]}
+    for invalid in (
+        {"model": "hidden"}, {"model": "--help"}, {"model": "first", "reasoning_effort": "xhigh"},
+        {"model": "second", "reasoning_effort": "high"}, {"reasoning_effort": "ultra"},
+        {"web_search": "live"}, {"reasoning_effort": "arbitrary"},
+    ):
+        assert client.post(endpoint, json={"question": "Q", **invalid}, headers=headers).status_code == 422
+    assert service.list_conversations() == []
+    assert not commands
+
+    def send(**selection):
+        response = client.post(endpoint, json={"question": "Analyze CCBr.N>>CCN", **selection}, headers=headers)
+        assert response.status_code == 202, response.text
+        turn = finish(service, response.json()["conversation_id"])
+        assert turn["status"] == "completed", turn
+        assert turn["answer"]["runtime"] == turn["runtime_requested"]
+        return turn
+
+    first = send(model="second", reasoning_effort="xhigh")
+    identity = first["conversation_id"]
+    assert first["repair_attempts"] == 1
+    assert len(commands) == 2
+    for command in commands:
+        assert command[command.index("--model") + 1] == "second"
+        assert 'model_reasoning_effort="xhigh"' in command
+        assert 'web_search="disabled"' in command
+    assert first["runtime_requested"]["timeout_seconds"] == 117
+    assert first["runtime_requested"]["model_request"]["value"] == "second"
+    assert runtime.model is None and runtime.settings.reasoning_effort == "high"
+    assert send(conversation_id=identity, model="second", reasoning_effort="xhigh")["thread_resume"] == "resumed"
+    changed = send(conversation_id=identity, model="second")
+    assert changed["thread_resume"] == "configuration_changed_new_thread"
+    assert 'model_reasoning_effort="medium"' in commands[-1]
+    changed = send(conversation_id=identity, reasoning_effort="low")
+    assert changed["thread_resume"] == "configuration_changed_new_thread"
+    assert "--model" not in commands[-1] and 'model_reasoning_effort="low"' in commands[-1]
+    ref = first["answer"]["evidence_refs"][0]
+    assert client.get(f"/api/v1/scientific/conversations/{identity}/artifacts/{ref}").status_code == 200
+    send()
+    assert "--model" not in commands[-1] and 'model_reasoning_effort="high"' in commands[-1]
+    assert client.get("/api/v1/scientific/config").json() == config
 
 
 def test_web_activity_finds_and_cancels_the_owned_investigation(service: ConversationService) -> None:

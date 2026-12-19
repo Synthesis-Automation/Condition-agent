@@ -838,8 +838,24 @@ python -m app.web_api --scientific-chat --port 8011
 ```
 
 Open **http://127.0.0.1:8011/scientific**. No frontend build is needed for this
-page. The turns API accepts `question` and optional `conversation_id`.
-Clients should omit the retired `mode` field. Existing answers stay readable.
+page. Pick **Model** and **Thinking level** in the top bar before sending a
+message. The browser remembers explicit choices and checks them against the
+available options on reload. Both controls lock while an investigation runs.
+They apply to the next message and its correction attempt, if needed.
+
+Changing the model or thinking level starts a fresh Codex thread in the same
+chat. The new thread receives excerpts from up to three recent turns and
+references to the saved questions and answers. It can inspect the original
+evidence. Earlier answers, scientific inputs and workflow stay unchanged.
+
+`GET /api/v1/scientific/config` returns `model_options`. The first entry has
+an empty ID for the server default. Each entry gives the available
+`reasoning_efforts` and the initial `default_reasoning_effort` for that model.
+Send `question` to `POST /api/v1/scientific/turns` with optional
+`conversation_id`, `model` and `reasoning_effort`. Omit `model` for the
+server default. An unknown model or unsupported explicit effort returns HTTP
+422 before a turn is created. Clients should omit the retired `mode` field.
+
 A follow-up keeps its original scientific inputs if compatible. Start a new
 investigation to pick up new dataset files or to continue a conversation
 that has no scientific baseline.
@@ -1090,11 +1106,15 @@ Requirements and configuration:
   A legacy PATH installation does not silently substitute a reduced runtime.
 - Use `--codex PATH_TO_EXECUTABLE` or `SCIENTIFIC_CODEX_PATH` for an explicit
   binary. Windows `.cmd`, `.bat`, and `.ps1` shims are not launched through a shell.
-- The model defaults to local Codex configuration. Override it using
-  `--agent-model MODEL_ID` only with a model available to your account/provider.
+- The model defaults to local Codex configuration. Set a server default with
+  `--agent-model MODEL_ID`. At startup the web app reads the local Codex model
+  cache or falls back to the CLI's bundled catalog. It offers visible models
+  and thinking levels understood by the workspace. A disabled control means
+  no other choices are available. Restart the server to refresh the catalog.
+  The provider checks account access when you submit a question.
   The desktop and a separately installed CLI can have different model support.
-  If the provider rejects the inherited model, restart with a current executable
-  using `--codex`, or specify a supported model with `--agent-model`.
+  If the provider rejects the inherited model, select a supported model in
+  the top bar or restart with a current executable using `--codex`.
   Failed turns retain the provider's JSONL error in their public error message
   and `runtime-observations.json`; stderr is used when no JSONL reason exists.
   `runtime-request.json` records the selected executable and version. The
@@ -1164,9 +1184,11 @@ Scientific chat now defaults to `--agent-profile research`:
 | `inherit` | inherited | inherited | 900 seconds |
 
 No profile changes your model. `--agent-model`, `--agent-reasoning-effort`,
-`--agent-web-search` and `--agent-timeout` override individual values. Model/provider
-support varies; unsupported settings fail visibly rather than silently substituting
-a different model. Example:
+`--agent-web-search` and `--agent-timeout` set individual server defaults.
+If the selected model lacks the preferred thinking level, the dropdown shows
+the model's suggested level or its first supported level. Browser choices leave
+the server's web search and timeout settings in place. The server reports
+provider rejections and never retries with a different model.
 
 ```powershell
 python -m app.web_api --scientific-chat --agent-profile research --agent-timeout 1200 --port 8013

@@ -6,11 +6,15 @@ let token = '', identity = null, active = null, conversation = null, displayed =
 let loaded = false, submitting = false, polling = false, pollAgain = false;
 let pollTimer = null, navigation = 0, stopping = null, sidebarOpen = false, activityVersion = 0;
 const drafts = new Map();
+const modelSelect = $('model'), effortSelect = $('reasoning-effort');
+const modelPreference = 'scientific-model-settings';
+let preferredEffort = '', serverEffort;
 
 function updateThemeButton() {
   const dark = document.documentElement.dataset.theme === 'dark';
   $('theme').textContent = dark ? 'Light mode' : 'Dark mode';
   $('theme').title = dark ? 'Switch to light theme' : 'Switch to dark theme';
+  $('theme').setAttribute('aria-label', $('theme').title);
 }
 $('theme').onclick = () => {
   const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
@@ -24,6 +28,57 @@ function element(tag, text = '', className = '') {
   node.textContent = text;
   if (className) node.className = className;
   return node;
+}
+function selectOption(value, label) {
+  const option = element('option', label);
+  option.value = value;
+  return option;
+}
+function modelPreferences() {
+  const preferences = {};
+  if (modelSelect.value) preferences.model = modelSelect.value;
+  if (preferredEffort) preferences.reasoning_effort = preferredEffort;
+  return preferences;
+}
+function modelOverrides() {
+  const settings = modelPreferences();
+  // The default model may require a different effort from the startup profile.
+  if (!settings.model && serverEffort && effortSelect.value && effortSelect.value !== serverEffort) {
+    settings.reasoning_effort = effortSelect.value;
+  }
+  return settings;
+}
+function configureModels(options, requestedEffort) {
+  $('model-settings').hidden = !options?.length;
+  if (!options?.length) return;
+  serverEffort = requestedEffort;
+  modelSelect.replaceChildren(...options.map(option => selectOption(option.id, option.label)));
+  function chooseModel(id, effort) {
+    const match = options.find(option => option.id === id);
+    const selectedModel = match || options[0];
+    modelSelect.value = selectedModel.id;
+    modelSelect.title = selectedModel.label;
+    const levels = [...selectedModel.reasoning_efforts];
+    const fallback = selectedModel.default_reasoning_effort || '';
+    if (!levels.includes(fallback)) levels.unshift(fallback);
+    effortSelect.replaceChildren(...levels.map(level => selectOption(level, !level ? 'Codex default' :
+      level === 'xhigh' ? 'Extra high' : level[0].toUpperCase() + level.slice(1))));
+    preferredEffort = match && selectedModel.reasoning_efforts.includes(effort) ? effort : '';
+    effortSelect.value = preferredEffort || fallback;
+  }
+  // Store only explicit preferences so future defaults apply to untouched settings.
+  function remember() {
+    try { localStorage.setItem(modelPreference, JSON.stringify(modelPreferences())); } catch {}
+  }
+  let saved;
+  try { saved = JSON.parse(localStorage.getItem(modelPreference)); } catch {}
+  chooseModel(saved?.model ?? '', saved?.reasoning_effort);
+  modelSelect.onchange = () => {
+    chooseModel(modelSelect.value, preferredEffort);
+    remember();
+    updateControls();
+  };
+  effortSelect.onchange = () => { preferredEffort = effortSelect.value; remember(); };
 }
 function formattedMessage(text,presentation){
   const body=element('div','','answer');
@@ -1049,6 +1104,9 @@ function updateControls() {
   $('send').hidden = !!active; $('cancel').hidden = !active;
   $('cancel').disabled = !!stopping; $('cancel').setAttribute('aria-label', stopping ? 'Stopping investigation' : 'Stop investigation');
   $('new').disabled = submitting; $('question').disabled = submitting;
+  const busy = !loaded || submitting || !!active;
+  modelSelect.disabled = busy || modelSelect.children.length < 2;
+  effortSelect.disabled = busy || effortSelect.children.length < 2;
   $('global-activity').hidden = !active || active.conversation_id === identity;
   $('stop-active').disabled = !!stopping;
   $('composer-hint').textContent = submitting ? 'Sending…' : !loaded ? 'Connecting…' :
@@ -1158,7 +1216,7 @@ $('form').onsubmit = async event => {
   if (!question || !loaded || active || submitting || conversation?.read_only) return;
   const source = identity; submitting = true; activityVersion++; updateControls(); $('error').textContent = '';
   try {
-    const turn = await request('/turns', {method:'POST', body:JSON.stringify({question, conversation_id:source})});
+    const turn = await request('/turns', {method:'POST', body:JSON.stringify({question, conversation_id:source, ...modelOverrides()})});
     $('question').value = ''; drafts.delete(source || 'new');
     activityVersion++;
     active = {conversation_id:turn.conversation_id, id:turn.turn_id, status:'queued', created_at:new Date().toISOString(), progress:[]};
@@ -1174,11 +1232,12 @@ async function initialize() {
   setSidebar(!matchMedia('(max-width:760px)').matches);
   try {
     const config = await request('/config'); token = config.token;
-    $('environment').replaceChildren(element('p', 'Agent: ' + config.runtime), element('p', 'Model: ' + config.model),
+    configureModels(config.model_options, config.research_settings?.requested?.reasoning_effort);
+    $('environment').replaceChildren(element('p', 'Agent: ' + config.runtime), element('p', 'Default model · ' + config.model),
       element('p', 'Questions and tool context may be sent to your configured model provider. Investigation records stay local.'));
     if (config.research_settings) {
       const settings = config.research_settings;
-      $('environment').append(element('p', 'Research settings: ' + settings.profile +
+      $('environment').append(element('p', 'Research defaults · ' + settings.profile +
         ' · reasoning ' + (settings.requested.reasoning_effort || 'inherited') +
         ' · web search ' + (settings.requested.web_search || 'inherited') +
         ' (requested; access is checked during each investigation).'));
