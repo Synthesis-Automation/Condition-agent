@@ -47,6 +47,43 @@ _PRECEDENT = (
 _MIGRATION_GEOMETRY = ("audit_id", "status", "summary", "alternative_product_smiles")
 
 
+def condition_context_preview(
+    source: Mapping[str, Any], *, limit: int, view: _Projection | None = None,
+) -> dict[str, Any]:
+    """Expose the decisive gaps, observation outcomes and bounds on the visited pool."""
+    projection = view or _Projection()
+    result = projection.pick(source, (
+        "scope", "definition_version", "compatibility", "candidate_count", "candidate_limit",
+        "candidate_truncated", "qualified_count", "returned_count", "required_keys",
+    ), "$.result")
+
+    def gaps(context: Mapping[str, Any], path: str) -> dict[str, Any]:
+        fields = projection.pick(context, ("status", "reverse_status"), path)
+        for key in ("missing", "unresolved", "source_only", "source_unresolved"):
+            fields[f"{key}_count"] = len(context[key])
+            fields[key] = projection.preview(context[key], f"{path}.{key}", limit=limit)
+        return fields
+
+    def observation(row: Mapping[str, Any], path: str) -> dict[str, Any]:
+        fields = projection.pick(row, (
+            "reaction_id", "observation_id", "reference_id", "level", "outcome",
+            "yield_pct", "yield_attribution", "structurally_comparable", "missing_source_fields",
+        ), path)
+        fields["context"] = gaps(row["context"], f"{path}.context")
+        return fields
+
+    if "context" in source:
+        result["context"] = gaps(source["context"], "$.result.context")
+        missing = set(source["context"]["missing"])
+        result["missing_requirement_indices"] = [
+            i for i, feature in enumerate(source["requirements"]) if feature["key"] in missing
+        ][:limit]
+    if "hits" in source:
+        result["hits"] = projection.preview(source["hits"], "$.result.hits", observation, limit=limit)
+        result["hits_omitted"] = len(source["hits"]) - len(result["hits"])
+    return result
+
+
 def route_evidence_preview(source: Mapping[str, Any], *, limit: int) -> dict[str, Any]:
     """Keep adverse claims, uncertain lookups and missing pointers visible in a bounded summary."""
     groups = source.get("groups", [])

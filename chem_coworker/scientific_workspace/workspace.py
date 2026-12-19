@@ -9,12 +9,15 @@ from dataclasses import asdict
 from pathlib import Path
 from threading import Event
 from time import monotonic
-from typing import Any, Mapping
+from typing import TYPE_CHECKING, Any, Mapping
 
 from .adapters.operations import ScientificOperations
 from .core.baseline import capture_baseline, verify_baseline
 from .core.operation_contracts import OperationDefinition, OperationProvider
 from .core.store import InvestigationEvent, InvestigationStore, canonical_bytes
+
+if TYPE_CHECKING:
+    from .conditions import ConditionQuery
 
 
 class ScientificWorkspace:
@@ -157,6 +160,17 @@ class ScientificWorkspace:
         from .core.execution import run_python
 
         return run_python(self.store, script, parameters, evidence_refs, timeout_seconds, cancel)
+
+    def conditions(self, reaction_smiles: str) -> ConditionQuery:
+        """Explore structural condition leads for a forward reaction.
+
+        compare(source_smiles) needs no index. search(required_features=..., candidate_limit=128)
+        uses the pinned condition and shared-core indexes. Both results carry artifact_ref.
+        Refine the visited observations locally with pool.where(*features).
+        """
+        from .conditions import ConditionQuery
+
+        return ConditionQuery(self, reaction_smiles)
 
     def call_summary(self, event: InvestigationEvent | str, *, detailed: bool = False) -> dict[str, Any]:
         """Summarize a new event or saved reference without rerunning science."""

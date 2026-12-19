@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 HELPER_EXAMPLES = {
+    "conditions": "q = w.conditions(rxn); pair = q.compare(analogue); leads = q.search(required_features=pair.missing)",
     "record_question": "q = w.record_question(source_ref=ref, question='Is site selectivity supported?', resolution_criterion='An inspected comparable experiment addresses the competing site', next_check='Inspect the closest precedent')",
     "update_question": "q = w.update_question(revision_ref, status='resolved', rationale='Explain how the evidence answers the criterion and any contradictions', resolution_refs=(evidence_ref,))",
     "list_questions": "print(w.list_questions(source_ref=ref))",

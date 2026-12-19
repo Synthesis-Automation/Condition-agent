@@ -12,7 +12,7 @@ from core_retrosynthesis.route_constructions import shared_construction_coverage
 from ..adapters.route_step_review import CLOSEST_MATCH_FIELDS
 from .projection import (
     _MIGRATION_GEOMETRY, alternative_branch_preview, analogue_construction_preview,
-    experimental_sequence_preview, intermediate_alternative_preview,
+    condition_context_preview, experimental_sequence_preview, intermediate_alternative_preview,
     reported_experiments_preview, route_consistency_preview, route_distinction_preview, route_evidence_preview,
     validity_migration_geometry,
 )
@@ -101,6 +101,8 @@ def summarize_call_brief(payload: Mapping[str, Any]) -> dict[str, Any]:
         overview.update(_brief_fields(source, ("path", "scope", "registry_included")))
     elif operation == "check_route_consistency":
         overview.update(route_consistency_preview(source, limit=4))
+    elif operation in {"compare_condition_context", "find_condition_precedents"}:
+        overview.update(condition_context_preview(source, limit=3))
     elif operation == "compare_route_constructions":
         overview.update(route_distinction_preview(source, limit=2))
     elif operation == "collect_route_evidence":

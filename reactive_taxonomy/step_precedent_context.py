@@ -14,6 +14,8 @@ from rdkit import Chem, rdBase
 from rdkit.Chem import rdFingerprintGenerator
 
 from .api import component_annotation_atom_order
+from .chemistry.molecule_components import canonical_molecule_components
+from .chemistry.reaction_smiles import split_reaction_fields
 from .chemistry.rdkit_utils import parse_smiles
 from .chemistry.smarts_cache import compile_smarts
 from .molecular_motifs import load_molecular_motif_definitions
@@ -21,6 +23,7 @@ from .models import SiteType
 from .reaction_api import featurize_reaction
 from .reaction_models import ReactionAnalysis, ReactionComponent
 from .reaction_signatures import reaction_signature_definition_versions
+from .shared_reaction_core import whole_reaction_graph_key
 
 
 _DEFINITIONS = Path(__file__).with_name("definitions")
@@ -146,6 +149,49 @@ class StepContextPartner:
     precursor_smiles: str
     retained_features: tuple[str, ...]
     uncertain_features: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class StepContextRequirement:
+    """One numbered comparison requirement, bound to the query's full material graphs.
+
+    The key joins to a StepContextComparison. Occurrence counts equivalent
+    requirements on one numbered partner from 1. Confirmed describes retention
+    on the query only. A source comparison may still be ambiguous.
+
+    Distances count heavy-atom bonds. An exact edit distance, a strict lower
+    bound, and a distance between two features are separate requirements.
+    A presence requirement has no distance fields set.
+    """
+
+    key: str
+    partner: str
+    kind: str
+    distance_to_edit: int | None
+    confirmed: bool
+    definition_version: str
+    precursor_smiles: str
+    occurrence: int
+    query_id: str
+    distance_to_edit_over: int | None = None
+    other_kind: str | None = None
+    distance_to_other: int | None = None
+    schema_version: str = "step_context_requirement.v1"
+
+    def to_dict(self) -> dict:
+        """Serialize this query-bound requirement for use in recorded calls."""
+        return asdict(self)
+
+
+@dataclass(frozen=True)
+class _Position:
+    """Graph facts retained alongside positional labels only on request."""
+
+    kind: str
+    distance_to_edit: int | None = None
+    distance_to_edit_over: int | None = None
+    other_kind: str | None = None
+    distance_to_other: int | None = None
 
 
 @dataclass(frozen=True)
@@ -281,6 +327,7 @@ def _positional_features(
     mol: Chem.Mol,
     anchors: dict[int, str],
     occurrences: list[tuple[str, frozenset[int], bool]],
+    positions: dict[str, _Position] | None = None,
 ) -> Iterator[tuple[str, bool]]:
     """Compare reactant positions of surviving motifs, including their multiplicities."""
     rules = _rules()
@@ -300,9 +347,14 @@ def _positional_features(
             labels = sorted(label for distance, label in near if distance == closest)
             target = "edit" if len(anchors) == 1 else f"edit({'+'.join(labels)})"
             unit = "bond" if closest == 1 else "bonds"
-            yield f"{feature} to {target} = {closest} {unit}", confirmed
+            label = f"{feature} to {target} = {closest} {unit}"
+            if positions is not None:
+                positions[label] = _Position(feature, distance_to_edit=closest)
         else:
-            yield f"{feature} to edit > {radius} bonds", confirmed
+            label = f"{feature} to edit > {radius} bonds"
+            if positions is not None:
+                positions[label] = _Position(feature, distance_to_edit_over=radius)
+        yield label, confirmed
         nearby: dict[int, int] = {}
         for atom, distance in distances.items():
             for j in at_atom.get(atom, ()):
@@ -313,11 +365,15 @@ def _positional_features(
                 other, _, other_confirmed = tracked[j]
                 a, b = sorted((feature, other))
                 unit = "bond" if distance == 1 else "bonds"
-                yield f"{a} to {b} = {distance} {unit}", confirmed and other_confirmed
+                label = f"{a} to {b} = {distance} {unit}"
+                if positions is not None:
+                    positions[label] = _Position(a, other_kind=b, distance_to_other=distance)
+                yield label, confirmed and other_confirmed
 
 
 def _partner(
-    analysis: ReactionAnalysis, component: ReactionComponent, anchors: dict[int, str]
+    analysis: ReactionAnalysis, component: ReactionComponent, anchors: dict[int, str],
+    positions: dict[str, _Position] | None = None,
 ) -> StepContextPartner:
     mol = parse_smiles(component.input_smiles)
     centers = {
@@ -341,7 +397,7 @@ def _partner(
             continue
         occurrences.append((feature, atoms, atoms <= retained))
     feature_states = [(feature, known) for feature, _, known in occurrences]
-    feature_states.extend(_positional_features(mol, anchors, occurrences))
+    feature_states.extend(_positional_features(mol, anchors, occurrences, positions))
     for atom in mol.GetAtoms():
         atom.SetAtomMapNum(0)
     return StepContextPartner(
@@ -389,6 +445,12 @@ def build_step_context(reaction_smiles: str) -> StepPrecedentContext:
 
 def context_from_reaction_analysis(analysis: ReactionAnalysis) -> StepPrecedentContext:
     """Reuse a previously computed reaction analysis without remapping its inputs."""
+    return _context_from_analysis(analysis)
+
+
+def _context_from_analysis(
+    analysis: ReactionAnalysis, positions: dict[str, _Position] | None = None
+) -> StepPrecedentContext:
     version = _rules().version
     if (
         not analysis.valid
@@ -414,7 +476,7 @@ def context_from_reaction_analysis(analysis: ReactionAnalysis) -> StepPrecedentC
     anchors = _component_anchors(analysis)
     partners = tuple(
         sorted(
-            _partner(analysis, c, anchors[c.component_index])
+            _partner(analysis, c, anchors[c.component_index], positions)
             for c in analysis.reactants
             if c.component_index in anchors
         )
@@ -442,6 +504,52 @@ def context_from_reaction_analysis(analysis: ReactionAnalysis) -> StepPrecedentC
     return StepPrecedentContext(
         "resolved", partners, requirements, warnings, version, stereo
     )
+
+
+def step_context_requirements(reaction_smiles: str) -> tuple[StepContextRequirement, ...]:
+    """Return typed query features in the same order as build_step_context requirements.
+
+    Positional facts come directly from the graph traversal. Empty and unresolved
+    queries both yield no requirements. Inspect build_step_context for status.
+    """
+    return build_step_context_with_requirements(reaction_smiles)[1]
+
+
+def build_step_context_with_requirements(
+    reaction_smiles: str,
+) -> tuple[StepPrecedentContext, tuple[StepContextRequirement, ...]]:
+    """Build the comparison context and its reusable features in one graph traversal."""
+    positions: dict[str, _Position] = {}
+    context = _context_from_analysis(featurize_reaction(reaction_smiles), positions)
+    if not context.requirements:
+        return context, ()
+    reactants, _, products = split_reaction_fields(reaction_smiles)
+    inputs = canonical_molecule_components(reactants)
+    outputs = canonical_molecule_components(products)
+    if not inputs or not outputs:
+        raise ValueError("Cannot bind requirements without complete material identities")
+    graph_key = whole_reaction_graph_key(inputs, outputs)
+    identity = json.dumps([graph_key, context.definition_version]).encode()
+    query_id = "SCQ1:" + hashlib.sha256(identity).hexdigest()
+    requirements = []
+    for partner, label in _numbered_requirements(context.partners):
+        for key, feature, occurrence, known in _features(partner, label):
+            fact = positions.get(feature) or _Position(feature)
+            requirements.append(StepContextRequirement(
+                key=key,
+                partner=label,
+                kind=fact.kind,
+                distance_to_edit=fact.distance_to_edit,
+                confirmed=known,
+                definition_version=context.definition_version,
+                precursor_smiles=partner.precursor_smiles,
+                occurrence=occurrence,
+                query_id=query_id,
+                distance_to_edit_over=fact.distance_to_edit_over,
+                other_kind=fact.other_kind,
+                distance_to_other=fact.distance_to_other,
+            ))
+    return context, tuple(sorted(requirements, key=lambda row: row.key))
 
 
 def _has_specified_stereo(smiles: str) -> bool:

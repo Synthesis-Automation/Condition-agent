@@ -1747,6 +1747,8 @@ is accepted through the operation dispatcher.
 | `inspect_reactive_sites` | `reactive_taxonomy`; `smiles`, optional canonical `selected_atom_ids`, `radius` (0–3) | Focused motifs and existing descriptors, other sites and assigned/unassigned stereo. No experimental selectivity prediction. |
 | `assess_starting_material` | `cas_tools` stock check and `condition_recommender` assessment; `smiles`, optional `allow_common_commercial`, `allow_supplier_purchase` and `unavailable_starting_materials` | Exact local, approved commercial, supplier and literature evidence with source status and explicit terminal decision. |
 | `recommend_conditions` | `condition_recommender`; `reaction_smiles`, optional `top_k`, `search_scope` | Canonical shared-core results with compatibility, ranking, and provenance unchanged. Requires `condition_index` and `shared_core_index`. |
+| `compare_condition_context` | `reactive_taxonomy` via `condition_recommender`. Supply `reaction_smiles` and `source_smiles`. | Align the reacting partners of two submitted structures. Return reusable query requirements and covered, missing and unresolved features. Works without a dataset. |
+| `find_condition_precedents` | `condition_recommender`. Supply `reaction_smiles` and optionally `required_features` and `candidate_limit`. | Search a bounded pool of structural leads using `condition_index` and `shared_core_index`. Preserve observation IDs, outcomes and remaining gaps. See the [Python example](#search-by-a-missing-partner-feature). |
 | `generate_weak_label_screening_array` | `condition_recommender`; `reaction_smiles`, optional `array_size` (default 24, currently 1–250), `source_reaction_type_hint` | Diverse intact recipes from separate weak-label observations after graph-query and compatibility checks. Requires `weak_label_records`; its sibling recipe catalog is automatically baseline-pinned as `weak_label_recipe_catalog`. No structural condition index required. Preserves unverified-source warnings, recipe IDs and source row numbers; may return fewer recipes. |
 | `search_fragment_precedents` | `reactive_taxonomy` graph/evidence rules and `condition_recommender` discovery index. Supply `query` and optionally `query_format`, `topology`, `limit`, `timeout_seconds`, `target_smiles`, `search_side`, `required_formed_bond` | Bounded fragment discovery, per-embedding changes, exact source/procedure joins, and saved inspection paths. A bond focus requires a product-side SMILES query and `target_smiles`. Requires prebuilt `fragment_index`. Never expands a route or rebuilds data. |
 | `suggest_search_fragments` | `reactive_taxonomy.search_fragments`; `target_smiles`, optional `limit` (1–5), `selected_atom_ids` | Optional, overlapping, target-derived queries with atom provenance and boundaries. No index, corpus call, retro, mapping, forward check or mandatory workflow. |
@@ -2033,6 +2035,67 @@ python -m examples.ai_native.route_revision_pilot --output results/ai_native/rou
 
 This script supplies a predefined hypothesis; it is a contract demonstration, not
 an agent-quality comparison or untouched chemistry evaluation.
+
+## Search by a missing partner feature
+
+Use the [investigation initialized above](#start-an-investigation) with both
+indexes available for the search. This C–N example compares 2-aminopyridine
+with aniline. The aryl partners are the same. The question is whether any
+indexed observation also has a ring nitrogen two bonds from the reacting
+nitrogen on the amine partner.
+
+```python
+from chem_coworker.scientific_workspace import ScientificWorkspace
+
+rxn = "N#Cc1cc(Cl)ccc1Br.Nc1ccccn1>>N#Cc1cc(Cl)ccc1Nc1ccccn1"
+analogue = "N#Cc1cc(Cl)ccc1Br.Nc1ccccc1>>N#Cc1cc(Cl)ccc1Nc1ccccc1"
+
+with ScientificWorkspace.session("results/ai_native/my_investigation") as w:
+    print(w.help("conditions"))
+    q = w.conditions(rxn)
+    pair = q.compare(analogue)
+    print(pair.status, pair.unresolved, pair.warnings)
+    gap, = (
+        f for f in pair.missing
+        if f.kind == "heteroaryl_nitrogen" and f.distance_to_edit == 2
+    )
+    print(gap.partner, gap.precursor_smiles)
+
+    pool = q.search(candidate_limit=128)
+    focused = pool.where(gap)
+    print(pool.candidate_count, pool.candidate_truncated, len(pool), len(focused))
+    for hit in focused.hits[:3]:
+        print(hit.observation_id, hit.outcome, hit.missing, hit.source_only)
+
+    # Alternatively, record the filter itself as part of a replayable search.
+    saved = q.search(required_features=[gap], candidate_limit=128)
+    assert saved.hits == focused.hits
+    print(w.call_summary(saved.artifact_ref))
+    if saved:
+        lead = saved.hits[0]
+        print(w.run_summary("inspect_condition_precedents", {
+            "reaction_smiles": rxn, "reaction_ids": [lead.reaction_id],
+        }, evidence_refs=(saved.artifact_ref,)))
+```
+
+- **Use the returned feature directly.** Its identity includes the query graphs,
+  partner, occurrence and definition version. Distances count heavy-atom bonds.
+  Presence and position are separate requirements. Keep uncertain alignment in
+  `unresolved`. A submitted analogue alone establishes no literature claim.
+- **Read the search bounds.** The limit of 1–512 applies before feature selection.
+  Both paths require all selected features in the same observation. They check
+  the entire qualified pool, including rows omitted from the preview. Neither
+  expands retrieval. An empty result with `candidate_truncated=True` leaves
+  candidates unexamined. Increase the bound if useful.
+- **Keep the evidence traceable.** A local `where(*features)` reuses the parent
+  artifact without an index call. A new `search` records a separate artifact.
+  For JSON calls, pass complete objects from `result.requirements`. The comparison
+  summary gives `missing_requirement_indices` for inspection.
+- **Check transfer separately.** Search status describes the query context.
+  Inspect each lead's remaining differences, observation ID, measurement basis
+  and source procedure. Zero and unknown yields remain visible. Use
+  `recommend_conditions` or `assess_recipe` for compatibility and recipe decisions.
+  A matching feature alone cannot establish experimental feasibility.
 
 ## Investigate and propose condition changes
 

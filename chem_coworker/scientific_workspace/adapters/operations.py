@@ -84,6 +84,8 @@ class ScientificOperations:
         OperationDefinition("prepare_literature_reaction", contract_version="3", evidence_arguments=("source_ref", "indexed_ref"),
                             result_evidence_field="evidence_refs"),
         OperationDefinition("recommend_conditions", required_artifacts=("condition_index", "shared_core_index")),
+        OperationDefinition("compare_condition_context"),
+        OperationDefinition("find_condition_precedents", required_artifacts=("condition_index", "shared_core_index")),
         OperationDefinition("generate_weak_label_screening_array",
                             required_artifacts=("weak_label_records", "weak_label_recipe_catalog")),
         OperationDefinition("compare_molecules"),
@@ -477,6 +479,40 @@ class ScientificOperations:
         from reactive_taxonomy import inspect_reactive_sites
 
         return inspect_reactive_sites(smiles, selected_atom_ids, radius)
+
+    def compare_condition_context(self, reaction_smiles: str, source_smiles: str) -> dict[str, Any]:
+        """Compare two forward reactions and identify reusable partner features via w.conditions(rxn).compare(source).
+
+        No index needed. The source is a submitted structure, without experimental verification.
+        """
+        from condition_recommender.condition_exploration import compare_condition_context
+
+        return compare_condition_context(reaction_smiles, source_smiles)
+
+    def find_condition_precedents(
+        self, reaction_smiles: str, required_features: list[dict[str, Any]] | None = None,
+        candidate_limit: int = 128,
+    ) -> dict[str, Any]:
+        """Find structural leads covering selected partner features via w.conditions(rxn).search().
+
+        Use complete objects from requirements in a comparison or search for the same query.
+        Filter the visited pool (1..512 candidates) before preview. Check candidate_truncated.
+        Outcomes can be adverse. Inspect source and compatibility separately before transfer.
+        """
+        from condition_recommender.condition_exploration import find_condition_precedents
+        from reactive_taxonomy.step_precedent_context import StepContextRequirement
+
+        if required_features is not None and (
+            not isinstance(required_features, list)
+            or any(not isinstance(item, dict) for item in required_features)
+        ):
+            raise ValueError("required_features must be a list of complete query features")
+        features = [StepContextRequirement(**item) for item in required_features or ()]
+        engine = self._conditions()
+        return find_condition_precedents(
+            reaction_smiles, engine.index, engine.shared_core_index,
+            required_features=features, candidate_limit=candidate_limit,
+        )
 
     def recommend_conditions(
         self, reaction_smiles: str, top_k: int = 5, search_scope: str = "automatic",

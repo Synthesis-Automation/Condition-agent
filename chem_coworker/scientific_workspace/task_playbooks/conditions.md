@@ -24,6 +24,13 @@ where they resolve these questions. Source procedures, `compare_molecules` and
 `assess_recipe` and `propose_condition_adaptation` support explicit recipe questions.
 Discover arguments and limits in the capability catalogue.
 
+For a specific gap in an analogue, use `q = w.conditions(reaction_smiles)` and
+`pair = q.compare(analogue_smiles)`. Inspect `pair.missing` and `pair.unresolved`
+separately. Pass a confirmed missing feature to `q.search(required_features=[feature])`
+or filter a previous search locally with `pool.where(feature)`. Check
+`candidate_truncated`, remaining gaps and adverse outcomes. Verify the observation
+and assess its recipe before recommending a transfer.
+
 For a diverse screening panel, read `w.task_guide('conditions_screening')` when useful.
 It explains the separate evidence scope of weak-label recipes.
 
