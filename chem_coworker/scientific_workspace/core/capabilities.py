@@ -100,6 +100,14 @@ def local_capabilities(baseline: Mapping[str, Any]) -> dict[str, Any]:
             "source_operation": "investigate_fragment_precedent",
             "requires_saved_target_search": True, "requires_retro_library": False,
         },
+        "materials": {
+            "status": "implemented", "helper": "materials",
+            "operations": ["resolve_material", "check_materials", "check_recipe_materials",
+                           "search_materials", "inspect_route_inputs"],
+            "unpinned_indexes": [key for key in ("local_stock_index", "stock_portfolio", "literature_molecule_index")
+                                 if key not in artifacts],
+            "discovery_scope": "local_and_included_registry", "availability_verified": False,
+        },
         "starting_material_assessment": {
             "status": "implemented", "operation": "assess_starting_material",
             "optional_artifact": "fragment_index", "exact_product_lookup": True,

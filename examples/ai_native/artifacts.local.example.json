@@ -1,5 +1,7 @@
 {
   "processed_dataset": "datasets/processed_datasets/manifest.json",
   "weak_label_records": "datasets/weak_label/v2.1_cleaned.csv",
-  "stock_index": "cas_tools/data/stock_portfolio.sqlite"
+  "local_stock_index": "cas_tools/data/stocking_list.sqlite",
+  "stock_portfolio": "cas_tools/data/stock_portfolio.sqlite",
+  "literature_molecule_index": "results/literature_molecule_index.sqlite"
 }

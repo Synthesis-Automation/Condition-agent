@@ -1,4 +1,4 @@
-# Condition investigation adviser v3
+# Condition investigation adviser v4
 
 This is an optional menu. Choose the questions that matter to the user's decision;
 skip, reorder, repeat or replace suggestions. Shared scientific contracts still apply.
@@ -23,6 +23,10 @@ where they resolve these questions. Source procedures, `compare_molecules` and
 `inspect_reactive_sites` can clarify consequential gaps. `resolve_recipe`,
 `assess_recipe` and `propose_condition_adaptation` support explicit recipe questions.
 Discover arguments and limits in the capability catalogue.
+
+When sourcing matters, use `w.materials().check_recipe(obs)` on an observation
+from `w.precedents()`. Keep unresolved identifiers and reported forms visible.
+Local listings and supplier snapshots do not establish quantities or suitability.
 
 For a specific gap in an analogue, use `q = w.conditions(reaction_smiles)` and
 `pair = q.compare(analogue_smiles)`. Inspect `pair.missing` and `pair.unresolved`

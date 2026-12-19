@@ -5,6 +5,10 @@ where an intermediate appeared next. The same observation ID can come from
 a condition search, a fragment match or a route. The observation retains its
 own evidence. A search match describes a relationship to a particular query.
 
+Pass a saved observation to [`w.materials().check_recipe(obs)`](materials.md#check-a-reported-recipe)
+to check reported ingredients against local and supplier records. For its
+reactant structures use `w.materials().check_many(obs.reactants)`.
+
 [Initialize a local investigation](readme.md#start-an-investigation) with the
 processed dataset first. Use a fresh investigation after a scientific code
 change. The workspace pins the evidence, fragment, condition, shared-core and

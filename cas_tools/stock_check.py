@@ -64,6 +64,11 @@ class StockSourceCheck:
     records: tuple[dict[str, str], ...] = ()
     error: str | None = None
 
+    @property
+    def truncated(self) -> bool:
+        """Whether the index reports more occurrences than the attached records."""
+        return self.occurrence_count > len(self.records)
+
 
 @dataclass(frozen=True)
 class StockCheck:
@@ -76,6 +81,37 @@ class StockCheck:
     sources: tuple[StockSourceCheck, ...]
     reason: str | None = None
     schema_version: str = "stock_check.v2"
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> StockCheck:
+        """Restore the four independent evidence channels of a saved exact check."""
+        if data.get("schema_version") != "stock_check.v2":
+            raise ValueError("Unsupported stock check schema")
+        sources = tuple(StockSourceCheck(**{**row, "records": tuple(row["records"])})
+                        for row in data["sources"])
+        if len(sources) != 4 or {s.source for s in sources} != {"local", "registry", "supplier", "literature"}:
+            raise ValueError("Expected one stock result for each evidence source")
+        return cls(**{**data, "sources": sources})
+
+    @property
+    def local(self) -> StockSourceCheck:
+        """Exact entries in the local list, without a quantity claim."""
+        return next(item for item in self.sources if item.source == "local")
+
+    @property
+    def commercial(self) -> StockSourceCheck:
+        """Curated common-commercial entries used as planning assumptions."""
+        return next(item for item in self.sources if item.source == "registry")
+
+    @property
+    def suppliers(self) -> StockSourceCheck:
+        """Exact catalog records with snapshot evidence when reported."""
+        return next(item for item in self.sources if item.source == "supplier")
+
+    @property
+    def literature(self) -> StockSourceCheck:
+        """Indexed mentions of the exact form."""
+        return next(item for item in self.sources if item.source == "literature")
 
     def terminal_evidence(
         self, *, allow_common_commercial: bool = True, allow_supplier_purchase: bool = False,
@@ -155,6 +191,9 @@ class StockChecker:
                 index = self._stack.enter_context(index_type(path))
                 if name == "local" and isinstance(index, CanonicalMoleculeIndex):
                     self._has_registry = "source_kind" in _level_one_columns(index)
+                if (name == "literature" and isinstance(index, CanonicalMoleculeIndex)
+                        and "material_id" in index.provenance_columns()):
+                    raise ValueError("A local stock index cannot provide literature evidence")
                 self._indexes[name] = index
             except FileNotFoundError:
                 self._indexes[name] = StockSourceCheck(name, path.name, "missing")
@@ -167,19 +206,23 @@ class StockChecker:
         self._indexes.clear()
         self._cache.clear()
 
+    def unchecked(self, reason: str) -> StockCheck:
+        """Keep all sources explicitly unchecked when no exact identity is available."""
+        return StockCheck(
+            None, "invalid_structure" if reason == "invalid_structure" else "unknown",
+            None, False,
+            (*tuple(StockSourceCheck(name, path.name, "not_checked") for name, path, _ in self._specs),
+             StockSourceCheck("registry", self._specs[0][1].name, "not_checked")),
+            reason,
+        )
+
     def check(self, smiles: str) -> StockCheck:
         """Check all sources by exact identity and keep their separate outcomes."""
         if not self._indexes:
             raise RuntimeError("Use StockChecker as a context manager")
         identity, reason = stock_identity(smiles)
         if identity is None:
-            return StockCheck(
-                None, "invalid_structure" if reason == "invalid_structure" else "unknown",
-                None, False,
-                (*tuple(StockSourceCheck(name, path.name, "not_checked") for name, path, _ in self._specs),
-                 StockSourceCheck("registry", self._specs[0][1].name, "not_checked")),
-                reason,
-            )
+            return self.unchecked(reason or "invalid_structure")
         canonical = identity.canonical_smiles
         if canonical in self._cache:
             return self._cache[canonical]

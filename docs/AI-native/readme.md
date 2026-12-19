@@ -7,6 +7,10 @@ For direct Python access to the reaction corpus, use the
 Search by molecule or bond, filter corresponding partners with RDKit, inspect
 the reported observation and follow graph-checked links to neighboring steps.
 
+Use the [material library](materials.md) alongside those observations.
+`w.materials()` checks reported ingredients and proposed starting materials
+against the same exact-form evidence, with separate sources and route decisions.
+
 ## Retrosynthesis in scientific chat
 
 For open route design, start with independent drafts. Compare
@@ -1466,15 +1470,14 @@ API additions, enabled only with the scientific service in the research profile:
 ## Start an investigation
 
 Run from the repository root in the project's Python environment. Python 3.10+
-and RDKit are required. The current environment also has the local Compact
-condition index, its shared-core companion, the operator library, and stock
-index used by the example configuration. These generated artifacts are not
-included in Git; availability on another checkout must be checked.
+and RDKit are required. The example uses the processed dataset manifest, weak
+labels and three local stock indexes. The generated data files are local to
+each installation.
 
 Copy and adjust [the artifact configuration](../../examples/ai_native/artifacts.local.example.json)
 when using other data. Paths in that file are relative to `--repository` unless
-absolute. The configuration explicitly selects Compact rather than silently
-switching datasets; use Full only by selecting its matching index and companion.
+absolute. The selected release determines the matching condition, shared-core,
+fragment, observation and route artifacts.
 
 ```powershell
 python -m chem_coworker.scientific_workspace init results/ai_native/my_investigation --objective "Investigate condition transfer" --artifacts examples/ai_native/artifacts.local.example.json
@@ -1712,6 +1715,13 @@ or untouched-evaluation release gates.
 
 ## Assess starting materials
 
+Start with `m = w.materials()` for evidence without a planning decision.
+Use `m.check_many(smiles, kind="smiles")` for a collection of structures,
+`m.check_recipe(obs)` for the ingredients in a saved precedent and
+`m.check_route(route_ref)` for a route with its planning decisions.
+The [material guide](materials.md) explains identity conflicts, supplier
+dates, source coverage and exploratory structure searches.
+
 `assess_starting_material` checks the same three stock sources as the Workbench.
 Exact local and approved common commercial matches permit a stop. Set
 `allow_common_commercial=False` to require local evidence with purchasing disabled. Enable
@@ -1750,6 +1760,10 @@ is accepted through the operation dispatcher.
 | `analyze_bond_fate` | `reactive_taxonomy`. Supply `reaction_smiles`, `side`, `component_index` and `atom_indices`. | Before and after evidence for one bond. Leaving-group loss may be scoped to the main product. |
 | `find_molecule_occurrences` | `condition_recommender`. Supply `smiles` and optionally `side`, `offset`, `limit`. | Exact component lookup on either side using `fragment_index`. Follow `next_offset` for repeated occurrences. |
 | `read_precedent_observations` | `condition_recommender`. Supply 1–100 `observation_ids`. | Catalog-bound reports with original measurements, procedures, resolved recipes and missing or blocked evidence. |
+| `resolve_material` | `cas_tools`. Supply `query` and optional `kind`. | Offline exact identity, competing claims and warnings. |
+| `check_materials` | `cas_tools`. Supply 1–500 `queries` and optional `kind`. | Ordered exact checks across the local list, approved registry, suppliers and literature. |
+| `check_recipe_materials` | `condition_recommender` and `cas_tools`. Supply a saved observation `source_ref` and `observation_id`. | Repeated source occurrences, stage assignments, identity conflicts and exact evidence. |
+| `search_materials` | `cas_tools`. Supply `query` and `mode` of `forms`, `analogues` or `substructure`. | Bounded local and registry candidates. No claim of interchangeability or supply. |
 | `find_related_experiments` | `condition_recommender`. Supply `observation_id` and optionally `limit`. | Other observations sharing the catalog reference. May include rejected records. |
 | `prepare_precedent_search` | Persistent fragment worker. Optional `timeout_seconds` of 1–120. | Load the fragment library once within `ScientificWorkspace.session`. Check the recorded execution for library reuse. |
 | `analyze_molecule` | `reactive_taxonomy`; `smiles` | Graph-derived target audit; reactive sites are hypotheses. |

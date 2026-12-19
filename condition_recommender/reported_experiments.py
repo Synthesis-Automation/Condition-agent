@@ -49,6 +49,15 @@ class ReportedComponent:
     amount: float | str | None
     amount_unit: str | None
     name_basis: Literal["source", "registry", "raw_identifier"]
+    identifier_type: str = "auto"
+    source_identifiers: tuple[tuple[str, str], ...] = ()
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> ReportedComponent:
+        """Restore source identifiers without assigning a type to older records."""
+        return cls(**{**data, "source_identifiers": tuple(
+            (kind, value) for kind, value in data.get("source_identifiers", ())
+        )})
 
 
 @dataclass(frozen=True)
@@ -197,7 +206,8 @@ def _source_components(
                 values = raw.get(field) or ()
                 if isinstance(values, str):
                     values = split_identifiers(values)
-                components.extend({"raw_identifier": value, "source_role_hint": field.removesuffix("_cas")}
+                components.extend({"raw_identifier": value, "identifier_type": "cas",
+                                   "source_role_hint": field.removesuffix("_cas")}
                                   for value in values)
     result = []
     warnings = set()
@@ -222,8 +232,11 @@ def _source_components(
         name_basis = "source" if source_name else "registry" if registry_name else "raw_identifier"
         assignments = memberships.get(key, set())
         stage = next(iter(assignments)) if len(assignments) == 1 else None
+        identifiers = tuple((str(i.get("identifier_type") or "auto"), str(i["value"]))
+                            for i in provenance.get("source_identifiers") or () if i.get("value"))
         result.append(ReportedComponent(name, raw_id, item.get("source_role_hint"), stage,
-                                        item.get("amount"), item.get("amount_unit"), name_basis))
+                                        item.get("amount"), item.get("amount_unit"), name_basis,
+                                        kind or "auto", identifiers))
     return tuple(result), tuple(sorted(warnings))
 
 

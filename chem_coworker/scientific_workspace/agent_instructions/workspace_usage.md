@@ -18,6 +18,10 @@ Prefer saved Python files for structured inputs over nested shell quoting.
 Use w.help(['capture_source_file', 'attach_literature_reaction']) for public helper
 signatures and callable examples. Helpers are not in w.operations.catalog().
 Do not guess old module paths or read implementation files to learn these APIs.
+For material questions, use `m = w.materials()`. Try `m.check_many(inputs, kind="smiles")`
+for known structures or `m.check_recipe(obs)` for a saved `w.precedents()` observation.
+Keep local listings, approved commercial assumptions, dated offers and literature
+mentions separate. Check ambiguous identifiers before proposing a substitution.
 For a consequential unresolved question, optionally use `w.record_question` on
 the exact saved call (and `step_id` for a route). State the resolution criterion
 and next useful check. `w.list_questions()` restores current questions on resume;
@@ -109,8 +113,9 @@ For detailed examples see w.task_guide('retrosynthesis') when available.
   or compare_molecules before focusing on a bond. An absent motif may reflect
   dictionary coverage.
 - Define acceptable starting materials and step limits. For Level 1 stock run
-  check_level1_stock_access in the worker before route search. Check exact
-  candidate structures with assess_starting_material. Preserve access errors
+  check_level1_stock_access in the worker before route search. Use
+  assess_starting_material for a planning decision or `w.materials().check_route(route_ref)`
+  for all leaves of a saved proposal with its exclusions. Preserve access errors
   and registry gaps. List membership leaves actual availability and quantity open.
 - For open-ended design, draft independently with chemical reasoning and RDKit
   before looking up routes or templates. Explore different ring closures or

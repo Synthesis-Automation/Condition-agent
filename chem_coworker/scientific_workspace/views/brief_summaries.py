@@ -14,7 +14,7 @@ from .projection import (
     _MIGRATION_GEOMETRY, alternative_branch_preview, analogue_construction_preview,
     condition_context_preview, experimental_sequence_preview, intermediate_alternative_preview, precedent_preview,
     reported_experiments_preview, route_consistency_preview, route_distinction_preview, route_evidence_preview,
-    validity_migration_geometry,
+    material_preview, validity_migration_geometry,
 )
 
 
@@ -103,6 +103,8 @@ def summarize_call_brief(payload: Mapping[str, Any]) -> dict[str, Any]:
         overview.update(route_consistency_preview(source, limit=4))
     elif operation in {"compare_condition_context", "find_condition_precedents"}:
         overview.update(condition_context_preview(source, limit=3))
+    elif operation in {"resolve_material", "check_materials", "check_recipe_materials", "search_materials"}:
+        overview.update(material_preview(source, limit=3))
     elif operation in {"read_precedent_observations", "find_molecule_occurrences", "find_related_experiments",
                        "analyze_bond_fate", "prepare_precedent_search"}:
         overview.update(precedent_preview(source, limit=3))

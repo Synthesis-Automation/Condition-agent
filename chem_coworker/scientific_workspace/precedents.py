@@ -27,7 +27,7 @@ def _report(data: dict[str, Any] | None) -> ReportedExperiment | None:
     for name in ("declared_absences", "stages", "measurement_bases", "reported_outcomes",
                  "missing_fields", "warnings", "admission_reasons"):
         values[name] = tuple(values[name])
-    values["components"] = tuple(ReportedComponent(**c) for c in data["components"])
+    values["components"] = tuple(ReportedComponent.from_dict(c) for c in data["components"])
     return ReportedExperiment(**values)
 
 

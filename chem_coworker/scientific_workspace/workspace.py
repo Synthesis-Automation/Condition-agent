@@ -18,6 +18,7 @@ from .core.store import InvestigationEvent, InvestigationStore, canonical_bytes
 
 if TYPE_CHECKING:
     from .conditions import ConditionQuery
+    from .materials import MaterialLibrary
     from .precedent_library import PrecedentLibrary
 
 
@@ -173,6 +174,17 @@ class ScientificWorkspace:
         from .precedent_library import PrecedentLibrary
 
         return PrecedentLibrary(self)
+
+    def materials(self) -> MaterialLibrary:
+        """Resolve identities and inspect exact material evidence across applications.
+
+        Use resolve, check_stock, check_many, find_suppliers, check_recipe(observation)
+        or check_route(source_ref). Explore find_forms, find_analogues and
+        search_substructure separately. No call verifies physical inventory.
+        """
+        from .materials import MaterialLibrary
+
+        return MaterialLibrary(self)
 
     def conditions(self, reaction_smiles: str) -> ConditionQuery:
         """Explore structural condition leads for a forward reaction.

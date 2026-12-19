@@ -1,4 +1,4 @@
-# Retrosynthesis investigation adviser v26
+# Retrosynthesis investigation adviser v27
 
 This is an optional menu. Follow the user's question and constraints. Skip or
 reorder suggestions freely within the workspace's scientific contracts.
@@ -11,6 +11,9 @@ materials. Use `analyze_molecule` and focused RDKit checks for uncertain feature
 Keep atom numbering tied to the exact structure and ordering used by each tool.
 For Level 1 stock constraints, check the worker's `check_level1_stock_access`
 first. Verify exact entry structures and preserve access or quantity gaps.
+Use `w.materials().check_many(inputs, kind="smiles")` to compare exact forms.
+For a saved route, `w.materials().check_route(route_ref)` runs `inspect_route_inputs`
+and keeps its exclusions, stopping reasons and receipt for comparison.
 
 ## Generate and compare independent ideas
 

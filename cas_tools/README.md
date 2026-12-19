@@ -1,6 +1,9 @@
 # CAS tools
 
-This standalone package provides CAS extraction and web-backed compound lookup.
+This package provides CAS extraction, offline material identity and exact
+stock evidence, local structure searches and a separate web-backed compound lookup.
+The [material library guide](../docs/AI-native/materials.md) shows how the
+scientific workspace records offline queries and links them to source experiments.
 
 ## Precursor-realism heuristic
 

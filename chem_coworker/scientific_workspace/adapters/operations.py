@@ -76,7 +76,7 @@ class ScientificOperations:
                             replay_comparison="index_readiness_excluding_worker_telemetry",
                             replay_projection=_fragment_replay_result),
         OperationDefinition("find_molecule_occurrences", required_artifacts=("fragment_index",)),
-        OperationDefinition("read_precedent_observations", required_artifacts=("evidence_catalog",)),
+        OperationDefinition("read_precedent_observations", contract_version="2", required_artifacts=("evidence_catalog",)),
         OperationDefinition("find_related_experiments", required_artifacts=("evidence_catalog",)),
         OperationDefinition("analyze_molecule", contract_version="2"),
         OperationDefinition(
@@ -100,6 +100,10 @@ class ScientificOperations:
         OperationDefinition("compare_molecules"),
         OperationDefinition("inspect_reactive_sites"),
         OperationDefinition("check_level1_stock_access"),
+        OperationDefinition("resolve_material"),
+        OperationDefinition("check_materials"),
+        OperationDefinition("check_recipe_materials", evidence_arguments=("source_ref",)),
+        OperationDefinition("search_materials"),
         OperationDefinition(
             "collect_route_evidence", evidence_arguments=("previous_ref", "lookup_refs"),
             usage_policy="Retain source leads and adverse reports across drafts for the same target. "
@@ -109,7 +113,7 @@ class ScientificOperations:
         OperationDefinition("get_precedents", contract_version="2", required_artifacts=("condition_index", "shared_core_index")),
         OperationDefinition("get_observations", required_artifacts=("evidence_catalog",)),
         OperationDefinition(
-            "lookup_reported_experiments", required_artifacts=("evidence_catalog",),
+            "lookup_reported_experiments", contract_version="2", required_artifacts=("evidence_catalog",),
             usage_policy="Optionally look up an exact drafted step before broadening to analogues. "
                          "Inspect source procedures and target-specific assays, including zero and trace. "
                          "A matching graph can describe an attempted reaction. Missing records are neutral.",
@@ -451,6 +455,54 @@ class ScientificOperations:
         from cas_tools.stock_check import check_level1_stock_access
 
         return check_level1_stock_access(self._stock_sources().local)
+
+    def resolve_material(self, query: str, kind: str = "auto") -> dict[str, Any]:
+        """Resolve an exact offline identity via w.materials().resolve(query).
+
+        Specify smiles, name, cas or substance_id when the type is known.
+        Inspect candidates and warnings before using an ambiguous identifier.
+        """
+        from cas_tools.material_resolution import MaterialResolver
+        from .materials import index_context
+
+        sources = self._stock_sources()
+        identity = MaterialResolver(sources.local).resolve(query, kind=kind)
+        return {**identity.to_dict(), **index_context(self.store, sources, local_only=True)}
+
+    def check_materials(
+        self, queries: list[str | dict[str, str]], kind: str = "auto",
+    ) -> dict[str, Any]:
+        """Check 1..500 strings or {query, kind} items for exact form evidence in order.
+
+        w.materials().check_many separates local list, common-commercial assumptions,
+        supplier snapshots and literature. No physical inventory or route decisions.
+        """
+        from .materials import material_batch
+
+        return material_batch(self.store, self._stock_sources(), queries, kind)
+
+    def check_recipe_materials(self, source_ref: str, observation_id: str) -> dict[str, Any]:
+        """Check reported ingredients from read_precedent_observations via w.materials().check_recipe(obs).
+
+        Preserve source identifiers, amounts, stage assignments and source transfer warnings.
+        """
+        from .materials import recipe_materials
+
+        return recipe_materials(self.store, self._stock_sources(), source_ref, observation_id)
+
+    def search_materials(
+        self, query: str, mode: str, limit: int = 10, min_similarity: float = 0.5,
+    ) -> dict[str, Any]:
+        """Explore local and registry candidates by forms, analogues (SMILES), or substructure (SMARTS).
+
+        No supplier scan. Recheck exact identities and assess suitability separately.
+        """
+        from cas_tools.material_discovery import discover_materials
+        from .materials import index_context
+
+        sources = self._stock_sources()
+        page = discover_materials(sources.local, query, mode=mode, limit=limit, min_similarity=min_similarity)
+        return {**page.to_dict(), **index_context(self.store, sources, local_only=True)}
 
     def assess_starting_material(
         self, smiles: str, mw_threshold: float | None = None,

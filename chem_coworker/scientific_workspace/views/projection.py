@@ -47,6 +47,39 @@ _PRECEDENT = (
 _MIGRATION_GEOMETRY = ("audit_id", "status", "summary", "alternative_product_smiles")
 
 
+def material_preview(
+    source: Mapping[str, Any], *, limit: int, view: _Projection | None = None,
+) -> dict[str, Any]:
+    """Keep identifier uncertainty and distinct stock sources visible in compact views."""
+    projection = view or _Projection()
+    identity = ("query", "kind", "status", "name", "smiles", "cas", "substance_id", "warnings")
+    result = projection.pick(source, (*identity, "scope", "source_ref", "observation_id",
+                                     "recipe_id", "source_transfer_blocked", "declared_absences",
+                                     "returned_count", "availability_verified", "unpinned_indexes",
+                                     "mode", "method", "matched_count", "scanned_count", "truncated"), "$.result")
+
+    def check(row: Mapping[str, Any], path: str) -> dict[str, Any]:
+        fields = projection.pick(row["identity"], identity, path + ".identity")
+        projection.add_nested(fields, row, "component", ("name", "source_role", "stage_index"), path)
+        stock = row["stock"]
+        fields["stock_status"] = stock["status"]
+        fields["reason"] = stock["reason"]
+        fields["sources"] = {item["source"]: item["status"] for item in stock["sources"]}
+        fields["supplier_in_stock"] = stock["supplier_in_stock"]
+        return fields
+
+    if "checks" in source:
+        result["checks"] = projection.preview(source["checks"], "$.result.checks", check, limit=limit)
+    for key in ("hits", "candidates"):
+        projection.add_list(result, source, key, ("source", "source_kind", "name", "smiles", "canonical_smiles",
+                                                  "cas", "material_id", "substance_id", "similarity"),
+                            "$.result", limit=limit)
+    for key in ("hits", "candidates", "checks"):
+        if key in source:
+            result[f"{key}_omitted"] = max(0, len(source[key]) - limit)
+    return result
+
+
 def precedent_preview(
     source: Mapping[str, Any], *, limit: int, view: _Projection | None = None,
 ) -> dict[str, Any]:
