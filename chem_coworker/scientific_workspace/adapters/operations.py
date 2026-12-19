@@ -70,6 +70,10 @@ class ScientificOperations:
             ),
         ),
         OperationDefinition("analyze_reaction"),
+        OperationDefinition("analyze_bond_fate"),
+        OperationDefinition("find_molecule_occurrences", required_artifacts=("fragment_index",)),
+        OperationDefinition("read_precedent_observations", required_artifacts=("evidence_catalog",)),
+        OperationDefinition("find_related_experiments", required_artifacts=("evidence_catalog",)),
         OperationDefinition("analyze_molecule", contract_version="2"),
         OperationDefinition(
             "check_route_consistency",
@@ -340,6 +344,21 @@ class ScientificOperations:
 
         return featurize_reaction(reaction_smiles)
 
+    def analyze_bond_fate(
+        self, reaction_smiles: str, side: str, component_index: int, atom_indices: list[int],
+    ) -> dict[str, Any]:
+        """Check formation, cleavage, order change or survival of an input RDKit bond.
+
+        Specify reactant or product, component index and two atom indices in that
+        component's input order. Inadequate atom evidence remains unresolved.
+        """
+        from reactive_taxonomy.bond_fate import bond_fate
+
+        if not isinstance(atom_indices, list) or len(atom_indices) != 2:
+            raise ValueError("Supply two atom indices")
+        return bond_fate(reaction_smiles, side=side, component_index=component_index,
+                         atom_indices=(atom_indices[0], atom_indices[1])).to_dict()
+
     def analyze_molecule(self, smiles: str) -> Any:
         """Return the canonical graph-derived target audit, including unassessed properties."""
         from reactive_taxonomy import audit_target
@@ -591,27 +610,23 @@ class ScientificOperations:
             "index_scope": index.precedent_scope.value,
         }
 
-    def get_observations(
-        self, observation_ids: list[str], fields: list[str] | None = None,
-        offset: int = 0, limit: int = 10, max_bytes: int = 524288,
+    def find_molecule_occurrences(
+        self, smiles: str, side: str = "either", offset: int = 0, limit: int = 20,
     ) -> dict[str, Any]:
-        """Fetch canonical evidence by exact observation ID, with field selection and a byte budget.
+        """Page exact product or reactant components via w.precedents().find_molecule(smiles).
 
-        Default fields expose structures, conditions, outcome and admission status.
-        Request source, signature or reaction_core explicitly for detailed evidence.
-        Oversized records retain identity and list omitted fields for a narrower query.
+        Side is reactant, product or either. Counts describe occurrences, including repeats.
+        Follow next_offset. No substructure library is loaded.
         """
+        from condition_recommender.fragment_search import find_molecule_occurrences
+
+        return find_molecule_occurrences(self._path("fragment_index"), smiles, side=side,
+                                         offset=offset, limit=limit)
+
+    def _observation_catalogs(self) -> list[Any]:
+        """Resolve the same primary and pinned supplemental catalogs for all ID reads."""
         from condition_recommender.processed_catalog import ProcessedCatalog
-        if not isinstance(observation_ids, list) or len(observation_ids) > 100 or not all(isinstance(i, str) for i in observation_ids):
-            raise ValueError("Supply at most 100 observation IDs")
-        if offset < 0 or not 1 <= limit <= 20 or not 1024 <= max_bytes <= 4 * 1024 * 1024:
-            raise ValueError("Invalid observation page or byte budget")
-        if fields is not None and (len(fields) > 100 or not all(isinstance(i, str) for i in fields)):
-            raise ValueError("fields must contain at most 100 field names")
-        selected = fields if fields is not None else ["reaction_smiles", "source_dataset", "reference_id",
-                    "resolved_recipe", "yield_pct", "chemistry_status", "condition_status", "admission_tier",
-                    "admission_reasons", "warnings"]
-        ids = list(dict.fromkeys(observation_ids))
+
         paths = [self._path("evidence_catalog")]
         artifacts = self.store.manifest["baseline"]["artifacts"]
         fragment = artifacts.get("fragment_index", {})
@@ -622,7 +637,45 @@ class ScientificOperations:
                 if path != self._path(f"fragment_source_catalog_{position}").resolve():
                     raise ValueError("Fragment source catalog differs from the pinned investigation")
                 paths.append(path)
-        catalogs = [ProcessedCatalog(path) for path in dict.fromkeys(paths)]
+        return [ProcessedCatalog(path) for path in dict.fromkeys(paths)]
+
+    def read_precedent_observations(self, observation_ids: list[str]) -> dict[str, Any]:
+        """Read exact reported recipes, outcomes and sources by ID via w.precedents().
+
+        Supply 1..100 observation IDs from fragment, route or condition searches.
+        A blocked report remains visible for review. No transfer or feasibility inference.
+        """
+        from condition_recommender.precedent_access import read_precedent_observations
+
+        return read_precedent_observations(self._observation_catalogs(), observation_ids)
+
+    def find_related_experiments(self, observation_id: str, limit: int = 20) -> dict[str, Any]:
+        """Find other observations in the same source reference, including adverse records."""
+        from condition_recommender.precedent_access import related_experiments
+
+        return related_experiments(self._observation_catalogs(), observation_id, limit)
+
+    def get_observations(
+        self, observation_ids: list[str], fields: list[str] | None = None,
+        offset: int = 0, limit: int = 10, max_bytes: int = 524288,
+    ) -> dict[str, Any]:
+        """Fetch canonical evidence by exact observation ID, with field selection and a byte budget.
+
+        Default fields expose structures, conditions, outcome and admission status.
+        Request source, signature or reaction_core explicitly for detailed evidence.
+        Oversized records retain identity and list omitted fields for a narrower query.
+        """
+        if not isinstance(observation_ids, list) or len(observation_ids) > 100 or not all(isinstance(i, str) for i in observation_ids):
+            raise ValueError("Supply at most 100 observation IDs")
+        if offset < 0 or not 1 <= limit <= 20 or not 1024 <= max_bytes <= 4 * 1024 * 1024:
+            raise ValueError("Invalid observation page or byte budget")
+        if fields is not None and (len(fields) > 100 or not all(isinstance(i, str) for i in fields)):
+            raise ValueError("fields must contain at most 100 field names")
+        selected = fields if fields is not None else ["reaction_smiles", "source_dataset", "reference_id",
+                    "resolved_recipe", "yield_pct", "chemistry_status", "condition_status", "admission_tier",
+                    "admission_reasons", "warnings"]
+        ids = list(dict.fromkeys(observation_ids))
+        catalogs = self._observation_catalogs()
         records, missing, consumed, size = [], [], 0, 0
         for identity in ids[offset:offset + limit]:
             for catalog in catalogs:
@@ -931,6 +984,8 @@ class ScientificOperations:
         search_side: str = "product",
         query_variant_ref: str | None = None, query_variant_id: str | None = None,
         required_formed_bond: list[int] | None = None,
+        required_broken_bond: list[int] | None = None,
+        required_preserved_bond: list[int] | None = None,
     ) -> dict[str, Any]:
         """Find product cores and local construction evidence in a prebuilt fragment_index.
 
@@ -942,7 +997,9 @@ class ScientificOperations:
         Supply target_smiles when the query represents a core of that target;
         mismatches are recorded as errors before scanning, not zero-hit results.
         For product-side SMILES with target_smiles, required_formed_bond=[i,j]
-        selects a bond by zero-based query atom indices. Keep the critical
+        selects a bond by zero-based query atom indices. On the reactant side
+        use required_broken_bond. For either specific side use required_preserved_bond.
+        Supply one focus per call. Check ambiguity and unresolved matches. Keep the critical
         feature and site together. Only 'formed' identifies a mapped formation
         unambiguously. Check the original experiment before inferring transfer.
         Inspect saved hits for source records and procedure chunks. No automatic
@@ -967,6 +1024,10 @@ class ScientificOperations:
                      "target_smiles": target_smiles, "search_side": search_side}
         if required_formed_bond is not None:
             arguments["required_formed_bond"] = required_formed_bond
+        if required_broken_bond is not None:
+            arguments["required_broken_bond"] = required_broken_bond
+        if required_preserved_bond is not None:
+            arguments["required_preserved_bond"] = required_preserved_bond
         return run_fragment_search(self, arguments)
 
     def get_procedures(self, reaction_ids: list[str], offset: int = 0, limit: int = 100) -> dict[str, Any]:

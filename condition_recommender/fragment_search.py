@@ -14,7 +14,9 @@ from time import monotonic
 from typing import Any, Callable
 
 from reactive_taxonomy.chemistry.mapping_agreement import supplied_mapping_conflict
-from reactive_taxonomy.fragment_bond import FragmentBondFocus, classify_fragment_bond, locate_fragment_bond
+from reactive_taxonomy.fragment_bond import (
+    FragmentBondFocus, classify_fragment_bond, indexed_bond_witnesses, locate_fragment_bond,
+)
 from reactive_taxonomy.fragment_search import (
     FragmentQuery, classify_fragment_embedding, compile_fragment_query, fragment_embeddings, fragment_search_policy,
     validate_fragment_target,
@@ -26,17 +28,14 @@ from .conversion.source_evidence import structural_search_exclusions
 from .processed_catalog import ProcessedCatalog
 
 
-def lookup_exact_product(
-    index_path: str | Path, smiles: str, *, limit: int = 5,
+def find_molecule_occurrences(
+    index_path: str | Path, smiles: str, *, side: str = "either", offset: int = 0, limit: int = 20,
 ) -> dict[str, Any]:
-    """Find an identical product component using the existing SQLite unique index.
-
-    Does not deserialize the substructure library or scan for substructures.
-    Source observations establish reported occurrence, not purchasability or an
-    inspected synthesis. Matching preserves unspecified stereo as unspecified.
-    """
-    if type(limit) is not int or not 1 <= limit <= 10:
-        raise ValueError("limit must be an integer between 1 and 10")
+    """Page exact component occurrences on either side without loading the RDKit library."""
+    if side not in ("product", "reactant", "either"):
+        raise ValueError("side must be product, reactant or either")
+    if type(offset) is not int or offset < 0 or type(limit) is not int or not 1 <= limit <= 100:
+        raise ValueError("Supply a nonnegative offset and a limit of 1..100")
     material = identify_material(smiles)
     connection, manifest = open_fragment_index(index_path)
     with closing(connection):
@@ -44,13 +43,13 @@ def lookup_exact_product(
             "SELECT id FROM products WHERE smiles=?", (material.canonical_smiles,),
         ).fetchone()
         rows = [] if product is None else connection.execute(
-            """SELECT o.id, o.reaction_id, o.reference_id, l.component_index
+            """SELECT o.id, o.reaction_id, o.reference_id, l.component_index, l.side
                FROM links l JOIN observations o ON o.id=l.observation_id
-               WHERE l.product_id=? AND l.side='product' ORDER BY l.rowid LIMIT ?""",
-            (product[0], limit + 1),
+               WHERE l.product_id=? AND (?='either' OR l.side=?) ORDER BY l.rowid LIMIT ? OFFSET ?""",
+            (product[0], side, side, limit + 1, offset),
         ).fetchall()
     return {
-        "schema_version": "exact_product_lookup.v1",
+        "schema_version": "molecule_occurrences.v1",
         "status": "matched" if rows else "not_found",
         "canonical_smiles": material.canonical_smiles,
         "identity_method": material.identity_method,
@@ -59,14 +58,35 @@ def lookup_exact_product(
         "definition_version": manifest["definition_version"],
         "source_scope": manifest["source_scope"],
         "source_coverage_complete": manifest["source_coverage_complete"],
-        "match_scope": "exact_product_component",
-        "precedents": [
+        "match_scope": "exact_component", "search_side": side,
+        "offset": offset, "next_offset": offset + limit if len(rows) > limit else None,
+        "returned_count": min(len(rows), limit), "hits": [
             {"observation_id": oid, "reaction_id": reaction_id,
-             "reference_id": reference_id or None, "product_component_index": component,
-             "matched_side": "product", "match_extent": "whole_molecule"}
-            for oid, reaction_id, reference_id, component in rows[:limit]
+             "reference_id": reference_id or None, "component_index": component,
+             "matched_side": matched_side, "match_extent": "whole_molecule"}
+            for oid, reaction_id, reference_id, component, matched_side in rows[:limit]
         ],
         "has_more": len(rows) > limit,
+    }
+
+
+def lookup_exact_product(
+    index_path: str | Path, smiles: str, *, limit: int = 5,
+) -> dict[str, Any]:
+    """Find an identical product component using the existing SQLite unique index."""
+    if type(limit) is not int or not 1 <= limit <= 10:
+        raise ValueError("limit must be an integer between 1 and 10")
+    page = find_molecule_occurrences(index_path, smiles, side="product", limit=limit)
+    rows = page["hits"]
+    return {
+        **{k: page[k] for k in ("status", "canonical_smiles", "identity_method", "index_id",
+                                "index_schema_version", "definition_version", "source_scope",
+                                "source_coverage_complete", "has_more")},
+        "schema_version": "exact_product_lookup.v1", "match_scope": "exact_product_component",
+        "precedents": [
+            {**{k: v for k, v in hit.items() if k != "component_index"},
+             "product_component_index": hit["component_index"]} for hit in rows
+        ],
         "warnings": [
             "Reported product occurrence does not verify availability or an inspected preparation."
         ] if rows else ["No exact product in the indexed source scope; this is not a corpus-wide absence claim."],
@@ -153,18 +173,21 @@ def _validate_search_bounds(limit: int, timeout_seconds: int) -> None:
 
 def _focus_hits(
     hits: list[dict[str, Any]], query: FragmentQuery, focus: FragmentBondFocus,
+    required_fate: str = "formed",
 ) -> tuple[list[dict[str, Any]], dict[str, int]]:
-    """Keep mapped formations first, separating uncertain source leads and known bypasses."""
+    """Keep mapped fates first, separating uncertain source leads and known bypasses."""
     groups: dict[str, list[dict[str, Any]]] = {
-        "formed": [], "ambiguous": [], "unresolved": [], "not_formed": [],
+        required_fate: [], "ambiguous": [], "unresolved": [], f"not_{required_fate}": [],
     }
     for hit in hits:
-        evidence = classify_fragment_bond(query, focus, hit["matches"])
+        evidence = classify_fragment_bond(query, focus, hit["matches"], required_fate=required_fate)
         hit["bond_evidence"] = evidence.status
         hit["focus_match_indices"] = list(evidence.match_indices)
+        if required_fate != "formed" and evidence.status in {"ambiguous", "unresolved"}:
+            hit["warnings"].append(f"BOND_FATE_{evidence.status.upper()}")
         groups[evidence.status].append(hit)
     selected = []
-    for status in ("formed", "ambiguous", "unresolved"):
+    for status in (required_fate, "ambiguous", "unresolved"):
         # Show different source reactions before repeats. Keep every observation
         # available because a repeated graph can carry a different outcome.
         seen = set()
@@ -183,6 +206,8 @@ def search_fragment_precedents(
     *, target_smiles: str | None = None,
     search_side: str = "product",
     required_formed_bond: list[int] | None = None,
+    required_broken_bond: list[int] | None = None,
+    required_preserved_bond: list[int] | None = None,
     progress: Callable[[dict[str, Any]], None] | None = None,
     _session: FragmentSearchSession | None = None,
     _candidate_ids: tuple[int, ...] | None = None,
@@ -196,8 +221,9 @@ This library call checks cooperative deadlines between bounded batches. The
 workspace adds a killable subprocess deadline around imports and RDKit calls.
 Supply target_smiles for target-derived queries; mismatches fail before index access.
 For focused searches include the entire required context in one query and identify
-the new bond by its two zero-based query indices. Only 'formed' is unambiguous
-mapped site evidence. Neither a matching bond nor a product proves selectivity.
+one bond by its two zero-based query indices. Use product for formation,
+reactant for breakage and either explicit side for preservation. Ambiguous
+and unresolved observations are leads only. A matching bond cannot prove selectivity.
 """
     _validate_search_bounds(limit, timeout_seconds)
     if search_side not in {"product", "reactant", "either"}:
@@ -221,11 +247,22 @@ mapped site evidence. Neither a matching bond nor a product proves selectivity.
                 "aromaticity, bond, stereochemistry and topology constraints; "
                 "revise the query explicitly. No corpus absence claim is supported."
             )
+    requested = [(kind, atoms) for kind, atoms in (
+        ("formed", required_formed_bond), ("broken", required_broken_bond),
+        ("preserved", required_preserved_bond),
+    ) if atoms is not None]
+    if len(requested) > 1:
+        raise ValueError("Specify only one required bond fate per fragment search")
     focus = None
-    if required_formed_bond is not None:
-        if search_side != "product" or target_validation is None:
-            raise ValueError("required_formed_bond needs search_side='product' and target_smiles")
-        focus = locate_fragment_bond(compiled, target_validation, required_formed_bond)
+    required_fate = "formed"
+    if requested:
+        required_fate, indices = requested[0]
+        expected = {"formed": "product", "broken": "reactant"}.get(required_fate)
+        if target_validation is None or search_side == "either" or (expected and search_side != expected):
+            sides = f"'{expected}'" if expected else "'reactant' or 'product'"
+            raise ValueError(f"required_{required_fate}_bond needs search_side={sides} and target_smiles")
+        focus = locate_fragment_bond(compiled, target_validation, indices, required_fate=required_fate)
+    inspect_edges = bool(focus and required_fate != "formed")
     policy = fragment_search_policy()
     timings: dict[str, float] = {}
 
@@ -266,6 +303,30 @@ mapped site evidence. Neither a matching bond nor a product proves selectivity.
             else:
                 exclusions = structural_search_exclusions(source)
             return "source_supplied_map_center_conflict" in exclusions
+
+        def edge_witnesses(
+            oid: str, side: str, ci: int, pairs: set[tuple[int, int]],
+        ) -> tuple[dict[tuple[int, int], dict[str, Any]], set[str]]:
+            """Load only the matched observation's indexed projections and source graph."""
+            projections = {
+                component: unpack(blob) for component, blob in connection.execute(
+                    "SELECT component_index,evidence FROM links WHERE observation_id=? AND side='product'",
+                    (oid,),
+                )
+            }
+            warnings = {warning for p in projections.values() for warning in p.get("warnings", ())}
+            if not projections or any(
+                p.get("evidence_status") != "validated_supplied_mapping" for p in projections.values()
+            ):
+                return {}, warnings
+            if any(p.get("mapping_agreement_version") != SUPPLIED_MAPPING_AGREEMENT_VERSION
+                   for p in projections.values()) and legacy_center_conflict(oid):
+                return {}, warnings | {"SUPPLIED_MAP_CENTER_CONFLICT"}
+            payload = connection.execute("SELECT payload FROM observations WHERE id=?", (oid,)).fetchone()[0]
+            reaction = str(unpack(payload).get("reaction_smiles") or "")
+            return indexed_bond_witnesses(
+                reaction, projections, side=side, component_index=ci, pairs=pairs,
+            ), warnings
 
         library = session.load_library()
         stage("library_loaded")
@@ -358,6 +419,12 @@ mapped site evidence. Neither a matching bond nor a product proves selectivity.
                     hit["matched_sides"].append(side)
                 if side == "product":
                     hit.setdefault("product_smiles", smiles)
+                if inspect_edges:
+                    witnesses, warnings = {}, set()
+                    if not capped:
+                        pairs = {focus.source_pair([atom_order[i] for i in match]) for match in matches}
+                        witnesses, warnings = edge_witnesses(oid, side, ci, pairs)
+                    hit["warnings"] = sorted(set(hit["warnings"]) | warnings)
                 distinct = set()
                 for match in matches:
                     if side == "product":
@@ -386,6 +453,11 @@ mapped site evidence. Neither a matching bond nor a product proves selectivity.
                                     "embedding_truncated": capped, **result}
                     if side == "product":
                         match_result.update(product_component_index=ci, product_smiles=smiles)
+                    if inspect_edges:
+                        witness = witnesses.get(focus.source_pair(atoms))
+                        if "unresolved" in result["relationships"]:
+                            witness = None
+                        match_result["focus_bond_witness"] = witness
                     hit["matches"].append(match_result)
                     for relationship in result["relationships"]:
                         groups[relationship].add(oid)
@@ -435,7 +507,7 @@ mapped site evidence. Neither a matching bond nor a product proves selectivity.
         selected.extend(h for h in ordered if h["observation_id"] not in selected_ids)
         selected.sort(key=lambda hit: rank(hit)[0])
         if focus:
-            selected, focus_counts = _focus_hits(selected, compiled, focus)
+            selected, focus_counts = _focus_hits(selected, compiled, focus, required_fate)
         # A focused view may select representatives from all classified records
         # before the bounded source/procedure hydration, never before graph checks.
         if _select_hits is not None:
@@ -524,11 +596,20 @@ mapped site evidence. Neither a matching bond nor a product proves selectivity.
                 "counts": focus_counts,
                 "count_scope": "classified_observations_before_limit",
             }
-            result["limitations"].append(
-                "Bond focus reports a mapped product edit only. Check the original substrates, "
-                "competing features, outcome and other edits. Ambiguous and unresolved hits are "
-                "leads only. Known non-formations are counted and omitted. Gaps are neutral."
-            )
+            if inspect_edges:
+                result["bond_focus"]["required_fate"] = required_fate
+                result["limitations"].append(
+                    "Bond focus compares validated mapped source graphs. Preserved denotes the "
+                    "same bond order and stereo, not an unchanged surrounding group. A projected "
+                    "loss concerns the reported product only. Ambiguous and unresolved hits "
+                    "are leads only. Known mismatches are counted and omitted."
+                )
+            else:
+                result["limitations"].append(
+                    "Bond focus reports a mapped product edit only. Check the original substrates, "
+                    "competing features, outcome and other edits. Ambiguous and unresolved hits are "
+                    "leads only. Known non-formations are counted and omitted. Gaps are neutral."
+                )
         if _window is not None:
             result["window"] = {
                 "next_id": resume_id if status == "too_broad" else None,
@@ -557,6 +638,10 @@ def main(argv: list[str] | None = None) -> int:
     search.add_argument("--target-smiles")
     search.add_argument("--required-formed-bond", type=int, nargs=2, metavar=("I", "J"),
                         help="Zero-based query atom indices for a product bond. Requires --target-smiles.")
+    search.add_argument("--required-broken-bond", type=int, nargs=2, metavar=("I", "J"),
+                        help="Zero-based query atom indices for a reactant bond. Requires --target-smiles.")
+    search.add_argument("--required-preserved-bond", type=int, nargs=2, metavar=("I", "J"),
+                        help="Check mapped persistence of this query bond. Requires --target-smiles.")
     search.add_argument("--query-format", choices=("smiles", "smarts"), default="smiles")
     search.add_argument("--search-side", choices=("product", "reactant", "either"), default="product")
     search.add_argument("--topology", choices=("preserve_rings", "subgraph"), default="preserve_rings")
@@ -572,7 +657,9 @@ def main(argv: list[str] | None = None) -> int:
         result = search_fragment_precedents(args.index, args.query, args.query_format,
                                             args.topology, args.limit, args.timeout_seconds,
                                             search_side=args.search_side, target_smiles=args.target_smiles,
-                                            required_formed_bond=args.required_formed_bond)
+                                            required_formed_bond=args.required_formed_bond,
+                                            required_broken_bond=args.required_broken_bond,
+                                            required_preserved_bond=args.required_preserved_bond)
         if args.output:
             Path(args.output).write_text(json.dumps(result, indent=2), "utf-8")
     print(json.dumps(result, indent=2))

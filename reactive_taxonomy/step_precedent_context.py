@@ -233,7 +233,17 @@ class StepContextComparison:
         return asdict(self)
 
 
-def _component_anchors(analysis: ReactionAnalysis) -> dict[int, dict[int, str]]:
+def _component_anchors(analysis: ReactionAnalysis) -> dict[int, dict[int, str]] | None:
+    """Return retained edit sites by input component, or None without verified edits."""
+    if (
+        not analysis.valid
+        or not analysis.reaction_signature
+        or not analysis.reaction_core
+        or not analysis.observation
+        or not analysis.reaction_completeness
+        or analysis.reaction_completeness.status != "verified"
+    ):
+        return None
     retained = {
         (t.before_state.component_index, t.before_state.atom_index)
         for t in analysis.reaction_core.atom_transitions
@@ -266,6 +276,11 @@ def _component_anchors(analysis: ReactionAnalysis) -> dict[int, dict[int, str]]:
             f"{labels[component, atom]}[{','.join(sorted(changes))}]"
         )
     return components
+
+
+def _edit_anchor(anchors: dict[int, str]) -> str:
+    """Identify a partner by the multiset of edits at its retained sites."""
+    return "+".join(sorted(anchors.values()))
 
 
 def _feature_occurrences(
@@ -401,7 +416,7 @@ def _partner(
     for atom in mol.GetAtoms():
         atom.SetAtomMapNum(0)
     return StepContextPartner(
-        "+".join(sorted(anchors.values())),
+        _edit_anchor(anchors),
         Chem.MolToSmiles(mol),
         tuple(sorted(feature for feature, known in feature_states if known)),
         tuple(sorted(feature for feature, known in feature_states if not known)),
@@ -452,14 +467,8 @@ def _context_from_analysis(
     analysis: ReactionAnalysis, positions: dict[str, _Position] | None = None
 ) -> StepPrecedentContext:
     version = _rules().version
-    if (
-        not analysis.valid
-        or not analysis.reaction_signature
-        or not analysis.reaction_core
-        or not analysis.observation
-        or not analysis.reaction_completeness
-        or analysis.reaction_completeness.status != "verified"
-    ):
+    anchors = _component_anchors(analysis)
+    if anchors is None:
         completeness = analysis.reaction_completeness
         warnings = {"VERIFIED_EDIT_CONTEXT_UNAVAILABLE"}
         if analysis.error:
@@ -473,7 +482,6 @@ def _context_from_analysis(
                 if completeness else ()
             ),
         )
-    anchors = _component_anchors(analysis)
     partners = tuple(
         sorted(
             _partner(analysis, c, anchors[c.component_index], positions)
