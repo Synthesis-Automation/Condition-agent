@@ -1,4 +1,4 @@
-# Condition investigation adviser v4
+# Condition investigation adviser v5
 
 This is an optional menu. Choose the questions that matter to the user's decision;
 skip, reorder, repeat or replace suggestions. Shared scientific contracts still apply.
@@ -35,13 +35,25 @@ or filter a previous search locally with `pool.where(feature)`. Check
 `candidate_truncated`, remaining gaps and adverse outcomes. Verify the observation
 and assess its recipe before recommending a transfer.
 
-For custom chemistry, inspect `q.graph.partners` and use
-`hit.graph.partner_for(partner)`. Check the returned partner's `atom_indices`
-against matches on its RDKit `mol()`. A missing alignment is unresolved.
-Use `pool.filter(predicate)` locally, then
-`w.precedents().from_search(selected).observations()` to retrieve just the
-selected source records. Distinguish exact procedures from unassigned source
-text, and keep the original assay basis and any transfer blocks visible.
+For custom chemistry, select a partner from `pool.query_graph.partners`.
+Use `pool.at_site(partner, smarts, atom=0)` to anchor the chosen SMARTS atom at
+the corresponding edit. Inspect `matched`, `absent` and `unresolved` separately.
+Check retention in the product and constraints on the other partner. For
+additional RDKit checks use `hit.graph.partner_for(partner)` and `pool.filter(predicate)`.
+
+Use `review = q.review(pool)` on the pool or a selection. Inspect `review.summary()`,
+then `row.brief()` and `row.observation` for shortlisted reports. Keep assay basis,
+transfer blocks, adverse results and unassigned procedures visible. Check rule
+coverage even when the screen finds no known conflict. To continue in a later
+script use `q.resume(search_ref)` or `q.resume_review(review_ref)`.
+
+When evidence is split, show the closest structural match even if its yield is
+unknown. Look separately for a measured comparison with the same local motif
+and reacting handle, and for evidence against transfer. Explain the missing
+features of each report. Keep each observation ID and exact reference ID
+alongside the readable citation. Never combine these reports into one recipe.
+Check the proposed ingredients with `assess_proposed_recipe`. Compare substance
+IDs, roles and stages with the source before describing them as the same recipe.
 
 For a diverse screening panel, read `w.task_guide('conditions_screening')` when useful.
 It explains the separate evidence scope of weak-label recipes.

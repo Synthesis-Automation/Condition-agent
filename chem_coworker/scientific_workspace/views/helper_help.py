@@ -7,7 +7,7 @@ from typing import Any
 HELPER_EXAMPLES = {
     "materials": "m = w.materials()\nchecks = m.check_many(['Nc1ccccn1', '64-17-5'])\nprint(checks[0].local.status)",
     "precedents": "db = w.precedents()\npage = db.find_molecule('Nc1ccccn1', side='reactant')\nrows = page.observations()",
-    "conditions": "q = w.conditions(rxn); pair = q.compare(analogue); leads = q.search(required_features=pair.missing)",
+    "conditions": "q = w.conditions(rxn)\npool = q.search()\nreview = q.review(pool)\nprint(review.summary())",
     "record_question": "q = w.record_question(source_ref=ref, question='Is site selectivity supported?', resolution_criterion='An inspected comparable experiment addresses the competing site', next_check='Inspect the closest precedent')",
     "update_question": "q = w.update_question(revision_ref, status='resolved', rationale='Explain how the evidence answers the criterion and any contradictions', resolution_refs=(evidence_ref,))",
     "list_questions": "print(w.list_questions(source_ref=ref))",

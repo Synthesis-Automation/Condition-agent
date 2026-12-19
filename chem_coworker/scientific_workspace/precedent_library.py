@@ -27,12 +27,21 @@ class PrecedentMatch:
     reference_id: str | None
     bond_evidence: str | None
     details: dict[str, Any] = field(repr=False)
+    condition_lead: bool = field(default=False, kw_only=True)
 
     def _check_link(self, observation: Observation) -> None:
-        if ((self.reaction_id and self.reaction_id != observation.reaction_id)
+        if (self.observation_id != observation.observation_id
+                or (self.reaction_id and self.reaction_id != observation.reaction_id)
                 or (self.reference_id and self.reference_id != observation.reference_id)
                 or (self.details.get("catalog_id") and self.details["catalog_id"] != observation.catalog_id)):
             raise ValueError(f"Conflicting source identities for {self.observation_id}")
+        if self.condition_lead:
+            from condition_recommender.reported_experiments import experiment_query
+
+            expected = experiment_query(self.details["reaction_smiles"]).materials
+            actual = experiment_query(observation.reaction_smiles).materials
+            if expected != actual or self.details.get("recipe_id") != observation.recipe_id:
+                raise ValueError(f"Conflicting materials or recipe for {self.observation_id}")
 
     @cached_property
     def observation(self) -> Observation:
@@ -178,13 +187,14 @@ class PrecedentLibrary:
         rows = _search_rows(operation, data)
         if isinstance(search, (ConditionLead, PrecedentCollection)):
             selected = (search,) if isinstance(search, ConditionLead) else search.hits
-            required = {(hit.observation_id, hit.reaction_id) for hit in selected}
-            rows = [r for r in rows if (r.get("observation_id"), r.get("reaction_id")) in required]
+            fields = ("observation_id", "reaction_id", "reference_id", "reaction_smiles", "recipe_id")
+            required = {tuple(getattr(hit, key) for key in fields) for hit in selected}
+            rows = [row for row in rows if tuple(row.get(key) for key in fields) in required]
             if operation != "find_condition_precedents" or len(rows) != len(selected):
                 raise ValueError("Condition selection differs from the recorded search")
         matches = tuple(PrecedentMatch(
             self, ref, row.get("observation_id"), row.get("reaction_id"), row.get("reference_id"),
-            row.get("bond_evidence"), row,
+            row.get("bond_evidence"), row, condition_lead=operation == "find_condition_precedents",
         ) for row in rows)
         metadata = {k: v for k, v in data.items() if k not in ("hits", "records", "precedents")}
         total = data.get("counts", {}).get("observations", {}).get("value") or 0

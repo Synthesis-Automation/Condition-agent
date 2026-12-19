@@ -1773,6 +1773,7 @@ is accepted through the operation dispatcher.
 | `recommend_conditions` | `condition_recommender`; `reaction_smiles`, optional `top_k`, `search_scope` | Canonical shared-core results with compatibility, ranking, and provenance unchanged. Requires `condition_index` and `shared_core_index`. |
 | `compare_condition_context` | `reactive_taxonomy` via `condition_recommender`. Supply `reaction_smiles` and `source_smiles`. | Align the reacting partners of two submitted structures. Return reusable query requirements and covered, missing and unresolved features. Works without a dataset. |
 | `find_condition_precedents` | `condition_recommender`. Supply `reaction_smiles` and optionally `required_features` and `candidate_limit`. | Search a bounded pool of structural leads using `condition_index` and `shared_core_index`. Preserve observation IDs, outcomes and remaining gaps. See the [Python example](#search-by-a-missing-partner-feature). |
+| `review_condition_leads` | `condition_recommender`. Supply a saved condition search `source_ref` and optional zero-based `positions`. | Check observation identity and each intact recipe against the saved target in selection order. Requires the matching evidence catalog. See [reviewing conditions](condition_reviews.md). |
 | `generate_weak_label_screening_array` | `condition_recommender`; `reaction_smiles`, optional `array_size` (default 24, currently 1–250), `source_reaction_type_hint` | Diverse intact recipes from separate weak-label observations after graph-query and compatibility checks. Requires `weak_label_records`; its sibling recipe catalog is automatically baseline-pinned as `weak_label_recipe_catalog`. No structural condition index required. Preserves unverified-source warnings, recipe IDs and source row numbers; may return fewer recipes. |
 | `search_fragment_precedents` | `reactive_taxonomy` and `condition_recommender`. Supply `query`, optionally `query_format`, `topology`, `limit`, `timeout_seconds`, `search_side` and one bond focus. | Bounded discovery with per-embedding evidence. With `target_smiles`, select `required_formed_bond` on a product, `required_broken_bond` on a reactant, or `required_preserved_bond` on one specific side. Requires the prebuilt `fragment_index`. |
 | `suggest_search_fragments` | `reactive_taxonomy.search_fragments`; `target_smiles`, optional `limit` (1–5), `selected_atom_ids` | Optional, overlapping, target-derived queries with atom provenance and boundaries. No index, corpus call, retro, mapping, forward check or mandatory workflow. |
@@ -2120,6 +2121,15 @@ with ScientificWorkspace.session("results/ai_native/my_investigation") as w:
   and source procedure. Zero and unknown yields remain visible. Use
   `recommend_conditions` or `assess_recipe` for compatibility and recipe decisions.
   A matching feature alone cannot establish experimental feasibility.
+
+For custom local features, [review conditions at a specific site](condition_reviews.md).
+Select the reacting partner from `pool.query_graph.partners`, then use
+`pool.at_site(partner, smarts, atom=0)` to distinguish matches, absences and
+unresolved correspondences. `review = q.review(pool)` checks the sources and
+individual recipes in one recorded call. Use `review.summary()` for counts and
+`row.brief()` for the source, outcome, ingredients and target rule coverage.
+To continue in another script, use `q.resume(search_ref)` or
+`q.resume_review(review_ref)` in the same investigation.
 
 ## Investigate and propose condition changes
 

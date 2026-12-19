@@ -95,6 +95,8 @@ class ScientificOperations:
         OperationDefinition("compare_condition_context"),
         OperationDefinition("find_condition_precedents", contract_version="2",
                             required_artifacts=("condition_index", "shared_core_index")),
+        OperationDefinition("review_condition_leads", required_artifacts=("evidence_catalog",),
+                            evidence_arguments=("source_ref",)),
         OperationDefinition("generate_weak_label_screening_array",
                             required_artifacts=("weak_label_records", "weak_label_recipe_catalog")),
         OperationDefinition("compare_molecules"),
@@ -589,6 +591,19 @@ class ScientificOperations:
             reaction_smiles, engine.index, engine.shared_core_index,
             required_features=features, candidate_limit=candidate_limit,
         )
+
+    def review_condition_leads(
+        self, source_ref: str, positions: list[int] | None = None,
+    ) -> dict[str, Any]:
+        """Inspect original reports and check each intact recipe on the target via q.review(pool).
+
+        Supply a completed find_condition_precedents receipt and optionally unique zero-based
+        hit positions. Preserves adverse, missing and conflicting source evidence. Review
+        capability coverage separately from compatibility. No new search or ranking.
+        """
+        from .condition_reviews import review_saved_leads
+
+        return review_saved_leads(self, source_ref, positions)
 
     def recommend_conditions(
         self, reaction_smiles: str, top_k: int = 5, search_scope: str = "automatic",

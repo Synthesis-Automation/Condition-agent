@@ -7,6 +7,8 @@ to compare two reactions, reuse a missing feature in a search and inspect the
 resulting observations. The [shared precedent library](precedent_library.md)
 now exposes RDKit graphs, bond searches, source reports and route navigation
 through `w.precedents()`. The wider `reactiondb` interface below remains a proposal.
+The [condition review guide](condition_reviews.md) shows how to resume a search,
+test a SMARTS pattern at an edited atom and check each source recipe against the target.
 
 ## 1. The central idea
 

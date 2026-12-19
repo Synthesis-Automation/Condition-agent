@@ -113,6 +113,34 @@ def precedent_preview(
     return result
 
 
+def condition_review_preview(
+    source: Mapping[str, Any], *, limit: int, view: _Projection | None = None,
+) -> dict[str, Any]:
+    """Show source checks and target rule coverage without counting a truncated preview."""
+    projection = view or _Projection()
+    result = projection.pick(source, (
+        "source_ref", "scope", "candidate_count", "candidate_truncated", "pool_count", "reviewed_count",
+        "link_counts", "outcome_counts", "compatibility_counts", "missing_observation_ids",
+        "experimental_feasibility", "warnings",
+    ), "$.result")
+
+    def check(row: Mapping[str, Any], path: str) -> dict[str, Any]:
+        fields = projection.pick(row, (
+            "position", "observation_id", "reference_id", "recipe_id", "link_status",
+            "source_transfer_blocked", "reported_outcome_status", "reported_yield_pct",
+            "reported_measurement_bases", "missing_operating_fields", "warnings",
+        ), path)
+        assessment = row["compatibility"] or {}
+        fields["compatibility"] = assessment.get("status", "not_checked")
+        fields["capability_coverage"] = (assessment.get("coverage") or {}).get("capability_status")
+        return fields
+
+    checks = source.get("reviews", [])
+    result["reviews"] = projection.preview(checks, "$.result.reviews", check, limit=limit)
+    result["reviews_omitted"] = max(0, len(checks) - limit)
+    return result
+
+
 def condition_context_preview(
     source: Mapping[str, Any], *, limit: int, view: _Projection | None = None,
 ) -> dict[str, Any]:

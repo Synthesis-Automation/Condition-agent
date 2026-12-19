@@ -5,13 +5,16 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field, replace
 from functools import cached_property
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 
 from condition_recommender.condition_exploration import required_keys
-from reactive_taxonomy.reaction_graph import ReactionGraph, build_reaction_graph
+from condition_recommender.exact_reaction_mapping import ExactReactionMapping, MappingSource
+from reactive_taxonomy.reaction_graph import ReactionGraph, ReactionPartner, build_reaction_graph
+from reactive_taxonomy.site_matching import match_partner_sites
 from reactive_taxonomy.step_precedent_context import StepContextRequirement
 
 if TYPE_CHECKING:
+    from .condition_reviews import ConditionReview
     from .workspace import ScientificWorkspace
 
 
@@ -54,9 +57,16 @@ class ConditionLead(ConditionComparison):
 
 @dataclass(frozen=True)
 class PrecedentCollection:
-    """A bounded set of structural leads. Status refers to the query context only."""
+    """A bounded set of structural leads. Status refers to the query context only.
+
+    Recovered query graphs use the mapped source's component and atom order.
+    The submitted reaction remains unchanged on the original ConditionQuery.
+    """
 
     artifact_ref: str
+    query_graph: ReactionGraph = field(repr=False)
+    query_graph_origin: Literal["submitted", "recovered"]
+    mapping_recovery: ExactReactionMapping | None = field(repr=False)
     status: str
     compatibility: str
     experimental_feasibility: str
@@ -87,6 +97,35 @@ class PrecedentCollection:
             hit for hit in self if all(feature in hit.covered for feature in selected)
         ))
 
+    def at_site(self, partner: ReactionPartner, smarts: str, *, atom: int = 0) -> SitePartition:
+        """Partition locally by the zero-based SMARTS atom at a corresponding edit site."""
+        statuses = match_partner_sites(
+            self.query_graph, partner, smarts, (hit.graph for hit in self), atom=atom,
+        )
+
+        def subset(status: str) -> PrecedentCollection:
+            return replace(self, hits=tuple(
+                hit for hit, state in zip(self, statuses, strict=True) if state == status
+            ))
+
+        return SitePartition(partner, smarts, atom, subset("matched"), subset("absent"), subset("unresolved"))
+
+
+@dataclass(frozen=True)
+class SitePartition:
+    """Disjoint views retaining the parent search receipt and candidate limits."""
+
+    partner: ReactionPartner
+    smarts: str
+    atom: int
+    matched: PrecedentCollection
+    absent: PrecedentCollection
+    unresolved: PrecedentCollection
+
+
+def _features(result: dict[str, Any]) -> dict[str, StepContextRequirement]:
+    return {r["key"]: StepContextRequirement(**r) for r in result["requirements"]}
+
 
 def _comparison(
     ref: str, features: dict[str, StepContextRequirement], context: dict[str, Any],
@@ -106,7 +145,7 @@ def _comparison(
 
 @dataclass(frozen=True)
 class ConditionQuery:
-    """One proposed forward reaction. Only compare and search invoke recorded operations."""
+    """Explore a forward reaction. Compare, search and review produce scientific receipts."""
 
     workspace: ScientificWorkspace = field(repr=False)
     reaction_smiles: str
@@ -118,29 +157,68 @@ class ConditionQuery:
 
     def _run(
         self, name: str, **kwargs: Any,
-    ) -> tuple[str, dict[str, Any], dict[str, StepContextRequirement]]:
+    ) -> tuple[str, dict[str, Any]]:
         event = self.workspace.run(name, {"reaction_smiles": self.reaction_smiles, **kwargs})
         saved = self.workspace.store.read_artifact(event.artifact_ref)
         if saved["execution_status"] != "completed":
             error = saved.get("error", {}).get("message", saved["execution_status"])
             raise RuntimeError(f"{name} failed ({event.artifact_ref}): {error}")
-        result = saved["result"]
-        features = {r["key"]: StepContextRequirement(**r) for r in result["requirements"]}
-        return event.artifact_ref, result, features
+        return event.artifact_ref, saved["result"]
 
     def compare(self, source_smiles: str) -> ConditionComparison:
         """Compare an explicit analogue without an index. Pass missing features to search."""
-        ref, result, features = self._run("compare_condition_context", source_smiles=source_smiles)
-        return ConditionComparison(**_comparison(ref, features, result["context"]))
+        ref, result = self._run("compare_condition_context", source_smiles=source_smiles)
+        return ConditionComparison(**_comparison(ref, _features(result), result["context"]))
 
     def search(
         self, *, required_features: Sequence[StepContextRequirement] = (), candidate_limit: int = 128,
     ) -> PrecedentCollection:
         """Find leads among 1..512 candidates. Inspect candidate_truncated and source outcomes."""
-        ref, result, features = self._run(
+        ref, result = self._run(
             "find_condition_precedents", required_features=list(required_features),
             candidate_limit=candidate_limit,
         )
+        return self._collection(ref, result)
+
+    def resume(self, ref: str) -> PrecedentCollection:
+        """Restore the saved search before local filters, with no index lookup or new call."""
+        from .adapters.step_selection import _call
+
+        saved = _call(self.workspace.store, ref, {"find_condition_precedents"})
+        if saved["arguments"].get("reaction_smiles") != self.reaction_smiles:
+            raise ValueError("The recorded search belongs to a different reaction SMILES")
+        return self._collection(ref, saved["result"])
+
+    def review(
+        self, selection: PrecedentCollection | ConditionLead | Sequence[ConditionLead],
+    ) -> ConditionReview:
+        """Check exact source reports and intact recipes for selected leads from one search.
+
+        For example, inspect a local subset with review(pool.where(feature)).
+        Read row.brief() and row.observation for the recorded evidence and gaps.
+        No ranking or transfer decision is made here.
+        """
+        from .condition_reviews import review_selection
+
+        return review_selection(self, selection)
+
+    def resume_review(self, ref: str) -> ConditionReview:
+        """Restore a saved review for the same query without another catalog lookup."""
+        from .condition_reviews import resume_review
+
+        return resume_review(self, ref)
+
+    def _collection(self, ref: str, result: dict[str, Any]) -> PrecedentCollection:
+        if result.get("reaction_smiles") != self.reaction_smiles:
+            raise ValueError("The recorded search belongs to a different reaction SMILES")
+        features = _features(result)
+        raw = result.get("mapping_recovery")
+        recovery = None
+        if raw:
+            recovery = ExactReactionMapping(**{
+                **raw, "sources": tuple(MappingSource(**s) for s in raw["sources"]),
+            })
+        mapped = recovery.mapped_reaction_smiles if recovery and recovery.status == "recovered" else None
         hits = []
         for row in result["hits"]:
             fields = _comparison(ref, features, row["context"], row["warnings"])
@@ -157,6 +235,8 @@ class ConditionQuery:
             ))
         return PrecedentCollection(
             artifact_ref=ref, status=result["status"], candidate_count=result["candidate_count"],
+            query_graph=build_reaction_graph(mapped) if mapped else self.graph,
+            query_graph_origin="recovered" if mapped else "submitted", mapping_recovery=recovery,
             compatibility=result["compatibility"],
             experimental_feasibility=result["experimental_feasibility"],
             candidate_limit=result["candidate_limit"], candidate_truncated=result["candidate_truncated"],

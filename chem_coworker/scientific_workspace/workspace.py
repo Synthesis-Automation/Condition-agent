@@ -189,9 +189,10 @@ class ScientificWorkspace:
     def conditions(self, reaction_smiles: str) -> ConditionQuery:
         """Explore structural condition leads for a forward reaction.
 
-        compare(source_smiles) needs no index. search(required_features=..., candidate_limit=128)
-        uses the pinned condition and shared-core indexes. Both results carry artifact_ref.
-        Refine the visited observations locally with pool.where(*features).
+        compare(source_smiles) needs no index. search(candidate_limit=128) uses pinned
+        condition and shared-core indexes. Refine the pool locally with where(*features)
+        or at_site(partner, smarts). Use review(pool) for original reports and intact
+        recipe checks. Reopen receipts with resume(ref) or resume_review(ref).
         """
         from .conditions import ConditionQuery
 

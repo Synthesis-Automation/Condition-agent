@@ -19,6 +19,7 @@ from .projection import (
     alternative_branch_preview,
     analogue_construction_preview,
     condition_context_preview,
+    condition_review_preview,
     experimental_sequence_preview,
     intermediate_alternative_preview,
     material_preview,
@@ -77,6 +78,8 @@ def _result_summary(operation: str, value: Mapping[str, Any], view: _Projection)
         summary.update(view.pick(value, ("path", "scope", "registry_included", "error", "status"), path))
     elif operation == "check_route_consistency":
         summary.update(route_consistency_preview(value, limit=8, view=view))
+    elif operation == "review_condition_leads":
+        summary.update(condition_review_preview(value, limit=6, view=view))
     elif operation in {"compare_condition_context", "find_condition_precedents"}:
         summary.update(condition_context_preview(value, limit=6, view=view))
     elif operation in {"resolve_material", "check_materials", "check_recipe_materials", "search_materials"}:

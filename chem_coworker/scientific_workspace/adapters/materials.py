@@ -67,7 +67,7 @@ def recipe_materials(
     store: InvestigationStore, sources: StockSources, source_ref: str, observation_id: str,
 ) -> dict[str, Any]:
     """Read the recorded source components, preserving order, stage and repeated occurrences."""
-    saved = _call(store, source_ref, {"read_precedent_observations"})
+    saved = _call(store, source_ref, {"read_precedent_observations", "review_condition_leads"})
     records = [r for r in saved["result"]["records"] if r["observation_id"] == observation_id]
     if len(records) != 1:
         raise ValueError("Expected exactly one matching observation in source_ref")
