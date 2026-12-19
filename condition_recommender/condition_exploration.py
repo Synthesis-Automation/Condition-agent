@@ -4,19 +4,24 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import fields
+from functools import lru_cache
 from typing import Any
 
+from reactive_taxonomy.reaction_api import featurize_reaction
+from reactive_taxonomy.reaction_graph import reaction_graph_from_analysis
 from reactive_taxonomy.step_precedent_context import (
     StepContextRequirement,
+    StepPrecedentContext,
     build_step_context,
     build_step_context_with_requirements,
     compare_step_contexts,
+    context_from_reaction_analysis,
     step_context_requirements,
 )
 
 from .generic_indexing import GenericReactionIndex
 from .shared_core_index import SharedCoreIndex
-from .step_plausibility import _assess_step_and_pool, _display_sample
+from .step_plausibility import _baseline_step_and_pool, _display_sample
 
 
 def compare_condition_context(reaction_smiles: str, source_smiles: str) -> dict[str, Any]:
@@ -65,9 +70,19 @@ def find_condition_precedents(
     and outcome classification. These are inspection leads, including adverse
     outcomes. There is no compatibility assessment or recommendation here.
     """
-    step, matches = _assess_step_and_pool(
+    graphs: dict[str, dict[str, Any]] = {}
+
+    @lru_cache(maxsize=None)
+    def context_for(smiles: str) -> StepPrecedentContext:
+        # Capture atom coordinates while the normal step assessment has the
+        # analysis in memory. Agents can then filter repeatedly without remapping.
+        analysis = featurize_reaction(smiles)
+        graphs[smiles] = reaction_graph_from_analysis(analysis).to_dict()
+        return context_from_reaction_analysis(analysis)
+
+    step, matches = _baseline_step_and_pool(
         reaction_smiles, index, shared_index, candidate_limit=candidate_limit,
-        match_limit=1, include_enhanced=False,
+        match_limit=1, context_for=context_for,
     )
     recovered = step.mapping_recovery and step.mapping_recovery.mapped_reaction_smiles
     requirements = step_context_requirements(recovered or reaction_smiles)
@@ -83,6 +98,7 @@ def find_condition_precedents(
         hits.append({
             "reaction_id": row.reaction_id, "observation_id": row.observation_id,
             "reference_id": row.reference_id, "reaction_smiles": row.reaction_smiles,
+            "graph": graphs[row.reaction_smiles],
             "recipe_id": (row.resolved_recipe or {}).get("recipe_id"),
             "structurally_comparable": match.structurally_comparable,
             "differences": row.differences,
@@ -94,7 +110,7 @@ def find_condition_precedents(
             "warnings": row.warnings, "context": match.context.to_dict(),
         })
     return {
-        "schema_version": "condition_precedents.v1",
+        "schema_version": "condition_precedents.v2",
         "scope": "bounded_structural_leads_only",
         "reaction_smiles": reaction_smiles,
         "status": step.query_context.status,

@@ -31,6 +31,14 @@ or filter a previous search locally with `pool.where(feature)`. Check
 `candidate_truncated`, remaining gaps and adverse outcomes. Verify the observation
 and assess its recipe before recommending a transfer.
 
+For custom chemistry, inspect `q.graph.partners` and use
+`hit.graph.partner_for(partner)`. Check the returned partner's `atom_indices`
+against matches on its RDKit `mol()`. A missing alignment is unresolved.
+Use `pool.filter(predicate)` locally, then
+`w.precedents().from_search(selected).observations()` to retrieve just the
+selected source records. Distinguish exact procedures from unassigned source
+text, and keep the original assay basis and any transfer blocks visible.
+
 For a diverse screening panel, read `w.task_guide('conditions_screening')` when useful.
 It explains the separate evidence scope of weak-label recipes.
 

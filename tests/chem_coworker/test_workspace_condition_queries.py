@@ -1,11 +1,14 @@
 """Pass graph-derived requirements between recorded condition queries."""
 
+import json
 from pathlib import Path
 
 import pytest
 
 from chem_coworker.scientific_workspace import ScientificWorkspace
 from condition_recommender.generic_indexing import build_generic_index
+from condition_recommender.processed_catalog import build_processed_catalog
+from reactive_taxonomy.chemistry.smarts_cache import compile_smarts
 from condition_recommender.shared_core_index import build_shared_core_index
 from condition_recommender.sqlite_indexing import (
     load_sqlite_generic_index,
@@ -16,6 +19,7 @@ from tests.condition_recommender.test_shared_core_retrieval import record
 ROOT = Path(__file__).resolve().parents[2]
 COMPARE = "compare_condition_context"
 SEARCH = "find_condition_precedents"
+AMINOPYRIDINE = "[NH2;X3;+0]-[c]1[c][c][c][c][n;+0]1"
 
 
 def _arylation(amine: str) -> str:
@@ -38,9 +42,14 @@ def test_missing_feature_drives_a_replayable_condition_search(tmp_path: Path) ->
     shared = tmp_path / "cores.sqlite"
     save_sqlite_generic_index(build_generic_index(rows), index)
     build_shared_core_index(load_sqlite_generic_index(index), shared)
+    source = tmp_path / "source.jsonl"
+    source.write_text("".join(json.dumps({**row, "source": {}}) + "\n" for row in rows), "utf-8")
+    evidence = tmp_path / "observations.sqlite"
+    build_processed_catalog(source, evidence, include_local_cores=False)
     w = ScientificWorkspace.create(
         tmp_path / "workspace", objective="Investigate a pyridyl nitrogen near the amine",
-        repository=ROOT, artifacts={"condition_index": index, "shared_core_index": shared},
+        repository=ROOT, artifacts={"condition_index": index, "shared_core_index": shared,
+                                    "evidence_catalog": evidence},
     )
     query = w.conditions(QUERY)
     pair = query.compare(ANILINE)
@@ -73,6 +82,25 @@ def test_missing_feature_drives_a_replayable_condition_search(tmp_path: Path) ->
     )
     assert len(pool.hits) == 3
     assert focused.artifact_ref != pool.artifact_ref
+    # Apply a custom, atom-anchored RDKit predicate with no additional index access.
+    amine, = (p for p in query.graph.partners if p.smiles == "Nc1ccccn1")
+    pattern = compile_smarts(AMINOPYRIDINE, validate=True)
+
+    def selected(hit):
+        partner = hit.graph.partner_for(amine)
+        return partner is not None and any(
+            match[0] in partner.atom_indices for match in partner.mol().GetSubstructMatches(pattern)
+        )
+
+    chosen = pool.filter(selected)
+    assert chosen.hits == focused.hits and len(w.store.events()) == event_count
+    db = w.precedents()
+    linked = db.from_search(chosen)
+    assert len(linked) == 1 and len(db.from_search(pool.artifact_ref)) == 3
+    record_view, = linked.observations()
+    assert record_view.observation_id == only.observation_id
+    assert record_view.recipe_id == "recipe-3" and record_view.recipe["temperature_c"] == 25
+    assert db.from_search(only).hits[0].observation.observation_id == only.observation_id
     for detailed in (False, True):
         summary = w.call_summary(pair.artifact_ref, detailed=detailed)["result_summary"]
         assert feature.key in summary["context"]["missing"]

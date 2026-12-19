@@ -138,7 +138,7 @@ def run_fragment_search(operations: ScientificOperations, arguments: dict[str, A
     operation = arguments.get("operation")
     alternatives = operation in {"find_alternative_constructions", "find_alternative_branches",
                                  "find_analogue_constructions"}
-    maximum = 120 if automatic or alternatives else 30
+    maximum = 120 if automatic or alternatives or operation == "prepare_precedent_search" else 30
     if type(timeout) is not int or not 1 <= timeout <= maximum:
         raise ValueError(f"timeout_seconds must be an integer between 1 and {maximum}")
     path = operations._path("fragment_index")
@@ -216,6 +216,20 @@ def _worker(directory: Path, session: Any = None, session_id: str | None = None)
         if operation == "find_synthesis_precedents":
             from condition_recommender.precedent_discovery import find_synthesis_precedents
             result = find_synthesis_precedents(**request, progress=progress)
+        elif operation == "prepare_precedent_search":
+            if session is None or session.index_path != Path(request["index_path"]):
+                raise ValueError("Preparation requires a persistent session for this index")
+            reused = session.library is not None
+            progress({"stage": "opening_index"})
+            session.ensure_open()
+            progress({"stage": "loading_library"})
+            session.load_library()
+            result = {
+                "schema_version": "precedent_search_readiness.v1", "status": "ready",
+                "index_id": session.manifest["index_id"], "scope": "current_session",
+                "execution": {"session_id": session_id, "library_reused": reused,
+                              "session_library_loads": session.library_loads},
+            }
         else:
             if operation == "find_alternative_constructions":
                 from core_retrosynthesis.alternative_constructions import find_alternative_constructions as search

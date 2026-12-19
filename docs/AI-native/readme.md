@@ -2,6 +2,11 @@
 
 Status: local development implementation; independent chemistry review remains pending.
 
+For direct Python access to the reaction corpus, use the
+[shared precedent library](precedent_library.md). Start with `db = w.precedents()`.
+Search by molecule or bond, filter corresponding partners with RDKit, inspect
+the reported observation and follow graph-checked links to neighboring steps.
+
 ## Retrosynthesis in scientific chat
 
 For open route design, start with independent drafts. Compare
@@ -1742,6 +1747,11 @@ is accepted through the operation dispatcher.
 | Operation | Owner and input | Evidence / limitation |
 | --- | --- | --- |
 | `analyze_reaction` | `reactive_taxonomy`; `reaction_smiles` | Complete analysis, versions, edits, interpretations, ambiguity, warnings. |
+| `analyze_bond_fate` | `reactive_taxonomy`. Supply `reaction_smiles`, `side`, `component_index` and `atom_indices`. | Before and after evidence for one bond. Leaving-group loss may be scoped to the main product. |
+| `find_molecule_occurrences` | `condition_recommender`. Supply `smiles` and optionally `side`, `offset`, `limit`. | Exact component lookup on either side using `fragment_index`. Follow `next_offset` for repeated occurrences. |
+| `read_precedent_observations` | `condition_recommender`. Supply 1–100 `observation_ids`. | Catalog-bound reports with original measurements, procedures, resolved recipes and missing or blocked evidence. |
+| `find_related_experiments` | `condition_recommender`. Supply `observation_id` and optionally `limit`. | Other observations sharing the catalog reference. May include rejected records. |
+| `prepare_precedent_search` | Persistent fragment worker. Optional `timeout_seconds` of 1–120. | Load the fragment library once within `ScientificWorkspace.session`. Check the recorded execution for library reuse. |
 | `analyze_molecule` | `reactive_taxonomy`; `smiles` | Graph-derived target audit; reactive sites are hypotheses. |
 | `compare_molecules` | `reactive_taxonomy`; `left_smiles`, `right_smiles`, optional `core_smiles`, `timeout_seconds` | Strict structural cores, differences, coverage, ambiguous alignments and stereo scope. No dataset dependency or reaction-map claim. |
 | `inspect_reactive_sites` | `reactive_taxonomy`; `smiles`, optional canonical `selected_atom_ids`, `radius` (0–3) | Focused motifs and existing descriptors, other sites and assigned/unassigned stereo. No experimental selectivity prediction. |
@@ -1750,7 +1760,7 @@ is accepted through the operation dispatcher.
 | `compare_condition_context` | `reactive_taxonomy` via `condition_recommender`. Supply `reaction_smiles` and `source_smiles`. | Align the reacting partners of two submitted structures. Return reusable query requirements and covered, missing and unresolved features. Works without a dataset. |
 | `find_condition_precedents` | `condition_recommender`. Supply `reaction_smiles` and optionally `required_features` and `candidate_limit`. | Search a bounded pool of structural leads using `condition_index` and `shared_core_index`. Preserve observation IDs, outcomes and remaining gaps. See the [Python example](#search-by-a-missing-partner-feature). |
 | `generate_weak_label_screening_array` | `condition_recommender`; `reaction_smiles`, optional `array_size` (default 24, currently 1–250), `source_reaction_type_hint` | Diverse intact recipes from separate weak-label observations after graph-query and compatibility checks. Requires `weak_label_records`; its sibling recipe catalog is automatically baseline-pinned as `weak_label_recipe_catalog`. No structural condition index required. Preserves unverified-source warnings, recipe IDs and source row numbers; may return fewer recipes. |
-| `search_fragment_precedents` | `reactive_taxonomy` graph/evidence rules and `condition_recommender` discovery index. Supply `query` and optionally `query_format`, `topology`, `limit`, `timeout_seconds`, `target_smiles`, `search_side`, `required_formed_bond` | Bounded fragment discovery, per-embedding changes, exact source/procedure joins, and saved inspection paths. A bond focus requires a product-side SMILES query and `target_smiles`. Requires prebuilt `fragment_index`. Never expands a route or rebuilds data. |
+| `search_fragment_precedents` | `reactive_taxonomy` and `condition_recommender`. Supply `query`, optionally `query_format`, `topology`, `limit`, `timeout_seconds`, `search_side` and one bond focus. | Bounded discovery with per-embedding evidence. With `target_smiles`, select `required_formed_bond` on a product, `required_broken_bond` on a reactant, or `required_preserved_bond` on one specific side. Requires the prebuilt `fragment_index`. |
 | `suggest_search_fragments` | `reactive_taxonomy.search_fragments`; `target_smiles`, optional `limit` (1–5), `selected_atom_ids` | Optional, overlapping, target-derived queries with atom provenance and boundaries. No index, corpus call, retro, mapping, forward check or mandatory workflow. |
 | `get_precedents` | Canonical index; `reaction_ids`, optional `offset`, `limit` | All indexed fields, distinct observation IDs, admission/condition status, missing IDs, pagination. Indexed records are reduced representations of source data. |
 | `get_procedures` | Configured `procedure_catalog`; `reaction_ids` | All matching procedure observations, including missing fields. No invented procedure text. |

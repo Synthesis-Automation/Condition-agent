@@ -21,6 +21,7 @@ class FragmentBondFocus:
     query_atoms: tuple[int, int]
     target_bond_options: tuple[tuple[int, int], ...]
     target_embeddings_truncated: bool
+    required_fate: str = "formed"
 
     @property
     def target_site_ambiguous(self) -> bool:
@@ -57,7 +58,7 @@ def locate_fragment_bond(
     options = {tuple(sorted((match[i], match[j]))) for match in alignments}
     if not options:
         raise ValueError("No matching query bond on target_smiles")
-    return FragmentBondFocus((i, j), tuple(sorted(options)), capped)
+    return FragmentBondFocus((i, j), tuple(sorted(options)), capped, required_fate)
 
 
 @dataclass(frozen=True)
@@ -70,20 +71,21 @@ class FragmentBondEvidence:
 
 def classify_fragment_bond(
     query: FragmentQuery, focus: FragmentBondFocus, matches: Sequence[Mapping[str, Any]],
-    *, required_fate: str = "formed",
 ) -> FragmentBondEvidence:
     """Project validated source witnesses into query coordinates, retaining ambiguity.
 
     Never pool a witness from one embedding with a feature from another. An
     unresolved map cannot establish either a bond fate or its absence.
     """
+    required_fate = focus.required_fate
     aligned = []
     unresolved = False
     positions = tuple(range(query.molecule.GetNumAtoms()))
     for index, match in enumerate(matches):
         if required_fate != "formed":
             witness = match.get("focus_bond_witness")
-            if not witness or match.get("embedding_truncated"):
+            if (not witness or match.get("embedding_truncated")
+                    or witness.get("evidence_status") != "validated_supplied_mapping"):
                 unresolved = True
             elif witness["kind"] == required_fate:
                 aligned.append(index)
@@ -174,14 +176,17 @@ def indexed_bond_witnesses(
     changes = {
         tuple(change["atom_maps"]): change
         for projection in projections.values() for change in projection.get("changes", ())
-        if change.get("kind") == "broken" and change.get("atom_maps")
+        if change.get("atom_maps")
     }
-    complete_products = all(
-        atom.GetAtomMapNum() in before.positions
+    if any(
+        atom.GetAtomMapNum() not in before.positions
         for product in after.molecules for atom in product.GetAtoms() if atom.GetAtomicNum() > 1
-    )
+    ):
+        return {}
     results = {}
     for pair in pairs:
+        if not all(0 <= i < mol.GetNumAtoms() for i in pair) or mol.GetBondBetweenAtoms(*pair) is None:
+            continue
         numbers = tuple(sorted(mol.GetAtomWithIdx(i).GetAtomMapNum() for i in pair))
         if not numbers[0] or not all(n in before.positions for n in numbers):
             continue
@@ -190,19 +195,21 @@ def indexed_bond_witnesses(
             continue
         old, new = before.edge(numbers), after.edge(numbers)
         scope = "observed_product"
+        change = changes.get(numbers)
         if old is not None and new is not None:
             if old.GetBondType() != new.GetBondType():
                 kind = "order_changed"
-            elif old.GetStereo() != new.GetStereo():
-                kind = "bond_stereo"
+            elif change is not None:
+                # Contradictory stored edits preclude a positive preservation claim.
+                continue
             else:
                 kind = "preserved"
         elif old is not None:
-            change = changes.get(numbers)
-            if not change or change["before"]["order"] != str(old.GetBondType()):
+            if (not change or change.get("kind") != "broken"
+                    or change.get("before", {}).get("order") != str(old.GetBondType())):
                 continue
             if len(surviving) == 1:
-                if not complete_products or change["after"]["state_kind"] != "endpoint_absent":
+                if change.get("after", {}).get("state_kind") != "endpoint_absent":
                     continue
                 scope = "main_product_projection"
             kind = "broken"
@@ -217,5 +224,6 @@ def indexed_bond_witnesses(
             "product_positions": [after.positions.get(n) for n in numbers],
             "before": str(old.GetBondType()) if old is not None else None,
             "after": str(new.GetBondType()) if new is not None else None,
+            "bond_stereo_changed": old.GetStereo() != new.GetStereo() if kind == "preserved" else None,
         }
     return results

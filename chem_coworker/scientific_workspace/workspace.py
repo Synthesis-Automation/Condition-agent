@@ -18,6 +18,7 @@ from .core.store import InvestigationEvent, InvestigationStore, canonical_bytes
 
 if TYPE_CHECKING:
     from .conditions import ConditionQuery
+    from .precedent_library import PrecedentLibrary
 
 
 class ScientificWorkspace:
@@ -160,6 +161,18 @@ class ScientificWorkspace:
         from .core.execution import run_python
 
         return run_python(self.store, script, parameters, evidence_refs, timeout_seconds, cancel)
+
+    def precedents(self) -> PrecedentLibrary:
+        """Explore source observations across condition and retrosynthesis searches.
+
+        Use get_observation(id), from_search(ref_or_pool), find_molecule,
+        find_transformation, find_substructure, find_bond_formation, find_bond_cleavage,
+        find_preserved_site or find_related_experiments. Check hit.bond_evidence,
+        page.truncated and observation.report before transferring a lead.
+        """
+        from .precedent_library import PrecedentLibrary
+
+        return PrecedentLibrary(self)
 
     def conditions(self, reaction_smiles: str) -> ConditionQuery:
         """Explore structural condition leads for a forward reaction.

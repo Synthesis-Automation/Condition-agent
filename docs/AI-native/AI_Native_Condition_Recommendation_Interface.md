@@ -4,7 +4,9 @@
 
 [Try the implemented Python example](readme.md#search-by-a-missing-partner-feature)
 to compare two reactions, reuse a missing feature in a search and inspect the
-resulting observations. The wider `reactiondb` interface below remains a proposal.
+resulting observations. The [shared precedent library](precedent_library.md)
+now exposes RDKit graphs, bond searches, source reports and route navigation
+through `w.precedents()`. The wider `reactiondb` interface below remains a proposal.
 
 ## 1. The central idea
 

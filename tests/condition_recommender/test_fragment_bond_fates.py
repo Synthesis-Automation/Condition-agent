@@ -1,10 +1,11 @@
 """Verify bond fates in the bounded fragment search over existing indexed evidence."""
 
 from pathlib import Path
+import sqlite3
 
 import pytest
 
-from condition_recommender.fragment_index import build_fragment_index
+from condition_recommender.fragment_index import build_fragment_index, pack, unpack
 from condition_recommender.fragment_search import search_fragment_precedents
 from tests.condition_recommender.test_fragment_precedent_search import write_records
 
@@ -76,6 +77,67 @@ def test_preservation_keeps_ambiguous_embeddings_separate(tmp_path: Path) -> Non
     aligned, = hit["focus_match_indices"]
     assert hit["matches"][aligned]["focus_bond_witness"]["atom_maps"] == [3, 4]
     assert hit["matches"][1 - aligned]["focus_bond_witness"]["kind"] == "formed"
+
+
+def test_breakage_requires_a_specific_bond_witness_and_a_retained_endpoint(tmp_path: Path) -> None:
+    index = _index(tmp_path, [
+        "[CH3:1][Br:2].[OH-:3]>>[CH3:1][OH:3].[Br-:2]",
+        "[CH3:1][Br:2].[CH3:3][OH:4]>>[CH2:3]=[O:4]",
+        "[CH3:1][Br:2].[OH-:3]>>[CH3:1][OH:3]",
+    ])
+    with sqlite3.connect(index) as db:
+        # A map alone cannot replace a missing validated breakage witness.
+        evidence = unpack(db.execute(
+            "SELECT evidence FROM links WHERE observation_id='obs-2' AND side='product'",
+        ).fetchone()[0])
+        evidence["changes"] = [c for c in evidence["changes"] if c["kind"] != "broken"]
+        db.execute("UPDATE links SET evidence=? WHERE observation_id='obs-2' AND side='product'",
+                   (pack(evidence),))
+    result = search_fragment_precedents(
+        index, "CBr", target_smiles="CBr", search_side="reactant", required_broken_bond=[0, 1],
+    )
+    assert result["bond_focus"]["counts"] == {
+        "broken": 1, "not_broken": 0, "unresolved": 2, "ambiguous": 0,
+    }
+    hit = result["hits"][0]
+    assert hit["observation_id"] == "obs-0"
+    witness = hit["matches"][0]["focus_bond_witness"]
+    assert witness["observation_scope"] == "observed_product"
+    assert witness["product_positions"] == [(0, 0), (1, 0)]
+
+
+def test_truncated_source_alignments_cannot_establish_fate(tmp_path: Path, monkeypatch) -> None:
+    import condition_recommender.fragment_search as search
+
+    index = _index(tmp_path, [
+        "[Br:1][CH2:2][CH2:3][Br:4].[NH3:5]>>[NH2:5][CH2:3][CH2:2][Br:1]",
+    ])
+    options = dict(query="CBr", target_smiles="CBr", search_side="reactant", required_broken_bond=[0, 1])
+    complete = search_fragment_precedents(index, **options)
+    assert not complete["bond_focus"]["target_site_ambiguous"]
+    assert complete["hits"][0]["bond_evidence"] == "ambiguous"
+    policy = search.fragment_search_policy()
+    monkeypatch.setattr(search, "fragment_search_policy", lambda: {**policy, "max_embeddings": 1})
+    capped = search_fragment_precedents(index, **options)
+    assert capped["search_status"] == "partial" and capped["stop_reason"] == "embedding_limit"
+    assert capped["hits"][0]["bond_evidence"] == "unresolved"
+    assert capped["hits"][0]["focus_match_indices"] == []
+
+
+def test_legacy_mapping_conflict_is_unresolved_on_the_reactant_side(tmp_path: Path) -> None:
+    index = _index(tmp_path, [
+        "[CH3:1][CH2:2][CH2:3][OH:4]>>[CH3:3][CH2:2][CH:1]=[O:4]",
+    ])
+    with sqlite3.connect(index) as db:
+        db.execute("UPDATE links SET evidence=? WHERE side='product'",
+                   (pack({"evidence_status": "validated_supplied_mapping"}),))
+    result = search_fragment_precedents(
+        index, "CCCO", target_smiles="CCCO", search_side="reactant", required_preserved_bond=[0, 1],
+    )
+    hit, = result["hits"]
+    assert hit["bond_evidence"] == "unresolved"
+    assert "SUPPLIED_MAP_CENTER_CONFLICT" in hit["warnings"]
+    assert hit["matches"][0]["focus_bond_witness"] is None
 
 
 @pytest.mark.parametrize("kwargs, message", [

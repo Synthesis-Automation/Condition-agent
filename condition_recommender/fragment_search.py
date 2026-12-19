@@ -173,14 +173,14 @@ def _validate_search_bounds(limit: int, timeout_seconds: int) -> None:
 
 def _focus_hits(
     hits: list[dict[str, Any]], query: FragmentQuery, focus: FragmentBondFocus,
-    required_fate: str = "formed",
 ) -> tuple[list[dict[str, Any]], dict[str, int]]:
     """Keep mapped fates first, separating uncertain source leads and known bypasses."""
+    required_fate = focus.required_fate
     groups: dict[str, list[dict[str, Any]]] = {
         required_fate: [], "ambiguous": [], "unresolved": [], f"not_{required_fate}": [],
     }
     for hit in hits:
-        evidence = classify_fragment_bond(query, focus, hit["matches"], required_fate=required_fate)
+        evidence = classify_fragment_bond(query, focus, hit["matches"])
         hit["bond_evidence"] = evidence.status
         hit["focus_match_indices"] = list(evidence.match_indices)
         if required_fate != "formed" and evidence.status in {"ambiguous", "unresolved"}:
@@ -254,7 +254,6 @@ and unresolved observations are leads only. A matching bond cannot prove selecti
     if len(requested) > 1:
         raise ValueError("Specify only one required bond fate per fragment search")
     focus = None
-    required_fate = "formed"
     if requested:
         required_fate, indices = requested[0]
         expected = {"formed": "product", "broken": "reactant"}.get(required_fate)
@@ -262,7 +261,7 @@ and unresolved observations are leads only. A matching bond cannot prove selecti
             sides = f"'{expected}'" if expected else "'reactant' or 'product'"
             raise ValueError(f"required_{required_fate}_bond needs search_side={sides} and target_smiles")
         focus = locate_fragment_bond(compiled, target_validation, indices, required_fate=required_fate)
-    inspect_edges = bool(focus and required_fate != "formed")
+    edge_focus = focus if focus and focus.required_fate != "formed" else None
     policy = fragment_search_policy()
     timings: dict[str, float] = {}
 
@@ -419,10 +418,10 @@ and unresolved observations are leads only. A matching bond cannot prove selecti
                     hit["matched_sides"].append(side)
                 if side == "product":
                     hit.setdefault("product_smiles", smiles)
-                if inspect_edges:
+                if edge_focus:
                     witnesses, warnings = {}, set()
                     if not capped:
-                        pairs = {focus.source_pair([atom_order[i] for i in match]) for match in matches}
+                        pairs = {edge_focus.source_pair([atom_order[i] for i in match]) for match in matches}
                         witnesses, warnings = edge_witnesses(oid, side, ci, pairs)
                     hit["warnings"] = sorted(set(hit["warnings"]) | warnings)
                 distinct = set()
@@ -453,8 +452,8 @@ and unresolved observations are leads only. A matching bond cannot prove selecti
                                     "embedding_truncated": capped, **result}
                     if side == "product":
                         match_result.update(product_component_index=ci, product_smiles=smiles)
-                    if inspect_edges:
-                        witness = witnesses.get(focus.source_pair(atoms))
+                    if edge_focus:
+                        witness = witnesses.get(edge_focus.source_pair(atoms))
                         if "unresolved" in result["relationships"]:
                             witness = None
                         match_result["focus_bond_witness"] = witness
@@ -507,7 +506,7 @@ and unresolved observations are leads only. A matching bond cannot prove selecti
         selected.extend(h for h in ordered if h["observation_id"] not in selected_ids)
         selected.sort(key=lambda hit: rank(hit)[0])
         if focus:
-            selected, focus_counts = _focus_hits(selected, compiled, focus, required_fate)
+            selected, focus_counts = _focus_hits(selected, compiled, focus)
         # A focused view may select representatives from all classified records
         # before the bounded source/procedure hydration, never before graph checks.
         if _select_hits is not None:
@@ -596,11 +595,11 @@ and unresolved observations are leads only. A matching bond cannot prove selecti
                 "counts": focus_counts,
                 "count_scope": "classified_observations_before_limit",
             }
-            if inspect_edges:
-                result["bond_focus"]["required_fate"] = required_fate
+            if edge_focus:
+                result["bond_focus"]["required_fate"] = edge_focus.required_fate
                 result["limitations"].append(
-                    "Bond focus compares validated mapped source graphs. Preserved denotes the "
-                    "same bond order and stereo, not an unchanged surrounding group. A projected "
+                    "Bond focus compares validated mapped source graphs. Preservation covers "
+                    "connectivity and order only. Check stereo and nearby groups separately. A projected "
                     "loss concerns the reported product only. Ambiguous and unresolved hits "
                     "are leads only. Known mismatches are counted and omitted."
                 )

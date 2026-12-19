@@ -213,17 +213,24 @@ def reaction_graph_from_analysis(analysis: ReactionAnalysis) -> ReactionGraph:
     core = analysis.reaction_core
     if observation:
         warnings.update(observation.warnings)
-        if observation.mapping_agreement and observation.mapping_agreement.status == "conflicting":
+        agreement = observation.mapping_agreement
+        if agreement and agreement.status == "conflicting":
             warnings.add("SUPPLIED_MAP_CENTER_CONFLICT")
     if core:
         warnings.update(core.warnings)
     anchors = _component_anchors(analysis)
     if (
-        observation is None or not observation.valid
+        observation is None
+        or not observation.valid
         or "SUPPLIED_MAP_CENTER_CONFLICT" in warnings
-        or observation.evidence_quality in {"invalid_atom_mapping", "conflicting_edit_evidence"}
-        or core is None or core.evidence_status == "hypothesis"
+        or observation.evidence_quality in {
+            "invalid_atom_mapping", "conflicting_edit_evidence", "ambiguous_atom_correspondence"
+        }
+        or any("CONFLICT" in w for w in observation.warnings)
+        or core is None
+        or core.evidence_status == "hypothesis"
         or core.quality.status == "blocked"
+        or any("CONFLICT" in w or "AMBIGU" in w for w in core.warnings)
     ):
         anchors = None
     if not anchors:

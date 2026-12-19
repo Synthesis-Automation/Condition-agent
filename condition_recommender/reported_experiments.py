@@ -411,9 +411,23 @@ def inspect_reported_observation(
     stereo and assay checks as direct lookup without a second candidate search.
     """
     query = experiment_query(reaction_smiles)
+    if "SUPPLIED_MAPPING_CONFLICT" in query.warnings:
+        raise ValueError("Observation does not establish these exact materials")
+    return _inspect_materials(record, reference, query)
+
+
+def read_reported_observation(record: Mapping, reference: Mapping) -> ReportedExperiment:
+    """Read an observation on its own materials, retaining blocked mapping evidence.
+
+    Unlike a join to a proposed step, a source lookup can report measurements
+    on exact material graphs even when the source's atom correspondence is disputed.
+    """
+    return _inspect_materials(record, reference, experiment_query(record.get("reaction_smiles") or ""))
+
+
+def _inspect_materials(record: Mapping, reference: Mapping, query: ExperimentQuery) -> ReportedExperiment:
     original = ((record.get("source") or {}).get("raw_fields") or {}).get("source_observation") or {}
     if (original.get("observation_id", record["observation_id"]) != record["observation_id"]
-            or "SUPPLIED_MAPPING_CONFLICT" in query.warnings
             or _reported_graph(record, original, query.reaction_id) != query.materials):
         raise ValueError("Observation does not establish these exact materials")
     return _reported_experiment(record, reference, record["reaction_smiles"])

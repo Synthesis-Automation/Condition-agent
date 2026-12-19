@@ -7,7 +7,7 @@ from dataclasses import asdict
 from typing import Any
 
 from .processed_catalog import EXPERIMENT_FIELDS, ProcessedCatalog
-from .reported_experiments import inspect_reported_observation
+from .reported_experiments import read_reported_observation
 
 
 def _locate(
@@ -48,7 +48,7 @@ def read_precedent_observations(
         report = None
         warnings = list(row.get("warnings") or ())
         try:
-            report = inspect_reported_observation(row, reference, reaction_smiles=reaction)
+            report = read_reported_observation(row, reference)
         except ValueError as exc:
             # Keep the indexed structure and raw linkage. Never assign its measurement to
             # a conflicting representation of the substrate or product.

@@ -12,7 +12,7 @@ from core_retrosynthesis.route_constructions import shared_construction_coverage
 from ..adapters.route_step_review import CLOSEST_MATCH_FIELDS
 from .projection import (
     _MIGRATION_GEOMETRY, alternative_branch_preview, analogue_construction_preview,
-    condition_context_preview, experimental_sequence_preview, intermediate_alternative_preview,
+    condition_context_preview, experimental_sequence_preview, intermediate_alternative_preview, precedent_preview,
     reported_experiments_preview, route_consistency_preview, route_distinction_preview, route_evidence_preview,
     validity_migration_geometry,
 )
@@ -103,6 +103,9 @@ def summarize_call_brief(payload: Mapping[str, Any]) -> dict[str, Any]:
         overview.update(route_consistency_preview(source, limit=4))
     elif operation in {"compare_condition_context", "find_condition_precedents"}:
         overview.update(condition_context_preview(source, limit=3))
+    elif operation in {"read_precedent_observations", "find_molecule_occurrences", "find_related_experiments",
+                       "analyze_bond_fate", "prepare_precedent_search"}:
+        overview.update(precedent_preview(source, limit=3))
     elif operation == "compare_route_constructions":
         overview.update(route_distinction_preview(source, limit=2))
     elif operation == "collect_route_evidence":
@@ -583,7 +586,7 @@ def summarize_call_brief(payload: Mapping[str, Any]) -> dict[str, Any]:
             focus = source["bond_focus"]
             overview["bond_focus"] = _brief_fields(focus, (
                 "schema_version", "definition_version", "query_atoms", "target_site_ambiguous",
-                "target_embeddings_truncated", "counts", "count_scope",
+                "target_embeddings_truncated", "counts", "count_scope", "required_fate",
             ))
             # Keep each pair intact when displaying a subset of possible sites.
             if "target_bond_options" in focus:

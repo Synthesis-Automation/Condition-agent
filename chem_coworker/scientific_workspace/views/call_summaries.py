@@ -21,6 +21,7 @@ from .projection import (
     condition_context_preview,
     experimental_sequence_preview,
     intermediate_alternative_preview,
+    precedent_preview,
     reported_experiments_preview,
     route_consistency_preview,
     route_distinction_preview,
@@ -77,6 +78,9 @@ def _result_summary(operation: str, value: Mapping[str, Any], view: _Projection)
         summary.update(route_consistency_preview(value, limit=8, view=view))
     elif operation in {"compare_condition_context", "find_condition_precedents"}:
         summary.update(condition_context_preview(value, limit=6, view=view))
+    elif operation in {"read_precedent_observations", "find_molecule_occurrences", "find_related_experiments",
+                       "analyze_bond_fate", "prepare_precedent_search"}:
+        summary.update(precedent_preview(value, limit=6, view=view))
     elif operation == "compare_route_constructions":
         summary.update(route_distinction_preview(value, limit=6, view=view))
     elif operation == "collect_route_evidence":

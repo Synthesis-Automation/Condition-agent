@@ -71,6 +71,10 @@ class ScientificOperations:
         ),
         OperationDefinition("analyze_reaction"),
         OperationDefinition("analyze_bond_fate"),
+        OperationDefinition("prepare_precedent_search", required_artifacts=("fragment_index",),
+                            execution_status_field="execution_status",
+                            replay_comparison="index_readiness_excluding_worker_telemetry",
+                            replay_projection=_fragment_replay_result),
         OperationDefinition("find_molecule_occurrences", required_artifacts=("fragment_index",)),
         OperationDefinition("read_precedent_observations", required_artifacts=("evidence_catalog",)),
         OperationDefinition("find_related_experiments", required_artifacts=("evidence_catalog",)),
@@ -89,7 +93,8 @@ class ScientificOperations:
                             result_evidence_field="evidence_refs"),
         OperationDefinition("recommend_conditions", required_artifacts=("condition_index", "shared_core_index")),
         OperationDefinition("compare_condition_context"),
-        OperationDefinition("find_condition_precedents", required_artifacts=("condition_index", "shared_core_index")),
+        OperationDefinition("find_condition_precedents", contract_version="2",
+                            required_artifacts=("condition_index", "shared_core_index")),
         OperationDefinition("generate_weak_label_screening_array",
                             required_artifacts=("weak_label_records", "weak_label_recipe_catalog")),
         OperationDefinition("compare_molecules"),
@@ -609,6 +614,20 @@ class ScientificOperations:
             "record_scope": "indexed_summary" if view == "summary" else "indexed_fields_only",
             "index_scope": index.precedent_scope.value,
         }
+
+    def prepare_precedent_search(self, timeout_seconds: int = 120) -> dict[str, Any]:
+        """Load the fragment library once in a persistent ScientificWorkspace.session.
+
+        Use before repeated substructure and bond queries. Timeout 1..120 seconds.
+        No molecules are searched and no index is built.
+        """
+        from .fragment_search import run_fragment_search
+
+        if self.fragment_worker is None:
+            raise ValueError("Open ScientificWorkspace.session to reuse the fragment library")
+        return run_fragment_search(self, {
+            "operation": "prepare_precedent_search", "timeout_seconds": timeout_seconds,
+        })
 
     def find_molecule_occurrences(
         self, smiles: str, side: str = "either", offset: int = 0, limit: int = 20,

@@ -33,6 +33,15 @@ target placements. Inspect `hits[].matches` at `focus_match_indices`. Only
 unresolved hits are leads. Verify that the reactants had the required handles
 and competing feature during that step. Check the actual outcome and selectivity.
 
+Use `db = w.precedents()` for shared access to exact observations and route
+neighbors. In a persistent session, `db.prepare()` loads the fragment library
+before the first search. `db.find_molecule(smiles, side="product")` uses the
+exact component index directly. To check a reactant bond, use
+`db.find_bond_cleavage(smiles, bond)` or `db.find_preserved_site(smiles, bond)`.
+Inspect `hit.bond_evidence` before using a hit. Preservation checks connectivity
+and bond order only. Use `page.observations()` to read source experiments in
+batches. Inspect inferred route links with `obs.upstream()` and `obs.downstream()`.
+
 For multiple searches, use one persistent terminal session:
 
 ```text

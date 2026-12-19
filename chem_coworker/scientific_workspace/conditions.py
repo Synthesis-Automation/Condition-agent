@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field, replace
+from functools import cached_property
 from typing import TYPE_CHECKING, Any
 
 from condition_recommender.condition_exploration import required_keys
+from reactive_taxonomy.reaction_graph import ReactionGraph, build_reaction_graph
 from reactive_taxonomy.step_precedent_context import StepContextRequirement
 
 if TYPE_CHECKING:
@@ -37,6 +39,7 @@ class ConditionLead(ConditionComparison):
     observation_id: str | None
     reference_id: str
     reaction_smiles: str
+    graph: ReactionGraph = field(repr=False)
     recipe_id: str | None
     level: str
     structurally_comparable: bool
@@ -72,6 +75,10 @@ class PrecedentCollection:
     def __len__(self) -> int:
         return len(self.hits)
 
+    def filter(self, predicate: Callable[[ConditionLead], bool]) -> PrecedentCollection:
+        """Select observations locally with a Python predicate, preserving the parent receipt."""
+        return replace(self, hits=tuple(hit for hit in self if predicate(hit)))
+
     def where(self, *features: StepContextRequirement) -> PrecedentCollection:
         """Require all selected features in one observation, with no new index or model call."""
         required_keys(self.requirements, features)
@@ -104,6 +111,11 @@ class ConditionQuery:
     workspace: ScientificWorkspace = field(repr=False)
     reaction_smiles: str
 
+    @cached_property
+    def graph(self) -> ReactionGraph:
+        """Inspect the input graph before any search or catalog-assisted mapping recovery."""
+        return build_reaction_graph(self.reaction_smiles)
+
     def _run(
         self, name: str, **kwargs: Any,
     ) -> tuple[str, dict[str, Any], dict[str, StepContextRequirement]]:
@@ -135,6 +147,7 @@ class ConditionQuery:
             hits.append(ConditionLead(
                 **fields, reaction_id=row["reaction_id"], observation_id=row["observation_id"],
                 reference_id=row["reference_id"], reaction_smiles=row["reaction_smiles"],
+                graph=ReactionGraph.from_dict(row["graph"]),
                 recipe_id=row["recipe_id"], level=row["level"], outcome=row["outcome"],
                 structurally_comparable=row["structurally_comparable"],
                 differences=tuple(row["differences"]),

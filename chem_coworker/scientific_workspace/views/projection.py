@@ -47,6 +47,39 @@ _PRECEDENT = (
 _MIGRATION_GEOMETRY = ("audit_id", "status", "summary", "alternative_product_smiles")
 
 
+def precedent_preview(
+    source: Mapping[str, Any], *, limit: int, view: _Projection | None = None,
+) -> dict[str, Any]:
+    """Keep observation identity, material conflicts, measurement basis and scope visible."""
+    projection = view or _Projection()
+    result = projection.pick(source, (
+        "index_id", "scope", "match_scope", "search_side", "offset", "next_offset", "has_more",
+        "truncated", "returned_count", "missing_observation_ids", "status", "reference_id",
+        "evidence", "reason", "component_index", "atom_indices", "side", "observation_scope",
+    ), "$.result")
+    for key in ("before", "after"):
+        projection.add_nested(result, source, key, ("order", "bond_index", "state_kind"), "$.result")
+
+    def observation(row: Mapping[str, Any], path: str) -> dict[str, Any]:
+        fields = projection.pick(row, (
+            "observation_id", "reaction_id", "reference_id", "component_index", "matched_side",
+            "condition_status", "recipe_id", "source_transfer_blocked", "warnings",
+        ), path)
+        if "reported" in row:
+            report = row.get("reported") or {}
+            fields["report_available"] = bool(report)
+            fields["procedure_available"] = bool(report.get("procedure_text"))
+            fields.update(projection.pick(report, ("outcome_status", "yield_pct", "measurement_bases"),
+                                          f"{path}.reported"))
+        return fields
+
+    for key in ("records", "hits"):
+        if key in source:
+            result[key] = projection.preview(source[key], f"$.result.{key}", observation, limit=limit)
+            result[f"{key}_omitted"] = max(0, len(source[key]) - limit)
+    return result
+
+
 def condition_context_preview(
     source: Mapping[str, Any], *, limit: int, view: _Projection | None = None,
 ) -> dict[str, Any]:
