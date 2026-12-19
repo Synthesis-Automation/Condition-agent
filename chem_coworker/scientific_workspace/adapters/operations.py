@@ -147,6 +147,21 @@ class ScientificOperations:
             usage_policy="Compare candidate core joins with all earlier drafts. Keep review_only leads "
                          "separate from alternatives. Verify source experiments, transfer and independence.",
         ),
+        OperationDefinition(
+            "find_analogue_constructions",
+            required_artifacts=("fragment_index", "route_step_index", "route_catalog", "evidence_catalog"),
+            execution_status_field="execution_status",
+            replay_comparison="scientific_result_excluding_discovery_execution_telemetry",
+            replay_projection=_discovery_replay_result,
+            usage_policy="Search after independent drafts. Analogue leads are unverified. Check the original "
+                         "experiment and the structural differences at every placement before proposing transfer.",
+        ),
+        OperationDefinition(
+            "find_intermediate_alternatives",
+            required_artifacts=("route_step_index", "route_catalog", "evidence_catalog"),
+            usage_policy="Find other preparations of exact draft intermediates. Check each source step. "
+                         "Only supported branches offer proposed replacements. Reassess the complete route.",
+        ),
         OperationDefinition("find_synthesis_precedents", contract_version="2", required_artifacts=("fragment_index",),
                             execution_status_field="execution_status",
                             replay_comparison="scientific_result_excluding_discovery_execution_telemetry",
@@ -755,8 +770,54 @@ class ScientificOperations:
             **self._alternative_indexes(),
         })
 
+    def find_analogue_constructions(
+        self, target_smiles: str, routes: list[dict[str, Any]], intermediate_smiles: str | None = None,
+        limit: int = 3, timeout_seconds: int = 90,
+    ) -> dict[str, Any]:
+        """Find analogue preparations on up to four automatically selected cores.
+
+        Provide 1–5 independent drafts with route_id and ordered forward reactions.
+        Optionally supply one exact intermediate from a draft to compare its upstream
+        preparations. Target bond indices start at zero on focus_smiles. Check each
+        query's draft_history and the differences in transfer_context.alignments.
+        All leads require source and transfer review. review_only entries are
+        excluded from returned_count. No lead establishes novelty or feasibility.
+        Limit 1–6, timeout 1–120 seconds including worker startup.
+        """
+        from .fragment_search import run_fragment_search
+
+        return run_fragment_search(self, {
+            "operation": "find_analogue_constructions",
+            "target_smiles": target_smiles, "routes": routes, "intermediate_smiles": intermediate_smiles,
+            "limit": limit, "timeout_seconds": timeout_seconds,
+            **self._alternative_indexes(),
+        })
+
+    def find_intermediate_alternatives(
+        self, target_smiles: str, routes: list[dict[str, Any]], intermediates: list[str] | None = None,
+        limit: int = 3, reviews: list[dict[str, Any]] | None = None,
+    ) -> dict[str, Any]:
+        """Compare indexed preparations of exact intermediates against the draft routes.
+
+        Supply one to five drafts with route_id and ordered forward reactions.
+        Omit intermediates for automatic selection or list up to 12 nonfinal draft products.
+        Set limit from 1 to 12 to bound the number of displayed preparations.
+        After inspecting the original experiments, repeat with optional reviews.
+        Copy observation_id and the displayed map-free reaction_smiles from each
+        step and provide url matching source_url, locator, observed and verdict (confirmed,
+        contradicted or uncertain). Confirmation requires a resolved publication.
+        Inspect unmatched_reviews and blocked cards. A supported_branch can propose
+        replacements. No verdict establishes feasibility of the downstream synthesis.
+        """
+        from core_retrosynthesis.intermediate_alternatives import find_intermediate_alternatives
+
+        return find_intermediate_alternatives(
+            target_smiles=target_smiles, routes=routes, intermediates=intermediates,
+            limit=limit, reviews=reviews, **self._alternative_indexes(),
+        )
+
     def _alternative_indexes(self) -> dict[str, str]:
-        """Bind both searches to the same pinned catalogs and route index."""
+        """Bind alternative searches to the same pinned catalogs and route index."""
         return {
             "route_step_index": str(self._path("route_step_index")),
             "route_catalog": str(self._path("route_catalog")),

@@ -1,4 +1,4 @@
-# Retrosynthesis investigation adviser v23
+# Retrosynthesis investigation adviser v25
 
 This is an optional menu. Choose the questions that matter to the user's decision;
 skip, reorder, repeat or replace suggestions. Shared scientific contracts still apply.
@@ -90,6 +90,32 @@ substrates and product against each `new_bond_options` placement. Inspect
 was made. Credit only the experiment you actually verify. Check the
 original experiment, connectivity and transfer. An alternative may share
 the same critical step. Leave missing evidence neutral.
+
+When exact coverage is sparse, try `find_analogue_constructions` with
+`target_smiles` and independent `routes`. Optionally set `intermediate_smiles`
+to focus on a draft intermediate. Compare `possible_new_bond_options` on
+the returned focus with all prior preparations. Inspect `transfer_context`
+for differences at the join and nearby, other substituents, symmetry and
+stereo in every alignment. Check the original experiment at `source_url`.
+Explain what an analogue supports and what still has to transfer. Keep
+`review_only` leads tentative. Compare any proposed full route against
+each original draft. Count a different upstream preparation separately
+from a new principal target strategy. No match is neutral.
+
+To look for another preparation of an intermediate, try
+`find_intermediate_alternatives` with `target_smiles` and the earlier
+`routes`. Allow automatic selection or choose up to 12 `intermediates`
+from the drafts. Compare complete preparations at each shared product.
+Different combinations of previously used bonds can matter. Check the
+original source for every `needs_source_review` step, including what was
+actually isolated. Copy its `observation_id`, displayed `reaction_smiles`
+and `source_url` as `url` into `reviews`. Add the exact `locator`, `observed`
+experiment and `verdict` (confirmed, contradicted or uncertain). Resubmit
+all applicable reviews together. Check `unmatched_reviews`, coverage and
+blocked observations. Inspect `supported_branch` replacements and their
+one-based inserted and removed positions. Keep the original route. Only
+the replacement steps have this support. Check access to inputs, stereo,
+conditions and the full proposal independently.
 
 To ask how a publication made a hit's starting core, try
 `trace_experimental_sequence` with its `observation_id`. With only the

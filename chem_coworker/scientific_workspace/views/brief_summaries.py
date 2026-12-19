@@ -11,8 +11,10 @@ from core_retrosynthesis.route_constructions import shared_construction_coverage
 
 from ..adapters.route_step_review import CLOSEST_MATCH_FIELDS
 from .projection import (
-    _MIGRATION_GEOMETRY, alternative_branch_preview, experimental_sequence_preview, route_consistency_preview,
-    reported_experiments_preview, route_distinction_preview, route_evidence_preview, validity_migration_geometry,
+    _MIGRATION_GEOMETRY, alternative_branch_preview, analogue_construction_preview,
+    experimental_sequence_preview, intermediate_alternative_preview,
+    reported_experiments_preview, route_consistency_preview, route_distinction_preview, route_evidence_preview,
+    validity_migration_geometry,
 )
 
 
@@ -559,6 +561,10 @@ def summarize_call_brief(payload: Mapping[str, Any]) -> dict[str, Any]:
         overview["constructions"] = source.get("constructions", [])[:3]
     elif operation == "find_alternative_branches":
         overview.update(alternative_branch_preview(source, limit=3))
+    elif operation == "find_analogue_constructions":
+        overview.update(analogue_construction_preview(source, limit=3))
+    elif operation == "find_intermediate_alternatives":
+        overview.update(intermediate_alternative_preview(source, limit=3))
     elif operation == "find_alternative_constructions":
         # A partial bond set could describe another construction altogether.
         # Keep each placement intact and page examples rather than slicing bonds.
@@ -752,7 +758,7 @@ def bound_call_summary(summary: dict[str, Any], payload: Mapping[str, Any]) -> d
         return summary
     if payload.get("operation") in {
         "find_alternative_branches", "trace_experimental_sequence", "compare_route_constructions",
-        "lookup_reported_experiments",
+        "lookup_reported_experiments", "find_intermediate_alternatives", "find_analogue_constructions",
     } and isinstance(
         payload.get("result"), Mapping,
     ):
@@ -768,6 +774,14 @@ def bound_call_summary(summary: dict[str, Any], payload: Mapping[str, Any]) -> d
         elif payload["operation"] == "trace_experimental_sequence":
             preview = experimental_sequence_preview
             hint = "Inspect result.paths for full steps and gaps. Verify each link against the original publication."
+        elif payload["operation"] == "find_intermediate_alternatives":
+            preview = intermediate_alternative_preview
+            attempts = ((1, False), (6, True), (1, True), (0, True))
+            hint = "Inspect result.cards for source steps, reviews, comparisons and complete proposed replacements."
+        elif payload["operation"] == "find_analogue_constructions":
+            preview = analogue_construction_preview
+            attempts = ((3, False), (1, False), (6, True), (1, True))
+            hint = "Inspect result.queries, result.leads and result.review_only for full alignments and source checks."
         else:
             preview = alternative_branch_preview
             hint = "Inspect result.alternatives and result.branches for steps. Document leads only locate sources."

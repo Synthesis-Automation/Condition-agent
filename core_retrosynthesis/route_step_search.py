@@ -126,6 +126,7 @@ def _screen(
 
 def _hydrate(
     item: _Candidate, catalog: ProcessedRouteCatalog, evidence: ProcessedCatalog, connectivity: str,
+    excluded_target: str | None = None,
 ) -> dict[str, Any]:
     """Verify the actual source tree, indexed occurrence and joined observation before use."""
     record = catalog.route(item.route_id, include_tree=True)
@@ -134,7 +135,7 @@ def _hydrate(
     tree = ReactionRouteTree.from_dict(record["tree"])
     if tree.route_kind != "observed" or tree.reaction_count < 2 or tree.source_route_id != item.route_id:
         raise _Excluded("route_index_mismatch")
-    steps = _steps(tree, record["memberships"], evidence, connectivity)
+    steps = _steps(tree, record["memberships"], evidence, connectivity, excluded_target=excluded_target)
     occurrence = next((node for node in iter_molecule_occurrences(tree)
                        if node.reaction and node.reaction.evidence.source_reaction_id == item.reaction_id), None)
     if (occurrence is None or occurrence.reaction.reaction_smiles != item.mapped
@@ -186,6 +187,7 @@ def _hydrate(
 def search_route_constructions(
     *, target_smiles: str, core_smiles: str, index_path: Path, route_catalog: Path,
     evidence_catalog: Path, expected_route_catalog_sha256: str, limit: int = 20,
+    exclude_target_smiles: str | None = None,
 ) -> dict[str, Any]:
     """Return one qualified source per core join pattern, using input target coordinates."""
     if type(limit) is not int or not 1 <= limit <= _MAX_CANDIDATES:
@@ -207,6 +209,12 @@ def search_route_constructions(
             pool = _screen(db, core, target, target_matches, meta, exclusions, counts, stops)
     catalog, evidence = ProcessedRouteCatalog(route_catalog), ProcessedCatalog(evidence_catalog)
     connectivity = _connectivity(target)
+    excluded_target = None
+    if exclude_target_smiles is not None:
+        blocked = Chem.MolFromSmiles(exclude_target_smiles)
+        if blocked is None or not blocked.GetNumAtoms():
+            raise ValueError("Supply the original target when searching an intermediate")
+        excluded_target = _connectivity(blocked)
     cards = []
     for group in pool.values():
         group.sort(key=lambda c: (-c.similarity, c.route_id, c.reaction_id, c.bonds))
@@ -221,7 +229,7 @@ def search_route_constructions(
                 break
             counts["hydrated"] += 1
             try:
-                cards.append(_hydrate(item, catalog, evidence, connectivity))
+                cards.append(_hydrate(item, catalog, evidence, connectivity, excluded_target))
             except _Excluded as exc:
                 exclusions[str(exc)] += 1
                 continue

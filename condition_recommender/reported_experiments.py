@@ -402,6 +402,23 @@ def experiment_query(reaction_smiles: str) -> ExperimentQuery:
     return ExperimentQuery((reactants, products), identity.reaction_id, _mapping_warnings(reaction_smiles))
 
 
+def inspect_reported_observation(
+    record: Mapping, reference: Mapping, *, reaction_smiles: str,
+) -> ReportedExperiment:
+    """Check a single catalog observation against a specific preparation's exact materials.
+
+    An explicit route membership already identifies the row. Apply the same
+    stereo and assay checks as direct lookup without a second candidate search.
+    """
+    query = experiment_query(reaction_smiles)
+    original = ((record.get("source") or {}).get("raw_fields") or {}).get("source_observation") or {}
+    if (original.get("observation_id", record["observation_id"]) != record["observation_id"]
+            or "SUPPLIED_MAPPING_CONFLICT" in query.warnings
+            or _reported_graph(record, original, query.reaction_id) != query.materials):
+        raise ValueError("Observation does not establish these exact materials")
+    return _reported_experiment(record, reference, record["reaction_smiles"])
+
+
 def lookup_reported_experiments(
     reaction_smiles: str, catalog: ProcessedCatalog | str | Path | None, *,
     fragment_index: str | Path | None = None, limit: int = 20,

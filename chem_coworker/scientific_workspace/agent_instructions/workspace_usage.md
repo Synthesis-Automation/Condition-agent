@@ -149,6 +149,21 @@ For route-finding tasks, apply these decision checks without needing to load a g
   possible different joins and `branches` for preparations. Verify the source
   procedures and transfer separately. A new placement alone cannot establish
   an independent strategy. Missing examples are neutral.
+- For related substrates after drafting, use
+  `w.run_summary("find_analogue_constructions", {"target_smiles": target, "routes": drafts})`.
+  The search selects up to four cores. To focus on an upstream preparation
+  add `intermediate_smiles` from the drafts. Inspect `transfer_context` and
+  `possible_new_bond_options` in the returned focus coordinates. Check all
+  placements, the original experimental product and the differences in
+  substrate and stereo. Keep `review_only` leads separate. No support for
+  the target reaction follows automatically from an analogue.
+- For a different preparation of a shared intermediate, try
+  `w.run_summary("find_intermediate_alternatives", {"target_smiles": target, "routes": drafts})`.
+  This compares whole branches at the handoff. Inspect each original experiment
+  for the actual isolated product. A deposited product alone is a lead.
+  Repeat with step-specific reviews and check blocked_observations. Only
+  supported_branch entries contain checked replacement proposals. Preserve
+  independent drafts and verify the remaining steps separately.
 - To follow an observation or peripheral `document_leads` hit after drafting,
   use the pinned `evidence_catalog` with
   `w.run_summary("trace_experimental_sequence", {"observation_id": hit["observation_id"], "target_smiles": target})`.

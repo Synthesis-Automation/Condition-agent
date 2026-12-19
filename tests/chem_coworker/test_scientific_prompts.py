@@ -84,6 +84,8 @@ def test_route_decision_checks_are_in_prompt_without_loading_guides(prompt_conte
         "lookup_reported_experiments", "query_warnings", "zero and trace",
         "collect_route_evidence", "lookup_refs", "draft_history", "review_only",
         "find_alternative_branches", "new_bond_options", "known_route_joins",
+        "find_analogue_constructions", "possible_new_bond_options", "transfer_context",
+        "find_intermediate_alternatives", "supported_branch", "blocked_observations",
         "trace_experimental_sequence", "document_leads", "strategic_steps", "gap_reasons",
     ):
         assert requirement in route_checks

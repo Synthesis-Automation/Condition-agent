@@ -20,6 +20,8 @@ if TYPE_CHECKING:
 
 
 def _search_label(operation: str | None) -> str:
+    if operation == "find_analogue_constructions":
+        return "Analogue construction search"
     if operation == "find_alternative_branches":
         return "Branch search"
     if operation == "find_alternative_constructions":
@@ -134,7 +136,8 @@ def run_fragment_search(operations: ScientificOperations, arguments: dict[str, A
 
     timeout = arguments["timeout_seconds"]
     operation = arguments.get("operation")
-    alternatives = operation in {"find_alternative_constructions", "find_alternative_branches"}
+    alternatives = operation in {"find_alternative_constructions", "find_alternative_branches",
+                                 "find_analogue_constructions"}
     maximum = 120 if automatic or alternatives else 30
     if type(timeout) is not int or not 1 <= timeout <= maximum:
         raise ValueError(f"timeout_seconds must be an integer between 1 and {maximum}")
@@ -175,7 +178,10 @@ def run_fragment_search(operations: ScientificOperations, arguments: dict[str, A
                        "index_id": None, "returned_count": None}
                 for name in ("fragments", "routes")
             })
-            if operation == "find_alternative_branches":
+            if operation == "find_analogue_constructions":
+                result.update(queries=[], leads=[], review_only=[], review_only_count=None, returned_count=None,
+                              warnings=["Coverage unknown after worker timeout. No absence claim is supported."])
+            elif operation == "find_alternative_branches":
                 result.update(alternatives=[], branches=[], document_leads=[], document_lead_count=None, intermediate_search={
                     "search_status": "unknown", "stop_reason": "worker_deadline", "returned_count": None,
                 })
@@ -215,6 +221,8 @@ def _worker(directory: Path, session: Any = None, session_id: str | None = None)
                 from core_retrosynthesis.alternative_constructions import find_alternative_constructions as search
             elif operation == "find_alternative_branches":
                 from core_retrosynthesis.alternative_branches import find_alternative_branches as search
+            elif operation == "find_analogue_constructions":
+                from core_retrosynthesis.analogue_constructions import find_analogue_constructions as search
             elif operation == "find_scaffold_constructions":
                 from condition_recommender.scaffold_constructions import find_scaffold_constructions as search
             elif operation == "search_fragment_precedents":

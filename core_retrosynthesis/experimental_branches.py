@@ -140,14 +140,12 @@ def _select(
     return selected, bool(pool)
 
 
-def find_intermediate_branches(
+def _intermediate_candidates(
     *, target_smiles: str, intermediates: list[str], route_step_index: str | Path,
     route_catalog: str | Path, evidence_catalog: str | Path,
-    expected_route_catalog_sha256: str, limit: int = 3,
-) -> dict[str, Any]:
-    """Look up exact isomeric products and return independent, forward-ordered source branches."""
-    if type(limit) is not int or not 1 <= limit <= _MAX_BRANCHES:
-        raise ValueError(f"limit must be an integer between 1 and {_MAX_BRANCHES}")
+    expected_route_catalog_sha256: str,
+) -> tuple[dict[str, Any], list[dict[str, Any]], Counter]:
+    """Bound database reads before selection, retaining each observation for review."""
     if not isinstance(intermediates, list) or len(intermediates) > _INTERMEDIATES:
         raise ValueError(f"intermediates must be a list of up to {_INTERMEDIATES} SMILES")
     target = _molecule(target_smiles)
@@ -179,6 +177,28 @@ def find_intermediate_branches(
                 "product_smiles": product, "occurrence_count": count, "examined_count": len(rows),
                 "qualified_count": len(cards) - before, "truncated": len(rows) < count,
             })
+    return {
+        "index_id": meta["index_id"], "target_smiles": Chem.MolToSmiles(target),
+        "coverage": coverage, "limits": {
+            "intermediates": _INTERMEDIATES, "occurrences_per_product": _OCCURRENCES_PER_PRODUCT,
+        },
+    }, cards, exclusions
+
+
+def find_intermediate_branches(
+    *, target_smiles: str, intermediates: list[str], route_step_index: str | Path,
+    route_catalog: str | Path, evidence_catalog: str | Path,
+    expected_route_catalog_sha256: str, limit: int = 3,
+) -> dict[str, Any]:
+    """Look up exact isomeric products and return independent, forward-ordered source branches."""
+    if type(limit) is not int or not 1 <= limit <= _MAX_BRANCHES:
+        raise ValueError(f"limit must be an integer between 1 and {_MAX_BRANCHES}")
+    header, cards, exclusions = _intermediate_candidates(
+        target_smiles=target_smiles, intermediates=intermediates, route_step_index=route_step_index,
+        route_catalog=route_catalog, evidence_catalog=evidence_catalog,
+        expected_route_catalog_sha256=expected_route_catalog_sha256,
+    )
+    coverage = header["coverage"]
     selected, capped = _select(cards, limit, exclusions)
     returned = Counter(card["product_smiles"] for card in selected)
     for item in coverage:
@@ -189,11 +209,10 @@ def find_intermediate_branches(
     if capped:
         stops.append("branch_limit")
     return {
-        "schema_version": "intermediate_branches.v1", "index_id": meta["index_id"],
-        "target_smiles": Chem.MolToSmiles(target), "search_status": "partial" if stops else "complete",
-        "partial": bool(stops), "stop_reason": ",".join(stops) or None, "coverage": coverage,
-        "limits": {"intermediates": _INTERMEDIATES, "occurrences_per_product": _OCCURRENCES_PER_PRODUCT,
-                   "branches": limit},
+        **header, "schema_version": "intermediate_branches.v1",
+        "search_status": "partial" if stops else "complete",
+        "partial": bool(stops), "stop_reason": ",".join(stops) or None,
+        "limits": {**header["limits"], "branches": limit},
         "exclusions": dict(+exclusions), "returned_count": len(selected), "branches": selected,
         "warnings": ["Partial search. Additional preparations may exist."] if stops else [],
         "limitations": [

@@ -264,6 +264,190 @@ and recheck the full target. Keep a second route only after checking its
 principal construction, access to advanced precursors, structural consistency
 and the original pivotal experiment. Missing coverage carries no penalty.
 
+## Replace an intermediate preparation
+
+Use `find_intermediate_alternatives` after drafting the routes independently.
+It asks whether a reported preparation can supply exactly the same material
+through a different construction. Pin `route_step_index`, `route_catalog`
+and `evidence_catalog` from a matching release in the scientific workspace.
+This operation does not require the fragment index or a manually chosen core.
+
+Supply one to five connected, forward routes of one to twenty steps each
+that end at the same isomeric target. Include parallel branches. This
+illustrative draft makes a fluorinated oxindole before N-alkylation.
+
+```python
+oxindole = "O=C1Cc2cc(F)ccc2N1"
+product = "O=C1Cc2cc(F)ccc2N1C"
+query = {
+    "target_smiles": product,
+    "routes": [{"route_id": "draft", "reactions": [
+        "Nc1ccc(F)cc1.OC(O)C(Cl)(Cl)Cl.NO.O>>O/N=C/C(=O)Nc1ccc(F)cc1",
+        "O/N=C/C(=O)Nc1ccc(F)cc1.O>>O=C1Nc2ccc(F)cc2C1=O",
+        "O=C1Nc2ccc(F)cc2C1=O>>" + oxindole,
+        oxindole + ".CI>>" + product,
+    ]}],
+    "limit": 3,
+}
+event = w.run("find_intermediate_alternatives", query)
+call = w.store.read_artifact(event.artifact_ref)
+if call["execution_status"] == "completed":
+    result = call["result"]
+    print(result["selection"]["omitted"], result["coverage"], result["stop_reason"])
+    print(result["counts"], result["blocked_observations"])
+    for card in result["cards"]:
+        print(card["product_smiles"], card["status"], card["comparisons"])
+        for step in card["steps"]:
+            print(step["observation_id"], step["reaction_smiles"], step["source_url"])
+```
+
+By default the operation considers up to twelve distinct intermediate
+graphs. Selection favors a retained strategic target join, then wider
+occurrence in the drafts, then more retained strategic joins. To focus
+the search, set `query["intermediates"] = [oxindole]` before the call.
+Each of the one to twelve requested products must occur at an eligible
+step. Ambiguous producers, unresolved atom maps and nonforward links
+can prevent a comparison. Check `selection.omitted` for the reason.
+
+For each product the search examines at most sixteen indexed occurrences
+and traces the exact upstream dependencies within each multistep tree.
+It collapses identical observation sequences. The display `limit` ranges
+from one to twelve and defaults to three. It applies after screening.
+The `intermediate_alternatives.v1` counts cover all screened paths, including
+hidden ones. Inspect `search_status`, `stop_reason`, `exclusions` and
+`coverage` before interpreting a short list. A miss is neutral.
+
+| Card status | Interpretation |
+| --- | --- |
+| `repeat` | At least one draft already contains that preparation or construction. |
+| `unresolved` | A partial history, nested bond set, alignment ambiguity or uncertain connection prevents a distinct replacement. |
+| `blocked` | A source, outcome or review conflict, or a size limit, prevents use. Check the step-level reasons. |
+| `needs_source_review` | A distinct construction could connect. At least one experimental product still needs confirmation. |
+| `supported_branch` | Each source step has a matching confirmation and at least one combined route passes the structural checks. |
+
+Read each original experiment. Check the substrates, actual product,
+stereochemistry and procedure, including whether the indexed product was
+merely a byproduct. The operation has no network access. The caller supplies
+the review and remains responsible for its accuracy. For a selected card,
+create one entry per step using its displayed, map-free reaction string
+and publication URL. A page fragment is allowed. Set `verdict` to
+`confirmed`, `contradicted` or `uncertain`. Record the original experiment
+location and what it establishes. Retain prior and adverse reviews on reruns.
+
+```python
+def review_step(step, *, locator, observed, verdict):
+    return {
+        "observation_id": step["observation_id"],
+        "reaction_smiles": step["reaction_smiles"],
+        "url": step["source_url"],
+        "locator": locator,
+        "observed": observed,
+        "verdict": verdict,
+    }
+
+# After collecting the source checks in a list named reviews
+event = w.run("find_intermediate_alternatives", {**query, "reviews": reviews})
+call = w.store.read_artifact(event.artifact_ref)
+if call["execution_status"] == "completed":
+    result = call["result"]
+    print(result["unmatched_reviews"], result["blocked_observations"])
+    for card in result["cards"]:
+        for proposal in card["replacements"]:
+            print(proposal["route_id"], proposal["removed_steps"], proposal["inserted_steps"])
+            print(proposal["reactions"])
+```
+
+Bond indices start at zero on the canonical intermediate. A proposed
+preparation must differ from each earlier preparation, comparing each
+complete set of retained joins separately. Unmapped joins remain graph
+hypotheses. Step numbers start at one. `kept_steps` and `removed_steps`
+refer to the draft, while `inserted_steps` and `combined_prefix_steps`
+refer to the combined proposal. The operation preserves shared predecessors
+and checks the actual combined preparation again if a source input already
+has a producer in the draft. Inspect `replacement_checks` for withheld uses.
+
+Only the reviewed source steps receive support. Check precursor access,
+selectivity, isolation and downstream conditions independently. A new
+preparation may leave the principal target disconnection unchanged. No
+route ranking or feasibility score changes.
+
+## Search related substrates after drafting
+
+Use the scientific workspace with the four pinned artifacts above. Keep
+one to five independent forward drafts, each with at most twenty steps.
+With `find_analogue_constructions` the agent can look for alternative
+constructions without committing to a single core in advance. This example
+uses the same illustrative query as the oxindole section above.
+
+```python
+from chem_coworker.scientific_workspace import ScientificWorkspace
+
+workspace_directory = "results/ai_native/alternatives/workspace"
+args = {"target_smiles": query["target_smiles"], "routes": query["routes"]}
+with ScientificWorkspace.session(workspace_directory) as work:
+    for focus in ({}, {"intermediate_smiles": oxindole}):
+        ev = work.run("find_analogue_constructions", {
+            **args, **focus, "limit": 3, "timeout_seconds": 90,
+        })
+        call = work.store.read_artifact(ev.artifact_ref)
+        if call["execution_status"] != "completed":
+            print(call["execution_status"], call.get("error"))
+            continue
+        data = call["result"]
+        print(data["scope"], data["focus_smiles"], data["stop_reason"])
+        for field in ("leads", "review_only"):
+            for lead in data[field]:
+                print(field, lead["core_smiles"], lead["source_url"])
+                print(lead["reactants_smiles"], lead["product_smiles"])
+                print(lead["possible_new_bond_options"], lead["review_reasons"])
+                for alignment in lead["transfer_context"]["alignments"]:
+                    print(alignment["target_bonds"], alignment["differences"])
+```
+
+In the second call the operation compares only preparations supplying the
+specified intermediate. Check `focus_smiles` before using indices. For
+target searches it preserves submitted order. Intermediate searches use
+the canonical isomeric product. Both use zero-based indices. A match for
+a precursor does not establish a different principal target strategy.
+
+### Reading the evidence
+
+1. Review `queries` to see which cores were searched. Selection covers
+   complete ring systems and substantive links with material on both
+   sides. It favors coverage of prior strategic joins and additional sites.
+   The fragment and route-step sources have separate coverage diagnostics.
+2. Inspect the reported `product_bonds` on the actual source product. The
+   `target_bond_options` are possible placements of that set. Each
+   `possible_new_bond_options` entry retains only the potentially new
+   strategic bonds for that placement. Symmetry-equivalent reuse vetoes a
+   new-site claim. A simultaneous join may still share individual bonds
+   with the draft.
+3. Check all `transfer_context.alignments`. Each includes atom indices,
+   rooted substituents, changes at the endpoint and their distance from
+   the bond in the core. `join_environment_match` tests the immediate
+   environment in every placement. Electronic effects of distant groups,
+   competition, order of operations and stereochemical access remain open.
+   Cores with incomplete draft history, changes in the immediate bond
+   environment or ring oxidation differences can yield `review_only` leads.
+4. Open `source_url`. Confirm the actual reactants, reported product,
+   site selectivity and procedure. State what differs in the proposal.
+   An indexed reaction with a complete graph trace still needs source
+   review. A citation on an analogue never confirms an exact target step.
+5. If the proposal survives, run `check_route_consistency` and
+   `compare_route_constructions` on the new route alongside the originals.
+   Preserve an indeterminate comparison and all original routes.
+
+The `analogue_constructions.v1` search returns up to six leads **per list**
+(three by default) after grouping observations and possible bond patterns.
+Only `leads` contribute to `returned_count`. No ranking, feasibility update
+or reaction generation occurs. Inspect `search_status`, `stop_reason`,
+per-query exclusions and `planned_cores`. Source engines sample a limited
+number of representatives for each pattern. An example removed during
+validation can leave other useful examples unseen. A timeout or missing
+hit has no negative chemical meaning. The workspace supports a hard
+deadline from one through 120 seconds per call. Reuse one session for
+related calls to avoid loading the fragment library repeatedly.
+
 ## Trace an experiment back to its precursors
 
 When a relevant hit starts with an advanced material, ask how the source

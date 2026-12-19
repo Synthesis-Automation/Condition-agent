@@ -201,6 +201,162 @@ def experimental_sequence_preview(
     return result
 
 
+def intermediate_alternative_preview(
+    source: Mapping[str, Any], *, limit: int, view: _Projection | None = None,
+    locators_only: bool = False,
+) -> dict[str, Any]:
+    """Keep source reviews visible and page whole branches without clipping reaction strings."""
+    projection = view or _Projection()
+
+    def fields(item: Mapping[str, Any], keys: tuple[str, ...]) -> dict[str, Any]:
+        return {key: item[key] for key in keys if key in item}
+
+    def step(item: Mapping[str, Any]) -> dict[str, Any]:
+        row = fields(item, (
+            "step", "observation_id", "citation", "reference_id", "review_status", "outcome_status",
+            "yield_pct", "gap_reasons", "source_url",
+        ))
+        row["review_count"] = len(item.get("reviews", []))
+        if not locators_only:
+            row.update(fields(item, (
+                "reaction_smiles", "depends_on", "admission_tier", "admission_reasons", "warnings",
+                "source_locator", "source_warnings", "measurement_bases",
+            )))
+            row["reviews"] = [fields(r, ("verdict", "url", "locator")) for r in item.get("reviews", [])[:limit]]
+            row["reviews_omitted"] = row["review_count"] - len(row["reviews"])
+        return row
+
+    def card(item: Mapping[str, Any], path: str) -> dict[str, Any]:
+        row = fields(item, ("route_id", "citation", "status", "reasons"))
+        row["steps"] = [step(s) for s in item.get("steps", [])]
+        replacements = item.get("replacements", [])
+        row["replacement_count"] = len(replacements)
+        if not locators_only:
+            row.update(fields(item, ("product_smiles", "connectivity_scope", "warnings")))
+            row["comparisons"] = [
+                fields(c, ("route_id", "step", "relation", "comparison_complete_in_model", "alignment_ambiguous",
+                           "draft_unresolved_steps", "source_unresolved_steps", "source_distinguishing_steps",
+                           "identical_reactions", "draft_only", "source_only", "shared_in_draft_coordinates"))
+                for c in item.get("comparisons", [])
+            ]
+            row["replacement_checks"] = [
+                fields(c, ("route_id", "step", "status", "warnings")) for c in item.get("replacement_checks", [])
+            ]
+            row["replacements"] = projection.preview(
+                replacements, path + ".replacements",
+                lambda r, _: fields(r, (
+                    "route_id", "step", "status", "warnings", "inserted_steps", "kept_steps",
+                    "removed_steps", "reactions", "combined_prefix_steps",
+                )), limit=limit,
+            )
+            row["replacements_omitted"] = len(replacements) - len(row["replacements"])
+        return row
+
+    result = fields(source, (
+        "schema_version", "definition_version", "search_status", "stop_reason", "warnings", "limitations",
+        "index_id", "limits", "strategic_definition", "ranking", "experimental_feasibility", "exclusions",
+        "screened_count", "counts", "returned_count",
+    ))
+    selection = source.get("selection", {})
+    result["selected_count"] = len(selection.get("intermediates", []))
+    result["omitted_position_count"] = len(selection.get("omitted", []))
+    result["unmatched_review_count"] = len(source.get("unmatched_reviews", []))
+    blocked = source.get("blocked_observations", [])
+    result["blocked_observations"] = projection.preview(
+        blocked, "$.result.blocked_observations", lambda oid, _: oid, limit=limit * 4,
+    )
+    result["blocked_observations_omitted"] = len(blocked) - len(result["blocked_observations"])
+    if not locators_only:
+        result.update(fields(source, ("target_smiles", "coverage")))
+        result["selection"] = fields(selection, ("intermediates", "omitted", "warnings"))
+        result["selection"]["positions"] = [
+            fields(p, ("route_id", "step", "product_smiles", "prefix_steps", "strategic_join_count"))
+            for p in selection.get("positions", [])
+        ]
+    cards = source.get("cards", [])
+    result["cards"] = projection.preview(cards, "$.result.cards", card, limit=limit)
+    result["cards_omitted"] = len(cards) - len(result["cards"])
+    result["hint"] = (
+        "Inspect result.cards[i].steps for source reviews and result.unmatched_reviews for unbound claims. "
+        "Each replacement is a proposal for the complete draft."
+    )
+    return result
+
+
+def analogue_construction_preview(
+    source: Mapping[str, Any], *, limit: int, view: _Projection | None = None,
+    locators_only: bool = False,
+) -> dict[str, Any]:
+    """Keep complete placements, per-core coverage and separate unverified lead lists."""
+    projection = view or _Projection()
+
+    def fields(item: Mapping[str, Any], keys: tuple[str, ...]) -> dict[str, Any]:
+        # A partial structure or bond set can suggest a different construction.
+        return {key: item[key] for key in keys if key in item}
+
+    result = fields(source, (
+        "schema_version", "definition_version", "strategic_definition", "scope", "search_status", "stop_reason",
+        "returned_count", "review_only_count", "excluded", "sources", "warnings", "limitations",
+        "ranking", "experimental_feasibility",
+    ))
+    if not locators_only:
+        result.update(fields(source, ("target_smiles", "focus_smiles", "planned_cores")))
+    result["hint"] = (
+        "Unverified analogues. Bond options use zero-based indices on focus_smiles. "
+        "Inspect each query's draft_history and each lead's transfer_context.alignments. "
+        "Verify the original procedure and transfer. review_only is excluded from returned_count."
+    )
+
+    def query(item: Mapping[str, Any], _: str) -> dict[str, Any]:
+        row = fields(item, ("search_status", "stop_reason", "screened", "excluded", "query_id"))
+        if not locators_only:
+            row.update(fields(item, ("core_smiles", "warnings", "retrieval_exclusions")))
+        row["sources"] = {
+            name: fields(meta, ("search_status", "stop_reason", "returned_count", "index_id",
+                                "source_scope", "source_coverage_complete"))
+            for name, meta in item.get("sources", {}).items()
+        }
+        history = item.get("draft_history")
+        if isinstance(history, Mapping):
+            overview = fields(history, ("comparison_complete_in_model", "warnings"))
+            keys = ("route_id", "comparison_complete_in_model", "unresolved_steps")
+            if not locators_only:
+                keys += ("core_joins",)
+            overview["routes"] = [fields(route, keys) for route in history.get("routes", [])]
+            row["draft_history"] = overview
+        return row
+
+    def lead(item: Mapping[str, Any], _: str) -> dict[str, Any]:
+        row = fields(item, (
+            "observation_id", "reference_id", "citation", "comparison", "needs_comparison_review",
+            "source_warnings", "transfer_cautions", "review_reasons", "evidence_scope",
+        ))
+        if not locators_only:
+            row.update(fields(item, (
+                "core_smiles", "source_url", "reactants_smiles", "product_smiles", "product_bonds",
+                "target_bond_options", "possible_new_bond_options",
+            )))
+        context = item.get("transfer_context")
+        if isinstance(context, Mapping):
+            flags = fields(context, (
+                "join_environment_match", "changes_at_join", "changes_adjacent_to_join",
+                "stereo_review", "ring_review", "max_different_sites",
+            ))
+            flags["alignment_count"] = len(context.get("alignments", []))
+            if view is not None and not locators_only:
+                flags.update(fields(context, ("alignments",)))
+            row["transfer_context"] = flags
+        return row
+
+    # Keep every selected core when paging the lead lists independently.
+    result["queries"] = projection.preview(source.get("queries", []), "$.result.queries", query, limit=4)
+    for key in ("leads", "review_only"):
+        items = source.get(key, [])
+        result[key] = projection.preview(items, f"$.result.{key}", lead, limit=limit)
+        result[f"{key}_omitted"] = len(items) - len(result[key])
+    return result
+
+
 def alternative_branch_preview(
     source: Mapping[str, Any], *, limit: int, view: _Projection | None = None,
     locators_only: bool = False,

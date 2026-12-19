@@ -133,6 +133,7 @@ def _placements(card: dict[str, Any], region: _Region, source: str) -> _Options:
 
 def _pool(
     region: _Region, sources: dict[str, dict[str, Any]], limit: int,
+    *, keep_examples: bool = False,
 ) -> tuple[list[dict[str, Any]], dict[str, int]]:
     """Deduplicate observations before selecting one example per target pattern.
 
@@ -224,7 +225,7 @@ def _pool(
     chosen = []
     used = set()
     for _, options, card in sorted(ranked):
-        if options in used:
+        if not keep_examples and options in used:
             omitted["same_pattern"] += 1
         else:
             used.add(options)
@@ -269,6 +270,8 @@ def _search_region(
     route_step_index: str | Path, route_catalog: str | Path, evidence_catalog: str | Path,
     expected_route_catalog_sha256: str, limit: int, timeout_seconds: int,
     progress: Callable[[dict[str, Any]], None] | None, _session: FragmentSearchSession | None,
+    keep_examples: bool = False,
+    exclude_target_smiles: str | None = None,
 ) -> dict[str, Any]:
     """Share one validated retrieval path before each consumer applies its display limit."""
     if type(timeout_seconds) is not int or not 1 <= timeout_seconds <= 120:
@@ -280,6 +283,7 @@ def _search_region(
         target_smiles=target_smiles, core_smiles=core_smiles, index_path=Path(route_step_index),
         route_catalog=Path(route_catalog), evidence_catalog=Path(evidence_catalog),
         expected_route_catalog_sha256=expected_route_catalog_sha256, limit=20,
+        exclude_target_smiles=exclude_target_smiles,
     )
     if progress:
         progress({"stage": "loading_fragment_index"})
@@ -306,7 +310,7 @@ def _search_region(
                 raise ValueError("Fragment projection and input target disagree")
 
     sources = {"routes": routes, "fragments": fragments}
-    chosen, excluded = _pool(region, sources, limit)
+    chosen, excluded = _pool(region, sources, limit, keep_examples=keep_examples)
     diagnostics = {}
     warnings = []
     for name, result in sources.items():

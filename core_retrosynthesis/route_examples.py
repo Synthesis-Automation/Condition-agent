@@ -52,6 +52,7 @@ def _connectivity(mol: Chem.Mol) -> str:
 def _steps(
     tree: ReactionRouteTree, members: list[dict[str, Any]], evidence: ProcessedCatalog,
     query_graph: str, *, branch_nodes: set[str] | None = None,
+    excluded_target: str | None = None,
 ) -> list[dict[str, Any]]:
     """Join by source occurrence, verify both graph sides, and order by dependencies."""
     by_id = {m["reaction_id"]: m for m in members}
@@ -63,7 +64,7 @@ def _steps(
         mol = Chem.MolFromSmiles(node.smiles)
         if mol is None:
             raise _Excluded("invalid_molecule")
-        if _connectivity(mol) == query_graph:
+        if _connectivity(mol) in (query_graph, excluded_target):
             raise _Excluded("exact_target_occurrence")
         rxn = node.reaction
         # Always screen the full source tree for the query, even when hydrating

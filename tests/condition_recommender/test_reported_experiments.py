@@ -9,7 +9,7 @@ import pytest
 from condition_recommender.fragment_index import build_fragment_index
 from condition_recommender.conversion.references import publication_url
 from condition_recommender.processed_catalog import ProcessedCatalog, build_processed_catalog
-from condition_recommender.reported_experiments import lookup_reported_experiments
+from condition_recommender.reported_experiments import inspect_reported_observation, lookup_reported_experiments
 
 
 REACTION = "O.CCBr>>CCO"
@@ -48,6 +48,17 @@ def assay(raw, target="CCO"):
 def material(key, stage=1):
     return {"component_key": key, "introduced_in_stage": stage, "source_role_hint": "reagent",
             "identifiers": [{"identifier_type": "name", "value": key, "source_field": "material"}]}
+
+
+def test_exact_membership_requires_consistent_graph_identity_and_assay():
+    row = source_record("x", outcomes=[assay(70, "CCCl"), assay(0)])
+    result = inspect_reported_observation(row, {}, reaction_smiles="CCBr.O>CC>OCC")
+    assert result.yield_pct == 0 and result.observation_id == "x"
+    with pytest.raises(ValueError, match="exact materials"):
+        inspect_reported_observation(row, {}, reaction_smiles="CCCl.O>>CCO")
+    row["source"]["raw_fields"]["source_observation"]["observation_id"] = "y"
+    with pytest.raises(ValueError, match="exact materials"):
+        inspect_reported_observation(row, {}, reaction_smiles=REACTION)
 
 
 def test_source_occurrences_survive_rank_exclusion_and_preserve_target_specific_assays(tmp_path):

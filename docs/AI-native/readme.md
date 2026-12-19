@@ -24,6 +24,20 @@ preparations of specific intermediates. It uses the same indexes. Check
 peripheral document leads for earlier experiments on the core. None of
 these results affect feasibility scores.
 
+To change how an existing intermediate is made, try
+[`find_intermediate_alternatives`](alternative_constructions.md#replace-an-intermediate-preparation).
+It selects products from the drafts, compares their complete upstream
+preparations with indexed examples and checks how a replacement would
+connect. Review the experimental products at their sources before requesting
+the combined proposal. The original drafts stay available.
+
+When exact coverage is sparse, use
+[`find_analogue_constructions`](alternative_constructions.md#search-related-substrates-after-drafting).
+It selects up to four cores from the target or one draft intermediate and
+compares the observed joins and substituent environments across possible
+placements. Each lead needs a check of the cited experiment and a separate
+argument for transfer to the proposed substrate.
+
 For an experiment from a patent or DOI, try
 [`trace_experimental_sequence`](alternative_constructions.md#trace-an-experiment-back-to-its-precursors)
 to see which earlier observations in the same source could supply its inputs.

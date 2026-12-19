@@ -17,7 +17,9 @@ from .projection import (
     _RECOMMENDATION,
     _Projection,
     alternative_branch_preview,
+    analogue_construction_preview,
     experimental_sequence_preview,
+    intermediate_alternative_preview,
     reported_experiments_preview,
     route_consistency_preview,
     route_distinction_preview,
@@ -471,6 +473,10 @@ def _result_summary(operation: str, value: Mapping[str, Any], view: _Projection)
         ), path))
     elif operation == "find_alternative_branches":
         summary.update(alternative_branch_preview(value, limit=6, view=view))
+    elif operation == "find_analogue_constructions":
+        summary.update(analogue_construction_preview(value, limit=6, view=view))
+    elif operation == "find_intermediate_alternatives":
+        summary.update(intermediate_alternative_preview(value, limit=6, view=view))
     elif operation == "find_alternative_constructions":
         summary.update(view.pick(value, (
             "search_status", "stop_reason", "excluded", "returned_count",

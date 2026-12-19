@@ -43,6 +43,14 @@ def test_internal_product_uses_input_target_order_and_only_linked_neighbor(tmp_p
     }]
 
 
+def test_intermediate_screen_excludes_final_target_in_a_neighbor_step(tmp_path):
+    paths = _build(tmp_path)
+    result = _search(paths, exclude_target_smiles="COCC")
+    assert not result["constructions"]
+    assert result["exclusions"]["exact_target_occurrence"] == 1
+    assert _search(paths, exclude_target_smiles="CCCN")["returned_count"] == 1
+
+
 def test_branched_route_preserves_ambiguity_and_collapses_duplicate_placements(tmp_path):
     paths = _build(tmp_path, duplicate=True)
     result = _search(paths, "CCOCC", "COC")

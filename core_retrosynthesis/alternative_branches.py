@@ -18,7 +18,7 @@ from condition_recommender.route_distinctions import validate_draft_target
 from reactive_taxonomy.fragment_search import fragment_embeddings, fragment_search_policy
 from reactive_taxonomy.strategic_complexity import load_strategic_complexity_definition
 
-from .alternative_constructions import _Region, _json_options, _region, _search_region
+from .alternative_constructions import _Bonds, _Region, _json_options, _region, _search_region
 from .draft_history import project_draft_history
 from .experimental_branches import find_intermediate_branches
 from .route_constructions import _marked_bonds
@@ -41,14 +41,15 @@ def _external(mol: Chem.Mol, site: int, inside: set[int]) -> list[str]:
     )
 
 
-def _transfer_context(region: _Region, card: _Record) -> _Record | None:
-    """Compare every compatible core placement without selecting a favorable alignment."""
-    source = Chem.MolFromSmiles(card["product_smiles"])
+def _placements(
+    region: _Region, card: _Record, source: Chem.Mol,
+) -> list[tuple[tuple[int, ...], tuple[int, ...], _Bonds]]:
+    """Return all compatible placements or none if the alignment cannot be enumerated."""
     matches, capped = fragment_embeddings(
         region.query, source, maximum=fragment_search_policy()["max_embeddings"],
     )
     if capped:
-        return None
+        return []
     observed = {tuple(sorted(e)) for e in card["product_bonds"]}
     allowed = {tuple(map(tuple, opt)) for opt in card["target_bond_options"]}
     core_edges = [(b.GetBeginAtomIdx(), b.GetEndAtomIdx()) for b in region.query.molecule.GetBonds()]
@@ -63,28 +64,37 @@ def _transfer_context(region: _Region, card: _Record) -> _Record | None:
             if placed not in allowed:
                 continue
             if len(rows) >= _MAX_COMPARISONS:
-                return None
+                return []
             seen.add(placed)
-            src_set, dst_set = set(src), set(dst)
-            sites = {x for e in placed for x in e}
-            differences = []
-            for i, j in mapping.items():
-                a = _external(source, i, src_set)
-                b = _external(region.target, j, dst_set)
-                if a != b:
-                    differences.append({
-                        "product_atom": i, "target_atom": j, "at_join": j in sites,
-                        "source_neighbors": a, "target_neighbors": b,
-                    })
-            rows.append({
-                "target_bonds": [list(e) for e in placed],
-                "differences": sorted(differences, key=lambda x: x["target_atom"]),
-                "assigned_target_stereo": sorted(
-                    j for j in dst if region.target.GetAtomWithIdx(j).GetChiralTag()
-                    != Chem.ChiralType.CHI_UNSPECIFIED
-                ),
-            })
-    if not rows or seen != allowed:
+            rows.append((src, dst, placed))
+    return rows if seen == allowed else []
+
+
+def _transfer_context(region: _Region, card: _Record) -> _Record | None:
+    """Compare every compatible core placement without selecting a favorable alignment."""
+    source = Chem.MolFromSmiles(card["product_smiles"])
+    rows = []
+    for src, dst, placed in _placements(region, card, source):
+        src_set, dst_set = set(src), set(dst)
+        sites = {x for e in placed for x in e}
+        differences = []
+        for i, j in zip(src, dst, strict=True):
+            a = _external(source, i, src_set)
+            b = _external(region.target, j, dst_set)
+            if a != b:
+                differences.append({
+                    "product_atom": i, "target_atom": j, "at_join": j in sites,
+                    "source_neighbors": a, "target_neighbors": b,
+                })
+        rows.append({
+            "target_bonds": [list(e) for e in placed],
+            "differences": sorted(differences, key=lambda x: x["target_atom"]),
+            "assigned_target_stereo": sorted(
+                j for j in dst if region.target.GetAtomWithIdx(j).GetChiralTag()
+                != Chem.ChiralType.CHI_UNSPECIFIED
+            ),
+        })
+    if not rows:
         return None
     return {
         "alignments": rows,
@@ -120,6 +130,8 @@ def _peripheral_edges(region: _Region) -> set[tuple[int, int]]:
 
 def _select(
     region: _Region, cards: list[_Record], limit: int,
+    *, keep_examples: bool = False,
+    context_for: Callable[[_Region, _Record], _Record | None] = _transfer_context,
 ) -> tuple[list[_Record], dict[str, int]]:
     """Require a previously unreported site in every placement of the pivotal step."""
     labels = _marked_bonds(region.target)
@@ -148,7 +160,7 @@ def _select(
                 or review["competing_origins"]):
             excluded["unresolved_or_overlapping_origins"] += 1
             continue
-        context = _transfer_context(region, card)
+        context = context_for(region, card)
         if context is None:
             excluded["incomplete_alignment"] += 1
             continue
@@ -157,7 +169,7 @@ def _select(
             risks.append("Substitution outside the core differs. Check the listed target sites.")
         if context["changes_at_join"]:
             risks.append("An attachment at a proposed bond endpoint differs from the example.")
-        if context["stereo_review"]:
+        if context["stereo_review"] and "join_environment_match" not in context:
             risks.append("The target has assigned centers in this core. Verify stereochemical access.")
         if review["scope"] != "route":
             risks.append("Only the selected step is traced. Its upstream preparation is open.")
@@ -175,7 +187,7 @@ def _select(
     chosen = []
     seen = set()
     for _, pattern, card in sorted(candidates):
-        if any(option in seen for option in pattern):
+        if not keep_examples and any(option in seen for option in pattern):
             excluded["overlapping_new_pattern"] += 1
         elif len(chosen) >= limit:
             excluded["result_limit"] += 1
