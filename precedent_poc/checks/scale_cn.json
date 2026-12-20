@@ -1,0 +1,225 @@
+{
+  "schema_version": "condition_development_panel.v1",
+  "purpose": "Twelve hypothetical intermolecular C–N couplings fixed before the scale study. No measured outcomes or gold recipes.",
+  "assignment": {
+    "reference_search_limit": 512,
+    "reference_rows": 5
+  },
+  "motif_index": [
+    "electrophile",
+    "product",
+    "other_partner",
+    "other_partner_detail",
+    "other_product_detail",
+    "electrophile_detail",
+    "electrophile_product_detail"
+  ],
+  "alignment": {
+    "precursor": "Anchor SMARTS atom 0 to its aligned reactant endpoint of the formed bond.",
+    "product": "Require that the two SMARTS atom positions in product_anchors match the same retained product bond, ordered electrophile then other partner. Indices start at zero.",
+    "product_anchors": {
+      "C": {
+        "1": [
+          0,
+          1
+        ],
+        "4": [
+          0,
+          1
+        ],
+        "6": [
+          0,
+          1
+        ]
+      }
+    }
+  },
+  "structural_checks": {
+    "local": [
+      0,
+      1,
+      2
+    ],
+    "electrophile_detail": [
+      0,
+      1,
+      2,
+      5,
+      6
+    ],
+    "partner_detail": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "joint": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ]
+  },
+  "cases": {
+    "C21": {
+      "description": "Monoaminate 2,4-dichloro-5-fluoropyrimidine at C4 with methyl 1-aminocyclopropane-1-carboxylate. Retain the C2 chloride, C5 fluoride and ester.",
+      "reaction": "Clc1nc(Cl)ncc1F.NC1(C(=O)OC)CC1>>COC(=O)C1(Nc2nc(Cl)ncc2F)CC1",
+      "patterns": [
+        "c1(Cl)ncncc1",
+        "c1(-[NH])ncncc1",
+        "[NH2]-C1CC1",
+        "[NH2]-C1(C(=O)O[CH3])CC1",
+        "c-[NH]-C1(C(=O)O[CH3])CC1",
+        "c1(Cl)nc(Cl)ncc1",
+        "c1(-[NH])nc(Cl)ncc1"
+      ]
+    },
+    "C22": {
+      "description": "Arylate 3-hydroxyazetidine through its ring nitrogen at the bromide of 4-bromobenzenesulfonamide. Keep both the free alcohol and the primary sulfonamide.",
+      "reaction": "Brc1ccc(S(=O)(=O)N)cc1.N1CC(O)C1>>NS(=O)(=O)c1ccc(N2CC(O)C2)cc1",
+      "patterns": [
+        "c1(Br)ccccc1",
+        "c1(-[N;H0])ccccc1",
+        "[NH]1CCC1",
+        "[NH]1CC([OH])C1",
+        "c-[N;H0]1CC([OH])C1",
+        "c1(Br)ccc(S(=O)(=O)[NH2])cc1",
+        "c1(-[N;H0])ccc(S(=O)(=O)[NH2])cc1"
+      ]
+    },
+    "C23": {
+      "description": "Couple N-methyl-4-methoxyaniline at C5 of 2-chloro-5-iodopyridine. Preserve the C2 chloride and form a tertiary diarylamine.",
+      "reaction": "Ic1ccc(Cl)nc1.N(C)c1ccc(OC)cc1>>COc1ccc(N(C)c2ccc(Cl)nc2)cc1",
+      "patterns": [
+        "c1(I)cccnc1",
+        "c1(-[N;H0])cccnc1",
+        "[NH]([CH3])-c1ccccc1",
+        "[NH]([CH3])-c1ccc(O[CH3])cc1",
+        "c-[N;H0]([CH3])-c1ccc(O[CH3])cc1",
+        "c1(I)ccc(Cl)nc1",
+        "c1(-[N;H0])ccc(Cl)nc1"
+      ]
+    },
+    "C24": {
+      "description": "Replace bromine on 2-bromo-5-methoxypyridine with the alpha amino group of L-alaninamide. Preserve the stereocentre and primary amide.",
+      "reaction": "Brc1ncc(OC)cc1.N[C@@H](C)C(=O)N>>COc1ccc(N[C@@H](C)C(N)=O)nc1",
+      "patterns": [
+        "c1(Br)ncccc1",
+        "c1(-[NH])ncccc1",
+        "[NH2]-[CX4]C(=O)N",
+        "[NH2]-[C@@H]([CH3])C(=O)[NH2]",
+        "c-[NH]-[C@@H]([CH3])C(=O)[NH2]",
+        "c1(Br)ncc(O[CH3])cc1",
+        "c1(-[NH])ncc(O[CH3])cc1"
+      ]
+    },
+    "C25": {
+      "description": "Attach 2-morpholinoethylamine through its terminal nitrogen at C4 of 4-chloro-7-fluoroquinoline. Retain the aryl fluoride and tertiary morpholine nitrogen.",
+      "reaction": "Clc1ccnc2cc(F)ccc12.NCCN1CCOCC1>>Fc1ccc2c(NCCN3CCOCC3)ccnc2c1",
+      "patterns": [
+        "c1(Cl)ccncc1",
+        "c1(-[NH])ccncc1",
+        "[NH2]-[CH2][CH2]N",
+        "[NH2]-[CH2][CH2]N1CCOCC1",
+        "c-[NH]-[CH2][CH2]N1CCOCC1",
+        "c1(Cl)ccnc2cc(F)ccc12",
+        "c1(-[NH])ccnc2cc(F)ccc12"
+      ]
+    },
+    "C26": {
+      "description": "Monoarylate 4-(trifluoromethyl)benzenesulfonamide with 4-iodo-2-methoxybenzyl alcohol. Retain one sulfonamide N–H bond and the benzyl alcohol.",
+      "reaction": "Ic1cc(OC)c(CO)cc1.NS(=O)(=O)c1ccc(C(F)(F)F)cc1>>COc1cc(NS(=O)(=O)c2ccc(C(F)(F)F)cc2)ccc1CO",
+      "patterns": [
+        "c1(I)ccccc1",
+        "c1(-[NH])ccccc1",
+        "[NH2]-S(=O)(=O)c",
+        "[NH2]-S(=O)(=O)c1ccc(C(F)(F)F)cc1",
+        "c-[NH]-S(=O)(=O)c1ccc(C(F)(F)F)cc1",
+        "c1(I)ccc([CH2][OH])cc1",
+        "c1(-[NH])ccc([CH2][OH])cc1"
+      ]
+    },
+    "C27": {
+      "description": "Replace the bromide of 5-bromoindole with the secondary amine of 6-methoxy-1,2,3,4-tetrahydroisoquinoline. Keep the indole NH free.",
+      "reaction": "Brc1ccc2[nH]ccc2c1.N1CCc2cc(OC)ccc2C1>>COc1ccc2c(c1)CCN(c1ccc3[nH]ccc3c1)C2",
+      "patterns": [
+        "c1(Br)ccccc1",
+        "c1(-[N;H0])ccccc1",
+        "[NH]1CCc2ccccc2C1",
+        "[NH]1CCc2cc(O[CH3])ccc2C1",
+        "c-[N;H0]1CCc2cc(O[CH3])ccc2C1",
+        "c1(Br)ccc2[nH]ccc2c1",
+        "c1(-[N;H0])ccc2[nH]ccc2c1"
+      ]
+    },
+    "C28": {
+      "description": "Couple 2-methoxyphenethylamine at the bromide of 4-bromo-2-fluorobenzoic acid. Keep the free acid and the ortho fluoride on the benzoic acid ring.",
+      "reaction": "Brc1cc(F)c(C(=O)O)cc1.NCCc1ccccc1OC>>COc1ccccc1CCNc1ccc(C(=O)O)c(F)c1",
+      "patterns": [
+        "c1(Br)ccccc1",
+        "c1(-[NH])ccccc1",
+        "[NH2]-[CH2][CH2]c1ccccc1",
+        "[NH2]-[CH2][CH2]c1ccccc1O[CH3]",
+        "c-[NH]-[CH2][CH2]c1ccccc1O[CH3]",
+        "c1(Br)ccc(C(=O)[OH])cc1",
+        "c1(-[NH])ccc(C(=O)[OH])cc1"
+      ]
+    },
+    "C29": {
+      "description": "Monosubstitute 2,6-dichloropyrazine with the amino group of 4-amino-2-fluorophenol. Keep the phenol and one pyrazine chloride.",
+      "reaction": "Clc1cncc(Cl)n1.Nc1cc(F)c(O)cc1>>Oc1ccc(Nc2cncc(Cl)n2)cc1F",
+      "patterns": [
+        "c1(Cl)cnccn1",
+        "c1(-[NH])cnccn1",
+        "[NH2]-c1ccccc1",
+        "[NH2]-c1ccc([OH])cc1",
+        "c-[NH]-c1ccc([OH])cc1",
+        "c1(Cl)cncc(Cl)n1",
+        "c1(-[NH])cncc(Cl)n1"
+      ]
+    },
+    "C30": {
+      "description": "Arylate pyrazole-4-carbonitrile at its NH with 2-chloro-4-methylanisole. Retain the ortho methoxy group and the pyrazole nitrile.",
+      "reaction": "Clc1cc(C)ccc1OC.[nH]1ncc(C#N)c1>>COc1ccc(C)cc1-n1cc(C#N)cn1",
+      "patterns": [
+        "c1(Cl)ccccc1",
+        "c1(-[n;H0])ccccc1",
+        "[nH]1nccc1",
+        "[nH]1ncc(C#N)c1",
+        "c-[n;H0]1ncc(C#N)c1",
+        "c1(Cl)ccccc1O[CH3]",
+        "c1(-[n;H0])ccccc1O[CH3]"
+      ]
+    },
+    "C31": {
+      "description": "N-arylate methyl indoline-5-carboxylate at the iodide of 4-bromo-2-iodobenzonitrile. Leave the aryl bromide, nitrile and ester intact.",
+      "reaction": "Ic1cc(Br)ccc1C#N.N1CCc2cc(C(=O)OC)ccc21>>COC(=O)c1ccc2c(c1)CCN2c1cc(Br)ccc1C#N",
+      "patterns": [
+        "c1(I)ccccc1",
+        "c1(-[N;H0])ccccc1",
+        "[NH]1CCc2ccccc21",
+        "[NH]1CCc2cc(C(=O)O[CH3])ccc21",
+        "c-[N;H0]1CCc2cc(C(=O)O[CH3])ccc21",
+        "c1(I)cc(Br)ccc1",
+        "c1(-[N;H0])cc(Br)ccc1"
+      ]
+    },
+    "C32": {
+      "description": "Couple the exocyclic nitrogen of 3-amino-5-fluoropyridine to methyl 3-bromothiophene-2-carboxylate. Retain the adjacent ester and pyridyl fluoride.",
+      "reaction": "Brc1ccsc1C(=O)OC.Nc1cncc(F)c1>>COC(=O)c1sccc1Nc1cncc(F)c1",
+      "patterns": [
+        "c1(Br)ccsc1",
+        "c1(-[NH])ccsc1",
+        "[NH2]-c1cnccc1",
+        "[NH2]-c1cncc(F)c1",
+        "c-[NH]-c1cncc(F)c1",
+        "c1(Br)ccsc1C(=O)O[CH3]",
+        "c1(-[NH])ccsc1C(=O)O[CH3]"
+      ]
+    }
+  }
+}

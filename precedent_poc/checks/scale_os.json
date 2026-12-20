@@ -1,0 +1,93 @@
+{
+  "schema_version": "condition_development_panel.v1",
+  "purpose": "Four hypothetical intermolecular C–O and C–S development questions fixed before search. No measured outcomes or gold recipes.",
+  "assignment": {
+    "reference_search_limit": 512,
+    "reference_rows": 5
+  },
+  "motif_index": [
+    "electrophile",
+    "product",
+    "other_partner",
+    "other_partner_detail",
+    "other_product_detail",
+    "electrophile_detail",
+    "electrophile_product_detail"
+  ],
+  "alignment": {
+    "precursor": "Anchor SMARTS atom 0 to its aligned reactant endpoint of the formed bond.",
+    "product": "Require that the two SMARTS atom positions in product_anchors match the same retained product bond, ordered electrophile then other partner. Indices start at zero.",
+    "product_anchors": {
+      "O": {
+        "1": [0, 1],
+        "4": [0, 1],
+        "6": [0, 1]
+      },
+      "T": {
+        "1": [0, 1],
+        "4": [0, 1],
+        "6": [0, 1]
+      }
+    }
+  },
+  "structural_checks": {
+    "local": [0, 1, 2],
+    "electrophile_detail": [0, 1, 2, 5, 6],
+    "partner_detail": [0, 1, 2, 3, 4],
+    "joint": [0, 1, 2, 3, 4, 5, 6]
+  },
+  "cases": {
+    "O1": {
+      "description": "Replace the C2 chloride of 5-bromo-2-chloropyridine with 4-fluorophenoxy. Preserve the C5 bromide and para fluoride.",
+      "reaction": "Clc1ncc(Br)cc1.Oc1ccc(F)cc1>>Fc1ccc(Oc2ncc(Br)cc2)cc1",
+      "patterns": [
+        "c(Cl):n",
+        "c([O;X2;H0]):n",
+        "[OH]-c1ccccc1",
+        "[OH]-c1ccc(F)cc1",
+        "c-O-c1ccc(F)cc1",
+        "c1(Cl)nac(Br)aa1",
+        "c1([O;X2;H0])nac(Br)aa1"
+      ]
+    },
+    "O2": {
+      "description": "Form an aryl ether from 4-bromo-3-methylbenzonitrile and N-Boc-4-hydroxypiperidine. Check steric crowding from the ortho methyl and retention of the Boc group.",
+      "reaction": "Brc1c(C)cc(C#N)cc1.CC(C)(C)OC(=O)N1CCC(O)CC1>>CC(C)(C)OC(=O)N1CCC(Oc2c(C)cc(C#N)cc2)CC1",
+      "patterns": [
+        "c1(Br)ccccc1",
+        "c1([O;X2;H0])ccccc1",
+        "[OH]-[CH;X4]([#6])[#6]",
+        "[OH]-[CH]1CCN(C(=O)OC([CH3])([CH3])[CH3])CC1",
+        "c-O-[CH]1CCN(C(=O)OC([CH3])([CH3])[CH3])CC1",
+        "c1(Br)c([CH3])cccc1",
+        "c1([O;X2;H0])c([CH3])cccc1"
+      ]
+    },
+    "T1": {
+      "description": "Displace the C2 chloride of 2-chloro-5-cyanopyrimidine with 2-mercaptoethanol through sulfur. Preserve the nitrile and free alcohol.",
+      "reaction": "Clc1ncc(C#N)cn1.SCCO>>N#Cc1cnc(SCCO)nc1",
+      "patterns": [
+        "c(Cl)(:n):n",
+        "c([S;X2;H0])(:n):n",
+        "[SH]-[CH2]",
+        "[SH]-[CH2]-[CH2]-[OH]",
+        "c-[S;X2]-[CH2]-[CH2]-[OH]",
+        "c1(Cl)nac(C#N)an1",
+        "c1([S;X2;H0])nac(C#N)an1"
+      ]
+    },
+    "T2": {
+      "description": "Couple 3-bromo-4-chloro-N,N-dimethylbenzamide at bromine with 4-methoxythiophenol. Preserve the adjacent chloride and para methoxy group.",
+      "reaction": "Brc1c(Cl)ccc(C(=O)N(C)C)c1.Sc1ccc(OC)cc1>>COc1ccc(Sc2c(Cl)ccc(C(=O)N(C)C)c2)cc1",
+      "patterns": [
+        "c1(Br)ccccc1",
+        "c1([S;X2;H0])ccccc1",
+        "[SH]-c1ccccc1",
+        "[SH]-c1ccc(O[CH3])cc1",
+        "c-[S;X2]-c1ccc(O[CH3])cc1",
+        "c1(Br)c(Cl)cccc1",
+        "c1([S;X2;H0])c(Cl)cccc1"
+      ]
+    }
+  }
+}

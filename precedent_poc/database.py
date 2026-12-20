@@ -4,8 +4,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from functools import cached_property
+from hashlib import sha256
 import json
 from pathlib import Path
+import re
 import sqlite3
 from typing import Any, Callable, Iterator, Literal, overload
 import zlib
@@ -25,6 +27,7 @@ from .sites import _SiteQuery
 
 SCHEMA = "precedent_poc.v1"
 _DEFAULT = Path(__file__).resolve().parent / "data" / "precedents.sqlite"
+_SHORT_REF = re.compile(r"r([1-9][0-9]{0,17})\.[0-9a-f]{10}")
 _ELEMENTS = frozenset(Chem.GetPeriodicTable().GetElementSymbol(i) for i in range(1, 119))
 
 
@@ -89,6 +92,12 @@ class Observation:
 
     def __repr__(self) -> str:
         return f"Observation({self.observation_id!r}, {self.graph_status}, {self.source})"
+
+    @property
+    def ref(self) -> str:
+        """Short citation scoped to this sample. Keep observation_id for permanent use."""
+        key = f"{self._db._sample_id}\0{self._n}\0{self.observation_id}"
+        return f"r{self._n}.{sha256(key.encode()).hexdigest()[:10]}"
 
     @property
     def raw(self) -> dict[str, Any]:
@@ -212,12 +221,13 @@ class Selection:
 
         return candidates.filter(matches)
 
-    def preview(self, limit: int = 5) -> list[dict[str, str | int | None]]:
-        """Return a short display sample, preserving IDs for exact lookup."""
+    def preview(self, limit: int = 5, *, compact: bool = False) -> list[dict[str, str | int | None]]:
+        """Show up to 20 rows with full IDs or sample-scoped refs for db.get()."""
         if not 0 <= limit <= 20:
             raise ValueError("Preview limit must be 0–20. Iterate or slice for larger analyses.")
         return [
-            {"id": o.observation_id, "graph": o.graph_status, "stages": o.stage_count,
+            {**({"ref": o.ref} if compact else {"id": o.observation_id}),
+             "graph": o.graph_status, "stages": o.stage_count,
              "ingredients": _short(" | ".join(o.ingredients), 92),
              "reference": _short(o.reference, 64)}
             for o in self[:limit]
@@ -234,6 +244,7 @@ class Database:
         try:
             self._con.execute("PRAGMA query_only=ON")
             self.metadata = dict(self._con.execute("SELECT key,value FROM metadata"))
+            self._sample_id = self.metadata["sample_sha256"]
             if (self.metadata.get("schema") != SCHEMA or self.metadata.get("rdkit") != rdBase.rdkitVersion
                     or self.metadata.get("chemistry") != chemistry_key()):
                 raise ValueError("Incompatible pilot snapshot. Rebuild with the current chemistry.")
@@ -265,8 +276,14 @@ class Database:
                               status, tuple(json.loads(missing)), graph)
 
     def get(self, observation_id: str) -> Observation:
-        """Fetch one observation by its full source ID."""
+        """Fetch by full ID or verified short ref. Reject ambiguous lookups."""
         row = self._con.execute("SELECT n FROM observations WHERE observation_id=?", (observation_id,)).fetchone()
+        if match := _SHORT_REF.fullmatch(observation_id):
+            candidate = next(self._rows((int(match[1]),)), None)
+            if candidate is not None and candidate.ref == observation_id:
+                if row and row[0] != candidate._n:
+                    raise ValueError("Ambiguous citation: short reference overlaps another source ID")
+                return candidate
         if row is None:
             raise KeyError(observation_id)
         return next(self._rows(row))

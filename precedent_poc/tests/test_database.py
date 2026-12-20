@@ -59,6 +59,47 @@ def snapshot(tmp_path_factory: pytest.TempPathFactory) -> Path:
     return build(folder, workers=1)
 
 
+def test_short_refs_survive_reopening_and_query_reordering(snapshot: Path) -> None:
+    with Database(snapshot) as db:
+        rows = db.reactions()
+        refs = [row.ref for row in rows]
+        assert len(set(refs)) == len(rows)
+        assert [x["ref"] for x in rows[::-1].preview(10, compact=True)] == refs[::-1]
+        assert "ref" not in rows.preview(1)[0] and "id" not in rows.preview(1, compact=True)[0]
+        assert rows.preview(0, compact=True) == []
+        assert db.get(refs[0]).raw == db.get("a").raw
+        assert db.get(refs[0]).ref != db.get(refs[1]).ref
+    with Database(snapshot) as db:
+        assert db.get(refs[0]).observation_id == "a"
+        assert db.get(refs[-1]).ref == refs[-1]
+        for bad in (refs[0] + "0", "r2." + refs[0].split(".")[1],
+                    "r99999999999999999999.0123456789", "r0.0000000000"):
+            with pytest.raises(KeyError):
+                db.get(bad)
+
+
+def test_short_refs_reject_changed_samples_and_colliding_ids(
+    snapshot: Path, tmp_path: Path,
+) -> None:
+    with Database(snapshot) as original:
+        ref = original.get("a").ref
+    with closing(sqlite3.connect(tmp_path / "copy.db")) as con:
+        with closing(sqlite3.connect(snapshot)) as src:
+            src.backup(con)
+        con.execute("UPDATE observations SET observation_id=? WHERE observation_id='b'", (ref,))
+        con.commit()
+        with Database(tmp_path / "copy.db") as db:
+            with pytest.raises(ValueError, match="Ambiguous"):
+                db.get(ref)
+        con.execute("UPDATE observations SET observation_id='b' WHERE observation_id=?", (ref,))
+        con.execute("UPDATE metadata SET value='other' WHERE key='sample_sha256'")
+        con.commit()
+    with Database(tmp_path / "copy.db") as other:
+        assert other.get("a").ref != ref
+        with pytest.raises(KeyError):
+            other.get(ref)
+
+
 def test_selections_are_lazy_ordered_and_observation_scoped(snapshot: Path) -> None:
     with Database(snapshot) as db:
         all_records = db.reactions()
