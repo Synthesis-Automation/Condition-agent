@@ -11,6 +11,9 @@ the default mixed sample if the larger database is absent.
 Try **C35**, switch between the two site queries, then bookmark a source.
 In **Agent**, choose a question or write your own. Only sending a message
 starts a model call. Use **New investigation** to enter a reaction.
+After a follow-up, open **Shortlist → Evidence across answers** to compare
+all retained sources. The [follow-up study](ACCUMULATION.md) shows what
+changed in three fresh searches and a replay of earlier investigations.
 
 ## Python workspace
 

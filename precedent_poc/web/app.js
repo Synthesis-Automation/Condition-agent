@@ -14,19 +14,22 @@ import {
   stage,
   request,
 } from './ui.js';
+import { retained, togglePreference } from './evidence.js';
 
 const limit = 8;
 const compact = matchMedia('(max-width: 1000px)');
 const imageCache = new Map();
 let config,
   storageKey,
+  lastSaved,
   current,
   running,
   saved = [],
   offset = 0;
 let version = 0,
   queryVersion = 0,
-  pinVersion = 0;
+  pinVersion = 0,
+  evidenceVersion = 0;
 const api = (url, body, method) => request(url, config?.token, body, method);
 const example = (id) => config.examples.find((item) => item.id === id);
 const defaults = (e) => ({ formed_bond: e.formed_bond, site: e.site });
@@ -49,7 +52,18 @@ function write(key, value) {
   }
 }
 function save() {
-  write(storageKey, { active: current.id, saved });
+  // A stale tab must not overwrite answers that another tab has already saved.
+  try {
+    if (localStorage.getItem(storageKey) !== lastSaved) {
+      notice('Another tab changed this workspace. Export this copy before reloading.');
+      return;
+    }
+    const state = JSON.stringify({ active: current.id, saved });
+    localStorage.setItem(storageKey, state);
+    lastSaved = state;
+  } catch {
+    notice('Browser storage is full or disabled. Export to keep this investigation.');
+  }
 }
 function sidebar(open) {
   $('shell').classList.toggle('open', compact.matches && open);
@@ -122,6 +136,7 @@ async function openItem(i) {
   const v = ++version;
   queryVersion++;
   pinVersion++;
+  evidenceVersion++;
   offset = 0;
   navigation();
   save();
@@ -130,6 +145,8 @@ async function openItem(i) {
   $('family').hidden = !e;
   $('family').textContent = e?.family || '';
   $('scheme').hidden = !i.smiles;
+  $('target-records').hidden = true;
+  $('target-records').replaceChildren();
   $('edit').replaceChildren(icon(i.smiles ? 'edit' : 'plus'), i.smiles ? 'Edit reaction' : 'Add reaction');
   $('question').value = i.draft;
   resizeInput();
@@ -145,7 +162,17 @@ async function openItem(i) {
   try {
     const data = imageCache.get(i.smiles) || (await api('target', { smiles: i.smiles }));
     cacheTarget(data);
-    if (version === v) $('molecule').replaceChildren(picture(data.svg, i.smiles));
+    if (version !== v) return;
+    $('molecule').replaceChildren(picture(data.svg, i.smiles));
+    if (data.matches?.length) {
+      const links = $('target-records');
+      links.hidden = false;
+      links.append(
+        el('b', '', 'Same reactants and products'),
+        ...data.matches.map((ref) => button(ref, 'stack', () => inspect(ref))),
+        el('span', 'hint', 'Up to 5 records, before filters'),
+      );
+    }
   } catch (error) {
     if (version === v) $('molecule').textContent = error.message;
   }
@@ -339,7 +366,7 @@ function editTarget() {
   input.focus();
 }
 
-function selectTab(name) {
+function selectTab(name, review = false) {
   current.tab = name;
   save();
   for (const btn of document.querySelectorAll('[data-view]')) {
@@ -350,7 +377,10 @@ function selectTab(name) {
   }
   $('filter').hidden = name !== 'search';
   if (name === 'search') loadPage(offset);
-  if (name === 'pins') shortlist();
+  if (name === 'pins') {
+    shortlist();
+    showEvidence(current, 0, review);
+  }
   if (name === 'agent') conversation();
 }
 
@@ -685,6 +715,7 @@ async function inspect(ref) {
         'div',
         'actions',
         copyButton(row.ref, 'Copy ref'),
+        copyButton(location.origin + '/#record=' + row.ref, 'Copy local link'),
         copyButton(row.id, 'Copy full ID'),
         copyButton(row.smiles, 'Copy reaction'),
       ),
@@ -695,9 +726,13 @@ async function inspect(ref) {
 }
 async function shortlist() {
   const v = ++pinVersion;
-  const view = $('pins-view'),
+  const view = $('shortlist'),
     refs = current.pins.map((p) => p.ref);
   if (!refs.length) {
+    if (current.messages.some((m) => m.role === 'assistant')) {
+      view.replaceChildren(el('p', 'hint', 'No bookmarks yet. Use the bookmark icon to shortlist a source.'));
+      return;
+    }
     view.replaceChildren(
       empty(
         'Your shortlist is empty',
@@ -715,7 +750,7 @@ async function shortlist() {
       el(
         'p',
         '',
-        'Saved in this browser. The agent receives the source references. Your notes stay local.',
+        'Bookmarks are separate from the evidence below. Your notes stay local.',
       ),
       ...rows.map((r) => card(r, true)),
     );
@@ -724,10 +759,113 @@ async function shortlist() {
   }
 }
 
+// Older sessions may have finished while the conversation was hidden.
+const citationIds = (sources) => Object.values(sources).map(({ ref, id }) => ({ ref, id }));
+async function recoverSources(item) {
+  for (const entry of item.messages) {
+    if (entry.role !== 'assistant' || (entry.citations && entry.unresolved !== undefined)) continue;
+    const data = await api('format', { text: entry.text });
+    entry.citations = citationIds(data.sources);
+    entry.unresolved = data.unresolved;
+    save();
+  }
+}
+
+function evidenceRow(row, source, refresh, preference) {
+  const { ref, turns, links } = source;
+  const title = button('', '', () => inspect(ref), 'cite-title');
+  const labels = row.labels.length ? row.labels : row.ingredients;
+  title.append(
+    el('span', 'meta', stage(row.stages), el('code', 'reference', ref)),
+    el('span', 'labels', labels.join(' · ') || 'No ingredients listed'),
+    el('span', 'source', row.title || row.reference || 'No publication supplied'),
+  );
+  const article = el('article', 'evidence-row', el('div', 'flex', title, bookmark(row)));
+  article.dataset.source = ref;
+  article.append(el('div', 'hint', (turns.length === 1 ? 'Answer ' : 'Answers ') + turns.join(', ')));
+  if (preference) {
+    article.append(el('div', 'comparison', 'Preferred alternative ',
+      button(preference.ref, '', () => inspect(preference.ref), 'soft reference')));
+  }
+  for (const link of links) {
+    const old = link.complements || link.replaces;
+    const detail = el('div', 'comparison');
+    if (old) {
+      const label = link.complements ? 'Complements' : link.preferred ? 'Preferred over' : 'Proposed replacement for';
+      detail.append(el('b', '', label + ' '), button(old, '', () => inspect(old), 'soft reference'));
+    }
+    detail.append(el('p', '', link.why));
+    if (link.replaces) {
+      const choose = () => {
+        try {
+          togglePreference(current, ref, link);
+          save();
+          refresh();
+        } catch (error) {
+          notice(error.message);
+        }
+      };
+      detail.append(button(link.preferred ? 'Undo preference' : 'Prefer this source', '', choose, 'secondary prefer'));
+    }
+    article.append(detail);
+  }
+  return article;
+}
+
+async function showEvidence(item, start = 0, scroll = false) {
+  const v = ++evidenceVersion;
+  const box = $('evidence');
+  box.replaceChildren();
+  box.hidden = true;
+  try {
+    await recoverSources(item);
+    if (v !== evidenceVersion) return;
+    const all = retained(item);
+    const warnings = item.messages.some((m) => m.warning || m.unresolved);
+    if (!all.length && !warnings) return;
+    box.hidden = false;
+    box.append(
+      el('h3', '', 'Evidence across answers · ' + all.length),
+      el('p', 'hint', 'Several sources can support one condition system. Preferences leave all sources and bookmarks in place.'),
+    );
+    if (warnings) box.append(el('p', 'warning', 'Some citations or notes could not be verified. See the original answers.'));
+    if (!all.length) return;
+    const page = all.slice(start, start + limit);
+    const rows = await api('evidence', { refs: page.map((s) => s.ref) });
+    if (v !== evidenceVersion) return;
+    const list = el('div');
+    function render() {
+      const sources = retained(item).slice(start, start + limit);
+      list.replaceChildren(...sources.map((s, j) => {
+        if (rows[j]?.id !== s.id || rows[j].ref !== s.ref)
+          return el('p', 'warning', 'Could not verify ' + s.ref + ' in this sample.');
+        return evidenceRow(rows[j], s, render, item.preferences?.[s.ref]);
+      }));
+    }
+    render();
+    box.append(list);
+    if (all.length > limit) {
+      const pager = el('div', 'actions');
+      if (start) pager.append(button('Previous', '', () => showEvidence(item, start - limit, true), 'secondary'));
+      pager.append(el('span', 'hint', (start + 1) + '–' + (start + page.length) + ' of ' + all.length));
+      if (start + limit < all.length) pager.append(button('Next', '', () => showEvidence(item, start + limit, true), 'secondary'));
+      box.append(pager);
+    }
+    if (scroll) box.scrollIntoView({ block: 'start' });
+  } catch (error) {
+    if (v !== evidenceVersion) return;
+    box.hidden = false;
+    box.append(empty('Could not load earlier sources', error.message,
+      button('Retry', '', () => showEvidence(item, start), 'secondary')));
+  }
+}
+
 async function download() {
-  const item = structuredClone(current);
+  const owner = current;
   $('export').disabled = true;
   try {
+    await recoverSources(owner);
+    const item = structuredClone(owner);
     const { pins, draft, ...investigation } = item;
     const rows = pins.length ? await api('evidence', { refs: pins.map((p) => p.ref) }) : [];
     const data = {
@@ -735,6 +873,7 @@ async function download() {
       exported: new Date().toISOString(),
       dataset: config.dataset,
       ...investigation,
+      evidence: retained(item),
       shortlist: rows.map((r, n) => ({ ...noImage(r), note: pins[n].note })),
     };
     const url = URL.createObjectURL(
@@ -777,7 +916,7 @@ function shareInfo() {
     el(
       'p',
       '',
-      'The question, target reaction, active filters, up to 20 shortlisted references and excerpts from the last 12 messages are included. Source records the agent inspects can also reach the provider.',
+      'The question, target, filters, up to 20 bookmarks and excerpts from the last 12 messages go into the prompt. Python can access earlier citations, agent explanations and source preferences. Your bookmark notes stay local.',
     ),
     el(
       'p',
@@ -855,7 +994,7 @@ async function showMessage(node, entry) {
         el('summary', '', count + ' in this snapshot'),
         el('p', 'hint', 'Check that each cited record supports the claim and the reported step.'),
       );
-      for (const r of sources) {
+      for (const r of sources.slice(0, 20)) {
         const title = button('', '', () => inspect(r.ref), 'cite-title');
         title.append(
           el('span', 'meta', stage(r.stages), el('code', 'reference', r.ref)),
@@ -863,6 +1002,7 @@ async function showMessage(node, entry) {
         );
         list.append(el('div', 'flex', title, bookmark(r)));
       }
+      if (sources.length > 20) list.append(el('p', 'hint', 'Showing 20 here. See the rest in Shortlist.'));
       node.append(list);
     }
     if (result.unresolved)
@@ -870,11 +1010,15 @@ async function showMessage(node, entry) {
         el(
           'p',
           'warning',
-          'Some references could not be verified. Only the first 20 distinct references are checked.',
+          'Some references could not be verified. Up to 5,000 distinct references are checked.',
         ),
       );
-    entry.citations = sources.map(({ ref, id }) => ({ ref, id }));
-    save();
+    if (entry.warning) node.append(el('p', 'warning', entry.warning));
+    if (!entry.citations || entry.unresolved === undefined) {
+      entry.citations = citationIds(result.sources);
+      entry.unresolved = result.unresolved;
+      save();
+    }
   } catch {
     /* Preserve the original plain message. */
   }
@@ -922,6 +1066,10 @@ function conversation() {
     view.append(item);
     if (entry.role === 'assistant') showMessage(item, entry);
   }
+  const count = retained(current).length;
+  if (count) {
+    view.append(button('Review retained evidence · ' + count, 'history', () => selectTab('pins', true), 'soft evidence-link'));
+  }
   if (current.job) view.append(loading('Waiting for the local agent…'));
 }
 async function send(evt) {
@@ -945,6 +1093,8 @@ async function send(evt) {
   $('stop').disabled = true;
   updateActive();
   try {
+    await recoverSources(i);
+    payload.evidence = retained(i).map(({ ref, id, links }) => ({ ref, id, links }));
     const { job } = await api('turn', payload);
     i.job = job;
     i.draft = '';
@@ -989,11 +1139,22 @@ async function poll(i) {
         updateActive();
       } else {
         const success = data.status === 'complete';
-        i.messages.push({
+        const entry = {
           role: success ? 'assistant' : 'error',
           text: success ? data.answer : data.progress,
           job: i.job,
-        });
+        };
+        if (success) {
+          if (data.sources) {
+            entry.citations = citationIds(data.sources);
+            entry.unresolved = data.unresolved;
+          }
+          entry.additions = data.additions || [];
+          entry.warning = data.warning;
+        }
+        i.messages.push(entry);
+        // Keep the plain answer even if an older server cannot format it yet.
+        if (success && !data.sources) await recoverSources(i).catch(() => {});
         break;
       }
     } catch (err) {
@@ -1014,8 +1175,9 @@ async function poll(i) {
   updateActive();
   if (i === current && i.tab === 'agent') {
     conversation();
-    $('agent-view').lastElementChild?.scrollIntoView({ block: 'start' });
+    $('agent-view').querySelector('.message:last-of-type')?.scrollIntoView({ block: 'start' });
   } else notice('Turn finished in ' + i.name);
+  if (i === current && i.tab === 'pins') showEvidence(i);
 }
 async function stop() {
   const id = running?.job;
@@ -1094,6 +1256,13 @@ function connect() {
   $('effort').onchange = () => write('pl-model', [$('model').value, $('effort').value]);
 }
 
+function openLinkedRecord() {
+  const ref = new URLSearchParams(location.hash.slice(1)).get('record');
+  if (!/^r[1-9]\d{0,17}\.[a-f0-9]{10}$/.test(ref || '')) return;
+  history.replaceState(null, '', location.pathname + location.search);
+  inspect(ref);
+}
+
 async function start() {
   icons(document);
   sidebar(!compact.matches);
@@ -1101,6 +1270,9 @@ async function start() {
   config = await api('workspace');
   storageKey = 'pl-session-v1-' + config.dataset.sha256;
   const state = read(storageKey);
+  try {
+    lastSaved = localStorage.getItem(storageKey);
+  } catch { /* The workspace remains usable without local storage. */ }
   saved = state?.saved || [];
   const selected = saved.find((item) => item.id === state?.active) || newItem(config.examples[0]);
   $('dataset-name').textContent = config.dataset.literature ? 'Literature sample' : 'Pilot sample';
@@ -1128,6 +1300,8 @@ async function start() {
   connect();
   running = saved.find((item) => item.job);
   openItem(selected);
+  window.addEventListener('hashchange', openLinkedRecord);
+  openLinkedRecord();
   if (running) poll(running);
 }
 start().catch((error) => {

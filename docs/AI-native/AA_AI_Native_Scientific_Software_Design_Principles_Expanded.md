@@ -1,0 +1,241 @@
+# Design Principles for AI-Native Scientific Software
+
+*An expanded guide for scientific software developers, with examples from RDKit, retrosynthesis, and ChemRoboX.*
+
+> **Let the agent direct the investigation. Make each scientific operation predictable, inspectable, and reproducible.**
+
+A chemist asks whether an oxygen substituent near an aryl bromide affects a reaction. A screening program might return a list of matching molecules. Then the chemist asks a harder question. *In a molecule with two C–Br bonds, which one has oxygen nearby, and which one reacted?*
+
+The second question exposes a design choice. If the software preserves the matched atoms, the agent can investigate individual reaction sites. If it returns only a yes/no label for each molecule, the agent has to reconstruct the evidence or ask a developer for a new feature.
+
+**AI-native scientific software gives an agent the means to ask the next question.** A useful package can support investigations its developers never anticipated.
+
+## 1. Who controls the investigation?
+
+A capable agent can write code, compare methods, design controls, and revise a hypothesis. The developer defines what an operation means, what evidence it returns, and which constraints it enforces.
+
+| Responsibility | Who owns it | Example |
+| --- | --- | --- |
+| Scientific objective | Scientist | Define the outcome, acceptance criteria, resource budget, and scope of authorized work. |
+| Investigation strategy | Agent, under scientific oversight | Choose a structural query, test counterexamples, and decide which observation would distinguish two hypotheses. |
+| Computational methods | Scientific package | Define matching semantics, expose parameters, and return the evidence behind each result. |
+| Physical execution | Validated laboratory controller | Check resources, enforce operating limits, verify actions, and record deviations. |
+
+A proven workflow can save time. Its individual scientific operations should remain accessible so the agent can examine assumptions, replace a method, or pursue an unexpected observation. Mandatory safety procedures remain in force regardless of the route the agent chooses.
+
+## 2. Eight foundational characteristics illustrated by RDKit
+
+RDKit predates modern AI agents. It makes chemistry programmable in a language that both agents and human scientists can use.
+
+| Characteristic | What it enables | RDKit example |
+| --- | --- | --- |
+| **Simple entry point** | Start with one known case and obtain a useful result quickly. | `Chem.MolFromSmiles("CCO")` creates a molecule for immediate inspection. |
+| **Meaningful objects** | Express questions in scientific terms. | Molecules contain atoms, bonds, and conformers that can be examined individually. |
+| **Composability** | Combine small operations to answer a new question. | Find a C–Br bond, inspect neighboring atoms, then measure distances in selected conformers. |
+| **Inspectability** | Trace a conclusion to the evidence that produced it. | `GetSubstructMatches()` returns the indices of matched atoms in query order. |
+| **Programmability** | Invent a descriptor or algorithm during the investigation. | Use Python dictionaries and sets to group structural matches by reaction site. |
+| **Fast feedback** | Detect a bad assumption before scaling up. | Test a SMARTS pattern on ortho and para isomers before searching 10,000 structures. |
+| **Familiar conventions** | Reuse existing programming knowledge and examples. | Use Python functions, iteration, indexing, and standard chemical representations such as SMILES. |
+| **Deterministic behavior** | Compare results after deliberately changing one factor. | Repeat a graph query on the same molecular representation with the same options and software version. |
+
+These properties reinforce one another. A fast yes/no search is useful. A fast search that also exposes matched atom indices lets the investigator build a new analysis without modifying the search engine.
+
+## 3. Eleven additional characteristics for scientific APIs
+
+The following properties are design goals for a new package. They also provide a way to evaluate where an existing package needs better interfaces or documentation.
+
+### 3.1 Give the investigator room to change methods
+
+| Characteristic | Design implication | Practical test |
+| --- | --- | --- |
+| **Orthogonality** | Keep independent choices separate. Reading a result should have no unrelated side effects. | Can the agent change a scoring function without regenerating conformers or repeating an experiment? |
+| **Multiple levels of abstraction** | Offer convenient workflows and access to their component operations. | Can the agent use a standard conformer workflow, then replace only its ranking step? |
+| **Discoverability** | Expose signatures, available methods, parameter definitions, units, and short examples at the point of use. | Can a new agent find out how stereochemistry is handled without reading the implementation? |
+| **Interoperability** | Support standard formats and preserve identity when data moves between tools. | After an export and reimport, can the agent verify charge, stereochemistry, and atom correspondence? |
+
+Orthogonality and composability address different questions. Composability asks whether operations fit together. Orthogonality asks whether one operation can change without disturbing the others.
+
+### 3.2 Make results understandable and open to challenge
+
+| Characteristic | Design implication | Practical test |
+| --- | --- | --- |
+| **Explicit scientific assumptions** | Document defaults, units, approximations, and limits of applicability. | Does a reported similarity score identify the fingerprint, metric, and preprocessing choices? |
+| **Informative failure** | Distinguish invalid inputs, missing evidence, unsupported operations, and valid negative findings. | Can the agent tell that a structure failed to parse rather than concluding that it contained no matches? |
+| **Minimal hidden state** | Expose mutations, active settings, and dependencies on prior operations. | Can the agent tell whether standardization changed the original molecule or returned a copy? |
+| **Machine-readable output** | Return structured values with identifiers, units, status, and links to supporting evidence. | Can a script compare 1,000 results without parsing prose or reading plots? |
+| **Provenance** | Link each derived result to its inputs, transformations, versions, and raw records. | Can a reviewer trace one recovery value to the original sample, balance reading, and assay record? |
+| **Independent verification** | Preserve enough evidence to challenge a result through another method. | Can the investigator check a SMARTS query by traversing the molecular graph or reviewing hand-labeled controls? |
+
+A repeat calculation can expose instability. An independent check can expose a shared misconception. Both are useful, and they answer different questions.
+
+### 3.3 Make the cost of exploration visible
+
+**Resource awareness** lets the agent judge which experiment is worth doing next. Expose relevant estimates before execution and actual consumption afterwards. A computational package might report the number of conformers, expected runtime, and memory use. A laboratory API might report sample consumption, instrument time, available positions, and shared temperature control.
+
+Consider a choice between reanalyzing stored images and repeating a crystallization. An agent that knows the images exist, can inspect their quality, and knows how much sample remains can choose intelligently. The software should make those facts easy to obtain.
+
+## 4. Worked RDKit example — inventing a site-level descriptor
+
+Suppose a collection contains substituted bromobenzenes, including compounds with several bromines. The investigator wants to count how many of the two ortho positions next to **each C–Br bond** bear a directly attached oxygen.
+
+The distinction between molecules and sites matters. One molecule can contain a C–Br site with an ortho oxygen and a second site without one. It can also contain one bromine flanked by two oxygen substituents.
+
+```python
+from rdkit import Chem
+
+site = Chem.MolFromSmarts("[Br]-[c]")
+near_oxygen = Chem.MolFromSmarts("[Br]-[c]:[c]-[O]")
+
+def ortho_oxygen_sites(smiles):
+    mol = Chem.MolFromSmiles(smiles)
+    if mol is None:
+        raise ValueError(f"Invalid SMILES: {smiles}")
+
+    # Start with every site so that sites with zero hits are retained.
+    evidence = {pair: set() for pair in mol.GetSubstructMatches(site)}
+    for br, ipso, ortho, oxygen in mol.GetSubstructMatches(near_oxygen):
+        evidence[(br, ipso)].add((ortho, oxygen))
+    return evidence
+
+def counts(smiles):
+    return sorted(len(hits) for hits in ortho_oxygen_sites(smiles).values())
+
+assert counts("COc1ccccc1Br") == [1]        # ortho
+assert counts("COc1ccc(Br)cc1") == [0]      # para
+assert counts("COc1cccc(OC)c1Br") == [2]    # both ortho positions
+assert counts("COc1c(Br)cc(Br)cc1") == [0, 1]
+assert counts("COc1ccccc1") == []           # no C-Br site
+```
+
+The most consequential line initializes every site before searching for oxygen. It preserves the difference between **no C–Br bond** (`[]`) and **a C–Br bond with no ortho oxygen** (`[0]`). Losing that distinction could bias the comparison group.
+
+For the dibromide `COc1c(Br)cc(Br)cc1`, the function returns the following evidence. Indices start at zero.
+
+| C–Br site (Br, ipso carbon) | Matched pair (ortho carbon, oxygen) | Count |
+| --- | --- | ---: |
+| `(4, 3)` | `(2, 1)` | 1 |
+| `(7, 6)` | None | 0 |
+
+A molecule-level screen would classify this compound as a hit. A site-level comparison puts one bond in each group. To establish which bond reacted, the agent still needs product evidence and a reliable mapping between reactant and product atoms. Local atom indices alone do not survive arbitrary renumbering.
+
+**Scope of the descriptor.** This example assumes a collection of simple substituted bromobenzenes. The SMARTS pattern tests local connectivity and does not enforce that collection boundary. Extend the controls before applying it to fused rings or heteroarenes. A nearby oxygen is a structural observation. Whether it coordinates a metal, changes steric accessibility, or affects selectivity remains an experimental question.
+
+## 5. Determinism, reproducibility, and scientific validity
+
+Determinism is particularly useful in an adaptive investigation. When the agent changes one parameter, it needs to know which part of the result can reasonably be attributed to that change.
+
+Consider two molecules with opposite configurations at one stereocenter.
+
+```python
+from rdkit import Chem
+
+mol = Chem.MolFromSmiles("C[C@H](F)Cl")
+query = Chem.MolFromSmiles("C[C@@H](F)Cl")
+
+assert mol.HasSubstructMatch(query)
+assert not mol.HasSubstructMatch(query, useChirality=True)
+```
+
+Both answers are reproducible. RDKit ignores stereochemistry in the default substructure search. The first call is appropriate for a connectivity screen. The second distinguishes these two specified configurations. A further control is necessary if the dataset contains unspecified stereocenters, because an unspecified query can still match a specified center when chirality matching is enabled.
+
+A scientific API should support three distinct checks.
+
+| Question | What the software should preserve |
+| --- | --- |
+| Can I repeat the computation? | Inputs, representation, parameters, dependencies, and software versions. For stochastic methods, include the random seed and execution settings. |
+| Is the result robust? | Alternative seeds, sensitivity to assumptions, measurement uncertainty, and independent repeats. |
+| Does it answer the scientific question? | Definitions, positive and negative controls, independent evidence, and known limitations. |
+
+For conformer generation, a fixed seed helps reproduce a particular search. Varying the seed helps assess whether the conclusion depends on the conformers sampled. For physical experiments, reproducibility means agreement within justified uncertainty. A controller can reproduce a procedure while the observed outcome still varies.
+
+## 6. How much guidance should an agent receive?
+
+**Make scientific knowledge easy to obtain. Give the agent discretion over how to use it.** A detailed method description can increase autonomy because it tells the investigator when to depart from a default.
+
+| Provide in depth | Offer as reusable options | Enforce independently |
+| --- | --- | --- |
+| Scientific definitions, assumptions, examples, failure modes, and measurement uncertainty | Starting workflows, search strategies, optimization algorithms, and suggested decision trees | Access permissions, approved operating limits, mandatory procedures, resource ceilings, and record integrity |
+
+A useful instruction explains that a block has one temperature controller shared by all vials. That fact lets the agent design a feasible comparison. A rule requiring every recrystallization study to screen solvents in a fixed order would settle a scientific decision before the agent sees the evidence.
+
+### What the Freehand study contributes
+
+In one controlled comparison on Agents’ Last Exam, the Freehand authors restored the Codex prompt and specialized tools together. With the same model, the mean score fell from 67.5% to 63.7% and estimated cost rose from $2.06 to $3.44 per task. Three less capable models performed better with their usual harnesses on a separate terminal benchmark.
+
+The experiment changed prompts and tools together. It cannot isolate the effect of either one, and it did not test chemistry APIs. The useful engineering question is narrower. **Which decisions benefit from a preset, and which improve when the agent can use evidence from the current task?** Test both configurations on representative scientific problems.
+
+## 7. Documentation is part of the interface
+
+RDKit's public examples help an investigator recognize familiar patterns and adapt them. Prior exposure during model training may contribute to this fluency, although the size of that contribution is difficult to establish. Developers can directly improve what an unfamiliar agent discovers at runtime.
+
+For each important operation, publish a small executable example, one counterexample, and the expected output. Put consequential defaults next to the function signature or in its docstring. Link longer explanations, reference data, and validation tests so the agent can retrieve them when relevant.
+
+For example, documentation for a substructure search should show a positive match, a valid negative match, an invalid input, and a stereochemical edge case. Those examples can double as regression tests when a package changes. They also let the agent check whether its own interpretation agrees with the installed version.
+
+## 8. Applying the principles to retrosynthesis
+
+A route planner can offer a high-level search while exposing each proposed disconnection, the matched atoms, the supporting precedent, and the ranking criteria. This lets the agent investigate a weak step without rerunning the entire search.
+
+Return to the dibromide in Section 4. A reaction template might match both C–Br sites. The investigator needs to know whether the proposed transformation occurs at the desired site. The API should let the agent retrieve site-specific precedents, inspect mapped products, compare substrate differences, and flag unresolved selectivity.
+
+A template match establishes that a structural rule applies. A mapped precedent shows what happened for a particular substrate. A selectivity prediction for a new substrate remains a hypothesis. Keeping these evidence types separate makes templates useful even when the agent chooses a different search strategy.
+
+## 9. Applying the principles to ChemRoboX
+
+In a programmable laboratory, sample identity plays a role similar to atom identity in molecular software. After a separation, an investigator may want to follow either fraction. A proposed ChemRoboX planning API could express filtration as a single operation.
+
+```python
+# Illustrative plan construction. No hardware commands are issued.
+cake, liquor = plan.filter()
+plan.dry(cake, method="dry-v1")
+plan.weigh(cake)
+plan.assay(cake, method="mass-fraction-v1")
+plan.measure_volume(liquor)
+plan.assay(liquor, method="concentration-v1")
+```
+
+Both fractions retain a link to their parent vial. The agent can calculate recovery, inspect material left in solution, and investigate unaccounted losses. The procedure can evolve without changing the filtration implementation.
+
+### How an observation changes the next experiment
+
+In this **synthetic recrystallization example**, the goal is at least 98% target by mass in the dry cake and at least 75% recovery. Each vial starts with 20 mg of feed at 90% assay, or 18 mg of target.
+
+| Run | Solvent delivered | Dry cake | Cake assay | Target in mother liquor | Target recovery |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Initial screen | 499 µL | 12.0 mg | 99.0% | 5.40 mg | 66.0% |
+| Repeat control | 501 µL | 12.2 mg | 99.0% | 5.28 mg | 67.1% |
+| Lower volume | 399 µL | 14.4 mg | 98.5% | 3.00 mg | 78.8% |
+
+All three vials looked clear when warm and showed particles after cooling. The images alone offered little basis for choosing among them.
+
+In the initial screen, the cake contained 12.0 × 0.990 = 11.88 mg of target. Dividing by 18 mg gives 66.0% recovery. The measured mother liquor contained another 5.40 mg, leaving 0.72 mg unaccounted for. The agent therefore tested whether using less solvent would improve recovery while preserving the cake assay.
+
+The lower-volume trial exceeded the repeat control by 11.7 percentage points in recovery and met the assay target. This is a reason to repeat the comparison with vial positions exchanged. A single pair cannot establish a robust optimum.
+
+**A different observation should be able to change the decision.** If the mother liquor had contained very little target and the mass balance still showed a large deficit, checking transfer losses or the assay would deserve priority. A hard-coded rule to reduce solvent whenever recovery is low would miss that distinction.
+
+The controller and the agent have different feedback responsibilities. Within a run, OpenWoRX should verify delivery and reconcile uncertain actions before any retry. Between runs, the agent should use the measured record to propose a new comparison. Keeping these responsibilities separate allows the scientific strategy to evolve while physical operations remain controlled.
+
+## 10. How to evaluate an AI-native scientific package
+
+Give an agent a task that the developers did not use when designing the API. For ChemRoboX, ask whether the timing of visible particle formation predicts later filterability. Supply time-stamped images, filtration measurements, and run metadata. Let the agent choose its analysis and reserve independent runs for evaluation.
+
+Review the investigation against five questions.
+
+1. **Discovery.** Could the agent find the relevant observations, units, and limitations without private instructions from the developer?
+2. **Extension.** Could it define a new measurement, such as time to persistent particle appearance, using the existing interface?
+3. **Error detection.** Did it distinguish a missing image from a clear vial and an incomplete filtration record from a slow filtration?
+4. **Verification.** Could another scientist trace the conclusion to the source records, reproduce the analysis, and test it on held-out runs?
+5. **Efficiency.** How much sample, computation, instrument time, developer intervention, and human supervision did the investigation require?
+
+Compare the same model and data with a prescribed workflow and with open access to the underlying operations. Score scientific correctness and the quality of the evidence first. A less expensive investigation that quietly drops failed observations is a poor result.
+
+**The design test**
+
+Can the agent answer a question the developers never anticipated, using the existing interface, and leave enough evidence for another scientist to check the conclusion?
+
+## References and scope
+
+- [RDKit — Getting Started with the RDKit in Python](https://www.rdkit.org/docs/GettingStartedInPython.html). Molecular objects, substructure matching, stereochemistry, and conformer generation. The examples in Sections 4 and 5 were tested with RDKit 2026.09.3.
+- [Zeng et al., *Freehand: The Bitter Lesson Comes to Agent Harnesses*, arXiv:2612.02442v2](https://arxiv.org/abs/2612.02442v2). Section 5.2 and Appendix G provide the comparison and its statistical context.
+- The ChemRoboX interface is a design proposal. Its numerical example uses illustrative measurements and calibrated mass fractions. It makes no claim about installed hardware capabilities or actual experimental performance.

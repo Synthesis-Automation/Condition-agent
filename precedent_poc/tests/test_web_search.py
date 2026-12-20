@@ -14,8 +14,10 @@ from precedent_poc.build import build
 from precedent_poc.web.search import (
     Search,
     choose_path,
+    citations,
     clear_cache,
     examples,
+    matching_refs,
     record,
     search,
 )
@@ -98,6 +100,42 @@ def test_snapshot_preference(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
     scale.parent.mkdir()
     scale.touch()
     assert choose_path() == scale
+
+
+def test_inline_summary_limit_does_not_discard_earlier_sources(tmp_path: Path) -> None:
+    rows = [(f"one-{n}", _AMINE, 1) for n in range(24)]
+    with Database(_snapshot(tmp_path, rows)) as db:
+        refs = [row.ref for row in db.reactions()]
+        result = citations(db, " ".join([*refs, refs[0], "r999.0000000000"]))
+        assert list(result["sources"]) == refs
+        assert result["unresolved"] == 1
+        assert "reference" in result["sources"][refs[19]]
+        assert result["sources"][refs[-1]] == {"ref": refs[-1], "id": rows[-1][0]}
+
+
+def test_whole_reaction_links_require_both_component_multisets(db: Database) -> None:
+    reactants, product = _AMINE.split(">>")
+    expected = [db.get(key).ref for key in ("pooled", "first", "unknown")]
+    assert matching_refs(db, _AMINE) == expected
+    reversed_input = ".".join(reversed(reactants.split(".")))
+    assert matching_refs(db, f"{reversed_input}>O>{product}") == expected
+    assert matching_refs(db, f"{reactants}.O>>{product}") == []
+    assert matching_refs(db, f"{reactants}>>{product}.O") == []
+    assert matching_refs(db, _AMINE.replace("Ic1", "Brc1")) == []
+    assert matching_refs(db, product) == []
+    assert matching_refs(db, ">>") == []
+
+
+def test_target_links_omit_conflicting_source_graphs_and_preserve_stereo(
+    tmp_path: Path,
+) -> None:
+    substrate = "C[C@H](F)CCBr.N>>C[C@H](F)CCN"
+    with Database(
+        _snapshot(tmp_path, [("a", substrate, 1), ("bad", _BAD_MAP, 1)])
+    ) as db:
+        assert matching_refs(db, substrate) == [db.get("a").ref]
+        assert matching_refs(db, substrate.replace("@", "@@")) == []
+        assert matching_refs(db, _AMINE) == []
 
 
 def test_hypotheses_and_matched_site_controls(db: Database) -> None:

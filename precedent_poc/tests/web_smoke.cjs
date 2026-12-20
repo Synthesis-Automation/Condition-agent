@@ -55,6 +55,10 @@ async function run(browser) {
   await expect(at('#body pre')).toContainText('hits[0:8]');
   await click('#close');
   const ref = await at('#results .reference').first().textContent();
+  const recorded = await at('#results .row img').first().getAttribute('alt');
+  await page.goto(base + '/#record=' + ref);
+  await expect(at('#modal .reference')).toHaveText(ref);
+  await click('#close');
   await at('#results .row').first().click();
   await expect(at('#modal .reference')).toHaveText(ref);
   await click('#modal [data-ref]');
@@ -154,6 +158,15 @@ async function run(browser) {
   await expect(at('#molecule img')).toHaveAttribute('alt', 'CCBr.N>>CCN');
   await click('#filter');
   await expect(at('input[name=formed_bond]')).toHaveValue('C-N');
+  await click('#close');
+  await click('#edit');
+  await at('#body textarea').fill(recorded);
+  await at('#body form .primary').click();
+  const direct = at('#target-records button').first();
+  await expect(direct).toBeVisible({ timeout: 30000 });
+  const firstRef = await direct.textContent();
+  await direct.click();
+  await expect(at('#modal .reference')).toHaveText(firstRef);
   await click('#close');
   await click('#theme');
   await at('#recent button').filter({ hasText: 'C35' }).first().click();

@@ -18,6 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from .. import Database
 from .agent import Agent, Turn
 from .draw import draw, target
+from .evidence import verify_sources
 from .jobs import Jobs
 from .search import (
     Search,
@@ -25,6 +26,7 @@ from .search import (
     citations,
     clear_cache,
     examples,
+    matching_refs,
     python_query,
     record,
     search,
@@ -35,6 +37,7 @@ RUNS = HERE.parent / "data" / "web" / "runs"
 ASSETS = {
     "index.html": "text/html",
     "app.js": "text/javascript",
+    "evidence.js": "text/javascript",
     "ui.js": "text/javascript",
     "style.css": "text/css",
 }
@@ -205,8 +208,10 @@ def create_app(
         return state
 
     @app.post("/api/target")
-    def analyze(payload: _Target) -> dict:
-        return target(payload.smiles)
+    async def analyze(payload: _Target) -> dict:
+        data = await asyncio.to_thread(target, payload.smiles)
+        refs = await read(matching_refs, payload.smiles)
+        return {**data, "matches": refs}
 
     @app.post("/api/search")
     async def search_rows(payload: Search) -> dict:
@@ -237,18 +242,24 @@ def create_app(
             raise HTTPException(503, state["reason"])
         if payload.pins:
             await read(lambda db: [_lookup(db, ref) for ref in payload.pins])
+        if payload.evidence:
+            await read(verify_sources, payload.evidence)
         try:
             return {"job": jobs.start(payload)}
         except RuntimeError as exc:
             raise HTTPException(409, str(exc)) from exc
 
     @app.api_route("/api/turn/{key}", methods=["GET", "DELETE"])
-    def poll(key: str, request: Request) -> dict:
+    async def poll(key: str, request: Request) -> dict:
         if jobs:
             try:
-                return jobs.view(key, stop=request.method == "DELETE")
+                result = jobs.view(key, stop=request.method == "DELETE")
             except KeyError:
                 pass
+            else:
+                if result["status"] == "complete":
+                    result.update(await read(citations, result["answer"]))
+                return result
         raise HTTPException(
             404, "This turn is no longer available. Check the local run folder."
         )

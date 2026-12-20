@@ -1,4 +1,4 @@
-An AI-native scientific software package should be designed for an agent to conduct its own investigation.
+An AI-native scientific software package should be designed for an agent to conduct its own investigation. With the increasly powerful AI agents, too much guidance/skill maybe counter-productive.
 
 RDKit is an excellent example. Although it was developed long before modern AI agents, many of its design characteristics make it particularly suitable for agentic use.
 
@@ -10,10 +10,8 @@ Composability	Small functions can be combined to answer unexpected questions.
 Inspectability	Intermediate results are accessible.
 Programmability	The agent can create its own algorithms using Python.
 Fast feedback	The agent can test hypotheses iteratively.
-Familiar conventions	Existing Python knowledge and examples are reusable.
+Familiar conventions	Existing Python knowledge and examples are reusable.![1797782000981](image/AA_AI_NATIVE_01/1797782000981.png)
 Deterministic behavior	Scientific calculations are reproducible.
-
-
 
 Another advantage of RDKit is its widespread documentation and publicly available example code, which likely contributes to how effectively language models use it.
 

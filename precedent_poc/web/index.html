@@ -59,6 +59,7 @@
               <span id="molecule"></span>
               <span data-icon="expand" class="expand"></span>
             </button>
+            <div id="target-records" aria-live="polite" hidden></div>
             <div id="tabs">
               <nav aria-label="Workspace views">
                 <button data-view="search" data-icon="stack">Precedents <span id="total" class="count"></span></button>
@@ -79,7 +80,10 @@
               <div id="results" aria-live="polite"></div>
               <div id="pages"></div>
             </section>
-            <section id="pins-view" aria-label="Shortlisted sources" hidden></section>
+            <section id="pins-view" aria-label="Shortlist and retained evidence" hidden>
+              <div id="shortlist"></div>
+              <section id="evidence" aria-label="Evidence across answers" hidden></section>
+            </section>
             <section id="agent-view" aria-label="Conversation" hidden></section>
           </section>
         </div>

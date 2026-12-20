@@ -10,12 +10,14 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from reactive_taxonomy.chemistry.reaction_smiles import split_reaction_fields
+
 from .. import Database, Observation, Selection, checks
 from ..checks.retention import site_query
 from ..checks.site_access import _smarts
 from ..checks.site_check import _questions
+from ..database import _SHORT_REF, components
 from ..graphs import DATA
-from ..database import _SHORT_REF
 
 _TITLES = {
     "C35": "Piperidine + aryl iodide",
@@ -116,22 +118,48 @@ def clear_cache() -> None:
     _select.cache_clear()
 
 
+def matching_refs(db: Database, smiles: str) -> list[str]:
+    """Return up to five resolved records matching both complete molecular sides.
+
+    Compare stereo-aware component multisets independently of atom labels,
+    input order and the optional agents field. This says nothing about whether
+    the recorded conditions are complete, distinct or suitable.
+    """
+    fields = split_reaction_fields(smiles)
+    if len(fields) != 3:
+        return []
+    reactants, products = components(fields[0]), components(fields[2])
+    if not reactants or not products:
+        return []
+    refs = []
+    for row in db.reactions(product=products[0]):
+        recorded = split_reaction_fields(row.reaction_smiles)
+        if (
+            row.graph_status == "resolved"
+            and len(recorded) == 3
+            and components(recorded[2]) == products
+            and components(recorded[0]) == reactants
+        ):
+            refs.append(row.ref)
+            if len(refs) == 5:
+                break
+    return refs
+
+
 def citations(db: Database, text: str) -> dict:
-    """Resolve up to 20 unique short references without endorsing the agent's claims."""
+    """Keep distinct identities, expanding only the first 20 for inline display."""
     refs = list(dict.fromkeys(match[0] for match in _CITATION.finditer(text)))
     sources = {}
-    for ref in refs[:20]:
+    for ref in refs[:5000]:
         try:
             row = db.get(ref)
         except (KeyError, ValueError):
             continue
         if row.ref == ref:
-            sources[ref] = {
-                "ref": ref,
-                "id": row.observation_id,
-                "reference": row.reference,
-                "stages": row.stage_count,
-            }
+            source = {"ref": ref, "id": row.observation_id}
+            if len(sources) < 20:
+                source.update(reference=row.reference, stages=row.stage_count)
+            sources[ref] = source
     return {"sources": sources, "unresolved": len(refs) - len(sources)}
 
 

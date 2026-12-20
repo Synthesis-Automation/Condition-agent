@@ -9,7 +9,7 @@ from threading import Event, Lock
 from typing import Any
 from uuid import uuid4
 
-from .agent import Agent, Turn
+from .agent import Agent, Turn, TurnResult
 
 
 @dataclass
@@ -18,7 +18,7 @@ class _Job:
     cancel: Event = field(default_factory=Event)
     status: str = "running"
     progress: str = "Starting Codex…"
-    answer: str = ""
+    result: TurnResult | None = None
 
 
 class Jobs:
@@ -52,20 +52,21 @@ class Jobs:
                 if not job.cancel.is_set():
                     job.progress = message[:250]
 
-        status, message, answer = "complete", "", ""
+        status, message, result = "complete", "", None
         try:
             directory = self.folder / job.token
             directory.mkdir(parents=True, exist_ok=False)
-            answer = self.agent.run(payload, directory, job.cancel, update)
-            if not answer.strip():
+            result = self.agent.run(payload, directory, job.cancel, update)
+            if not result.answer.strip():
                 raise RuntimeError("Codex returned an empty answer.")
         except Exception as exc:
             status = "failed"
             message = str(exc)[:700] or "Codex could not finish this turn."
         with self._lock:
             if job.cancel.is_set():
-                status, message, answer = "cancelled", "Investigation stopped.", ""
-            job.status, job.progress, job.answer = status, message, answer
+                status, message = "cancelled", "Investigation stopped."
+            job.status, job.progress = status, message
+            job.result = result if status == "complete" else None
 
     def view(self, token: str, *, stop: bool = False) -> dict[str, Any]:
         """Get a snapshot of a turn, optionally signalling the sandbox to stop."""
@@ -74,7 +75,15 @@ class Jobs:
             if stop and job.status == "running":
                 job.cancel.set()
                 job.progress = "Stopping…"
-            return dict(status=job.status, progress=job.progress, answer=job.answer)
+            result = job.result
+            data = dict(
+                status=job.status,
+                progress=job.progress,
+                answer=result.answer if result else "",
+            )
+            if result:
+                data.update(additions=result.additions, warning=result.warning)
+            return data
 
     def close(self) -> None:
         """Cancel the local worker before shutting down its executor."""

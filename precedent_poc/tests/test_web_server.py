@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 import pytest
 
 from precedent_poc.tests.test_web_search import _AMINE, _snapshot
-from precedent_poc.web.agent import Turn
+from precedent_poc.web.agent import Turn, TurnResult
 from precedent_poc.web.server import create_app
 
 _LOCAL = "http://127.0.0.1:8017"
@@ -50,7 +50,7 @@ class _OfflineAgent:
         directory: Path,
         cancel: Event,
         progress: Callable[[str], None],
-    ) -> str:
+    ) -> TurnResult:
         self.calls.append((payload, directory))
         progress("Inspecting observations")
         self.started.set()
@@ -58,10 +58,10 @@ class _OfflineAgent:
             if not cancel.wait(5):
                 raise TimeoutError("Missing cancellation signal")
             self.stopped.set()
-            return "Late answer"
+            return TurnResult("Late answer")
         if self.error:
             raise RuntimeError(self.error)
-        return self.answer
+        return TurnResult(self.answer)
 
 
 @pytest.fixture(scope="module")
@@ -125,6 +125,7 @@ def test_target_search_and_evidence_round_trip(
     page = client.post("/api/search", json={"formed_bond": "C-N", "limit": 1}).json()
     assert page["total"] == 2
     (hit,) = page["rows"]
+    assert len(target["matches"]) == 2 and target["matches"][0] == hit["ref"]
     assert hit["id"] == "one" and hit["svg"] == target["svg"]
     refs = [hit["ref"], "one", "invalid"]
     row, by_id, invalid = client.post("/api/evidence", json={"refs": refs}).json()
@@ -195,7 +196,11 @@ def test_submission_keeps_model_context_and_result(
     agent.answer = f"**Evidence** {ref}"
     url = _submit(client, **context)
     result = _finish(client, url)
-    assert result == {"status": "complete", "progress": "", "answer": agent.answer}
+    assert result["status"] == "complete" and result["answer"] == agent.answer
+    assert result["sources"][ref]["id"] == "one"
+    assert (
+        not result["additions"] and not result["warning"] and not result["unresolved"]
+    )
     assert client.get(url).json() == result
     directory = tmp_path / url.rsplit("/", 1)[1]
     assert agent.calls == [(Turn(**_QUESTION, **context), directory)]
@@ -218,6 +223,23 @@ def test_cancel_signals_the_worker_and_discards_late_output(
     assert len(agent.calls) == 1
     agent.wait_for_cancel = False
     assert _finish(client, _submit(client))["status"] == "complete"
+
+
+def test_prior_evidence_is_separate_from_bookmarks_and_checked_before_start(
+    client: TestClient, agent: _OfflineAgent
+) -> None:
+    rows = client.post("/api/evidence", json={"refs": ["one", "pooled"]}).json()
+    lead, extra = [{k: row[k] for k in ("ref", "id")} for row in rows]
+    stale = dict(lead, id="different")
+    response = client.post("/api/turn", json={**_QUESTION, "evidence": [stale]})
+    assert response.status_code == 422 and not agent.calls
+    pair = [lead, dict(extra, links=[dict(complements=lead["ref"], why="Context")])]
+    agent.answer = "Earlier source " + lead["ref"]
+    result = _finish(client, _submit(client, evidence=pair))
+    assert result["sources"][lead["ref"]]["id"] == "one"
+    payload = agent.calls[0][0]
+    assert not payload.pins and not payload.history
+    assert payload.evidence[1].links[0].complements == lead["ref"]
 
 
 def test_worker_failure_and_empty_answer(

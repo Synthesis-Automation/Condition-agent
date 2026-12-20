@@ -95,6 +95,11 @@ main {min-height: 0; min-width: 0; display: flex; flex-direction: column}
 .scheme .expand {color:#68777c; position:absolute; top:13px; right:14px;}
 #molecule {display:block; width: 100%; color: #475d65}
 #molecule img {width: min(94%, 805px); height: clamp(136px,16vh,185px); display:block; object-fit:contain; margin: 8px auto 0}
+#target-records:not([hidden]) {display:flex; align-items:center; flex-wrap:wrap; gap:5px 9px;
+  margin:10px 0 0; padding:9px 13px; border-radius:9px; color:var(--ink); background:var(--dim); font-size:13px}
+#target-records button {font:12.5px Consolas,monospace; color:var(--accent); min-height:27px;
+  border:1px solid var(--strong); padding:3px 8px; background:var(--card)}
+#target-records button:hover {border-color:var(--accent)}
 #tabs {border-bottom: 1px solid var(--line); margin-top: 15px; min-height: 49px}
 #tabs nav {gap: 24px; align-self: stretch;}
 #tabs nav button {font-size:14px; font-weight: 550; color:var(--sub); padding: 10px 1px 12px;
@@ -140,7 +145,20 @@ button.row:focus-visible {outline-offset:-3px}
 .empty p {max-width:500px; margin: 8px auto 16px;}
 .empty h2 {color: var(--ink)}
 .empty button {margin:4px;}
-#pins-view>p, #agent-view>p {font-size:13px; color:var(--sub); padding:17px 0}
+#shortlist>p, #agent-view>p {font-size:13px; color:var(--sub); padding:17px 0}
+.evidence-link {margin-top:14px}
+#evidence {margin:8px 0 24px; overflow-wrap:anywhere; scroll-margin-top:12px}
+#evidence h3 {font-size:16px; margin:14px 0 5px}
+#evidence>p {font-size:13px; line-height:1.55; margin:4px 0 12px}
+#evidence .warning {color:var(--warn)}
+.evidence-row {border-top:1px solid var(--line); padding:12px 0}
+.evidence-row .cite-title {padding:2px 0}
+.evidence-row .meta {flex-wrap:wrap; gap:5px 9px}
+.evidence-row .hint {margin-top:4px; font-size:12px}
+.comparison {background:var(--side); padding:10px 14px; border-radius:9px; margin-top:10px; font-size:13px; line-height:1.5}
+.comparison .reference {padding:0 4px; min-height:24px}
+.comparison p {margin:2px 0; white-space:pre-wrap}
+.comparison button.prefer {margin-top:6px; min-height:30px}
 #pins-view label textarea {height:50px}
 .bottom {background:var(--bg); padding: 11px 0 19px; box-shadow:0 -8px 20px var(--bg); position:relative}
 #composer {border:1px solid var(--strong); background:var(--card); box-shadow:var(--shadow);
