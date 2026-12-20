@@ -1,9 +1,25 @@
 # Precedent pilot
 
+## Test in the browser
+
+From the repository root, start [Precedent Lab](web/README.md) with
+`python -m precedent_poc.web` and open [127.0.0.1:8017](http://127.0.0.1:8017).
+Use `--no-agent` for local search and source review without Codex.
+The browser prefers the 100,000-observation literature sample. It opens
+the default mixed sample if the larger database is absent.
+
+Try **C35**, switch between the two site queries, then bookmark a source.
+In **Agent**, choose a question or write your own. Only sending a message
+starts a model call. Use **New investigation** to enter a reaction.
+
+## Python workspace
+
 Open [the local database](data/precedents.sqlite) from a Python session in the
 repository root. Run the code with the same environment as this repository.
 The pilot needs RDKit, SQLite with JSON support, and the repository's
-`reactive_taxonomy`. See the [35k versus 100k literature study](SCALE.md),
+`reactive_taxonomy`. See the [evidence retention and reacting nitrogen study](RETENTION.md),
+the [second-search comparison](REFINE.md),
+the [35k versus 100k literature study](SCALE.md),
 the [second-citation study](CITATIONS.md),
 the [paired C–N trials](PAIRED.md), the
 [site-query results and source reviews](FOLLOWUP.md) and the [original pilot](REPORT.md).

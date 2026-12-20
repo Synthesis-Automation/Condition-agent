@@ -75,11 +75,11 @@ the original comparison.
   dimethyl sulfoxide. The title and LED note support visible-light
   activation. The arene lacks the target's chloride and dimethylamide.
 
-**Next test.** Repeat the difficult targets with independent sessions
-on the same snapshot. Compare the original search against a second,
-targeted site query when the main citation misses a nearby feature.
-Measure gains against ordinary run-to-run variation before changing
-the interface. The existing `at_site()` call handles all three probes.
+**Follow-up completed.** The [second-search comparison](REFINE.md)
+tested independent repeats on 12 of these targets. It also found that
+the original C31 motif admitted lactams. The figures below preserve the
+original criteria. The additional nitrogen control reduces the C–N
+single-stage count in the larger sample from 65 to 54.
 
 ## Available evidence
 

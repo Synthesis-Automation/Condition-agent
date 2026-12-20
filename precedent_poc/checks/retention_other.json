@@ -1,0 +1,119 @@
+{
+  "schema_version": "condition_development_panel.v1",
+  "purpose": "Six hypothetical medicinal chemistry targets for testing catalyst and activation choices. No measured outcomes or gold recipes.",
+  "assignment": {
+    "reference_search_limit": 512,
+    "reference_rows": 5
+  },
+  "motif_index": [
+    "electrophile",
+    "product",
+    "other_partner",
+    "other_partner_detail",
+    "other_product_detail",
+    "electrophile_detail",
+    "electrophile_product_detail"
+  ],
+  "alignment": {
+    "precursor": "Anchor SMARTS atom 0 to its aligned reactant endpoint of the formed bond.",
+    "product": "Require that the two SMARTS atom positions in product_anchors match the same retained product bond, ordered electrophile then other partner. Indices start at zero.",
+    "product_anchors": {
+      "A": {
+        "1": [0, 2],
+        "4": [0, 2],
+        "6": [0, 2]
+      },
+      "S": {
+        "1": [0, 1],
+        "4": [1, 0],
+        "6": [0, 1]
+      }
+    }
+  },
+  "structural_checks": {
+    "local": [0, 1, 2],
+    "electrophile_detail": [0, 1, 2, 5, 6],
+    "partner_detail": [0, 1, 2, 3, 4],
+    "joint": [0, 1, 2, 3, 4, 5, 6]
+  },
+  "cases": {
+    "S13": {
+      "description": "Couple 1-bromo-3-iodobenzene at iodine with 3-formylphenylboronic acid. Retain the aryl bromide for a later coupling and keep the aldehyde intact.",
+      "reaction": "Ic1cc(Br)ccc1.OB(O)c1cc(C=O)ccc1>>c1(-c2cc(C=O)ccc2)cc(Br)ccc1",
+      "patterns": [
+        "c1(I)ccccc1",
+        "c1(-c)ccccc1",
+        "c1(B([OH])[OH])ccccc1",
+        "c1(B([OH])[OH])cc([CH]=O)ccc1",
+        "c1(-c)cc([CH]=O)ccc1",
+        "c1(I)cc(Br)ccc1",
+        "c1(-c)cc(Br)ccc1"
+      ]
+    },
+    "S14": {
+      "description": "Couple 5-bromopyridin-2-amine with the pinacol ester of 6-fluoropyridin-3-ylboronic acid. Form the bipyridyl bond while preserving the unprotected amino group and pyridyl fluoride.",
+      "reaction": "Brc1ccc(N)nc1.CC1(C)OB(c2ccc(F)nc2)OC1(C)C>>c1(-c2ccc(F)nc2)ccc(N)nc1",
+      "patterns": [
+        "c1(Br)cccnc1",
+        "c1(-c)cccnc1",
+        "c1(B2OC(C)(C)C(C)(C)O2)cccnc1",
+        "c1(B2OC(C)(C)C(C)(C)O2)ccc(F)nc1",
+        "c1(-c)ccc(F)nc1",
+        "c1(Br)ccc([NH2])nc1",
+        "c1(-c)ccc([NH2])nc1"
+      ]
+    },
+    "S15": {
+      "description": "Couple 2-chloroanisole with 2-fluorophenylboronic acid. Activate the aryl chloride and keep the methoxy group and fluoride on opposite rings ortho to the new bond.",
+      "reaction": "Clc1c(OC)cccc1.OB(O)c1c(F)cccc1>>c1(-c2c(F)cccc2)c(OC)cccc1",
+      "patterns": [
+        "c1(Cl)ccccc1",
+        "c1(-c)ccccc1",
+        "c1(B([OH])[OH])ccccc1",
+        "c1(B([OH])[OH])c(F)cccc1",
+        "c1(-c)c(F)cccc1",
+        "c1(Cl)c(O[CH3])cccc1",
+        "c1(-c)c(O[CH3])cccc1"
+      ]
+    },
+    "A11": {
+      "description": "Acylate the free ring nitrogen of mono-Boc-piperazine with 2-fluorobenzoic acid. Keep the Boc group on the second nitrogen and retain the ortho fluoride.",
+      "reaction": "O=C(O)c1c(F)cccc1.N1CCN(C(=O)OC(C)(C)C)CC1>>O=C(N1CCN(C(=O)OC(C)(C)C)CC1)c1c(F)cccc1",
+      "patterns": [
+        "C(=O)([OH])c1ccccc1",
+        "C(=O)([N;R;H0])c1ccccc1",
+        "[NH]1CCNCC1",
+        "[NH]1CCN(C(=O)OC(C)(C)C)CC1",
+        "C(=O)[N;H0]1CCN(C(=O)OC(C)(C)C)CC1",
+        "C(=O)([OH])c1c(F)cccc1",
+        "C(=O)([N;R;H0])c1c(F)cccc1"
+      ]
+    },
+    "A12": {
+      "description": "Couple 2-chloronicotinic acid to the amine of ethanolamine. Avoid O-acylation of the alcohol and displacement of the pyridyl chloride.",
+      "reaction": "O=C(O)c1c(Cl)nccc1.NCCO>>O=C(NCCO)c1c(Cl)nccc1",
+      "patterns": [
+        "C(=O)([OH])c1cccnc1",
+        "C(=O)([NH][CH2])c1cccnc1",
+        "[NH2][CH2][CH2]",
+        "[NH2][CH2][CH2][OH]",
+        "C(=O)[NH][CH2][CH2][OH]",
+        "C(=O)([OH])c1c(Cl)nccc1",
+        "C(=O)([NH][CH2])c1c(Cl)nccc1"
+      ]
+    },
+    "A13": {
+      "description": "Couple sterically hindered 1-methylcyclopropane-1-carboxylic acid with 4-cyanoaniline. Form the anilide while retaining the methylcyclopropane and para nitrile.",
+      "reaction": "O=C(O)C1(C)CC1.Nc1ccc(C#N)cc1>>O=C(Nc1ccc(C#N)cc1)C1(C)CC1",
+      "patterns": [
+        "C(=O)([OH])[C;R]",
+        "C(=O)([NH]-c)[C;R]",
+        "[NH2]c1ccccc1",
+        "[NH2]c1ccc(C#N)cc1",
+        "C(=O)[NH]c1ccc(C#N)cc1",
+        "C(=O)([OH])C1([CH3])CC1",
+        "C(=O)([NH]-c)C1([CH3])CC1"
+      ]
+    }
+  }
+}

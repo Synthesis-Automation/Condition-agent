@@ -1,0 +1,147 @@
+{
+  "schema_version": "condition_development_panel.v1",
+  "purpose": "Six hypothetical C–N couplings in three matched amine and lactam pairs. Each pair shares its electrophile and local motifs. No measured outcomes or gold recipes.",
+  "assignment": {
+    "reference_search_limit": 512,
+    "reference_rows": 5
+  },
+  "motif_index": [
+    "electrophile",
+    "product",
+    "other_partner",
+    "other_partner_detail",
+    "other_product_detail",
+    "electrophile_detail",
+    "electrophile_product_detail"
+  ],
+  "alignment": {
+    "precursor": "Anchor SMARTS atom 0 to its aligned reactant endpoint of the formed bond.",
+    "product": "Require that the two SMARTS atom positions in product_anchors match the same retained product bond, ordered electrophile then other partner. Indices start at zero.",
+    "product_anchors": {
+      "C": {
+        "1": [
+          0,
+          1
+        ],
+        "4": [
+          0,
+          1
+        ],
+        "6": [
+          0,
+          1
+        ]
+      }
+    }
+  },
+  "structural_checks": {
+    "local": [
+      0,
+      1,
+      2
+    ],
+    "electrophile_detail": [
+      0,
+      1,
+      2,
+      5,
+      6
+    ],
+    "partner_detail": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "joint": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ]
+  },
+  "cases": {
+    "C33": {
+      "description": "N-arylate indoline at the bromide of 4-bromo-2-methoxybenzonitrile. Retain the nitrile and methoxy group.",
+      "reaction": "Brc1cc(OC)c(C#N)cc1.N1CCc2ccccc21>>COc1cc(N2CCc3ccccc32)ccc1C#N",
+      "patterns": [
+        "c1(Br)ccccc1",
+        "c1(-[N;H0]2CCc3ccccc32)ccccc1",
+        "[NH]1CCc2ccccc21",
+        "[NH]1[CH2][CH2]c2ccccc21",
+        "c-[N;H0]1[CH2][CH2]c2ccccc21",
+        "c1(Br)cc(O[CH3])c(C#N)cc1",
+        "c1(-[N;H0])cc(O[CH3])c(C#N)cc1"
+      ]
+    },
+    "C34": {
+      "description": "N-arylate oxindole at the bromide of 4-bromo-2-methoxybenzonitrile. Retain the lactam carbonyl, nitrile and methoxy group.",
+      "reaction": "Brc1cc(OC)c(C#N)cc1.N1C(=O)Cc2ccccc21>>COc1cc(N2C(=O)Cc3ccccc32)ccc1C#N",
+      "patterns": [
+        "c1(Br)ccccc1",
+        "c1(-[N;H0]2CCc3ccccc32)ccccc1",
+        "[NH]1CCc2ccccc21",
+        "[NH]1C(=O)[CH2]c2ccccc21",
+        "c-[N;H0]1C(=O)[CH2]c2ccccc21",
+        "c1(Br)cc(O[CH3])c(C#N)cc1",
+        "c1(-[N;H0])cc(O[CH3])c(C#N)cc1"
+      ]
+    },
+    "C35": {
+      "description": "Replace iodine in methyl 3-iodo-5-(trifluoromethyl)benzoate with the ring nitrogen of piperidine. Keep the methyl ester and trifluoromethyl group.",
+      "reaction": "Ic1cc(C(=O)OC)cc(C(F)(F)F)c1.N1CCCCC1>>COC(=O)c1cc(N2CCCCC2)cc(C(F)(F)F)c1",
+      "patterns": [
+        "c1(I)ccccc1",
+        "c1(-[N;H0]2CCCCC2)ccccc1",
+        "[NH]1CCCCC1",
+        "[NH]1[CH2][CH2][CH2][CH2][CH2]1",
+        "c-[N;H0]1[CH2][CH2][CH2][CH2][CH2]1",
+        "c1(I)cc(C(=O)O[CH3])cc(C(F)(F)F)c1",
+        "c1(-[N;H0])cc(C(=O)O[CH3])cc(C(F)(F)F)c1"
+      ]
+    },
+    "C36": {
+      "description": "Replace iodine in methyl 3-iodo-5-(trifluoromethyl)benzoate with the ring nitrogen of 2-piperidone. Keep the lactam carbonyl, methyl ester and trifluoromethyl group.",
+      "reaction": "Ic1cc(C(=O)OC)cc(C(F)(F)F)c1.N1C(=O)CCCC1>>COC(=O)c1cc(N2C(=O)CCCC2)cc(C(F)(F)F)c1",
+      "patterns": [
+        "c1(I)ccccc1",
+        "c1(-[N;H0]2CCCCC2)ccccc1",
+        "[NH]1CCCCC1",
+        "[NH]1C(=O)[CH2][CH2][CH2][CH2]1",
+        "c-[N;H0]1C(=O)[CH2][CH2][CH2][CH2]1",
+        "c1(I)cc(C(=O)O[CH3])cc(C(F)(F)F)c1",
+        "c1(-[N;H0])cc(C(=O)O[CH3])cc(C(F)(F)F)c1"
+      ]
+    },
+    "C37": {
+      "description": "Couple pyrrolidine through its ring nitrogen at C6 of 6-chloronicotinamide. Preserve the primary carboxamide.",
+      "reaction": "Clc1ncc(C(=O)N)cc1.N1CCCC1>>NC(=O)c1ccc(N2CCCC2)nc1",
+      "patterns": [
+        "c1(Cl)ncccc1",
+        "c1(-[N;H0]2CCCC2)ncccc1",
+        "[NH]1CCCC1",
+        "[NH]1[CH2][CH2][CH2][CH2]1",
+        "c-[N;H0]1[CH2][CH2][CH2][CH2]1",
+        "c1(Cl)ncc(C(=O)[NH2])cc1",
+        "c1(-[N;H0])ncc(C(=O)[NH2])cc1"
+      ]
+    },
+    "C38": {
+      "description": "Couple 2-pyrrolidone through its ring nitrogen at C6 of 6-chloronicotinamide. Preserve the lactam carbonyl and primary carboxamide.",
+      "reaction": "Clc1ncc(C(=O)N)cc1.N1C(=O)CCC1>>NC(=O)c1ccc(N2C(=O)CCC2)nc1",
+      "patterns": [
+        "c1(Cl)ncccc1",
+        "c1(-[N;H0]2CCCC2)ncccc1",
+        "[NH]1CCCC1",
+        "[NH]1C(=O)[CH2][CH2][CH2]1",
+        "c-[N;H0]1C(=O)[CH2][CH2][CH2]1",
+        "c1(Cl)ncc(C(=O)[NH2])cc1",
+        "c1(-[N;H0])ncc(C(=O)[NH2])cc1"
+      ]
+    }
+  }
+}

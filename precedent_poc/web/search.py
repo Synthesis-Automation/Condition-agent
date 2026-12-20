@@ -1,0 +1,232 @@
+"""Small, read-only browser queries over an open precedent pilot snapshot."""
+
+from __future__ import annotations
+
+from functools import lru_cache
+import json
+from pathlib import Path
+import re
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from .. import Database, Observation, Selection, checks
+from ..checks.retention import site_query
+from ..checks.site_access import _smarts
+from ..checks.site_check import _questions
+from ..graphs import DATA
+from ..database import _SHORT_REF
+
+_TITLES = {
+    "C35": "Piperidine + aryl iodide",
+    "C36": "2-Piperidone + aryl iodide",
+    "C33": "Indoline + aryl bromide",
+    "C34": "Oxindole + aryl bromide",
+    "C37": "Pyrrolidine + 6-chloronicotinamide",
+    "C38": "2-Pyrrolidone + 6-chloronicotinamide",
+    "S13": "1-Bromo-3-iodobenzene",
+    "S14": "5-Bromopyridin-2-amine",
+    "S15": "2-Chloroanisole",
+    "A11": "Mono-Boc-piperazine",
+    "A12": "Ethanolamine",
+    "A13": "4-Cyanoaniline",
+}
+_FAMILIES = {"C": "C–N coupling", "S": "Suzuki coupling", "A": "Amide formation"}
+_Side = Literal["reactant", "product"]
+_CITATION = re.compile(r"\b" + _SHORT_REF.pattern + r"\b")
+
+
+class Search(BaseModel):
+    """Intersect supplied filters and return a bounded page in snapshot order."""
+
+    model_config = ConfigDict(
+        extra="forbid", strict=True, str_strip_whitespace=True, str_max_length=12_000
+    )
+
+    site: str | None = None
+    formed_bond: str | None = None
+    broken_bond: str | None = None
+    reactant: str | None = None
+    product: str | None = None
+    ingredient: str | None = None
+    substructure: str | None = None
+    side: _Side = "reactant"
+    reference: str | None = None
+    single_stage: bool = False
+    offset: int = Field(default=0, ge=0)
+    limit: int = Field(default=8, ge=1, le=20)
+
+
+def choose_path() -> Path:
+    """Prefer the larger literature sample when it has been built locally."""
+    path = DATA / "scale" / "precedents.sqlite"
+    return path if path.is_file() else DATA / "precedents.sqlite"
+
+
+@lru_cache(maxsize=1)
+def _examples() -> list[dict]:
+    # Use retention.panel's query builders without revalidating all earlier studies.
+    items = {}
+    for name in ("retention_cn.json", "retention_other.json"):
+        data = json.loads(Path(checks.__file__).with_name(name).read_bytes())
+        for q in _questions(data):
+            case = data["cases"][q.key]
+            controlled, _ = site_query(q, case["reaction"])
+            items[q.key] = {
+                "id": q.key,
+                "title": _TITLES[q.key],
+                "family": _FAMILIES[q.key[0]],
+                "description": case["description"],
+                "smiles": case["reaction"],
+                "site": controlled,
+                "broad": _smarts(q),
+                "formed_bond": q.bond,
+            }
+    return [items[key] for key in _TITLES]
+
+
+def examples() -> list[dict]:
+    """Return editable copies of the twelve hypothetical targets and site queries."""
+    return [dict(item) for item in _examples()]
+
+
+@lru_cache(maxsize=8)
+def _select(
+    db: Database,
+    single_stage: bool,
+    side: _Side,
+    site: str | None,
+    substructure: str | None,
+    **filters: str,
+) -> Selection:
+    # The open Database instance is part of the key. Pages share ordered row IDs.
+    if single_stage:
+        rows = _select(db, False, side, site, substructure, **filters)
+        return rows.filter(lambda row: row.stage_count == 1)
+    rows = db.reactions(**filters)
+    if substructure:
+        rows = rows & db.substructure(substructure, side=side)
+    if site:
+        rows = rows.at_site(site)
+    return rows
+
+
+def clear_cache() -> None:
+    """Release cached selections when closing the browser's database."""
+    _select.cache_clear()
+
+
+def citations(db: Database, text: str) -> dict:
+    """Resolve up to 20 unique short references without endorsing the agent's claims."""
+    refs = list(dict.fromkeys(match[0] for match in _CITATION.finditer(text)))
+    sources = {}
+    for ref in refs[:20]:
+        try:
+            row = db.get(ref)
+        except (KeyError, ValueError):
+            continue
+        if row.ref == ref:
+            sources[ref] = {
+                "ref": ref,
+                "id": row.observation_id,
+                "reference": row.reference,
+                "stages": row.stage_count,
+            }
+    return {"sources": sources, "unresolved": len(refs) - len(sources)}
+
+
+def _row(row: Observation, raw: dict) -> dict:
+    labels = raw["reaction"].get("source_labels", {})
+    return {
+        "ref": row.ref,
+        "id": row.observation_id,
+        "smiles": row.reaction_smiles,
+        "labels": list(row.ingredient_names),
+        "ingredients": list(row.ingredients),
+        "reference": row.reference,
+        "title": labels.get("title") or raw.get("raw_fields", {}).get("title") or "",
+        "stages": row.stage_count,
+        "source": row.source,
+        "status": row.graph_status,
+    }
+
+
+def _filters(query: Search) -> dict[str, str]:
+    fields = query.model_dump(
+        exclude={"single_stage", "side", "offset", "limit", "site", "substructure"}
+    )
+    return {name: value for name, value in fields.items() if value}
+
+
+def python_query(path: Path, query: Search) -> str:
+    """Render a copyable, non-executing example over the same read-only selection."""
+    root = Path(__file__).resolve().parents[2]
+    path = path.resolve()
+    display = path.relative_to(root) if path.is_relative_to(root) else path
+    params = ", ".join(f"{key}={value!r}" for key, value in _filters(query).items())
+    code = [
+        "from precedent_poc import Database",
+        "",
+        f"with Database({display.as_posix()!r}) as db:",
+        f"    hits = db.reactions({params})",
+    ]
+    if query.substructure:
+        code.append(
+            f"    hits = hits & db.substructure({query.substructure!r}, side={query.side!r})"
+        )
+    if query.site:
+        code.append(f"    hits = hits.at_site({query.site!r})")
+    if query.single_stage:
+        code.append("    hits = hits.filter(lambda row: row.stage_count == 1)")
+    code.extend(
+        [
+            "    print(len(hits))",
+            f"    for row in hits[{query.offset}:{query.offset + query.limit}]:",
+            "        print(row.ref, row.stage_count, row.ingredient_names)",
+        ]
+    )
+    return "\n".join(code)
+
+
+def search(db: Database, query: Search) -> dict:
+    """Return the full hit count and one page of unranked observations."""
+    filters = _filters(query)
+    if not (filters or query.site or query.substructure or query.single_stage):
+        raise ValueError("Provide at least one search filter.")
+    rows = _select(
+        db, query.single_stage, query.side, query.site, query.substructure, **filters
+    )
+    page = rows[query.offset : query.offset + query.limit]
+    return {"total": len(rows), "rows": [_row(row, row.raw) for row in page]}
+
+
+def record(db: Database, ref: str) -> dict:
+    """Fetch one verified observation with its reported evidence and caveats."""
+    row = db.get(ref)
+    raw = row.raw
+    fields = raw.get("raw_fields", {})
+    conditions = raw["conditions"]
+    labels = raw["reaction"].get("source_labels", {})
+    warnings = [*raw.get("warnings", []), *conditions.get("warnings", [])]
+    return {
+        **_row(row, raw),
+        "identifiers": [
+            {
+                **identifier,
+                "component_key": component.get("component_key", ""),
+                "source_role_hint": component.get("source_role_hint"),
+            }
+            for component in conditions["components"]
+            for identifier in component["identifiers"]
+        ],
+        "notes": fields.get("notes") or "",
+        "procedure": conditions.get("procedure_text")
+        or fields.get("experimental_procedure")
+        or "",
+        "outcomes": raw.get("outcomes", []),
+        "warnings": list(dict.fromkeys(warnings)),
+        "graph_warnings": list(row.graph.warnings),
+        "ingestion_status": row.ingestion_status,
+        "source_record_id": raw["source"].get("source_record_id", ""),
+        "citation": labels.get("citation") or fields.get("citation") or "",
+    }

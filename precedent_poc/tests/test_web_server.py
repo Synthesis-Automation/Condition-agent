@@ -1,0 +1,295 @@
+"""Loopback API and job lifecycle checks on a synthetic sample without Codex."""
+
+import ast
+from collections.abc import Callable, Iterator
+from pathlib import Path
+from threading import Event
+from time import monotonic, sleep
+
+from fastapi.testclient import TestClient
+import pytest
+
+from precedent_poc.tests.test_web_search import _AMINE, _snapshot
+from precedent_poc.web.agent import Turn
+from precedent_poc.web.server import create_app
+
+_LOCAL = "http://127.0.0.1:8017"
+_QUESTION = {
+    "question": "Compare the examples",
+    "model": "offline",
+    "reasoning_effort": "low",
+}
+
+
+class _OfflineAgent:
+    """Signal progress manually and optionally hold the worker until cancellation."""
+
+    def __init__(self) -> None:
+        self.models = [
+            {
+                "id": "offline",
+                "label": "Offline",
+                "reasoning_efforts": ["low"],
+                "default_reasoning_effort": "low",
+            }
+        ]
+        self.calls: list[tuple[Turn, Path]] = []
+        self.started = Event()
+        self.stopped = Event()
+        self.wait_for_cancel = False
+        self.answer = "Answer"
+        self.error = ""
+
+    def validate(self, payload: Turn) -> None:
+        if payload.model != "offline" or payload.reasoning_effort != "low":
+            raise ValueError("Unsupported model selection")
+
+    def run(
+        self,
+        payload: Turn,
+        directory: Path,
+        cancel: Event,
+        progress: Callable[[str], None],
+    ) -> str:
+        self.calls.append((payload, directory))
+        progress("Inspecting observations")
+        self.started.set()
+        if self.wait_for_cancel:
+            if not cancel.wait(5):
+                raise TimeoutError("Missing cancellation signal")
+            self.stopped.set()
+            return "Late answer"
+        if self.error:
+            raise RuntimeError(self.error)
+        return self.answer
+
+
+@pytest.fixture(scope="module")
+def snapshot(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    return _snapshot(
+        tmp_path_factory.mktemp("web-api"),
+        [
+            ("one", _AMINE, 1),
+            ("pooled", _AMINE, 3),
+            ("invalid", "CC>>C1", None),
+        ],
+    )
+
+
+@pytest.fixture
+def agent() -> _OfflineAgent:
+    return _OfflineAgent()
+
+
+@pytest.fixture
+def client(
+    snapshot: Path, tmp_path: Path, agent: _OfflineAgent
+) -> Iterator[TestClient]:
+    def factory(path: Path) -> _OfflineAgent:
+        assert path == snapshot.resolve()
+        return agent
+
+    app = create_app(snapshot, agent_factory=factory, runs=tmp_path)
+    with TestClient(app, base_url=_LOCAL) as browser:
+        info = browser.get("/api/workspace").json()
+        assert info["agent"] and info["models"] == agent.models
+        browser.headers["x-pilot-token"] = info["token"]
+        yield browser
+
+
+def _submit(client: TestClient, **context: object) -> str:
+    response = client.post("/api/turn", json={**_QUESTION, **context})
+    assert response.status_code == 202, response.text
+    return "/api/turn/" + response.json()["job"]
+
+
+def _finish(client: TestClient, url: str) -> dict:
+    deadline = monotonic() + 5
+    while monotonic() < deadline:
+        response = client.get(url)
+        assert response.status_code == 200
+        result = response.json()
+        if result["status"] != "running":
+            return result
+        sleep(0.01)
+    pytest.fail("The offline worker did not finish")
+
+
+def test_target_search_and_evidence_round_trip(
+    client: TestClient, agent: _OfflineAgent
+) -> None:
+    info = client.get("/api/workspace").json()
+    assert info["dataset"]["rows"] == 3 and info["examples"]
+    target = client.post("/api/target", json={"smiles": _AMINE}).json()
+    assert target["formed"] == ["C-N"] and target["broken"] == ["C-I"]
+    page = client.post("/api/search", json={"formed_bond": "C-N", "limit": 1}).json()
+    assert page["total"] == 2
+    (hit,) = page["rows"]
+    assert hit["id"] == "one" and hit["svg"] == target["svg"]
+    refs = [hit["ref"], "one", "invalid"]
+    row, by_id, invalid = client.post("/api/evidence", json={"refs": refs}).json()
+    assert row == by_id and row["ref"] == hit["ref"]
+    assert row["procedure"] == "Stage 1" and row["outcomes"][0]["value"] == 0
+    assert row["warnings"] == ["a", "b"] and row["notes"] == "β"
+    assert invalid["svg"] == "" and invalid["id"] == "invalid"
+    assert not agent.calls
+
+
+def test_loopback_origin_token_and_private_jobs(
+    client: TestClient, agent: _OfflineAgent
+) -> None:
+    response = client.get("/api/workspace", headers={"origin": _LOCAL})
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    assert "frame-ancestors 'none'" in response.headers["content-security-policy"]
+    for headers in (
+        {"host": "outside.example"},
+        {"origin": "https://outside.example"},
+        {"origin": "http://127.0.0.1:8018"},
+        {"sec-fetch-site": "cross-site"},
+    ):
+        assert client.get("/api/workspace", headers=headers).status_code == 403
+        assert (
+            client.post("/api/turn", headers=headers, json=_QUESTION).status_code == 403
+        )
+    client.headers["x-pilot-token"] = "stale"
+    assert client.post("/api/turn", json=_QUESTION).status_code == 403
+    del client.headers["x-pilot-token"]
+    assert client.post("/api/search", json={"formed_bond": "C-N"}).status_code == 403
+    assert client.get("/api/turn/unknown").status_code == 403
+    assert client.delete("/api/turn/unknown").status_code == 403
+    assert not agent.calls
+
+
+def test_bad_inputs_do_not_start_jobs(
+    client: TestClient, agent: _OfflineAgent, tmp_path: Path
+) -> None:
+    stale = "r999.1234567890"
+    for endpoint, body, status in (
+        ("target", {"smiles": "CC"}, 422),
+        ("search", {}, 422),
+        ("search", {"formed_bond": "C-Xx"}, 422),
+        ("evidence", {"refs": [stale]}, 404),
+        ("turn", {**_QUESTION, "pins": [stale]}, 404),
+        ("turn", {**_QUESTION, "model": "other"}, 422),
+        ("turn", {**_QUESTION, "executable": "untrusted"}, 422),
+    ):
+        response = client.post(f"/api/{endpoint}", json=body)
+        assert response.status_code == status and response.json()["detail"]
+    assert client.get("/api/turn/unknown").status_code == 404
+    assert not agent.calls and not list(tmp_path.iterdir())
+
+
+def test_submission_keeps_model_context_and_result(
+    client: TestClient,
+    agent: _OfflineAgent,
+    tmp_path: Path,
+) -> None:
+    ref = client.post("/api/evidence", json={"refs": ["one"]}).json()[0]["ref"]
+    context = dict(
+        smiles=_AMINE,
+        pins=[ref],
+        search={"single_stage": True},
+        history=[{"role": "user", "text": "Prior question"}],
+    )
+    agent.answer = f"**Evidence** {ref}"
+    url = _submit(client, **context)
+    result = _finish(client, url)
+    assert result == {"status": "complete", "progress": "", "answer": agent.answer}
+    assert client.get(url).json() == result
+    directory = tmp_path / url.rsplit("/", 1)[1]
+    assert agent.calls == [(Turn(**_QUESTION, **context), directory)]
+    assert directory.is_dir()
+
+
+def test_cancel_signals_the_worker_and_discards_late_output(
+    client: TestClient,
+    agent: _OfflineAgent,
+) -> None:
+    agent.wait_for_cancel = True
+    url = _submit(client)
+    assert agent.started.wait(5)
+    assert client.get(url).json()["progress"] == "Inspecting observations"
+    assert client.post("/api/turn", json=_QUESTION).status_code == 409
+    assert client.delete(url).status_code == 200
+    assert agent.stopped.wait(5)
+    result = _finish(client, url)
+    assert result["status"] == "cancelled" and not result["answer"]
+    assert len(agent.calls) == 1
+    agent.wait_for_cancel = False
+    assert _finish(client, _submit(client))["status"] == "complete"
+
+
+def test_worker_failure_and_empty_answer(
+    client: TestClient, agent: _OfflineAgent
+) -> None:
+    agent.error = "Offline runtime failed"
+    failed = _finish(client, _submit(client))
+    assert failed == {"status": "failed", "progress": agent.error, "answer": ""}
+    agent.error, agent.answer = "", "  "
+    empty = _finish(client, _submit(client))
+    assert empty["status"] == "failed" and "empty answer" in empty["progress"]
+
+
+@pytest.mark.parametrize("enabled", [False, True])
+def test_search_still_works_with_disabled_or_missing_agent(
+    snapshot: Path, enabled: bool
+) -> None:
+    def unavailable(_: Path) -> None:
+        assert enabled, "Explicitly disabled agents must skip discovery"
+        raise RuntimeError("Missing CLI")
+
+    app = create_app(snapshot, enable_agent=enabled, agent_factory=unavailable)
+    with TestClient(app, base_url=_LOCAL) as client:
+        info = client.get("/api/workspace").json()
+        assert not info["agent"] and not info["models"]
+        assert ("Missing CLI" if enabled else "--no-agent") in info["reason"]
+        client.headers["x-pilot-token"] = info["token"]
+        assert (
+            client.post("/api/search", json={"single_stage": True}).json()["total"] == 1
+        )
+        assert client.post("/api/turn", json=_QUESTION).status_code == 503
+
+
+def test_markdown_preserves_text_but_blocks_html_and_remote_media(
+    client: TestClient,
+) -> None:
+    text = (
+        "**Lead** r1.1234567890\n\n<script>alert(1)</script>\n\n"
+        "![image](https://outside.example/pixel) [link](https://outside.example) "
+        "<https://outside.example> <img src=x onerror=alert(1)>"
+    )
+    html = client.post("/api/format", json={"text": text}).json()["html"]
+    assert "<strong>Lead</strong> r1.1234567890" in html and "&lt;script&gt;" in html
+    assert all(tag not in html for tag in ("<script", "<img", "<a "))
+
+
+def test_agent_citations_resolve_against_the_current_sample(client: TestClient) -> None:
+    hit = client.post("/api/evidence", json={"refs": ["one"]}).json()[0]
+    ref = hit["ref"]
+    text = f"Found {ref} twice ({ref}). Unknown r3.0000000000. Ignore invented{ref}."
+    out = client.post("/api/format", json={"text": text}).json()
+    assert out["sources"] == {
+        ref: {k: hit[k] for k in ("ref", "id", "reference", "stages")}
+    }
+    assert out["unresolved"] == 1
+
+
+def test_python_view_uses_current_filters_and_quotes_values(client: TestClient) -> None:
+    name = "O'Brien\nprint(12)"
+    query = dict(
+        reference=name,
+        substructure="N",
+        side="product",
+        site="[c:1]I.[N:2]>>[c:1]-[N:2]",
+        single_stage=True,
+        offset=8,
+        limit=8,
+    )
+    code = client.post("/api/search", json=query).json()["python"]
+    parsed = ast.parse(code)
+    assert len(parsed.body) == 2 and isinstance(parsed.body[1], ast.With)
+    assert f"reference={name!r}" in code
+    assert "db.substructure('N', side='product')" in code
+    assert "hits.at_site(" in code and "row.stage_count == 1" in code
+    assert "for row in hits[8:16]" in code

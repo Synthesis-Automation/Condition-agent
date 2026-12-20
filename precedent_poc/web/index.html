@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Precedent Lab</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 3 28 10v12l-12 7-12-7V10Z' fill='none' stroke='%2308796e' stroke-width='3'/%3E%3Ccircle cx='27' cy='10' r='5' fill='%2308796e'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/assets/style.css">
+  <script src="/assets/app.js" type="module"></script>
+</head>
+<body>
+  <div id="shell">
+    <button id="veil" aria-label="Close sidebar"></button>
+    <aside id="sidebar" aria-label="Investigations">
+      <div class="brand">
+        <svg width="32" height="34" viewBox="0 0 32 34" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+          <path d="M16 3 28 10v14l-12 7-12-7V10Z M9 13v8m5 3 7-4m-5-10 7 4"/>
+          <circle cx="27.5" cy="10" r="4" fill="currentColor"/>
+        </svg>
+        <span>Precedent Lab</span>
+      </div>
+      <button id="new" class="primary" data-icon="plus">New investigation</button>
+      <div class="side-scroll">
+        <section>
+          <div class="eyebrow">Investigations</div>
+          <nav id="recent" aria-label="Saved investigations"></nav>
+        </section>
+        <section>
+          <div class="eyebrow">Examples</div>
+          <nav id="starters" aria-label="Example reactions"></nav>
+          <button id="all" class="side-link" data-icon="grid">All examples</button>
+        </section>
+      </div>
+      <div class="side-foot">
+        <button id="dataset"><span class="db-icon" data-icon="database"></span>
+          <span><b id="dataset-name">Opening database</b><small id="dataset-size">Local snapshot</small></span>
+          <span class="dot" id="connection"></span>
+        </button>
+        <button id="theme" class="side-link" data-icon="moon">Dark mode</button>
+      </div>
+    </aside>
+    <main>
+      <header class="top">
+        <button class="icon" id="toggle" data-icon="panel" aria-label="Toggle sidebar" title="Toggle sidebar" aria-controls="sidebar"></button>
+        <div class="crumb"><span class="wide">Workspace</span><i class="wide" data-icon="chevron"></i><strong id="crumb">Investigation</strong></div>
+        <button class="icon" id="manage" title="Manage investigation" aria-label="Manage investigation" data-icon="more"></button>
+        <button id="export" data-icon="download" class="secondary right" title="Export investigation as JSON"><span>Export</span></button>
+      </header>
+      <div id="feed">
+        <div class="page">
+          <div id="boot" class="empty" role="status">Opening the local workspace…</div>
+          <section id="workspace" hidden>
+            <div class="target-row">
+              <div><h1 id="heading"></h1><span id="family" class="pill"></span></div>
+              <button id="edit" class="soft right" data-icon="edit">Edit reaction</button>
+            </div>
+            <button type="button" class="scheme" id="scheme" aria-label="Enlarge target reaction">
+              <span class="kicker">Target reaction</span>
+              <span id="molecule"></span>
+              <span data-icon="expand" class="expand"></span>
+            </button>
+            <div id="tabs">
+              <nav aria-label="Workspace views">
+                <button data-view="search" data-icon="stack">Precedents <span id="total" class="count"></span></button>
+                <button data-view="agent" data-icon="spark">Agent <i id="busy-dot" class="dot" hidden></i></button>
+                <button data-view="pins" data-icon="bookmark">Shortlist <span id="pin-count" class="count">0</span></button>
+              </nav>
+              <button id="filter" class="secondary right" data-icon="filter" aria-label="Search filters"><span>Filters</span></button>
+            </div>
+            <section id="search-view" aria-label="Search results">
+              <div class="tools">
+                <div id="scope" class="segmented">
+                  <button id="specific" aria-pressed="true" title="Match direct carbonyl attachment at the incoming nitrogen">Same N context</button>
+                  <button id="broad" aria-pressed="false" title="Allow both amines and lactams at the reacting nitrogen">Broader site</button>
+                </div>
+                <button id="query" data-icon="code" class="soft">View query</button>
+                <label class="check right"><input id="single" type="checkbox"> Single stage only</label>
+              </div>
+              <div id="results" aria-live="polite"></div>
+              <div id="pages"></div>
+            </section>
+            <section id="pins-view" aria-label="Shortlisted sources" hidden></section>
+            <section id="agent-view" aria-label="Conversation" hidden></section>
+          </section>
+        </div>
+      </div>
+      <div class="bottom">
+        <div class="wrap">
+          <div id="active" hidden><span class="spinner"></span><span id="progress"></span>
+            <button id="open-job" class="right">View</button><button id="stop" data-icon="stop">Stop</button>
+          </div>
+          <form id="composer">
+            <textarea id="question" maxlength="20000" rows="1" placeholder="Ask the agent about conditions or compare precedents…" aria-label="Message the precedent agent"></textarea>
+            <div class="options">
+              <span data-icon="spark" class="accent"></span>
+              <select id="model" title="Model for this turn" aria-label="Model"></select>
+              <select id="effort" title="Thinking level" aria-label="Thinking level"></select>
+              <button type="button" class="icon" id="info" data-icon="info" title="What is shared with Codex?" aria-label="What is shared with Codex?"></button>
+              <button id="send" class="primary right" type="submit" data-icon="up" title="Send to Codex" aria-label="Send to Codex" disabled></button>
+            </div>
+          </form>
+          <div id="manual" hidden></div>
+        </div>
+      </div>
+    </main>
+  </div>
+  <div id="notice" role="status" hidden></div>
+  <dialog id="modal" aria-labelledby="modal-title">
+    <header><h2 id="modal-title"></h2><button class="icon right" id="close" data-icon="close" aria-label="Close"></button></header>
+    <div id="body"></div>
+  </dialog>
+  <template id="filters-template">
+    <form id="filters">
+      <label>Reaction site SMARTS
+        <textarea name="site" class="mono" rows="3" placeholder="[c:1]Br.[NH2:2]c&gt;&gt;[c:1]-[NH:2]c"></textarea>
+      </label>
+      <p class="hint">Map one atom on each reactant and both ends of the new product bond. Leave blank for a wider search.</p>
+      <div class="pair">
+        <label>Formed bond<input name="formed_bond" placeholder="C–N"></label>
+        <label>Broken bond<input name="broken_bond" placeholder="C–Br"></label>
+      </div>
+      <details id="more-filters">
+        <summary>Exact molecules, substructure, ingredient or reference</summary>
+        <div class="pair">
+          <label>Exact reactant SMILES<input name="reactant" placeholder="N1CCCCC1"></label>
+          <label>Exact product SMILES<input name="product" placeholder="One component"></label>
+        </div>
+        <div class="pair">
+          <label>Substructure SMARTS<input name="substructure" placeholder="C(=O)OC"></label>
+          <label>Look on<select name="side"><option value="reactant">Reactant side</option><option value="product">Product side</option></select></label>
+        </div>
+        <label>Ingredient name or identifier<input name="ingredient" placeholder="As recorded, e.g. 64-17-5"></label>
+        <label>Reference<input name="reference" placeholder="Exact stored reference"></label>
+      </details>
+      <label class="check"><input name="single_stage" type="checkbox"> Only records marked single-stage</label>
+      <p class="hint">All filters must match. Results follow database order. A match does not establish that the conditions will work.</p>
+      <div class="error" role="alert"></div>
+      <div class="actions">
+        <button id="clear-filters" type="button">Clear</button>
+        <button id="defaults" type="button" class="soft">Restore example</button>
+        <button type="submit" class="primary right" data-icon="search">Search</button>
+      </div>
+    </form>
+  </template>
+</body>
+</html>
