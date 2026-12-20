@@ -3,8 +3,9 @@
 Open [the local database](data/precedents.sqlite) from a Python session in the
 repository root. Run the code with the same environment as this repository.
 The pilot needs RDKit, SQLite with JSON support, and the repository's
-`reactive_taxonomy`. See the [site-query results and source reviews](FOLLOWUP.md)
-and the [original pilot](REPORT.md).
+`reactive_taxonomy`. See the [second-citation study](CITATIONS.md),
+the [paired C–N trials](PAIRED.md), the
+[site-query results and source reviews](FOLLOWUP.md) and the [original pilot](REPORT.md).
 
 ## Start with three calls
 
@@ -23,7 +24,8 @@ with Database() as db:
         print(row.reference)
 ```
 
-The bromide could be elsewhere on the molecule. To constrain both reacting
+Always give `db.substructure()` a side, either `side="reactant"` or
+`side="product"`. The bromide could be elsewhere on the molecule. To constrain both reacting
 atoms and the product bond together, use one mapped SMARTS query.
 
 ```python
@@ -39,6 +41,9 @@ record's graph to check the same newly formed bond in either orientation.
 This operation covers intercomponent bond formation. It requires a resolved
 graph and retained product endpoints. Combine nearby constraints in one query.
 Two separate searches can match different edits in a multistep record.
+For a complementary precedent, constrain the feature you need. A product
+`[NH:2]` requires one hydrogen on nitrogen. A product `[N:2]` leaves its
+hydrogen count open. See the [C16 example](CITATIONS.md#which-pairs-failed-and-why).
 
 For custom local features, pass an edit endpoint from the same observation to
 `row.atom()`. It returns an RDKit atom in its original component. An endpoint
@@ -71,7 +76,7 @@ with Database() as db:
 | `reactant=`, `product=` | Exact single component SMILES, map-free, stereo and isotopes retained. |
 | `formed_bond=`, `broken_bond=` | Unordered element pair such as `"C-N"` on a resolved graph. No bond order or site constraint. |
 | `ingredient=`, `reference=`, `source=` | One recorded ingredient identifier, full citation string, or corpus ID. Case-sensitive. Ingredient whitespace is trimmed. |
-| `db.substructure(smarts, side=...)` | One component on the `"reactant"` or `"product"` side. RDKit chirality checks enabled. |
+| `db.substructure(smarts, side="reactant")` | Required keyword `side` accepts `"reactant"` or `"product"`. Matches one component with RDKit chirality checks enabled. |
 | `hits.at_site(smarts)` | Match two reactant motifs and their retained product bond together. |
 | `hits[:k]`, `a & b`, `hits.filter(fn)` | Slice, intersect selections from this open database, or run ordinary Python. |
 | `hits.preview(k)` | Up to 20 compact display rows. The default is five. Ellipses indicate shortened text. |

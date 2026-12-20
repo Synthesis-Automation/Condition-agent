@@ -1,8 +1,10 @@
 """Synthetic evidence and abstention controls for the paired trial scorer."""
 
+from types import SimpleNamespace
+
 import pytest
 
-from precedent_poc.checks.paired import _compare, _counts
+from precedent_poc.checks.paired import _compare, _counts, _evidence
 
 RUNS = {"a": {"arm": "base", "cases": ["C13", "C14"]},
         "b": {"arm": "site", "cases": ["C13", "C14"]}}
@@ -54,3 +56,17 @@ def test_empty_shortlists_and_incomplete_reviews() -> None:
         _compare(RUNS, [_row(1)], {"P1": _decision("   ")})
     with pytest.raises(ValueError, match="Invalid condition review"):
         _compare(RUNS, [_row(1)], {"P1": _decision("L", "probably")})
+
+
+def test_masked_packet_preserves_competing_products_and_hides_allocation() -> None:
+    raw = {"conditions": {"warnings": [], "procedure_text": ""},
+           "raw_fields": {"yield_pct": "10", "notes": "two products"},
+           "outcomes": [{"outcome_type": "reported_product_yield_pct", "value": v,
+                         "metadata": {"product_smiles": s}} for s, v in [("NCCl", 10), ("NCBr", 65)]]}
+    row = SimpleNamespace(raw=raw, reaction_smiles="ClCBr.N>>NCCl.NCBr", reference="reported",
+                          ingredients=(), ingredient_names=(), stage_count=1, observation_id="private",
+                          arm="site", levels=["local"])
+    packet = _evidence(row)
+    assert packet["product_outcomes"] == [{"smiles": "NCCl", "reported_pct": 10},
+                                         {"smiles": "NCBr", "reported_pct": 65}]
+    assert not {"observation_id", "arm", "levels", "yield_pct"}.intersection(packet)

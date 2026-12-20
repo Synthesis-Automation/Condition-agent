@@ -47,12 +47,19 @@ def _evidence(row: Observation) -> dict:
     """Keep condition evidence and source caveats. Omit trial and match metadata."""
     raw = row.raw
     source, conditions = raw["raw_fields"], raw["conditions"]
+    # The scalar yield can describe only the first of several competing products.
+    by_product = [{"smiles": outcome["metadata"]["product_smiles"],
+                   "reported_pct": outcome["value"]}
+                  for outcome in raw.get("outcomes", [])
+                  if outcome["outcome_type"] == "reported_product_yield_pct"
+                  and outcome.get("metadata", {}).get("product_smiles")]
     return {
         "reaction": row.reaction_smiles, "reference": row.reference,
         "ingredients": row.ingredients, "labels": row.ingredient_names,
         "stages": row.stage_count, "warnings": conditions["warnings"],
         "procedure": conditions["procedure_text"],
-        **{k: source[k] for k in ("title", "notes", "temperature_c", "time_h", "yield_pct")
+        "product_outcomes": by_product,
+        **{k: source[k] for k in ("title", "notes", "temperature_c", "time_h")
            if source.get(k)},
     }
 
@@ -103,6 +110,7 @@ def _collect(db: Database) -> tuple[dict, list[dict], dict]:
             "alias": alias, "session": name, "case": key, "rank": rank, "id": oid,
             "valid": bool(row), "literature": bool(row and row.source == _LITERATURE
                                                    and row.reference.strip()),
+            "graph_status": row.graph_status if row else None,
             "reference": source.get("reference", ""), "stages": source.get("stages"),
             "levels": hit.get("direct", []), "strict": bool(hit.get("strict")),
         })
