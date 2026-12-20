@@ -1,0 +1,266 @@
+"""Small offline regression set for graph retrieval, source fidelity and isolation."""
+
+from contextlib import closing
+import gzip
+from hashlib import sha256
+import json
+from pathlib import Path
+import sqlite3
+from types import SimpleNamespace
+
+import pytest
+from rdkit import Chem
+from rdkit.Chem import rdSubstructLibrary as sl
+
+from precedent_poc import Database
+from precedent_poc.build import build
+from precedent_poc.checks.record import _coverage
+from precedent_poc.database import _labels
+from precedent_poc.graphs import prepare
+
+_CN = "Nc1ccccc1.Clc1ccccc1>>c1ccc(Nc2ccccc2)cc1"
+_SUZUKI = "Brc1ccccc1.OB(O)c1ccccc1>>c1ccc(-c2ccccc2)cc1"
+_AMBIGUOUS = "Clc1ccccc1.Nc1ccccc1.Nc1ccccc1>>c1ccc(Nc2ccccc2)cc1"
+_BAD_MAPPING = "[CH3:1][Cl:2].[NH3:1]>>[CH3:1][NH2:1]"
+_PHENYL = "c1ccccc1"
+
+
+def _sample(folder: Path, pairs: list[tuple[str, str]]) -> None:
+    sample = folder / "sample.jsonl.gz"
+    with gzip.open(sample, "wt", encoding="utf-8") as out:
+        for oid, smiles in pairs:
+            row = {
+                "schema_version": "source_observation.v1", "observation_id": oid,
+                "source": {"corpus_id": "lab", "reference": "ref 'three'" if oid == "a" else ""},
+                "reaction": {"reaction_smiles": smiles}, "ingestion_status": "review",
+                "conditions": {"components": [{"identifiers": [
+                    {"identifier_type": "cas", "value": " 64-17-5 "},
+                    {"identifier_type": "name", "value": "EtOH"},
+                ]}] if oid == "a" else [], "procedure_text": "Stage 1", "stages": [1, 2]},
+                "outcomes": [{"value": 0.0}], "warnings": ["ambiguous source"],
+                "raw_fields": {"other": "αβγ"},
+            }
+            out.write(json.dumps(row) + "\n")
+    (folder / "sample_manifest.json").write_text(json.dumps({
+        "schema_version": "precedent_sample.v1", "row_count": len(pairs),
+        "sha256": sha256(sample.read_bytes()).hexdigest(),
+    }), encoding="utf-8")
+
+
+@pytest.fixture(scope="module")
+def snapshot(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    folder = tmp_path_factory.mktemp("snapshot")
+    _sample(folder, [
+        ("a", _CN), ("b", _CN), ("s", _SUZUKI), ("unresolved", _AMBIGUOUS),
+        ("conflict", _BAD_MAPPING), ("invalid", "CC>>C1"),
+        ("stereo", "[C@H:3](F)(Cl)Br>>F[C@@H](Cl)Br"),
+        ("isotope", "[13CH3]C>>CC"),
+    ])
+    return build(folder, workers=1)
+
+
+def test_selections_are_lazy_ordered_and_observation_scoped(snapshot: Path) -> None:
+    with Database(snapshot) as db:
+        all_records = db.reactions()
+        hits = db.reactions(formed_bond="N-C", broken_bond="C-Cl")
+        assert repr(all_records) == "Selection(8 observations)"
+        assert [o.observation_id for o in hits[::-1]] == ["b", "a"]
+        assert hits[-1] == db.get("b")
+        assert hits[0].reaction_smiles == hits[-1].reaction_smiles
+        assert hits.preview(1)[0]["id"] == "a"
+        assert hits.preview(0) == []
+        assert hits.filter(lambda r: bool(r.reference))[0] == db.get("a")
+        assert not db.reactions(formed_bond="C-N", broken_bond="C-Br")
+        assert db.reactions(formed_bond="C-C", broken_bond="Br-C")[0] == db.get("s")
+        assert len(db.reactions(source="lab")) == 8
+        with pytest.raises(sqlite3.OperationalError):
+            db._con.execute("UPDATE observations SET reference='oops'")
+
+
+def test_site_search_preserves_scope_order_and_duplicate_observations(snapshot: Path) -> None:
+    with Database(snapshot) as db:
+        rows = db.reactions()
+        query = "[c:7]Cl.[NH2:9]c>>[NH:9]([c:7])c"
+        assert [o.observation_id for o in rows[::-1].at_site(query)] == ["b", "a"]
+        assert len(rows[:1].at_site(query)) == 1
+        assert not db.reactions(formed_bond="C-C").at_site(query)
+        assert rows.at_site("Br[c:1].[c:2]B(O)O>>[c:2]-[c:1]")[0] == db.get("s")
+        assert rows.at_site(query)[0].stage_count is None
+        assert rows.at_site(query).preview(1)[0]["stages"] is None
+
+
+def test_large_site_search_never_truncates_or_discards_unindexed_sides(tmp_path: Path) -> None:
+    _sample(tmp_path, [(str(i), _CN) for i in range(525)] + [("other", _SUZUKI)])
+    path = build(tmp_path, workers=1)
+    with closing(sqlite3.connect(path)) as con:
+        # A graph can retain endpoints even if a side is unavailable for exact lookup.
+        con.execute("DELETE FROM components WHERE n=1 AND side='reactant'")
+        con.execute("UPDATE observations SET missing_sides=? WHERE n=1", ('["reactant"]',))
+        con.commit()
+    with Database(path) as db:
+        rows = db.reactions()[::-1].at_site("[c:1]Cl.[NH2:2]c>>[c:1][NH:2]c")
+        assert [o.observation_id for o in rows] == [str(i) for i in reversed(range(525))]
+
+
+def test_literal_identifiers_and_full_evidence(snapshot: Path) -> None:
+    with Database(snapshot) as db:
+        hit = db.reactions(ingredient="64-17-5", reference="ref 'three'")[0]
+        assert hit.ingredients == ("EtOH",)
+        assert hit.ingredient_names == hit.ingredients
+        assert hit == db.reactions(ingredient="EtOH")[0]
+        assert not db.reactions(ingredient="etoh")
+        assert not db.reactions(reference="' OR 1=1 --")
+        assert hit.ingestion_status == "review"
+        assert hit.raw["conditions"]["components"][0]["identifiers"][0]["value"] == " 64-17-5 "
+        assert hit.raw["outcomes"] == [{"value": 0.0}]
+        assert hit.raw["raw_fields"]["other"] == "αβγ"
+        hit.raw["conditions"].clear()
+        assert hit.raw["conditions"]["procedure_text"] == "Stage 1"
+        assert len(hit.raw["conditions"]["stages"]) == 2
+        assert "Stage 1" not in repr(hit)
+        assert hit.graph.warnings and hit.graph.edits
+        hit.reactants[0].GetAtomWithIdx(0).SetAtomMapNum(1234)
+        assert not hit.reactants[0].GetAtomWithIdx(0).GetAtomMapNum()
+        assert len(hit.products) == 1
+
+
+def test_optional_names_preserve_ambiguous_warning_and_multiple_ids(monkeypatch: pytest.MonkeyPatch) -> None:
+    def resolve(value: str, *, identifier_type: str) -> SimpleNamespace:
+        assert identifier_type in {"cas", "smiles"}
+        assert value != "conflicting"
+        return SimpleNamespace(
+            status="ambiguous" if value == "unknown" else "resolved",
+            substance=SimpleNamespace(canonical_name="Ethanol"),
+            warnings=("uncertain",) if value == "uncertain" else (),
+        )
+
+    monkeypatch.setattr("condition_registry.resolve_identifier", resolve)
+    conditions = {"components": [
+        {"identifiers": [{"identifier_type": kind, "value": v} for kind, v in group]}
+        for group in [[("cas", "64-17-5")], [("smiles", "CCO")], [("cas", "unknown")],
+                      [("cas", "uncertain")], [("cas", "conflicting"), ("name", "supplied")], []]
+    ]}
+    raw, values = _labels(conditions)
+    names, same_values = _labels(conditions, resolve=True)
+    assert raw == ["64-17-5", "CCO", "unknown", "uncertain", "supplied"]
+    assert names == ["Ethanol", "Ethanol", "unknown", "uncertain", "supplied"]
+    assert values == same_values and "conflicting" in values
+
+
+def test_unresolved_searchable_but_never_edit_evidence(snapshot: Path) -> None:
+    with Database(snapshot) as db:
+        hits = db.reactions(reactant="c1ccc(N)cc1", product="c1ccc(Nc2ccccc2)cc1")
+        assert [o.observation_id for o in hits] == ["a", "b", "unresolved"]
+        assert len(hits & db.reactions(formed_bond="C-N")) == 2
+        assert db.get("unresolved").graph_status == "unresolved"
+        assert db.get("conflict").graph_status == "unresolved"
+        assert any("DUPLICATE_ATOM_MAP" in w for w in db.get("conflict").graph.warnings)
+        assert db.get("invalid").missing_sides == ("product",)
+        assert db.reactions(reactant="CC")[0] == db.get("invalid")
+        assert len(db.substructure(_PHENYL, side="reactant")) == 4
+        assert not db.substructure("[Br]", side="product") & hits
+        assert db.reactions(reactant="F[C@@H](Cl)Br")[0] == db.get("stereo")
+        assert not db.reactions(reactant="F[C@H](Cl)Br")
+        assert db.reactions(reactant="C[13CH3]")[0] == db.get("isotope")
+        assert len(db.reactions(reactant="CC")) == 1
+
+
+def test_atom_connects_to_original_molecule_and_rejects_foreign_refs(snapshot: Path) -> None:
+    with Database(snapshot) as db:
+        row = db.get("a")
+        edit = next(e for e in row.graph.edits if e.edit_type == "formed")
+        x, y = row.atom(edit.product_atom_1), row.atom(edit.product_atom_2)
+        assert x.GetOwningMol().GetBondBetweenAtoms(x.GetIdx(), y.GetIdx()) is not None
+        assert {x.GetSymbol(), y.GetSymbol()} == {"C", "N"}
+        carbon = next(ref for ref in (edit.atom_1, edit.atom_2) if ref.element == "C")
+        assert any(a.GetSymbol() == "Cl" for a in row.atom(carbon).GetNeighbors())
+        x.SetAtomMapNum(1234)
+        assert row.atom(edit.product_atom_1).GetAtomMapNum() == 0
+        with pytest.raises(ValueError, match="endpoint"):
+            db.get("b").atom(carbon)
+        with pytest.raises(ValueError, match="endpoint"):
+            row.atom(None)
+
+
+def test_invalid_inputs_and_cross_database_intersection(snapshot: Path) -> None:
+    with Database(snapshot) as db, Database(snapshot) as other:
+        for args in ({"reactant": "C.C"}, {"product": "*"}, {"reactant": "CC name"},
+                     {"ingredient": " "}, {"formed_bond": "carbon-N"}, {"broken_bond": "C"}):
+            with pytest.raises(ValueError):
+                db.reactions(**args)
+        with pytest.raises(ValueError):
+            db.substructure("", side="product")
+        with pytest.raises(ValueError):
+            db.substructure("C", side="left")
+        with pytest.raises(ValueError):
+            db.reactions().preview(-1)
+        with pytest.raises(KeyError):
+            db.get("unknown")
+        with pytest.raises(ValueError):
+            db.reactions() & other.reactions()
+
+
+def test_refuse_version_drift_and_preserve_existing_snapshot(tmp_path: Path) -> None:
+    _sample(tmp_path, [("one", _CN)])
+    path = build(tmp_path, workers=1)
+    _sample(tmp_path, [("dup", _CN), ("dup", _SUZUKI)])
+    with pytest.raises(sqlite3.IntegrityError):
+        build(tmp_path, workers=1)
+    with Database(path) as db:
+        assert db.get("one").observation_id == "one"
+    with closing(sqlite3.connect(path)) as con:
+        con.execute("UPDATE metadata SET value='stale' WHERE key='chemistry'")
+        con.commit()
+    with pytest.raises(ValueError, match="Incompatible"):
+        Database(path)
+    with closing(sqlite3.connect(tmp_path / "graphs.sqlite")) as con:
+        con.execute("UPDATE meta SET value='old'")
+        con.commit()
+    with pytest.raises(ValueError, match="graph cache"):
+        prepare(tmp_path / "sample.jsonl.gz", tmp_path / "graphs.sqlite", workers=1)
+    (tmp_path / "sample.jsonl.gz").write_bytes(b"corrupt")
+    with pytest.raises(ValueError, match="checksum"):
+        build(tmp_path)
+
+
+def test_substructure_does_not_stop_at_rdkit_default(snapshot: Path, tmp_path: Path) -> None:
+    # Construct just the molecule-to-observation projection to keep this test fast.
+    copy = tmp_path / "large.sqlite"
+    with closing(sqlite3.connect(snapshot)) as source, closing(sqlite3.connect(copy)) as con:
+        source.backup(con)
+        library = sl.SubstructLibrary(sl.CachedMolHolder(), sl.PatternHolder())
+        con.execute("DELETE FROM components")
+        for i in range(1007):
+            mol_id = library.AddMol(Chem.MolFromSmiles(f"[{i+1}CH4]"))
+            con.execute("INSERT INTO components VALUES('reactant',?,?)", (mol_id, i+1))
+        con.execute("UPDATE library SET payload=?", (library.Serialize(),))
+        con.commit()
+    with Database(copy) as db:
+        assert len(db.substructure("[#6]", side="reactant")) == 1007
+
+
+def test_coverage_counts_unique_observations_and_verifies_bytes(tmp_path: Path) -> None:
+    _sample(tmp_path, [("one", _CN), ("two", _BAD_MAPPING)])
+    db_path = build(tmp_path, workers=1)
+    with Database(db_path) as db:
+        manifest = {"sha256": db.metadata["sample_sha256"], "content_sha256": sha256(
+            gzip.decompress((tmp_path / "sample.jsonl.gz").read_bytes())
+        ).hexdigest()}
+        sites = {"chemistry": db.metadata["chemistry"], "cases": {
+            key: {"identical_hits": True, "exhaustive": {"local": 1}} for key in ("C1", "C2")
+        }}
+    with closing(sqlite3.connect(tmp_path / "baseline.sqlite")) as con:
+        con.executescript("""
+            CREATE TABLE membership(observation_id, position, has_procedure);
+            INSERT INTO membership VALUES ('one',NULL,1),('two',0,0);
+        """)
+    item = {"observation_id": "one", "trusted": False, "levels": ["local"]}
+    hits = tmp_path / "sites_hits.jsonl"
+    hits.write_text("".join(json.dumps(dict(item, case_id=k)) + "\n" for k in sites["cases"]))
+    report = _coverage(tmp_path, manifest, sites)
+    assert report["unique_across_panel"]["local"] == {
+        "rows": 1, "outside": 1, "outside_with_procedure": 1,
+    }
+    assert report["by_source"]["lab"]["resolved"] == 1
+    with pytest.raises(ValueError, match="Archived source"):
+        _coverage(tmp_path, dict(manifest, content_sha256="changed"), sites)

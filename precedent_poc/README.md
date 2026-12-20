@@ -1,0 +1,162 @@
+# Precedent pilot
+
+Open [the local database](data/precedents.sqlite) from a Python session in the
+repository root. Run the code with the same environment as this repository.
+The pilot needs RDKit, SQLite with JSON support, and the repository's
+`reactive_taxonomy`. See the [site-query results and source reviews](FOLLOWUP.md)
+and the [original pilot](REPORT.md).
+
+## Start with three calls
+
+```python
+from precedent_poc import Database
+
+with Database() as db:
+    cn = db.reactions(formed_bond="C-N", broken_bond="C-Br")
+    hits = cn & db.substructure("Brc1ccccc1", side="reactant")
+    print(hits)                   # only the count
+    print(hits.preview(2))        # bounded display, full observation IDs
+    if hits:
+        row = db.get(hits[0].observation_id)
+        print(row.graph_status, row.ingredients)
+        print(row.ingredient_names)  # optional local registry lookup
+        print(row.reference)
+```
+
+The bromide could be elsewhere on the molecule. To constrain both reacting
+atoms and the product bond together, use one mapped SMARTS query.
+
+```python
+with Database() as db:
+    records = db.reactions(source="literature_reaction_dataset")
+    found = records.at_site("[c:1]Br.[NH2:2]c>>[c:1]-[NH:2]c")
+    print(len(found), found.preview(1))
+```
+
+Each reactant motif marks one atom. The two labels must be directly bonded in
+the product motif. These labels belong to the query. The database uses the
+record's graph to check the same newly formed bond in either orientation.
+This operation covers intercomponent bond formation. It requires a resolved
+graph and retained product endpoints. Combine nearby constraints in one query.
+Two separate searches can match different edits in a multistep record.
+
+For custom local features, pass an edit endpoint from the same observation to
+`row.atom()`. It returns an RDKit atom in its original component. An endpoint
+without a retained product correspondence can be absent.
+
+```python
+with Database() as db:
+    row = db.reactions(formed_bond="C-N")[0]
+    edit = next(e for e in row.graph.edits if e.edit_type == "formed"
+                and e.atom_2 and {e.atom_1.element, e.atom_2.element} == {"C", "N"})
+    ref = next(x for x in (edit.atom_1, edit.atom_2) if x.element == "C")
+    print([a.GetSymbol() for a in row.atom(ref).GetNeighbors()])
+```
+
+## Keep large results in Python
+
+```python
+from collections import Counter
+from precedent_poc import Database
+
+with Database() as db:
+    hits = db.substructure("c1ccccc1", side="reactant")
+    counts = Counter(label for row in hits[:5000] for label in row.ingredients)
+    print(len(hits), len(counts))
+```
+
+| Call or field | Meaning |
+| --- | --- |
+| `db.reactions()` | All observations in reproducible sample order. Keyword filters intersect. No ranking or implicit result limit. |
+| `reactant=`, `product=` | Exact single component SMILES, map-free, stereo and isotopes retained. |
+| `formed_bond=`, `broken_bond=` | Unordered element pair such as `"C-N"` on a resolved graph. No bond order or site constraint. |
+| `ingredient=`, `reference=`, `source=` | One recorded ingredient identifier, full citation string, or corpus ID. Case-sensitive. Ingredient whitespace is trimmed. |
+| `db.substructure(smarts, side=...)` | One component on the `"reactant"` or `"product"` side. RDKit chirality checks enabled. |
+| `hits.at_site(smarts)` | Match two reactant motifs and their retained product bond together. |
+| `hits[:k]`, `a & b`, `hits.filter(fn)` | Slice, intersect selections from this open database, or run ordinary Python. |
+| `hits.preview(k)` | Up to 20 compact display rows. The default is five. Ellipses indicate shortened text. |
+| `db.get(observation_id)` | Retrieve one observation by the full stable ID. |
+| `row.stage_count` | Declared stage count or `None` if unknown. The preview shows this as `stages`. Multiple stages can pool reagents from different steps. |
+| `row.ingredients`, `row.reference` | One display label per identified source component and the full reference when present. |
+| `row.ingredient_names` | Optional readable labels using the installed `condition_registry`. Only a single CAS or SMILES with an unambiguous, warning-free resolution is relabelled. |
+| `row.reaction_smiles`, `row.reactants`, `row.products` | Input string and fresh RDKit molecules in graph order, including any inferred copies identified in the graph. |
+| `row.graph` | Typed edits, mapped or inferred correspondence, partner anchors, component indices and warnings. |
+| `row.raw` | Fresh complete intermediate record. Inspect `["conditions"]`, `["outcomes"]`, `["source"]` or `["raw_fields"]` when needed. |
+
+Selections hold integer keys locally. Iteration fetches up to 256 compact rows
+per batch. The first SMARTS search loads the local RDKit library. Raw records
+and full graphs load on request. Use selections inside the open database.
+Only open trusted locally built database files.
+
+### Reading uncertain evidence
+
+- `ingestion_status` describes the source row. `graph_status` describes
+  reconstruction. A resolved graph can still have inferred correspondence,
+  incomplete conditions or an uncertain outcome. Read `row.graph.warnings`.
+- `missing_sides` lists sides excluded from component lookup because the
+  complete side could not be represented as concrete materials. An unresolved
+  graph remains available by ID, literal fields and any indexable side.
+- The sample keeps repeated screens and incomplete reports.
+  A blank label, zero outcome, absent reference and unrecorded stage are
+  different observations. Reference strings are not deduplicated publications.
+- Ingredient labels can be CAS numbers, names or SMILES. All supplied component
+  identifiers are searchable. Display names depend on the current registry
+  and leave the search keys unchanged. One exact spelling can miss aliases. When identity
+  matters, use the existing optional registry on the **typed** original values.
+
+```python
+from condition_registry import resolve_identifier
+
+with Database() as db:
+    example = db.reactions(ingredient="14221-01-3")[0]
+    for component in example.raw["conditions"]["components"]:
+        for item in component["identifiers"]:
+            result = resolve_identifier(item["value"], identifier_type=item["identifier_type"])
+            print(item["value"], result.status,
+                  result.substance.canonical_name if result.substance else result.candidates)
+```
+
+Keep unresolved or conflicting identifiers visible. Component roles, stages and
+experimental success require separate evidence. This pilot supplies observations.
+It does not aggregate recipes, select a top five or route a production query.
+
+## Rebuild or check
+
+Run from the repository root in an environment with the local source files.
+The ready database does not need the intermediate files, cache or production
+release for queries. The sample and database are generated locally and ignored
+by Git. Keep them private.
+
+```powershell
+python -m precedent_poc.sample
+python -m precedent_poc.build --workers 4
+python -m pytest -q precedent_poc/tests
+```
+
+- `sample.py` selects 35,000 literature, 10,000 USPTO and 5,000 HiTEA
+  observations by seeded ID hash from intermediate JSONL. It refuses to replace
+  a different sample. The manifest records source paths, versions and hashes.
+- `graphs.py` checkpoints one graph per exact input reaction string. The builder
+  reuses compatible work and publishes the database after integrity checks.
+  When upgrading chemistry or RDKit, preserve the old data folder separately
+  and build a fresh snapshot. Old chemistry caches are rejected.
+- `database.py` is the read-only interface. The chemistry remains in
+  `reactive_taxonomy`. No application, recommendation pipeline or production
+  index is imported for retrieval.
+
+Optional evaluations are isolated under `checks/`. The comparison and archive
+require the active processed release. The site check can run without a baseline
+when the comparison files are absent.
+
+```powershell
+python -m precedent_poc.checks.baseline
+python -m precedent_poc.checks.audit
+python -m precedent_poc.checks.site_check
+python -m precedent_poc.checks.partner_check
+python -m precedent_poc.checks.record
+```
+
+The local `data/` folder holds the sample, graph cache, database, comparison,
+aggregate reports, per-observation hit IDs and the scientific workspace archive.
+The pilot is a development experiment. A production change still requires the
+repository's independent chemistry review and untouched evaluation.

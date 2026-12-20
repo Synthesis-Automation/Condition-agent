@@ -1,0 +1,147 @@
+{
+  "schema_version": "condition_development_panel.v1",
+  "purpose": "Six hypothetical C–N questions for development. They were fixed before testing coverage. No measured outcomes or gold recipes.",
+  "assignment": {
+    "reference_search_limit": 512,
+    "reference_rows": 5
+  },
+  "motif_index": [
+    "electrophile",
+    "product",
+    "other_partner",
+    "other_partner_detail",
+    "other_product_detail",
+    "electrophile_detail",
+    "electrophile_product_detail"
+  ],
+  "alignment": {
+    "precursor": "Anchor SMARTS atom 0 to its aligned reactant endpoint of the formed bond.",
+    "product": "Require that the two SMARTS atom positions in product_anchors match the same retained product bond, ordered electrophile then other partner. Indices start at zero.",
+    "product_anchors": {
+      "C": {
+        "1": [
+          0,
+          1
+        ],
+        "4": [
+          0,
+          1
+        ],
+        "6": [
+          0,
+          1
+        ]
+      }
+    }
+  },
+  "structural_checks": {
+    "local": [
+      0,
+      1,
+      2
+    ],
+    "electrophile_detail": [
+      0,
+      1,
+      2,
+      5,
+      6
+    ],
+    "partner_detail": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "joint": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ]
+  },
+  "cases": {
+    "C7": {
+      "description": "Replace chlorine at C2 of 5-bromo-2-chloropyridine with N-methylpiperazine. Retain the C5 bromide and couple through the free piperazine NH.",
+      "reaction": "Clc1ncc(Br)cc1.CN1CCNCC1>>CN1CCN(c2ncc(Br)cc2)CC1",
+      "patterns": [
+        "c1(Cl)ncccc1",
+        "c1([N;H0])ncccc1",
+        "[NH]1CCNCC1",
+        "[NH]1CCN([CH3])CC1",
+        "c-N1CCN([CH3])CC1",
+        "c1(Cl)ncc(Br)cc1",
+        "c1([N;H0])ncc(Br)cc1"
+      ]
+    },
+    "C8": {
+      "description": "Replace chlorine at C4 of 4,6-dichloroquinazoline with a fluoroaniline carrying a terminal alkyne. Retain the C6 chloride and the alkyne.",
+      "reaction": "Clc1ncnc2ccc(Cl)cc12.Nc1cc(C#C)c(F)cc1>>C#Cc1cc(Nc2ncnc3ccc(Cl)cc23)ccc1F",
+      "patterns": [
+        "c1(Cl)ncncc1",
+        "c1([NH])ncncc1",
+        "[NH2]-c1ccccc1",
+        "[NH2]-c1cc(C#[CH])ccc1",
+        "c-[NH]-c1cc(C#[CH])ccc1",
+        "c1(Cl)ncnc2ccc(Cl)cc12",
+        "c1([NH])ncnc2ccc(Cl)cc12"
+      ]
+    },
+    "C9": {
+      "description": "Arylate the nitrogen of 2-pyrrolidone at an aryl bromide ortho to a nitrile. Preserve the aryl fluoride and lactam carbonyl.",
+      "reaction": "Brc1ccc(F)cc1C#N.O=C1NCCC1>>O=C1N(c2ccc(F)cc2C#N)CCC1",
+      "patterns": [
+        "c1(Br)ccccc1",
+        "c1([N;H0])ccccc1",
+        "[NH;R]-[C;R](=O)-[C;R]",
+        "[NH]1C(=O)[CH2][CH2][CH2]1",
+        "c-N1C(=O)[CH2][CH2][CH2]1",
+        "c1(Br)ccccc1C#N",
+        "c1([N;H0])ccccc1C#N"
+      ]
+    },
+    "C10": {
+      "description": "Couple 2-amino-5-methylpyridine through its exocyclic nitrogen to an electron-rich aryl bromide. Retain the ortho fluoride and para methoxy group.",
+      "reaction": "Brc1c(F)cc(OC)cc1.Nc1ncc(C)cc1>>COc1ccc(Nc2ncc(C)cc2)c(F)c1",
+      "patterns": [
+        "c1(Br)ccccc1",
+        "c1([NH])ccccc1",
+        "[NH2]-c1ncccc1",
+        "[NH2]-c1ncc([CH3])cc1",
+        "c-[NH]-c1ncc([CH3])cc1",
+        "c1(Br)c(F)cc(O[CH3])cc1",
+        "c1([NH])c(F)cc(O[CH3])cc1"
+      ]
+    },
+    "C11": {
+      "description": "Aminate a 5-bromothiazole next to a methyl ester with a benzylamine bearing a free hydroxymethyl group. Preserve the ester and alcohol.",
+      "reaction": "Brc1sc(C)nc1C(=O)OC.NCc1cccc(CO)c1>>COC(=O)c1nc(C)sc1NCc1cccc(CO)c1",
+      "patterns": [
+        "c1(Br)scnc1",
+        "c1([NH])scnc1",
+        "[NH2]-[CH2]-c1ccccc1",
+        "[NH2]-[CH2]-c1cc([CH2][OH])ccc1",
+        "c-[NH]-[CH2]-c1cc([CH2][OH])ccc1",
+        "c1(Br)scnc1C(=O)O[CH3]",
+        "c1([NH])scnc1C(=O)O[CH3]"
+      ]
+    },
+    "C12": {
+      "description": "Arylate 3,3-difluoropiperidine at the iodide of a bromo-iodoarene bearing an ortho methyl group. Keep the aryl bromide intact.",
+      "reaction": "Ic1c(C)cc(Br)cc1.FC1(F)CCCNC1>>Cc1cc(Br)ccc1N1CC(F)(F)CCC1",
+      "patterns": [
+        "c1(I)ccccc1",
+        "c1([N;H0])ccccc1",
+        "[NH]1CCCCC1",
+        "[NH]1CC(F)(F)CCC1",
+        "c-N1CC(F)(F)CCC1",
+        "c1(I)c([CH3])cc(Br)cc1",
+        "c1([N;H0])c([CH3])cc(Br)cc1"
+      ]
+    }
+  }
+}

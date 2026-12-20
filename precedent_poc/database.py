@@ -1,0 +1,326 @@
+"""Small Python surface over a read-only observation snapshot."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from functools import cached_property
+import json
+from pathlib import Path
+import sqlite3
+from typing import Any, Callable, Iterator, Literal, overload
+import zlib
+
+from rdkit import Chem, rdBase
+from rdkit.Chem import rdSubstructLibrary as sl
+
+from reactive_taxonomy.chemistry.molecule_components import (
+    canonical_molecule_components,
+    concrete_material_side,
+)
+from reactive_taxonomy.chemistry.smarts_cache import compile_smarts
+from reactive_taxonomy.reaction_graph import ReactionGraph
+from reactive_taxonomy.reaction_models import ReactionAtomReference
+
+from .sites import _SiteQuery
+
+SCHEMA = "precedent_poc.v1"
+_DEFAULT = Path(__file__).resolve().parent / "data" / "precedents.sqlite"
+_ELEMENTS = frozenset(Chem.GetPeriodicTable().GetElementSymbol(i) for i in range(1, 119))
+
+
+def components(smiles: str) -> tuple[str, ...]:
+    """Get map-independent, stereo-aware identities for one complete input side."""
+    if not concrete_material_side(smiles):
+        return ()
+    return canonical_molecule_components(smiles) or ()
+
+
+def element_pair(first: str, second: str) -> str:
+    """Canonicalize an unordered pair of element symbols, without inferring order."""
+    if first not in _ELEMENTS or second not in _ELEMENTS:
+        raise ValueError("Expected two element symbols, e.g. C-N")
+    return "-".join(sorted((first, second)))
+
+
+def _short(text: str, width: int) -> str:
+    return text if len(text) <= width else text[:width-1] + "…"
+
+
+def _display_name(kind: str, value: str) -> str:
+    """Keep the supplied identifier unless the local registry resolves it cleanly."""
+    from condition_registry import resolve_identifier
+
+    match = resolve_identifier(value, identifier_type=kind)
+    if match.status == "resolved" and match.substance and not match.warnings:
+        return match.substance.canonical_name or value
+    return value
+
+
+def _labels(conditions: dict[str, Any], *, resolve: bool = False) -> tuple[list[str], set[str]]:
+    """Keep every identifier searchable and one display value per identified component."""
+    labels, values = [], set()
+    for component in conditions["components"]:
+        ids = [(x["identifier_type"], str(x["value"]).strip())
+               for x in component["identifiers"] if x.get("value") and str(x["value"]).strip()]
+        if not ids:
+            continue
+        label = next((v for k, v in ids if k == "name"), ids[0][1])
+        if resolve and len(ids) == 1 and ids[0][0] in ("cas", "smiles"):
+            label = _display_name(*ids[0])
+        labels.append(label)
+        values.update(v for _, v in ids)
+    return labels, values
+
+
+@dataclass(frozen=True, repr=False)
+class Observation:
+    """An observation with lazy source and graph access while its database is open."""
+
+    _db: Database
+    _n: int
+    observation_id: str
+    source: str
+    reference: str
+    reaction_smiles: str
+    ingredients: tuple[str, ...]
+    ingestion_status: str
+    missing_sides: tuple[str, ...]
+    graph_status: str
+
+    def __repr__(self) -> str:
+        return f"Observation({self.observation_id!r}, {self.graph_status}, {self.source})"
+
+    @property
+    def raw(self) -> dict[str, Any]:
+        """Fresh copy of the complete intermediate record including conditions and outcomes."""
+        payload, = self._db._con.execute("SELECT payload FROM originals WHERE n=?", (self._n,)).fetchone()
+        return json.loads(zlib.decompress(payload))
+
+    @cached_property
+    def ingredient_names(self) -> tuple[str, ...]:
+        """Optional registry display for unambiguous single CAS or SMILES identifiers."""
+        labels, _ = _labels(self.raw["conditions"], resolve=True)
+        return tuple(labels)
+
+    @cached_property
+    def stage_count(self) -> int | None:
+        """Return the declared count. A single stage alone does not establish a recipe."""
+        value = self.raw["conditions"].get("declared_stage_count")
+        return value if type(value) is int and value > 0 else None
+
+    @cached_property
+    def graph(self) -> ReactionGraph:
+        """Immutable graph, including atom correspondence, edits and warnings."""
+        payload, = self._db._con.execute(
+            "SELECT payload FROM graphs WHERE smiles=?", (self.reaction_smiles,)
+        ).fetchone()
+        return ReactionGraph.from_dict(json.loads(zlib.decompress(payload)))
+
+    def atom(self, ref: ReactionAtomReference) -> Chem.Atom:
+        """Return a fresh RDKit atom for an edit endpoint from this observation's graph."""
+        graph = self.graph
+        if not isinstance(ref, ReactionAtomReference) or not any(
+            ref is endpoint for e in graph.edits
+            for endpoint in (e.atom_1, e.atom_2, e.product_atom_1, e.product_atom_2)
+        ):
+            raise ValueError("Use an existing endpoint from this row's graph.edits")
+        side = {"reactant": graph.reactants, "product": graph.products}.get(ref.side, ())
+        component = next((c for c in side if c.component_index == ref.component_index), None)
+        if component is None:
+            raise ValueError("Missing graph component")
+        atom = component.mol().GetAtomWithIdx(ref.atom_index)
+        if atom.GetSymbol() != ref.element or atom.GetFormalCharge() != ref.formal_charge:
+            raise ValueError("Graph endpoint disagrees with its component")
+        return atom
+
+    @property
+    def reactants(self) -> tuple[Chem.Mol, ...]:
+        """Fresh RDKit molecules in the graph's component and atom order."""
+        return tuple(c.mol() for c in self.graph.reactants)
+
+    @property
+    def products(self) -> tuple[Chem.Mol, ...]:
+        """Fresh RDKit products in graph order."""
+        return tuple(c.mol() for c in self.graph.products)
+
+
+@dataclass(frozen=True, repr=False)
+class Selection:
+    """Ordered local row keys. Iteration fetches compact observations in batches."""
+
+    _db: Database
+    _keys: tuple[int, ...]
+
+    def __len__(self) -> int:
+        return len(self._keys)
+
+    def __repr__(self) -> str:
+        return f"Selection({len(self)} observations)"
+
+    def __iter__(self) -> Iterator[Observation]:
+        for start in range(0, len(self), 256):
+            yield from self._db._rows(self._keys[start:start+256])
+
+    @overload
+    def __getitem__(self, index: int) -> Observation: ...
+
+    @overload
+    def __getitem__(self, index: slice) -> Selection: ...
+
+    def __getitem__(self, index: int | slice) -> Observation | Selection:
+        if isinstance(index, slice):
+            return Selection(self._db, self._keys[index])
+        return next(self._db._rows((self._keys[index],)))
+
+    def __and__(self, other: Selection) -> Selection:
+        if not isinstance(other, Selection) or other._db is not self._db:
+            raise ValueError("Selections must use the same open database")
+        allowed = set(other._keys)
+        return Selection(self._db, tuple(n for n in self._keys if n in allowed))
+
+    def filter(self, predicate: Callable[[Observation], bool]) -> Selection:
+        """Apply a custom Python test locally while preserving order."""
+        return Selection(self._db, tuple(o._n for o in self if predicate(o)))
+
+    def at_site(self, smarts: str) -> Selection:
+        """Match one observed intercomponent bond, e.g. [c:1]Cl.[NH2:2]c>>[c:1][NH:2]c.
+
+        Each reactant motif marks one endpoint. The product marks both ends of
+        that same new bond. Query maps need not match source atom-map numbers.
+        """
+        query = _SiteQuery.parse(smarts)
+        candidates = self
+        # Restrict large scans with the existing molecule index. When a side was
+        # unindexable, always check its underlying graph before deciding.
+        if len(self) > 512:
+            missing = {n for n, in self._db._con.execute(
+                "SELECT n FROM observations WHERE missing_sides != '[]'"
+            )}
+            for pattern, side in ((query.left, "reactant"), (query.right, "reactant"),
+                                  (query.product, "product")):
+                matched = self._db.substructure(pattern.text, side=side)
+                keep = missing.union(matched._keys)
+                candidates = Selection(self._db, tuple(n for n in candidates._keys if n in keep))
+                if len(candidates) <= 512:
+                    break
+        checked: dict[str, bool] = {}
+
+        def matches(row: Observation) -> bool:
+            if row.reaction_smiles not in checked:
+                checked[row.reaction_smiles] = query.matches(row.graph)
+            return checked[row.reaction_smiles]
+
+        return candidates.filter(matches)
+
+    def preview(self, limit: int = 5) -> list[dict[str, str | int | None]]:
+        """Return a short display sample, preserving IDs for exact lookup."""
+        if not 0 <= limit <= 20:
+            raise ValueError("Preview limit must be 0–20. Iterate or slice for larger analyses.")
+        return [
+            {"id": o.observation_id, "graph": o.graph_status, "stages": o.stage_count,
+             "ingredients": _short(" | ".join(o.ingredients), 92),
+             "reference": _short(o.reference, 64)}
+            for o in self[:limit]
+        ]
+
+
+class Database:
+    """Read-only access to the frozen pilot. Open only locally built RDKit indexes."""
+
+    def __init__(self, path: Path = _DEFAULT) -> None:
+        from .graphs import chemistry_key
+
+        self._con = sqlite3.connect(Path(path).resolve().as_uri() + "?mode=ro", uri=True)
+        try:
+            self._con.execute("PRAGMA query_only=ON")
+            self.metadata = dict(self._con.execute("SELECT key,value FROM metadata"))
+            if (self.metadata.get("schema") != SCHEMA or self.metadata.get("rdkit") != rdBase.rdkitVersion
+                    or self.metadata.get("chemistry") != chemistry_key()):
+                raise ValueError("Incompatible pilot snapshot. Rebuild with the current chemistry.")
+        except Exception:
+            self.close()
+            raise
+        self._library: sl.SubstructLibrary | None = None
+
+    def __enter__(self) -> Database:
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.close()
+
+    def close(self) -> None:
+        """Release the SQLite handle and any loaded substructure library."""
+        self._library = None
+        self._con.close()
+
+    def _rows(self, keys: tuple[int, ...]) -> Iterator[Observation]:
+        sql = """SELECT o.n, o.observation_id, o.source, o.reference, o.smiles, o.ingredients,
+                        o.ingestion_status, o.missing_sides, g.status
+                 FROM json_each(?) j JOIN observations o ON o.n=j.value
+                 JOIN graphs g ON o.smiles=g.smiles ORDER BY j.key"""
+        for n, oid, source, ref, smiles, labels, status, missing, graph in self._con.execute(
+            sql, (json.dumps(keys),)
+        ):
+            yield Observation(self, n, oid, source, ref, smiles, tuple(json.loads(labels)),
+                              status, tuple(json.loads(missing)), graph)
+
+    def get(self, observation_id: str) -> Observation:
+        """Fetch one observation by its full source ID."""
+        row = self._con.execute("SELECT n FROM observations WHERE observation_id=?", (observation_id,)).fetchone()
+        if row is None:
+            raise KeyError(observation_id)
+        return next(self._rows(row))
+
+    def reactions(
+        self, *, reactant: str | None = None, product: str | None = None,
+        formed_bond: str | None = None, broken_bond: str | None = None,
+        ingredient: str | None = None, reference: str | None = None, source: str | None = None,
+    ) -> Selection:
+        """Intersect exact component, observed edit and literal evidence filters."""
+        clauses, params = [], []
+        for field, value in (("source", source), ("reference", reference)):
+            if value is not None:
+                clauses.append(f"{field}=?")
+                params.append(value)
+        if ingredient is not None:
+            if not ingredient.strip():
+                raise ValueError("Expected a recorded identifier")
+            clauses.append("n IN (SELECT n FROM identifiers WHERE value=?)")
+            params.append(ingredient.strip())
+        for side, value in (("reactant", reactant), ("product", product)):
+            if value is not None:
+                parts = components(value)
+                if len(parts) != 1:
+                    raise ValueError("Provide one concrete component as SMILES")
+                clauses.append("n IN (SELECT n FROM components WHERE side=? AND id="
+                               "(SELECT id FROM molecules WHERE smiles=?))")
+                params.extend((side, parts[0]))
+        for kind, value in (("formed", formed_bond), ("broken", broken_bond)):
+            if value is not None:
+                first, _, second = value.partition("-")
+                clauses.append("smiles IN (SELECT smiles FROM bonds WHERE kind=? AND pair=?)")
+                params.extend((kind, element_pair(first, second)))
+        where = " WHERE " + " AND ".join(clauses) if clauses else ""
+        rows = self._con.execute("SELECT n FROM observations" + where + " ORDER BY n", params)
+        return Selection(self, tuple(n for n, in rows))
+
+    def substructure(self, smarts: str, *, side: Literal["reactant", "product"]) -> Selection:
+        """Match a SMARTS within one concrete component on the specified side."""
+        if side not in ("reactant", "product"):
+            raise ValueError("Expected 'reactant' or 'product'")
+        pattern = compile_smarts(smarts, validate=True)
+        if pattern is None or not pattern.GetNumAtoms():
+            raise ValueError("Expected nonempty SMARTS")
+        if self._library is None:
+            payload, = self._con.execute("SELECT payload FROM library").fetchone()
+            self._library = sl.SubstructLibrary(payload)
+        if not len(self._library):
+            return Selection(self, ())
+        ids = self._library.GetMatches(pattern, useChirality=True, numThreads=1,
+                                       maxResults=len(self._library))
+        rows = self._con.execute(
+            """SELECT DISTINCT n FROM components WHERE side=?
+               AND id IN (SELECT value FROM json_each(?)) ORDER BY n""",
+            (side, json.dumps(list(ids))),
+        )
+        return Selection(self, tuple(n for n, in rows))

@@ -1,0 +1,173 @@
+{
+  "schema_version": "condition_development_panel.v1",
+  "purpose": "Eight hypothetical C–N questions fixed before paired development searches. No measured outcomes or gold recipes.",
+  "assignment": {
+    "reference_search_limit": 512,
+    "reference_rows": 5
+  },
+  "motif_index": [
+    "electrophile",
+    "product",
+    "other_partner",
+    "other_partner_detail",
+    "other_product_detail",
+    "electrophile_detail",
+    "electrophile_product_detail"
+  ],
+  "alignment": {
+    "precursor": "Anchor SMARTS atom 0 to its aligned reactant endpoint of the formed bond.",
+    "product": "Require that the two SMARTS atom positions in product_anchors match the same retained product bond, ordered electrophile then other partner. Indices start at zero.",
+    "product_anchors": {
+      "C": {
+        "1": [
+          0,
+          1
+        ],
+        "4": [
+          0,
+          1
+        ],
+        "6": [
+          0,
+          1
+        ]
+      }
+    }
+  },
+  "structural_checks": {
+    "local": [
+      0,
+      1,
+      2
+    ],
+    "electrophile_detail": [
+      0,
+      1,
+      2,
+      5,
+      6
+    ],
+    "partner_detail": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "joint": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ]
+  },
+  "cases": {
+    "C13": {
+      "description": "Replace chlorine at C2 of 2-chloro-5-fluoropyrimidine with the free nitrogen of N-Boc-piperazine. Retain the C5 fluoride and Boc group.",
+      "reaction": "Clc1ncc(F)cn1.CC(C)(C)OC(=O)N1CCNCC1>>CC(C)(C)OC(=O)N1CCN(c2ncc(F)cn2)CC1",
+      "patterns": [
+        "c1(Cl)ncccn1",
+        "c1([N;H0])ncccn1",
+        "[NH]1CCNCC1",
+        "[NH]1CCN(C(=O)OC(C)(C)C)CC1",
+        "c-N1CCN(C(=O)OC(C)(C)C)CC1",
+        "c1(Cl)ncc(F)cn1",
+        "c1([N;H0])ncc(F)cn1"
+      ]
+    },
+    "C14": {
+      "description": "Couple methyl 4-bromobenzoate with 4-fluoroaniline. Preserve the methyl ester and fluoride in the diarylamine.",
+      "reaction": "Brc1ccc(C(=O)OC)cc1.Nc1ccc(F)cc1>>COC(=O)c1ccc(Nc2ccc(F)cc2)cc1",
+      "patterns": [
+        "c1(Br)ccccc1",
+        "c1([NH])ccccc1",
+        "[NH2]-c1ccccc1",
+        "[NH2]-c1ccc(F)cc1",
+        "c-[NH]-c1ccc(F)cc1",
+        "c1(Br)ccc(C(=O)O[CH3])cc1",
+        "c1([NH])ccc(C(=O)O[CH3])cc1"
+      ]
+    },
+    "C15": {
+      "description": "N-arylate 2-methylmorpholine at an aryl bromide bearing an ortho chloride and a para trifluoromethyl group. Keep the aryl chloride.",
+      "reaction": "Brc1c(Cl)cc(C(F)(F)F)cc1.CC1CNCCO1>>CC1CN(c2c(Cl)cc(C(F)(F)F)cc2)CCO1",
+      "patterns": [
+        "c1(Br)ccccc1",
+        "c1([N;H0])ccccc1",
+        "[NH]1CCOCC1",
+        "[NH]1CC([CH3])OCC1",
+        "c-N1CC([CH3])OCC1",
+        "c1(Br)c(Cl)cc(C(F)(F)F)cc1",
+        "c1([N;H0])c(Cl)cc(C(F)(F)F)cc1"
+      ]
+    },
+    "C16": {
+      "description": "Replace chlorine at C2 of 2-chloro-5-cyanopyridine with the free aniline nitrogen of 4-aminoacetanilide. Preserve the amide NH and nitrile.",
+      "reaction": "Clc1ncc(C#N)cc1.Nc1ccc(NC(C)=O)cc1>>CC(=O)Nc1ccc(Nc2ncc(C#N)cc2)cc1",
+      "patterns": [
+        "c1(Cl)ncccc1",
+        "c1([NH])ncccc1",
+        "[NH2]-c1ccccc1",
+        "[NH2]-c1ccc([NH]C(=O)[CH3])cc1",
+        "c-[NH]-c1ccc([NH]C(=O)[CH3])cc1",
+        "c1(Cl)ncc(C#N)cc1",
+        "c1([NH])ncc(C#N)cc1"
+      ]
+    },
+    "C17": {
+      "description": "Monoaminate 2,4-dichloropyrimidine at C4 with 3,4-dimethoxyaniline. Preserve the C2 chloride.",
+      "reaction": "Clc1nc(Cl)ncc1.Nc1cc(OC)c(OC)cc1>>COc1cc(Nc2nc(Cl)ncc2)ccc1OC",
+      "patterns": [
+        "c1(Cl)ncncc1",
+        "c1([NH])ncncc1",
+        "[NH2]-c1ccccc1",
+        "[NH2]-c1cc(O[CH3])c(O[CH3])cc1",
+        "c-[NH]-c1cc(O[CH3])c(O[CH3])cc1",
+        "c1(Cl)nc(Cl)ncc1",
+        "c1([NH])nc(Cl)ncc1"
+      ]
+    },
+    "C18": {
+      "description": "N-arylate 4-hydroxypiperidine at the chloride of 4-chloro-N,N-dimethylbenzamide. Preserve the free alcohol and tertiary amide.",
+      "reaction": "Clc1ccc(C(=O)N(C)C)cc1.OC1CCNCC1>>CN(C)C(=O)c1ccc(N2CCC(O)CC2)cc1",
+      "patterns": [
+        "c1(Cl)ccccc1",
+        "c1([N;H0])ccccc1",
+        "[NH]1CCCCC1",
+        "[NH]1CCC([OH])CC1",
+        "c-N1CCC([OH])CC1",
+        "c1(Cl)ccc(C(=O)N([CH3])[CH3])cc1",
+        "c1([N;H0])ccc(C(=O)N([CH3])[CH3])cc1"
+      ]
+    },
+    "C19": {
+      "description": "Monoarylate 4-hydroxybenzylamine through nitrogen at an aryl bromide with an ortho methyl and a meta nitrile. Retain the free phenol.",
+      "reaction": "Brc1cc(C#N)ccc1C.NCc1ccc(O)cc1>>Cc1ccc(C#N)cc1NCc1ccc(O)cc1",
+      "patterns": [
+        "c1(Br)ccccc1",
+        "c1([NH])ccccc1",
+        "[NH2]-[CH2]-c1ccccc1",
+        "[NH2]-[CH2]-c1ccc([OH])cc1",
+        "c-[NH]-[CH2]-c1ccc([OH])cc1",
+        "c1(Br)cc(C#N)ccc1[CH3]",
+        "c1([NH])cc(C#N)ccc1[CH3]"
+      ]
+    },
+    "C20": {
+      "description": "Couple the exocyclic amine of N-Boc-3-aminopyrrolidine at C5 of 5-bromo-2-chloropyridine. Retain the C2 chloride and Boc group.",
+      "reaction": "Brc1ccc(Cl)nc1.NC1CCN(C(=O)OC(C)(C)C)C1>>CC(C)(C)OC(=O)N1CCC(Nc2ccc(Cl)nc2)C1",
+      "patterns": [
+        "c1(Br)cccnc1",
+        "c1([NH])cccnc1",
+        "[NH2]-[CH;R]([CH2])[CH2]",
+        "[NH2]-[CH]1CCN(C(=O)OC(C)(C)C)C1",
+        "c-[NH]-[CH]1CCN(C(=O)OC(C)(C)C)C1",
+        "c1(Br)ccc(Cl)nc1",
+        "c1([NH])ccc(Cl)nc1"
+      ]
+    }
+  }
+}
