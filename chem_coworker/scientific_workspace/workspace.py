@@ -164,31 +164,21 @@ class ScientificWorkspace:
         return run_python(self.store, script, parameters, evidence_refs, timeout_seconds, cancel)
 
     def precedents(self) -> PrecedentLibrary:
-        """Find reported reactions by molecule, transformation or bond.
-
-        Check page.truncated and open original reports with page.observations().
-        Use help(db.find_transformation) for exact reaction lookup.
-        """
+        """Find molecules, transformations or bonds. Check page.truncated and page.observations()."""
         from .precedent_library import PrecedentLibrary
 
         return PrecedentLibrary(self)
 
     def materials(self) -> MaterialLibrary:
-        """Check compounds, reported ingredients or starting materials.
-
-        Use m.check_recipe(observation) or m.check_route(route_ref) for saved evidence.
-        Local listings and supplier records cannot establish physical stock.
-        """
+        """Check materials, recipes or routes. A supplier listing cannot confirm physical stock."""
         from .materials import MaterialLibrary
 
         return MaterialLibrary(self)
 
     def conditions(self, reaction_smiles: str) -> ConditionQuery:
-        """Find condition precedents for reactants>>products.
+        """Find reports for reactants>>products. Search up to 512 candidates.
 
-        Use pool.at_site() for local chemistry and review.get(id).brief() for a report.
-        Keep review.artifact_ref for q.resume_review(ref) and q.evidence(ref, row_ids).
-        A source outcome does not establish transfer to the target.
+        Cite with q.evidence(review.artifact_ref, row_ids).
         """
         from .conditions import ConditionQuery
 
@@ -316,15 +306,19 @@ class ScientificWorkspace:
         if (not isinstance(selected, list) or not 1 <= len(selected) <= 10
                 or not all(isinstance(name, str) for name in selected)):
             raise ValueError("Select 1..10 public names")
+        public = {key for key, value in vars(ScientificWorkspace).items()
+                  if not key.startswith("_") and (inspect.isfunction(value) or isinstance(value, classmethod))}
         operations = {}
-        if any(name not in HELPER_EXAMPLES for name in selected):
+        if any(name not in public for name in selected):
             operations = {entry["name"]: entry for entry in self.operations.catalog()}
         entries = []
         for name in selected:
-            if name in HELPER_EXAMPLES:
+            if name in public:
                 method = getattr(self, name)
                 entries.append({"name": name, "signature": str(inspect.signature(method)),
-                                "description": inspect.getdoc(method), "example": HELPER_EXAMPLES[name]})
+                                "description": inspect.getdoc(method)})
+                if name in HELPER_EXAMPLES:
+                    entries[-1]["example"] = HELPER_EXAMPLES[name]
             elif name in operations:
                 entries.append(operations[name])
             else:

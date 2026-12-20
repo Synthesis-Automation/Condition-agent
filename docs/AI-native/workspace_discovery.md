@@ -7,6 +7,9 @@ It returns the same short records as asking for `conditions`, `precedents`
 and `materials` individually. It makes no scientific calls and does not
 load the operation catalogue. Availability of the underlying indexes still
 depends on the investigation. Use `w.capabilities()` to check availability.
+Named help covers all public workspace methods and recorded operations.
+The [paired interface pilot](compact_interface_pilot.md) describes the
+current short views and how to request full identifiers and fields.
 
 ## One way to get started
 
@@ -63,7 +66,7 @@ examples. Scientific search, scoring, identity and recipe rules are unchanged.
 
 | Need | Use | Distinction |
 |---|---|---|
-| A few source details | `row.brief()` | One reviewed report with evidence and warnings |
+| A few source details | `row.brief()` | Source, ingredients, outcome and screen. Use `detailed=True` for the full context and warning codes |
 | Custom local analysis | `row.fields()` | Full columns including raw identifiers |
 | Counts and search limits | `review.summary()` | Summarizes the current selection |
 | Counts by a chosen field | `review.counts(lambda row: row.screen)` | Takes a function that returns the key for each row |
@@ -83,9 +86,10 @@ Rebuild labels when the selection changes. Retain every original report.
 
 ## What changed in the default instructions
 
-- The workspace usage text fell from 4,088 to 3,288 tokens. The optional
-  conditions guide fell from 1,399 to 730. The three-example menu is 318
-  tokens when printed. Measurements use `o200k_base` on these resources alone.
+- The workspace usage text fell from 4,088 to 3,288 tokens, then to 1,772.
+  The optional conditions guide fell from 1,399 to 730. The three-example
+  menu fell from 318 to 239 tokens when printed. Measurements use
+  `o200k_base` on these resources alone.
   The scientific chat prompt also contains the operation catalogue, shared
   evidence rules, environment and answer requirements.
 - Detailed ingredient grouping moved to a separate guide available on

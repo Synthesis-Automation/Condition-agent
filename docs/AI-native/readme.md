@@ -21,7 +21,8 @@ print(w.help())
 | [Material and stock evidence](materials.md) | `m = w.materials()` | `checks = m.check_many(inputs)` |
 
 For one entry use `w.help("conditions")`. The same lookup accepts up to ten
-workspace helpers or operation names. For a method on a returned object,
+public workspace method or operation names, including `w.help("capabilities")`.
+For a method on a returned object,
 use Python `help(pool.at_site)` or `help(db.get_observations)`. For example,
 `w.help("get_observations")` describes the underlying operation that shares
 that name. Check `w.capabilities()` if an index is missing.
@@ -48,8 +49,14 @@ in [the evidence export](condition_reviews.md#export-evidence-by-review-row-id).
 Open [ingredient groups](condition_reviews.md#inspect-literal-ingredients-and-tentative-groups)
 only when they help distinguish a crowded set of reports.
 
-See the [interface audit](workspace_discovery.md) for what is available on
-demand and how the different IDs work.
+See the [interface audit](workspace_discovery.md) for how the different IDs
+work and the [paired pilot](compact_interface_pilot.md) for the measured cost
+of each view and how to expand a compact record.
+
+The [ten-reaction evaluation](condition_task_panel.md) compares two fresh
+agent selections with the first five indexed reports per target. It covers
+six difficult C–N reactions and three examples where checking the publication
+clarified an ingredient or its role.
 
 ## Retrosynthesis in scientific chat
 
@@ -2170,7 +2177,8 @@ individual recipes in one recorded call. Apply `review.for_leads(split.matched)`
 to explore the matching reports. Inspect `review.ingredients()` for literal terms
 and `review.groups(key)` for reversible, caller-defined groups. Use
 `review.summary()` for counts and `row.brief()` for the source, outcome,
-ingredients and target rule coverage. Export exact selected observations
+ingredients and target rule coverage. Use `row.brief(detailed=True)` for the
+full context, warning codes and stages. Export exact selected observations
 with `q.evidence(review.artifact_ref, row_ids)`.
 To continue in another script, use `q.resume(search_ref)` or
 `q.resume_review(review_ref)` in the same investigation.

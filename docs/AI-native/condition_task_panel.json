@@ -1,0 +1,242 @@
+{
+  "schema_version": "condition_development_panel.v1",
+  "purpose": "Hypothetical new questions for local development. No gold recipes or measured target outcomes.",
+  "assignment": {
+    "order_per_round": [
+      "C1",
+      "A3",
+      "C2",
+      "S3",
+      "C3",
+      "C4",
+      "A4",
+      "C5",
+      "S4",
+      "C6"
+    ],
+    "rounds": 2,
+    "seconds_per_session": 210,
+    "goal": "Recommend up to five chemically diverse, literature-supported condition systems for {target}. Prioritize the reaction center and nearby functional groups. Explain important uncertainties. Give fewer when warranted.\n\nUse only local Python in this directory, starting with \"from access import w,rx\". No web, prior studies, source-code searches or other files. Return JSON with review_ref and leads, each with original review row_id, system, match and gap. These IDs supply the citations. Finish before {deadline} UTC (limit {seconds} seconds).",
+    "reference_search_limit": 512,
+    "reference_rows": 5
+  },
+  "motif_index": [
+    "electrophile",
+    "product",
+    "other_partner",
+    "other_partner_detail",
+    "other_product_detail",
+    "electrophile_detail",
+    "electrophile_product_detail"
+  ],
+  "alignment": {
+    "precursor": "Anchor SMARTS atom 0 to its aligned reactant endpoint of the formed bond.",
+    "product": "Require that the two SMARTS atom positions in product_anchors match the same retained product bond, ordered electrophile then other partner. Indices start at zero.",
+    "product_anchors": {
+      "C": {
+        "1": [
+          0,
+          1
+        ],
+        "4": [
+          0,
+          1
+        ],
+        "6": [
+          0,
+          1
+        ]
+      },
+      "A": {
+        "1": [
+          0,
+          2
+        ],
+        "4": [
+          0,
+          2
+        ],
+        "6": [
+          0,
+          2
+        ]
+      },
+      "S": {
+        "1": [
+          0,
+          1
+        ],
+        "4": [
+          1,
+          0
+        ],
+        "6": [
+          0,
+          1
+        ]
+      }
+    }
+  },
+  "structural_checks": {
+    "local": [
+      0,
+      1,
+      2
+    ],
+    "electrophile_detail": [
+      0,
+      1,
+      2,
+      5,
+      6
+    ],
+    "partner_detail": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "joint": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ]
+  },
+  "cases": {
+    "C1": {
+      "reaction": "Clc1c(C)cc(OC)cc1.Nc1c(C)ccc(F)c1>>COc1ccc(Nc2c(C)ccc(F)c2)c(C)c1",
+      "focus": "Aryl chloride with a para methoxy group and ortho methyl substitution on both partners. Retain the aniline fluoride.",
+      "patterns": [
+        "c1(Cl)ccccc1",
+        "c1([NH])ccccc1",
+        "[NH2]-c1ccccc1",
+        "[NH2]-c1c([C;X4])cccc1",
+        "c-[NH]-c1c([C;X4])cccc1",
+        "c1(Cl)c([C;X4])cc(O[#6])cc1",
+        "c1([NH])c([C;X4])cc(O[#6])cc1"
+      ]
+    },
+    "C2": {
+      "reaction": "Clc1ncc(Br)cn1.O[C@@H]1CCNC1>>O[C@@H]1CCN(c2ncc(Br)cn2)C1",
+      "focus": "Aminate C2 of a chloropyrimidine, retaining C5 bromide and a chiral alcohol. Direct substitution is a candidate.",
+      "patterns": [
+        "c1(Cl)ncccn1",
+        "c1([N;H0])ncccn1",
+        "[NH;R]1CCCC1",
+        "[NH;R]1CC([OH])CC1",
+        "c-N1CC([OH])CC1",
+        "c1(Cl)ncc(Br)cn1",
+        "c1([N;H0])ncc(Br)cn1"
+      ]
+    },
+    "C3": {
+      "reaction": "Brc1cc(F)cnc1C(F)(F)F.Nc1ccc(O)c(F)c1>>Oc1ccc(Nc2cc(F)cnc2C(F)(F)F)cc1F",
+      "focus": "N-arylate a free aminophenol at a pyridyl bromide next to trifluoromethyl. Preserve both fluorides and the phenolic OH.",
+      "patterns": [
+        "c1(Br)cccnc1",
+        "c1([NH])cccnc1",
+        "[NH2]-c1ccccc1",
+        "[NH2]-c1ccc([OH])cc1",
+        "c-[NH]-c1ccc([OH])cc1",
+        "c1(Br)cccnc1C(F)(F)F",
+        "c1([NH])cccnc1C(F)(F)F"
+      ]
+    },
+    "C4": {
+      "reaction": "COC(=O)c1cc(F)ccc1I.CC(C)(C)OC(=O)N1CCNCC1>>COC(=O)c1cc(F)ccc1N1CCN(C(=O)OC(C)(C)C)CC1",
+      "focus": "Couple an ortho-ester aryl iodide to N-Boc-piperazine, keeping the Boc group, methyl ester and fluoride.",
+      "patterns": [
+        "c1(I)ccccc1",
+        "c1([N;H0])ccccc1",
+        "[NH]1CCNCC1",
+        "[NH]1CCN(C(=O)OC(C)(C)C)CC1",
+        "c-N1CCN(C(=O)OC(C)(C)C)CC1",
+        "c1(I)ccccc1C(=O)OC",
+        "c1([N;H0])ccccc1C(=O)OC"
+      ]
+    },
+    "C5": {
+      "reaction": "Brc1ccc(C#N)c(F)c1.N[C@@H](C)CO>>N#Cc1ccc(N[C@@H](C)CO)cc1F",
+      "focus": "Monoarylate a chiral primary amino alcohol at bromine. Retain the unprotected alcohol and fluoride ortho to the nitrile.",
+      "patterns": [
+        "c1(Br)ccccc1",
+        "c1([NH])ccccc1",
+        "[NH2]-[CH;X4]([#6])[#6]",
+        "[NH2]-[CH;X4]([#6])[CH2][OH]",
+        "c-[NH]-[CH;X4]([#6])[CH2][OH]",
+        "c1(Br)ccc(C#N)c(F)c1",
+        "c1([NH])ccc(C#N)c(F)c1"
+      ]
+    },
+    "C6": {
+      "reaction": "Brc1cc(Cl)ccc1OC.Nc1cc(C)n[nH]1>>COc1ccc(Cl)cc1Nc1cc(C)n[nH]1",
+      "focus": "Couple an unprotected aminopyrazole through its exocyclic nitrogen. Preserve pyrazole NH and aryl chloride.",
+      "patterns": [
+        "c1(Br)ccccc1",
+        "c1([NH])ccccc1",
+        "[NH2]-c1ccnn1",
+        "[NH2]-c1ccn[nH]1",
+        "c-[NH]-c1ccn[nH]1",
+        "c1(Br)cc(Cl)ccc1O[#6]",
+        "c1([NH])cc(Cl)ccc1O[#6]"
+      ]
+    },
+    "A3": {
+      "reaction": "COc1ccc(C(=O)O)c(F)c1.OCCN1CCNCC1>>COc1ccc(C(=O)N2CCN(CCO)CC2)c(F)c1",
+      "focus": "Form a benzamide at the free piperazine nitrogen while retaining the hydroxyethyl group and ortho fluorine.",
+      "patterns": [
+        "C(=O)([OH])c1ccccc1",
+        "C(=O)([N;R;H0])c1ccccc1",
+        "[NH;R]([CH2])[CH2]",
+        "[NH]1CCN([CH2][CH2][OH])CC1",
+        "C(=O)N1CCN([CH2][CH2][OH])CC1",
+        "C(=O)([OH])c1c(F)cccc1",
+        "C(=O)([N;R;H0])c1c(F)cccc1"
+      ]
+    },
+    "A4": {
+      "reaction": "CC(C)[C@H](NC(=O)OC(C)(C)C)C(=O)O.NC[C@@H](O)c1ccc(F)cc1>>CC(C)[C@H](NC(=O)OC(C)(C)C)C(=O)NC[C@@H](O)c1ccc(F)cc1",
+      "focus": "Couple Boc-protected valine with a chiral amino alcohol. Check N versus O acylation and retention of both stereocenters separately.",
+      "patterns": [
+        "C(=O)([OH])[CX4]",
+        "C(=O)([NH][CH2])[CX4]",
+        "[NH2][CH2]",
+        "[NH2][CH2][CX4][OH]",
+        "C(=O)[NH][CH2][CX4][OH]",
+        "C(=O)([OH])[CH][NH]C(=O)O[#6]",
+        "C(=O)([NH])[CH][NH]C(=O)O[#6]"
+      ]
+    },
+    "S3": {
+      "reaction": "N#Cc1ccc(Br)cc1.OB(O)c1cc(F)c(OC)cc1>>N#Cc1ccc(-c2cc(F)c(OC)cc2)cc1",
+      "focus": "Join 4-bromobenzonitrile to a fluorinated para-methoxyphenylboronic acid. Track the nitrile and para ether.",
+      "patterns": [
+        "c1(Br)ccccc1",
+        "c1(-c2ccccc2)ccccc1",
+        "c1(B([OH])[OH])ccccc1",
+        "c1(B([OH])[OH])ccc(O[#6])cc1",
+        "c1(-c2ccccc2)ccc(O[#6])cc1",
+        "c1(Br)ccc(C#N)cc1",
+        "c1(-c2ccccc2)ccc(C#N)cc1"
+      ]
+    },
+    "S4": {
+      "reaction": "Clc1c(C)cc(C(=O)N2CCOCC2)cc1.CC1(C)OB(c2cncc(C)c2)OC1(C)C>>Cc1cncc(-c2c(C)cc(C(=O)N3CCOCC3)cc2)c1",
+      "focus": "Couple an ortho-methyl aryl chloride with a 3-pyridyl pinacol boronate in the presence of a tertiary amide.",
+      "patterns": [
+        "c1(Cl)ccccc1",
+        "c1(-c)ccccc1",
+        "c-B(OC)OC",
+        "c1(B2OC(C)(C)C(C)(C)O2)cnccc1",
+        "c1(-c2ccccc2)cnccc1",
+        "c1(Cl)c([CH3])cccc1",
+        "c1(-c)c([CH3])cccc1"
+      ]
+    }
+  }
+}

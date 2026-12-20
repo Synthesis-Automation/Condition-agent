@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any
 from reactive_taxonomy.reaction_graph import ReactionGraph, build_reaction_graph
 
 from .precedents import Observation, ObservationSet, _source_flags
+from .views.precedent_ids import compact_ids
 from .views.tables import get_row, render_table
 
 if TYPE_CHECKING:
@@ -95,7 +96,7 @@ class SearchPage:
     def preview(
         self, *, columns: Sequence[str] | None = None, limit: int = 10, offset: int = 0,
     ) -> str:
-        """Page over saved matches. The zero-based offset skips rows without another search."""
+        """Page over saved matches. Request observation_id and reference_id for full IDs."""
         rows = []
         for i, hit in enumerate(self, 1):
             data = hit.details
@@ -140,9 +141,10 @@ class SearchPage:
         if self.operation == "get_routes":
             default = ["route_id", "route_status", "reaction_id", "observation_id"]
             notes.extend(self.metadata.get("route_notes", ()))
+        compact_ids(rows, default, notes, columns)
         return render_table(
             rows, title=f"{self.operation} ({self.status})", columns=columns, limit=limit, offset=offset,
-            default=default, available=_MATCH_FIELDS, notes=notes,
+            default=default, available=(*_MATCH_FIELDS, "source"), notes=notes,
         )
 
     def filter(self, predicate: Callable[[PrecedentMatch], bool]) -> SearchPage:

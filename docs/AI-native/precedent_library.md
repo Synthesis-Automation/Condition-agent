@@ -6,6 +6,14 @@ a condition search, a fragment match or a route. The observation retains its
 own evidence. A search match describes a relationship to a particular query.
 
 Start with `page = db.find_molecule(smiles)` and `print(page.preview())`.
+The default view uses one-based row numbers and short source labels for
+long corpus IDs. Repeated matches to one observation are marked. Source
+labels are local to the current selection. After filtering, look up IDs
+in the new view. Use `page.get(id).observation_id` and
+`page.get(id).reference_id` for joins, or print
+`page.preview(columns=["observation_id", "reference_id"])`. The same
+convention applies to the observation batch returned by `page.observations()`.
+
 Use `page.get(id).details` to read one match. Accessing `.observation`
 requests the source report. If you have a condition search already, reuse
 `db.from_search(pool)` or `q.review(pool)`. A new

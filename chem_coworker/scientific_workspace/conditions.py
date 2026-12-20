@@ -214,8 +214,8 @@ class ConditionQuery:
     ) -> PrecedentCollection:
         """Search the pinned condition and shared-core indexes with a cap of 1..512 candidates.
 
-        Inspect pool.candidate_truncated. Use pool.at_site() for an edited
-        partner or pool.filter(predicate) for a custom local selection.
+        Use pool.preview(), pool.at_site() or pool.filter(predicate). Inspect
+        pool.candidate_truncated and pool.warnings, especially for empty results.
         """
         ref, result = self._run(
             "find_condition_precedents", required_features=list(required_features),

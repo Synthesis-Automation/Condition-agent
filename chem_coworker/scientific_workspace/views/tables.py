@@ -12,6 +12,8 @@ _MAX_CELL = 180
 
 def get_row(rows: Sequence[_T], row_id: int) -> _T:
     """Get one item by its displayed one-based number in this sequence."""
+    if not rows:
+        raise ValueError("This selection is empty. There are no row IDs.")
     if type(row_id) is not int or not 1 <= row_id <= len(rows):
         raise ValueError(f"Expected a row id between 1 and {len(rows)}")
     return rows[row_id - 1]
@@ -34,18 +36,23 @@ def select_columns(
     return tuple(keys)
 
 
+def table_page(rows: Sequence[_T], limit: int, offset: int) -> Sequence[_T]:
+    """Validate the displayed window before computing page-specific summaries."""
+    if type(limit) is not int or not 1 <= limit <= _MAX_ROWS:
+        raise ValueError(f"limit must be an integer between 1 and {_MAX_ROWS}")
+    if type(offset) is not int or offset < 0:
+        raise ValueError("offset must be a nonnegative integer")
+    return rows[offset:offset + limit]
+
+
 def render_table(
     rows: Sequence[Mapping[str, Any]], *, title: str, columns: Sequence[str] | None = None,
     default: Sequence[str], available: Sequence[str], limit: int = 10, offset: int = 0,
     notes: Sequence[str] = (),
 ) -> str:
     """Show at most 50 rows, using zero-based offsets into the current selection."""
-    if type(limit) is not int or not 1 <= limit <= _MAX_ROWS:
-        raise ValueError(f"limit must be an integer between 1 and {_MAX_ROWS}")
-    if type(offset) is not int or offset < 0:
-        raise ValueError("offset must be a nonnegative integer")
+    page = table_page(rows, limit, offset)
     keys = select_columns(columns, default, available)
-    page = rows[offset:offset + limit]
     span = f"{offset + 1}-{offset + len(page)}" if page else "0"
     clipped = False
 

@@ -57,6 +57,53 @@ def test_search_and_observation_previews_use_saved_rows(library_root: Path) -> N
                 collection.preview(columns=["invented"])
 
 
+def test_digest_ids_stay_accessible_without_repeating_them_in_previews(library_root: Path) -> None:
+    workspace = ScientificWorkspace(library_root)
+    library = workspace.precedents()
+    page = library.find_molecule("COCC", limit=1)
+    records = library.get_observations(["ether", "alcohol"])
+    before = len(workspace.store.events())
+    ids = ("SOBS1:" + "a" * 64, "OBS1:" + "b" * 64)
+    ref = "REF1:" + "c" * 64
+    hits = tuple(replace(page.get(1), observation_id=oid, reference_id=ref) for oid in ids)
+    page = replace(page, hits=(*hits, hits[0]))
+    records = replace(records, records=tuple(
+        replace(row, observation_id=oid, reference_id=ref) for row, oid in zip(records, ids, strict=True)
+    ))
+    for collection in (page, records):
+        text = collection.preview()
+        assert all(oid not in text for oid in (*ids, ref))
+        assert "S# local" in text and ".get(id)" in text
+        assert "1 | S1 |" in text and "2 | S1 |" in text
+        assert "2 | S1 |" in collection.preview(offset=1, limit=1)
+        full = collection.preview(columns=["observation_id", "reference_id", "source"])
+        assert all(oid in full for oid in (*ids, ref))
+        assert collection.get(1).observation_id == ids[0] and collection.get(2).reference_id == ref
+    assert "same observation as row 1" in page.preview(offset=2)
+    assert "same observation" not in page.filter(lambda hit: hit is hits[1]).preview()
+    assert "unreported" in records.preview() and "0" in records.preview()
+    assert records.rows()[0]["observation_id"] == ids[0]
+    assert all("observation" not in vars(hit) for hit in hits)
+    assert len(workspace.store.events()) == before
+
+
+def test_mixed_ids_keep_short_names_and_distinguish_routes(library_root: Path) -> None:
+    page = ScientificWorkspace(library_root).precedents().find_molecule("COCC", limit=1)
+    first = replace(page.get(1), observation_id="SOBS1:" + "a" * 64, reference_id="REF1:" + "b" * 64)
+    short = replace(first, observation_id="short-id", reference_id="S1")
+    mixed = replace(page, hits=(first, short, replace(first, observation_id=None, reference_id=None)))
+    assert "1 | … | S2 |" in mixed.preview() and "2 | short-id | S1 |" in mixed.preview()
+    assert "unlinked" in mixed.preview()
+    routes = replace(page, operation="get_routes", hits=tuple(
+        replace(first, details={"route_id": name, "link_scope": "catalog_membership_only_graph_unchecked"})
+        for name in ("route-a", "route-b")
+    ))
+    text = routes.preview()
+    assert "route-a" in text and "route-b" in text and "same observation as row 1" in text
+    assert "catalog_membership_only_graph_unchecked" in text
+    assert first.observation_id not in text and first.observation_id in routes.preview(columns=["observation_id"])
+
+
 def test_material_views_keep_identity_and_stock_limits(tmp_path: Path, material_indexes: dict) -> None:
     workspace = _workspace(tmp_path / "workspace", **material_indexes)
     materials = workspace.materials()

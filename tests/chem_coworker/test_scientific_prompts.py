@@ -80,6 +80,24 @@ def test_grouping_is_discoverable_only_when_requested(prompt_context):
     assert "terms.groups(labels)" in details and "groups.ungrouped()" in details
 
 
+def test_default_usage_keeps_evidence_checks_without_large_examples(prompt_context):
+    workspace, context, _ = prompt_context
+    usage = context["resources"]["agent_instructions/workspace_usage.md"]["text"]
+    # Bound fixed overhead without depending on a particular model's tokenizer.
+    assert len(usage.encode("utf-8")) <= 10 * 1024
+    prompt = prompts.investigation_prompt(workspace, "Compare conditions")
+    assert prompt.count(f"w = ScientificWorkspace({str(workspace.store.root)!r})") == 1
+    assert "@INVESTIGATION_ROOT@" not in prompt and "@README@" not in prompt
+    assert "result.preview()" in prompt and "result.get(id)" in prompt
+    assert "q.evidence(review.artifact_ref, row_ids)" in prompt
+    for guard in (
+        "coverage.capability_status", "checked_requirements", "operating_conditions",
+        "network_permission_denied", "retry_network=True", "source_transfer_blocked",
+    ):
+        assert guard in usage
+    assert "terms.groups(" not in usage and "candidate_limit=" not in usage
+
+
 def test_fresh_thread_history_limits_excerpts_and_omits_raw_logs(prompt_context):
     workspace, _, _ = prompt_context
     prior = [

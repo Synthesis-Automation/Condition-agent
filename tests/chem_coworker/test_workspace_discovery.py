@@ -54,6 +54,27 @@ def test_named_help_preserves_raw_operations_and_guides_unknown_names(workspace:
         workspace.help("db.find_molecule")
 
 
+def test_help_discovers_workspace_methods_without_adding_starters(
+    workspace: ScientificWorkspace, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def unexpected_catalogue() -> None:
+        pytest.fail("Python method help should not load operation schemas")
+
+    before = len(workspace.store.events())
+    with monkeypatch.context() as patch:
+        patch.setattr(workspace.operations, "catalog", unexpected_catalogue)
+        methods = ["capabilities", "describe", "session", "replay", "help"]
+        items = workspace.help(methods)
+        assert [item["name"] for item in items] == methods
+        assert all(item["signature"] and item["description"] for item in items)
+        assert "512" in workspace.help("conditions")[0]["description"]
+        assert len(workspace.help()) == 3
+    for name in ("__init__", "store", "operations", "conditions.__globals__"):
+        with pytest.raises(ValueError, match="Unknown public"):
+            workspace.help(name)
+    assert len(workspace.store.events()) == before
+
+
 @pytest.mark.parametrize(("name", "result"), [("conditions", "review"), ("materials", "checks")])
 def test_starter_examples_use_public_views(
     workspace: ScientificWorkspace, capsys: pytest.CaptureFixture[str], name: str, result: str,

@@ -1,246 +1,137 @@
 Workspace API usage
 
-Open the recorded workspace in a saved Python script.
-
 ```python
 from chem_coworker.scientific_workspace import ScientificWorkspace
 w = ScientificWorkspace(@INVESTIGATION_ROOT@)
-print(w.help())  # Conditions, reaction precedents and material checks
+print(w.help())  # Three examples. For one use w.help('conditions').
 ```
 
-Choose the entry point relevant to the question. `w.help('conditions')`
-shows just one example. Use Python `help(obj.method)` for a returned object's
-methods. For workspace helpers or operations, request up to ten names with
-`w.help(['capture_source_file', 'attach_literature_reaction'])`. Avoid printing
-the full catalogue or reading implementation files to discover arguments.
-Use `w.describe()` for selected inputs, baseline identity and recent references.
-Save scripts with a main guard to avoid repeating calls when importing them.
+Use `w.help(name)` or pass up to ten names together. Use `help(obj.method)`
+for returned objects. Avoid printing the full catalogue. `w.describe()` gives
+inputs, baseline and recent references. Keep data in Python. Print
+`result.preview()` and expand a displayed one-based row with `result.get(id)`.
+Filtering can renumber search positions. Cite original review
+IDs with `q.evidence(review.artifact_ref, row_ids)`.
 
-Keep large results in Python. Use `result.preview()` and `result.get(id)` for
-a displayed one-based row. Search positions can change after filtering.
-For condition evidence use original review IDs with `q.evidence(review.artifact_ref, row_ids)`.
-Compare the reacting site and both partners before choosing a recipe.
-Local listings, commercial assumptions, dated offers and literature mentions
-are separate evidence. Verify ambiguous forms before proposing substitutions.
-
-Reuse recorded results. `w.run(operation_name, parameters)` returns an event.
-Keep `event.artifact_ref` for JSON and citations. Read `w.preview(ref)` or
-`w.call_summary(ref)` for a saved call. `w.run_summary(...)` runs a new call.
-For several results use `w.batch_summary(refs)`. The 16 KiB console summary
-budget covers the whole batch. Check omissions, warnings and non-passing gates.
+Keep `event.artifact_ref` from `w.run(name, parameters)`. Read saved calls via
+`w.preview(ref)`, `w.call_summary(ref)` or `w.batch_summary(refs)` (16 KiB total).
+`w.run_summary(...)` executes again. Check omissions, warnings and failed gates.
 Inspect a decision-critical field with
-`w.inspect_artifact(ref, path=('result', 'warnings'), limit=5)`.
-Use literal keys and list indices, follow next_offset and check
-`w.help('inspect_artifact')` for arguments. `w.store.read_artifact(ref)`
-verifies and reconstructs full saved evidence.
+`w.inspect_artifact(ref, path=('result', 'warnings'), limit=5)`. Follow
+next_offset or read verified data via `w.store.read_artifact(ref)`.
 
-For consequential open questions see `w.help(['record_question', 'step_dossier'])`.
-Use list_questions and update_question to revisit them. Keep questions scoped to the saved call and
-step. Cite the underlying evidence. Agent resolutions remain unreviewed and
-do not carry over to changed recipes or routes.
+Compare the edit and both partners. Assess each concrete proposal separately
+with assess_proposed_recipe, complete components, operating_conditions and cited
+sources. Preserve stages, atmosphere, unresolved identities and unresolved edits.
+Preserve addition, activation and workup order. Check coverage.capability_status
+and evaluated rule IDs even when checked_requirements is empty. Expose missing
+capability checks. A score of one means no encoded penalty. Neither structural
+support nor an analogue assessment validates the target recipe.
 
-For repeated fragment searches, reuse `ScientificWorkspace.session(workspace_path)`
-or `python -u -m chem_coworker.scientific_workspace.console WORKSPACE`.
-Use `w.task_guide('retrosynthesis_fragments')` for examples when available.
-Validate the target and bond placement. Preserve the parent search call's
-artifact_ref for investigate_fragment_precedent. Check conflicting evidence,
-incomplete searches and alternate placements before transferring a lead.
+For route-finding tasks, choose checks relevant to the question and user limits.
+For an existing route or single disconnection, start there.
 
-Recipe assessments report a versioned coverage object separately from admission
-and score. Inspect coverage.capability_status and evaluated rule IDs: an empty
-checked_requirements list does not mean conflict rules were skipped. A score of
-one means no encoded penalty, not experimental confidence. No applicable capability
-requirement, unresolved identities, and an unassessed reaction remain explicit.
-Attribute each recipe check to its saved recipe; changing that recipe requires a
-new assessment. Structural precedent support does not establish condition support.
-Before recommending concrete operating conditions, use assess_proposed_recipe
-with the actual complete condition components and operating_conditions, citing the
-source evidence. It resolves identities through condition_registry and checks the
-actual recipe. Preserve temperature/time stages and atmosphere when reported;
-do not replace an addition/activation/workup sequence with an invented single stage.
-If the signature or recipe is unresolved, retain that status; never invent mapping
-or use an unrelated analogue check as the target recipe's validation.
+- Verify target form, protecting groups and stereo. analyze_molecule v2 indexes
+  map-free canonical SMILES. Project motif indices through components. A missing
+  motif can reflect dictionary coverage.
+- For Level 1 stock run check_level1_stock_access in the worker before search.
+  Use assess_starting_material or w.materials().check_route(route_ref) with
+  exclusions. Keep registry gaps and access failures visible.
+- For open design, draft independently with chemical reasoning and RDKit
+  before looking up routes or templates. Define eligible inputs and step limits.
+  Retain original drafts with distinct ring closures or joins. Identify the
+  shared synthesis bottleneck and competing sites or products.
+  Use check_route_consistency in forward preparation order.
+  Model resolution explicitly. Never silently assign stereo. A clear structural
+  check leaves experimental feasibility open.
+- Compare two to five drafts with compare_route_constructions. Check
+  distinguishing_steps and trace major bonds. Group reorderings, donor swaps
+  and protection changes that repeat a construction. Account for upstream
+  differences. Leave incomplete comparisons unresolved.
 
-Saved disconnect_target realization_id identifies a template realization and can
-repeat across different concrete precursor sets. Select with strategy_id AND
-precursor_smiles from the chosen saved candidate for inspect_step_precedents or
-assess_retro_validity. Ambiguous IDs are rejected, not silently selected.
+Check operation_readiness and user restrictions on local and targeted web search.
+Use the following options as needed.
 
-For route-finding tasks, adapt the following advice to the user's goal and
-constraints. Choose checks that could change the decision. For an existing
-route, a literature lookup or a single disconnection, start with that question.
-For detailed examples see w.task_guide('retrosynthesis') when available.
-
-**Generate independent ideas.**
-
-- Establish target identity, form, protecting groups and stereochemistry with
-  analyze_molecule. Its v2 atom IDs use map-free canonical SMILES. Project
-  component-local motif indices through components. Check inspect_reactive_sites
-  or compare_molecules before focusing on a bond. An absent motif may reflect
-  dictionary coverage.
-- Define acceptable starting materials and step limits. For Level 1 stock run
-  check_level1_stock_access in the worker before route search. Use
-  assess_starting_material for a planning decision or `w.materials().check_route(route_ref)`
-  for all leaves of a saved proposal with its exclusions. Preserve access errors
-  and registry gaps. List membership leaves actual availability and quantity open.
-- For open-ended design, draft independently with chemical reasoning and RDKit
-  before looking up routes or templates. Explore different ring closures or
-  major fragment joins and credible entries. Keep the original drafts. Identify
-  the shared synthesis bottleneck and a competing site, product or stereoisomer
-  before expanding routine finishing steps.
-- Try check_route_consistency with target_smiles and forward reactions in
-  preparation order, branches first. Represent a required resolution explicitly
-  at the stereo handoff. Never silently assign a configuration between steps.
-  A clean structural check leaves experimental feasibility open.
-- Compare two to five drafts without evidence using compare_route_constructions
-  with target_smiles and routes (unique route_id and ordered reactions each).
-  Inspect distinguishing_steps and checks. Trace strategic bonds across the
-  full routes. Group reorderings, donor swaps and protecting-group variants
-  that repeat the same construction. Count upstream replacements separately.
-  Leave incomplete comparisons unresolved.
-
-**Search where it can change the plan.**
-
-Check operation_readiness and respect the user's search restrictions. Choose
-among local evidence, targeted web search of primary sources when available
-and another independent attempt. Preserve promising ideas when tools lack
-coverage. See w.task_guide('retrosynthesis_search') for call details.
-
-- For known chemistry try find_synthesis_precedents, then inspect exact_target
-  and route_connections.leads with get_routes and the lead's get_routes_args.
-  For related targets, find_similar_routes can suggest another sequence.
-- If ideas converge, try find_alternative_constructions on a whole ring system
-  or major join. Use find_alternative_branches with earlier drafts or
-  known_route_joins. Inspect draft_history, new_bond_options and review_only.
-- For sparse exact coverage try find_analogue_constructions on the target or
-  a pivotal draft intermediate. Check possible_new_bond_options in every
-  alignment and transfer_context for differences at the join and nearby.
-- For the same intermediate, find_intermediate_alternatives compares upstream
-  preparations. Verify isolated products before submitting reviews. Inspect
+- find_synthesis_precedents gives exact_target and route_connections.leads.
+  Use get_routes with get_routes_args. Compare find_similar_routes for analogues.
+- For converging ideas, try find_alternative_constructions on a major join or
+  find_alternative_branches with earlier drafts or known_route_joins. Inspect
+  draft_history, new_bond_options and review_only. For find_analogue_constructions
+  review possible_new_bond_options and transfer_context at each alignment.
+- find_intermediate_alternatives requires checking isolated products and
   blocked_observations. A supported_branch covers only its replacement steps.
-  Follow document_leads via trace_experimental_sequence. Verify strategic_steps
-  in the original document and keep observations across gap_reasons separate.
-- For a missed bond try disconnect_target with required_disconnection_bond
-  indexed on the saved canonical focus_target_smiles. For a broader probe
-  try diverse_constructions=True and top_k=5. Inspect
-  displaced_baseline and construction_proposals. Retain the selected proposal's
-  saved_candidate, add external_step_id and cite the call in evidence_refs.
-- For a key construction try search_fragment_precedents with a comparison's
-  searches or the step product and required_formed_bond=[i,j] in zero-based
-  query order. Preserve the relevant substituent and position. Only
-  bond_evidence=formed identifies an unambiguous mapped site. For partial
-  discovery or incomplete_search, rerun a focused query if consequential.
-  Inspecting an earlier hit cannot complete the search.
+  Trace document_leads via trace_experimental_sequence. Verify strategic_steps
+  in the original document. Keep observations across gap_reasons separate.
+- For disconnect_target index required_disconnection_bond on focus_target_smiles.
+  With diverse_constructions=True check displaced_baseline and construction_proposals.
+  Keep saved_candidate, external_step_id and evidence_refs. A realization_id can
+  repeat. Use both strategy_id and precursor_smiles to select the concrete candidate.
+- For search_fragment_precedents set required_formed_bond in zero-based query order.
+  Only bond_evidence=formed identifies an unambiguous mapped site. Check the target,
+  retained groups, alternate placements and conflicts. Keep the parent artifact_ref
+  for investigate_fragment_precedent. For consequential incomplete_search or
+  partial results rerun a focused query. Reading earlier hits cannot complete it.
 
-**Verify the distinguishing experiment.**
+Check critical steps with lookup_reported_experiments when available. Inspect
+lookup_complete, query_warnings, source_transfer_blocked, assays and warnings.
+Brief views can omit 0% or trace outcomes and unresolved stereochemical transfer.
+Verify partners, positions, product, stereo and isolation in the original scheme
+and procedure. Sequence endpoints cannot verify intermediate steps. Cite
+precise locators. Distinguish exact, analogue and proposed chemistry. Keep
+zero and trace outcomes, competing products, assay basis and conditions with
+their substrates. Check transfer_review and compatibility.coverage.
+Use collect_route_evidence with lookup_refs and previous_ref after changes.
+Recheck blocked or unmatched records. A shared citation alone cannot verify steps.
+Use assess_step_plausibility or assess_route_step_forward for consequential
+uncertainty. Missing evidence is neutral. Report conflicts. Grades and analogue
+yields cannot predict success.
 
-- Even with strong analogue support, check exact observations for a critical
-  step with lookup_reported_experiments on reaction_smiles when available.
-  Inspect lookup_complete, query_warnings, record warnings, source_transfer_blocked
-  and target assays in the full record. A compact preflight can omit 0% or trace
-  outcomes and unresolved stereochemical transfer. Keep blocked records under
-  review. Read the original scheme and procedure. Compare both partners, product,
-  substitution positions, retained handles, stereo and isolation. Sequence
-  endpoints alone cannot verify each intermediate. Cite the precise locator.
-- Separate exact observations, close analogues with explicit differences,
-  broader precedent and untested proposals. Look for adverse results on the
-  closest substrates, including zero and trace outcomes or competing products.
-  Keep each outcome with its procedure, assay basis and selectivity. Inspect
-  transfer_review and assess a changed recipe separately. A no_known_conflict
-  result covers only the evaluated rules. Check compatibility.coverage.
-- Use collect_route_evidence to keep leads and reviews with each reaction.
-  Check unmatched, blocked and adverse records. Pass lookup_refs for exact
-  lookups and previous_ref after edits. A shared citation carries no automatic
-  support for a different reaction or set of conditions.
-- Use assess_step_plausibility for a proposed reaction SMILES or saved step,
-  and assess_route_step_forward for consequential product competition when
-  eligible. Strong support can promote a route. Missing evidence is neutral.
-  Address actual contradictions separately. Never convert grades or analogue
-  yields into probabilities of success.
+For assess_route_proposal supply target_smiles and steps with external_step_id,
+product target_smiles and precursor_smiles as one dot-separated string.
+Check execution_status before inspect_route_inputs or comparison. Fix failed
+assessments before dependent calls. Compare equally accessible entries. Check
+advanced inputs in primary sources. With credible evidence revise the branch
+via revise_route_branch, otherwise describe a route from advanced inputs.
+Recheck downstream steps, inputs and evidence. Count all preparations and
+separate stereoisomer isolation once. Track longest branch separately.
+Use compare_route_proposals with exact input_refs from inspect_route_inputs.
+Check weakest_steps, step_evidence and preflight route_selection.review.
+Cite the matching comparison_ref. Record choices, gaps and reason for stopping.
+Explain the preferred route or tie, its risk, a credible backup if available
+and the next decisive test.
 
-**Compare feasible entries and explain the choice.**
+Notes use w.store.note(kind, text, evidence_refs=(ref,)). Record choices as
+'decision'. Scope open questions to the saved call and step via record_question.
+Cite evidence. Resolutions remain unreviewed and specific to that recipe or route.
+For unresolved API questions consult the relevant section of @README@ on demand.
 
-- For assess_route_proposal pass proposal={"target_smiles": target, "steps": steps}.
-  Each step needs external_step_id, target_smiles for its product, and
-  precursor_smiles as one dot-separated string, e.g. "CCBr.N". Check the saved
-  call's execution_status before using its artifact_ref for inspect_route_inputs
-  or comparison. Fix a failed assessment before running dependent calls.
-- Compare routes from equally accessible starting materials. For advanced
-  leaves, search exact structures and names in primary
-  sources. If a credible preparation addresses a gap, revise the branch with
-  revise_route_branch. Otherwise label the scope as a route from advanced
-  inputs. A vendor listing alone cannot establish supply.
-- Recheck the whole route after edits, including downstream structures,
-  input checks and evidence for changed steps. Count preparations on every
-  branch and separate stereoisomer isolation once. Track longest branch separately.
-- For assessed alternatives use compare_route_proposals with the exact input_refs
-  from inspect_route_inputs. Review weakest_steps, step_evidence and preflight
-  route_selection.review. Use the resulting comparison_ref for those routes.
-- Stop when another check is unlikely to change the decision. Record branch
-  choices, evidence, remaining gaps and reason for stopping. Briefly explain the
-  preferred route or tie, its key risk, a credible backup that changes that risk
-  if one exists, and the next decisive test. Follow the active answer format.
+Use `ScientificWorkspace.session(workspace_path)` or
+`python -u -m chem_coworker.scientific_workspace.console WORKSPACE` for repeated
+searches. Guard scripts against import side effects. Attach useful files with
+w.store.attach_file and label derived results. For w.run_python scripts use
+sys.argv[1:3] as UTF-8 input.json and output.json paths. Check execution_status,
+error, stderr and returncode before citing a result.
 
-Notes use w.store.note(kind, text, evidence_refs=(ref,)); kinds are 'hypothesis',
-'decision', 'question', 'limitation' and 'review'. Record branch choices as 'decision'.
-This prompt, catalogue and optional guides are the starting reference. For unresolved
-usage questions, read only the relevant section of @README@. Do not read the README
-at startup.
+Local listings, supplier assumptions, dated offers and literature mentions
+have distinct scopes. Check ambiguous chemical forms. None proves current stock.
 
-Custom analysis is a normal capability. Read repository source, compose public APIs,
-and save scripts and outputs inside this investigation. Attach useful files with
-w.store.attach_file and label derived analysis. For recorded calculations:
-```python
-event = w.run_python('analysis.py', parameters,
-                     evidence_refs=(source_ref,), timeout_seconds=60)
-```
-The script receives input.json and output.json paths as sys.argv[1:3]. Use
-encoding="utf-8" for both, including on Windows. Read parameters and evidence
-from the input and write JSON output. Check execution_status in the saved
-artifact before citing result. For a failed run inspect error, stderr and
-returncode when available. The record documents the calculation only.
+Keep captured literature separate from local evidence. Treat search snippets
+as leads. Verify missing drawings, tables, structures, forms, protections and
+stereo in the original. Unknown stereo cannot prove an exact match and computed
+CIP cannot establish experimental enantiopurity.
 
-Literature access is an application capability, independent of deterministic chemistry:
-- w.fetch_source(url, title=title) saves a raw HTML/text/PDF snapshot and extracted
-  text, including recorded retrieval failures.
-- w.inspect_source(source.artifact_ref, query='Example', limit=4000) reads bounded
-  passages with character/line/page locations. Follow next_offset for details.
-- w.record_source_excerpt(source.artifact_ref, start=START, end=END,
-  locator='Example 1') saves an exact passage. Alternatively supply excerpt=VERBATIM_TEXT.
-- w.capture_source(text, url=url, title=title, locator=locator) preserves text already
-  inspected with browser/search tools. It is agent_supplied_excerpt, not an independent
-  fetch of the URL. Keep raw external sources separate from local-corpus evidence.
-- w.capture_source_file('browser.txt', url=url, locator=locator, reference_id=REF1)
-  imports an exact saved UTF-8 browser export without retyping it or printing it.
-  JSON strings are supported; structured JSON requires text_path=[literal keys].
-  reference_id is optional agent-attributed publication identity, not verification.
-  reference_id must be REF1:<64 lowercase hex> from an indexed record, not a DOI;
-  put a DOI in url/title or omit reference_id for a new external publication.
-- w.search_captured_sources is not a helper: use w.run('search_captured_sources',
-  {'queries': [literal_name], 'limit': 3}). Read matches, record exact offsets, and
-  follow next_offset. It searches captured roots, including earlier upstream text.
-- w.capture_source_image('scheme.png', source_ref=source_ref, locator='Scheme 1, p. 2')
-  preserves a local PNG/JPEG inside the investigation. Pass its artifact_ref as
-  scheme_refs when preparing a literature drawing. A stored screenshot supports
-  visual comparison; it does not certify graph assignment or experimental stereo.
-- If direct access reports network_permission_denied, use an available browser and
-  capture passages for subsequent URLs while the same denial applies. Preserve the
-  failure/acquisition scope. Do not repeatedly retry or relax the sandbox.
-  Subsequent direct fetches are skipped after a recorded permission denial.
-  Use retry_network=True only after a concrete network-permission change.
-- w.capabilities() checks local imports and data presence. Requested web/model settings
-  do not establish working tools; disclose unavailable search, full text or PDF parsing.
-  Check operation_readiness for the tools needed by the current question. Missing
-  pinned artifacts need a correctly configured new investigation; do not edit the
-  fixed baseline or repeat the same failing call. Presence is not index compatibility.
-
-Search snippets are leads, not inspected experiments. Source snapshots can omit
-drawings, tables or scans; inspect the original when these matter. An unspecified
-stereoisomer does not establish exact stereo. Literature identity needs comparison
-with the actual graph, chemical form, protecting groups and specified stereochemistry;
-computed CIP labels do not establish experimental enantiopurity.
-After exact/close searches, state the missing decision-relevant evidence. Repeat a
-search only with a distinct structure, source or question that could change the answer.
-Usually try one alternative access path after a failed publisher/SI request, then use
-accessible primary evidence or disclose the gap. This is advice, not a hard quota.
-Once the answer is supported or its limits are clear, finalize rather than keep collecting.
+- Use w.fetch_source, w.inspect_source and w.record_source_excerpt for exact
+  passages with locators. Follow next_offset. For search_captured_sources use
+  w.run and preserve offsets. w.capture_source and w.capture_source_file record
+  agent-supplied text without verifying the URL. For structured JSON use text_path.
+  Optional reference_id must come from an indexed record (REF1:<64 lowercase hex>).
+  Put a DOI in url or title. Use w.capture_source_image for a local PNG/JPEG
+  scheme and scheme_refs to link it. A screenshot cannot certify graph assignment.
+- After network_permission_denied keep the failure visible and use an available
+  browser. Never relax the sandbox. Further direct fetches are skipped. Use
+  retry_network=True only after a concrete permission change. Check w.capabilities()
+  and report missing access. Missing pinned artifacts require a new investigation.
+  Never repeat unchanged failures. Presence alone cannot establish compatibility.
+- Repeat a search only with a distinct structure, source or question that could
+  change the answer. Report decision-critical gaps and stop when further
+  investigation is unlikely to change the decision.

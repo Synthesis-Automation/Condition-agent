@@ -154,6 +154,51 @@ def test_projection_bounds_control_characters_and_invalid_choices() -> None:
             get_row(data, invalid)
 
 
+def test_brief_has_source_screen_and_full_details_on_demand(workspace: ScientificWorkspace) -> None:
+    q = workspace.conditions(QUERY)
+    review = q.review(q.search())
+    before = len(workspace.store.events())
+    for row in review:
+        short = row.brief()
+        full = row.brief(detailed=True)
+        assert short["id"] == row.row_id and short["source"] == row.source
+        assert short["flags"] == row.fields()["flags"]
+        for field in ("observation_id", "reference_id", "yield_pct", "outcome_status",
+                      "ingredients", "measurement_bases", "link_status", "condition_status",
+                      "source_transfer_blocked", "compatibility", "hard_conflicts",
+                      "capability_coverage", "unresolved_requirements", "excluded_by_low_yield"):
+            assert short[field] == full[field]
+        assert {"reaction_smiles", "covered", "missing", "source_only", "recipe_id"}.isdisjoint(short)
+        assert full["reaction_smiles"] == row.lead.reaction_smiles
+        assert full["missing"] == [r.key for r in row.lead.missing]
+        assert full["warnings"] == row.warnings
+        assert full["missing_operating_fields"] == row.missing_operating_fields
+        if row.source_transfer_blocked:
+            assert "BLOCKED" in short["flags"]
+    conflict = replace(review.get(1), compatibility={"hard_conflicts": ["test"], "status": "conflict"})
+    assert "CONFLICT" in conflict.brief()["flags"]
+    assert len(workspace.store.events()) == before
+
+
+def test_page_notes_follow_visible_rows_and_explicit_columns(workspace: ScientificWorkspace) -> None:
+    pool = workspace.conditions(QUERY).search()
+    a = replace(pool.get(1), level="one", status="seen", outcome="measured",
+                yield_pct=71, yield_measurement_bases=("isolated",), excluded_by_low_yield=False)
+    b = replace(a, level="two", status="other", yield_pct=0,
+                yield_measurement_bases=("area",), excluded_by_low_yield=True)
+    selection = replace(pool, hits=(b, a, a))
+    page = selection.preview(offset=1, limit=2)
+    assert "page level: one" in page and "page context: seen" in page
+    assert "yield basis: isolated" in page and "low yield excluded" not in page
+    assert "level" not in page.splitlines()[1] and "context" not in page.splitlines()[1]
+    assert page.splitlines()[2].startswith("2 | ")
+    assert "low yield excluded" in selection.preview(limit=1)
+    assert "level | context" in selection.preview(limit=2)
+    assert "level | context" in selection.preview(columns=["level", "context"], offset=1)
+    with pytest.raises(ValueError, match="empty"):
+        pool.filter(lambda _: False).get(1)
+
+
 def test_ranked_preview_keeps_unassigned_components_and_retrieval_scope() -> None:
     payload = {"operation": "recommend_conditions", "execution_status": "completed", "result": {
         "search_scope": "automatic", "recommendations": [{

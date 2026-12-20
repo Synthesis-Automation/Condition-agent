@@ -49,33 +49,43 @@ class ReviewedLead:
         """Read full local columns, including raw_identifiers, for filtering and export."""
         return review_fields(self)
 
-    def brief(self) -> dict[str, Any]:
-        """Display this report's ingredients and outcome alongside the separate target screen."""
+    def brief(self, *, detailed: bool = False) -> dict[str, Any]:
+        """Return source ingredients, outcome and screen. Use detailed=True for full context.
+
+        For exact reactants and products use row.lead.reaction_smiles or row.lead.graph.
+        Ingredient pairs retain the reported stage index. The yield belongs to the source.
+        """
         lead = self.lead
         obs = self.observation
         report = obs.report if obs else None
         check = self.compatibility or {}
         coverage = check.get("coverage") or {}
-        return {
+        summary = {
             "observation_id": lead.observation_id, "reference_id": lead.reference_id,
-            "source_url": report.source_url if report else None,
-            "reaction_smiles": lead.reaction_smiles, "recipe_id": lead.recipe_id,
             "link_status": self.link_status, "source_transfer_blocked": self.source_transfer_blocked,
             "condition_status": obs.condition_status if obs else None,
-            "covered": [r.key for r in lead.covered], "missing": [r.key for r in lead.missing],
-            "unresolved": [r.key for r in lead.unresolved], "source_only": lead.source_only,
             "outcome_status": report.outcome_status if report else "unverified",
             "yield_pct": report.yield_pct if report else None,
             "measurement_bases": report.measurement_bases if report else (),
             "excluded_by_low_yield": lead.excluded_by_low_yield,
             "ingredients": [(c.name, c.stage_index) for c in report.components] if report else [],
-            "unassigned_conditions": report.unassigned_conditions if report else {},
-            "stages": report.stages if report else (), "procedure_available": bool(report and report.procedure_text),
-            "missing_operating_fields": self.missing_operating_fields,
             "compatibility": check.get("status", "not_checked"),
             "capability_coverage": coverage.get("capability_status"),
             "hard_conflicts": check.get("hard_conflicts", ()),
             "unresolved_requirements": check.get("unresolved_requirements", ()),
+        }
+        if not detailed:
+            return {"id": self.row_id, "source": self.source, **summary,
+                    "flags": review_fields(self)["flags"]}
+        return {
+            **summary,
+            "source_url": report.source_url if report else None,
+            "reaction_smiles": lead.reaction_smiles, "recipe_id": lead.recipe_id,
+            "covered": [r.key for r in lead.covered], "missing": [r.key for r in lead.missing],
+            "unresolved": [r.key for r in lead.unresolved], "source_only": lead.source_only,
+            "unassigned_conditions": report.unassigned_conditions if report else {},
+            "stages": report.stages if report else (), "procedure_available": bool(report and report.procedure_text),
+            "missing_operating_fields": self.missing_operating_fields,
             "warnings": self.warnings,
         }
 

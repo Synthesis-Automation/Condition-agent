@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any
 
 from condition_registry import CONDITION_RECIPE_COMPONENT_BUCKETS as BUCKETS
 
-from .tables import render_table
+from .tables import render_table, table_page
 
 if TYPE_CHECKING:
     from ..condition_reviews import ReviewedLead
@@ -147,26 +147,32 @@ def _display(
     records: list[dict[str, Any]], title: str, default: Sequence[str], available: Sequence[str],
     columns: Sequence[str] | None, limit: int, offset: int, notes: list[str],
 ) -> str:
-    # Factor repeated cautions into the header, never out of the evidence.
-    if records:
+    # Aggregate only the displayed rows. Counts for the entire selection stay in notes.
+    page = table_page(records, limit, offset)
+    if page:
+        if columns is None and len(page) > 1:
+            for key in ("level", "context"):
+                if key in default and all(r[key] == page[0][key] for r in page):
+                    notes.append(f"page {key}: {page[0][key]}")
+                    default = tuple(c for c in default if c != key)
         if isinstance(columns, Sequence) and "yield" not in columns:
-            for record in records:
+            for record in page:
                 status = record["outcome_status"]
                 if status not in {"measured", "at_or_above_threshold", "unusable"}:
                     record["flags"] += (status,)
-        bases = {r["measurement_bases"] for r in records
+        bases = {r["measurement_bases"] for r in page
                  if r["yield_pct"] is not None and r["outcome_status"] != "unusable"}
         if len(bases) == 1:
             notes.append("yield basis: " + (", ".join(next(iter(bases))) or "unspecified"))
         elif bases and (not isinstance(columns, Sequence) or "measurement_bases" not in columns):
-            for record in records:
+            for record in page:
                 if record["yield_pct"] is not None and record["outcome_status"] != "unusable":
                     record["flags"] += ("basis " + (", ".join(record["measurement_bases"]) or "unspecified"),)
-        shared = set(records[0]["flags"]).intersection(*(r["flags"] for r in records))
-        common = [f for f in records[0]["flags"] if f in shared and not f.startswith("+")]
+        shared = set(page[0]["flags"]).intersection(*(r["flags"] for r in page))
+        common = [f for f in page[0]["flags"] if f in shared and not f.startswith("+")]
         if common:
-            notes.append("all: " + ", ".join(common))
-            for record in records:
+            notes.append("on this page: " + ", ".join(common))
+            for record in page:
                 record["flags"] = tuple(f for f in record["flags"] if f not in common)
     return render_table(records, title=title, columns=columns, default=default, available=available,
                         limit=limit, offset=offset, notes=notes)
@@ -205,7 +211,7 @@ def preview_reviews(
         count = sum(flag in r["flags"] for r in records)
         if count:
             notes.append(f"{count} {flag}")
-    if any(f.startswith("+") for r in records for f in r["flags"]):
-        notes.append("+raw: expand identifiers")
+    if any(f.startswith("+") for r in table_page(records, limit, offset) for f in r["flags"]):
+        notes.append("+raw: see raw_identifiers")
     return _display(records, "Conditions", ("source", "ingredients", "yield"),
                     REVIEW_COLUMNS, columns, limit, offset, notes)

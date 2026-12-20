@@ -13,6 +13,7 @@ from rdkit import Chem
 from condition_recommender.reported_experiments import ReportedComponent, ReportedExperiment
 from reactive_taxonomy.reaction_graph import ReactionGraph, ReactionPartner, build_reaction_graph
 
+from .views.precedent_ids import compact_ids
 from .views.tables import get_row, render_table
 
 if TYPE_CHECKING:
@@ -194,7 +195,7 @@ class ObservationSet:
     def preview(
         self, *, columns: Sequence[str] | None = None, limit: int = 10, offset: int = 0,
     ) -> str:
-        """Show target-specific reported measurements without analyzing any graphs."""
+        """Show reported measurements. Request observation_id and reference_id for full IDs."""
         rows = self.rows()
         for i, row in enumerate(rows, 1):
             flags = _source_flags(row["source_transfer_blocked"], row["warnings"])
@@ -206,10 +207,11 @@ class ObservationSet:
             notes.append("Source search truncated.")
         if self.missing_ids:
             notes.append(f"{len(self.missing_ids)} missing observation ID(s). See .missing_ids")
+        default = ["observation_id", "reference_id", "outcome_status", "yield_pct", "measurement_bases"]
+        compact_ids(rows, default, notes, columns)
         return render_table(
             rows, title="Observations", columns=columns, limit=limit, offset=offset,
-            default=("observation_id", "reference_id", "outcome_status", "yield_pct", "measurement_bases"),
-            available=("id", *_OBSERVATION_FIELDS, "flags"), notes=notes,
+            default=default, available=("id", *_OBSERVATION_FIELDS, "flags", "source"), notes=notes,
         )
 
     def filter(self, predicate: Callable[[Observation], bool]) -> ObservationSet:

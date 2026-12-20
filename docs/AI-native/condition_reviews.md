@@ -68,10 +68,15 @@ print(review.preview())
 if review.rows:
     first = next(iter(review))
     print(first.brief())
-    if first.observation and first.observation.report:
-        print(first.observation.source, first.observation.outcomes)
-        print(first.observation.report.components, first.observation.procedure)
+    print(first.lead.reaction_smiles)
 ```
+
+The short dictionary keeps the original observation and reference IDs, ingredient
+and stage pairs, outcome, screen and caution flags. Use `row.brief(detailed=True)`
+for the previous full dictionary, including `reaction_smiles`, `recipe_id`,
+`source_url`, context lists, stages, operating gaps and warning codes. For
+programmatic filters use `row.fields()`. The original citation, measurements
+and procedure stay available on `row.observation` when a report is attached.
 
 With a full batch, `batch.for_leads(split.matched)` reuses the recorded
 reviews in the selected pool order. It requires the same search and rejects
@@ -112,6 +117,10 @@ Keep the full result in Python even when a search has 512 candidates. By
 default `preview()` shows ten rows in the selected order. A screen marked
 `unknown`, `not_checked` or `CONFLICT` needs inspection. A dash in the flags
 column means there are no additional row flags beyond the shared header.
+Page notes apply only to the displayed rows. Counts of blocks or conflicts
+cover the selection. A common search level or context appears once above
+the default lead table. Ask for `columns=["level", "context"]` to see both
+on every row.
 `+2 raw` means two CAS or SMILES occurrences need expansion. Use
 `review.get(id).fields()["raw_identifiers"]` for the full list. An ellipsis
 marks clipped text. Never copy a clipped structure or name into a new query.
@@ -361,9 +370,10 @@ including the definition of distinct markers and the limits of this pilot.
 
 ### Output measurements
 
-For the same first ten observations in each saved review, the median printed
-size was 426 tokens with `preview()` and 8,133 with ten detailed
-`brief()` records. Both sizes use `o200k_base` estimates. The full audit
+In the earlier audit of the first ten observations in each saved review,
+the median printed size was 426 tokens with `preview()` and 8,133 with ten
+detailed records, now available via `brief(detailed=True)`. Both sizes use
+`o200k_base` estimates. The full audit
 checked all row handles, reported ingredient occurrences and raw identifiers.
 
 Six new agent sessions tested the initial compact interface on the earlier
