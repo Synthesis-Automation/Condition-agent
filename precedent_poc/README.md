@@ -3,7 +3,8 @@
 Open [the local database](data/precedents.sqlite) from a Python session in the
 repository root. Run the code with the same environment as this repository.
 The pilot needs RDKit, SQLite with JSON support, and the repository's
-`reactive_taxonomy`. See the [second-citation study](CITATIONS.md),
+`reactive_taxonomy`. See the [35k versus 100k literature study](SCALE.md),
+the [second-citation study](CITATIONS.md),
 the [paired C–N trials](PAIRED.md), the
 [site-query results and source reviews](FOLLOWUP.md) and the [original pilot](REPORT.md).
 
@@ -16,12 +17,30 @@ with Database() as db:
     cn = db.reactions(formed_bond="C-N", broken_bond="C-Br")
     hits = cn & db.substructure("Brc1ccccc1", side="reactant")
     print(hits)                   # only the count
-    print(hits.preview(2))        # bounded display, full observation IDs
+    print(hits.preview(2, compact=True))  # short refs in this sample
     if hits:
-        row = db.get(hits[0].observation_id)
+        row = db.get(hits[0].ref)
+        print(row.observation_id)  # full ID for exported evidence
         print(row.graph_status, row.ingredients)
         print(row.ingredient_names)  # optional local registry lookup
         print(row.reference)
+```
+
+Short refs work across Python sessions on the same snapshot. They bind the
+row number to the sample checksum and observation ID. A changed sample needs
+fresh refs. Keep the full ID when sharing evidence or comparing databases.
+
+For the [larger literature-only sample](data/scale/review.html), pass its
+path explicitly. The default database still opens the mixed 50,000 rows.
+
+```python
+from pathlib import Path
+from precedent_poc import Database
+
+with Database(Path("precedent_poc/data/scale/precedents.sqlite")) as db:
+    rows = db.reactions(formed_bond="C-N")
+    hits = rows.at_site("[c:1]Cl.[NH2:2]c>>[c:1]-[NH:2]c")
+    print(len(hits), hits.preview(3, compact=True))
 ```
 
 Always give `db.substructure()` a side, either `side="reactant"` or
@@ -79,8 +98,8 @@ with Database() as db:
 | `db.substructure(smarts, side="reactant")` | Required keyword `side` accepts `"reactant"` or `"product"`. Matches one component with RDKit chirality checks enabled. |
 | `hits.at_site(smarts)` | Match two reactant motifs and their retained product bond together. |
 | `hits[:k]`, `a & b`, `hits.filter(fn)` | Slice, intersect selections from this open database, or run ordinary Python. |
-| `hits.preview(k)` | Up to 20 compact display rows. The default is five. Ellipses indicate shortened text. |
-| `db.get(observation_id)` | Retrieve one observation by the full stable ID. |
+| `hits.preview(k)` | Up to 20 display rows. The default is five. Set `compact=True` to replace `id` with `ref`. Ellipses indicate shortened text. |
+| `db.get(row.ref)`, `db.get(row.observation_id)` | Retrieve one observation by short sample reference or full stable ID. |
 | `row.stage_count` | Declared stage count or `None` if unknown. The preview shows this as `stages`. Multiple stages can pool reagents from different steps. |
 | `row.ingredients`, `row.reference` | One display label per identified source component and the full reference when present. |
 | `row.ingredient_names` | Optional readable labels using the installed `condition_registry`. Only a single CAS or SMILES with an unambiguous, warning-free resolution is relabelled. |
@@ -136,6 +155,19 @@ by Git. Keep them private.
 python -m precedent_poc.sample
 python -m precedent_poc.build --workers 4
 python -m pytest -q precedent_poc/tests
+```
+
+To build the separate literature sample and compare it with the original
+pilot, keep the first database and run the following in order. The panel
+tests only local structure and evidence availability. Agent judgments are
+recorded separately in the [scale study](SCALE.md).
+
+```powershell
+python -m precedent_poc.checks.scale panel
+python -m precedent_poc.checks.scale build --workers 5
+python -m precedent_poc.checks.scale_integrity
+python -m precedent_poc.checks.scale_retrieval small
+python -m precedent_poc.checks.scale_retrieval large
 ```
 
 - `sample.py` selects 35,000 literature, 10,000 USPTO and 5,000 HiTEA
