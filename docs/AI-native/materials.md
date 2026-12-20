@@ -6,6 +6,26 @@ materials. The two libraries share a workspace and cite saved calls. Neither
 library confirms physical inventory, current supplier availability or the
 feasibility of a reaction.
 
+For a quick check, start with `checks = w.materials().check_many(inputs)`,
+then print `checks.preview()`. Use `checks.get(id)` for the displayed row.
+The registry and supplier columns refer to `check.commercial` and
+`check.suppliers`. The registry column asks whether a commercial listing
+matches. A resolved chemical identity can have no commercial listing.
+Inspect these saved fields before requesting another lookup.
+Use `kind="smiles"` for known structures. In automatic mode an ambiguous name
+can leave all sources unchecked.
+
+To inspect structures and return to the same material check later, keep
+`checks.artifact_ref` and use the recorded preview.
+
+```python
+print(w.preview(checks.artifact_ref, columns=["query", "identity", "smiles", "local", "supplier"]))
+```
+
+Use `w.call_summary(ref)` for a stored result. `w.run_summary(name, arguments)`
+performs a new operation. The stored result alone omits the enclosing
+artifact reference, so avoid passing the raw dictionary to a constructor.
+
 ## Start with one material
 
 [Create a fresh investigation](readme.md#start-an-investigation) with the

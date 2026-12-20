@@ -21,13 +21,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     create.add_argument("--objective", required=True)
     create.add_argument("--repository", default=str(REPOSITORY_ROOT))
     create.add_argument("--artifacts", help="JSON file mapping artifact names to local paths")
-    for name in ("catalog", "summary", "describe", "call-summary", "preview", "condition-evidence",
+    for name in ("help", "catalog", "summary", "describe", "call-summary", "preview", "condition-evidence",
                  "capabilities", "run",
                  "run-python", "show", "replay", "note", "attach", "status", "fetch-source",
                  "inspect-source", "capture-source"):
         command = sub.add_parser(name)
         command.add_argument("workspace")
-        if name == "catalog":
+        if name == "help":
+            command.add_argument("names", nargs="*", help="Workspace helpers or scientific operations")
+        elif name == "catalog":
             command.add_argument("--operation", action="append", default=[])
         elif name == "preview":
             command.add_argument("reference")
@@ -103,6 +105,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                     raise ValueError("Provide a completed condition review reference")
                 query = workspace.conditions(saved["result"]["reaction_smiles"])
                 result = query.evidence(args.reference, args.row_ids)
+            elif args.command == "help":
+                result = workspace.help(args.names or None)
             elif args.command == "catalog":
                 result = workspace.operations.catalog()
                 if args.operation:

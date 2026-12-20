@@ -65,6 +65,21 @@ def test_recorded_empty_runtime_does_not_revive_stale_tool_metadata(prompt_conte
     assert "old/rg.exe" not in text
 
 
+def test_grouping_is_discoverable_only_when_requested(prompt_context):
+    workspace, _, guides = prompt_context
+    for name in ("conditions", "conditions_alternatives"):
+        path = prompts.WORKSPACE_ROOT / "task_playbooks" / f"{name}.md"
+        guides[name] = {"text": path.read_text("utf-8")}
+    simple = prompts.investigation_prompt(workspace, "Find one reported example")
+    assert "w.help()" in simple and "assess_proposed_recipe" in simple
+    assert "w.task_guide('conditions_alternatives')" in simple
+    conditions = prompts.investigation_prompt(workspace, "Review", task_names=("conditions",))
+    assert "review.for_leads" in conditions and "conditions_screening" in conditions
+    assert "terms.groups(" not in simple and "terms.groups(" not in conditions
+    details = prompts.investigation_prompt(workspace, "Compare", task_names=("conditions_alternatives",))
+    assert "terms.groups(labels)" in details and "groups.ungrouped()" in details
+
+
 def test_fresh_thread_history_limits_excerpts_and_omits_raw_logs(prompt_context):
     workspace, _, _ = prompt_context
     prior = [

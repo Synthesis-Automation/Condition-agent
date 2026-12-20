@@ -98,6 +98,9 @@ class _RecordedPool:
 class PrecedentCollection(_RecordedPool):
     """Bounded structural leads, with the query graph for local chemistry.
 
+    Choose a partner from pool.query_graph.partners for pool.at_site().
+    Filtering renumbers search positions. Use review.for_leads(subset)
+    to get the corresponding IDs in an existing review.
     Recovered query graphs use the mapped source's component and atom order.
     The submitted reaction remains unchanged on the original ConditionQuery.
     """
@@ -125,7 +128,12 @@ class PrecedentCollection(_RecordedPool):
         ))
 
     def at_site(self, partner: ReactionPartner, smarts: str, *, atom: int = 0) -> SitePartition:
-        """Partition locally by the zero-based SMARTS atom at a corresponding edit site."""
+        """Split into .matched, .absent and .unresolved without another search.
+
+        Pick a partner from pool.query_graph.partners. The zero-based SMARTS
+        atom must coincide with the corresponding edit on the source reactant.
+        For an existing review use review.for_leads(split.matched).
+        """
         statuses = match_partner_sites(
             self.query_graph, partner, smarts, (hit.graph for hit in self), atom=atom,
         )
@@ -172,7 +180,11 @@ def _comparison(
 
 @dataclass(frozen=True)
 class ConditionQuery:
-    """Explore a forward reaction. Compare, search and review produce scientific receipts."""
+    """Search once with pool = q.search(), then open reports with review = q.review(pool).
+
+    Save pool.artifact_ref and review.artifact_ref for resume() and resume_review().
+    Compare an explicit analogue without an index using q.compare(source_smiles).
+    """
 
     workspace: ScientificWorkspace = field(repr=False)
     reaction_smiles: str
@@ -200,7 +212,11 @@ class ConditionQuery:
     def search(
         self, *, required_features: Sequence[StepContextRequirement] = (), candidate_limit: int = 128,
     ) -> PrecedentCollection:
-        """Find leads among 1..512 candidates. Inspect candidate_truncated and source outcomes."""
+        """Search the pinned condition and shared-core indexes with a cap of 1..512 candidates.
+
+        Inspect pool.candidate_truncated. Use pool.at_site() for an edited
+        partner or pool.filter(predicate) for a custom local selection.
+        """
         ref, result = self._run(
             "find_condition_precedents", required_features=list(required_features),
             candidate_limit=candidate_limit,

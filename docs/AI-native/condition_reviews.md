@@ -5,6 +5,10 @@ support a proposed condition set. A graph match, an observed outcome and a
 compatibility check answer different questions. Keep each one attached to the
 same source observation.
 
+For the shortest path, use `w.help("conditions")`. After checking the
+local environment, [export a few source reports](#export-evidence-by-review-row-id).
+The grouping and DataFrame examples are optional.
+
 ## Run one bounded search
 
 [Create a fresh scientific investigation](readme.md#start-an-investigation)
@@ -124,8 +128,52 @@ print(review.counts(lambda row: row.screen))
 print(review.preview(columns=["source", "ingredients", "measurement_bases"], limit=5))
 blocked = review.filter(lambda row: row.source_transfer_blocked)
 print(blocked.summary()["link_counts"])
-by_source = review.group_by(lambda row: row.lead.reference_id)
+```
 
+### Export evidence by review row ID
+
+Have the agent select original review row IDs and explain the chemical
+match, differences and decision. A separate read can attach literal source
+fields without asking the agent to reproduce names or long identifiers.
+
+```python
+# Illustrate the API with two visible rows. Choose the actual shortlist on evidence.
+ids = [r.row_id for r in review.rows[:2]]
+if ids:
+    shortlist = review.select(ids)
+    print(shortlist.preview())
+    packet = q.evidence(review.artifact_ref, ids)
+    first = packet["records"][0]
+    print(first["observation_id"], first["reference_id"], first["citation"])
+```
+
+```powershell
+python -m chem_coworker.scientific_workspace condition-evidence $workspace $reviewRef 11 2
+```
+
+`review.select(ids)` restricts selection to the current view. The export
+reopens the original review from its reference and accepts 1–10 distinct
+original IDs in the requested order. Save the review reference and selected
+IDs together. Reopening a filtered selection requires its IDs or predicate.
+No new search or compatibility assessment occurs.
+
+The `condition_evidence.v1` packet is for programmatic attachment. Keep the
+full packet local when reasoning over a short preview. It preserves reported
+ingredient order, raw identifiers, stage membership, quantities, citation,
+source outcome, match gaps and the separate target screen. Missing or
+contradictory attribution withholds the report. An attached source may
+still be blocked for transfer or conflict with the target. A citation in
+the corpus does not establish that the agent read the original paper.
+
+## Optional tools for larger selections
+
+### Compare groups of reports
+
+Start with `review.groups(key)` when the same system keeps appearing.
+The grouping key is your hypothesis. This example uses only resolved
+catalysts and ligands for a C–N investigation.
+
+```python
 # Look beyond a frequently reported recipe without discarding the original review.
 def catalyst_and_ligand(row):
     fields = row.fields()
@@ -134,36 +182,16 @@ def catalyst_and_ligand(row):
         return None
     return fields["catalysts"], fields["ligands"]
 
-sample = review.representatives(catalyst_and_ligand)
-print(sample.preview(limit=5))
-if sample:
-    chosen = next(iter(sample))
-    print(review.get(chosen.row_id).brief())
+systems = review.groups(catalyst_and_ligand)
+print(systems.preview(grouped_only=True, limit=5))
+if systems.ungrouped_count:
+    print(systems.ungrouped().preview(limit=3))
 ```
 
-`representatives` keeps the first row for each exact key, leaving every
-`None` row separate. This example ignores solvent and base changes for a
-first look. Inspect those differences and unassigned materials before choosing
-conditions. The first example of a group can be adverse. A group can contain
-multiple distinct procedures. Use `review.group_by(key)` to inspect all members
-of each group. This operation groups `None` like any other dictionary key.
-
-Use `review.to_dataframe()` if pandas is available. The table keeps repeated
-reported identifiers, reference IDs, reaction SMILES, registry substance IDs,
-roles and confidence, recipe buckets and screening status. For a narrower
-table, pass column names. Keep the DataFrame local.
-
-```python
-frame = review.to_dataframe(["source", "ingredients", "raw_identifiers",
-                             "substance_ids", "roles", "other_components"])
-print(frame.shape)
-```
-
-Reported components follow source order. The registry groups resolved
-components by role and can merge duplicates. Never zip the two lists by
-position. Inspect `row.observation.report.components` for original identifiers,
-stages and amounts, and `row.observation.recipe` for assignments and provenance.
-Use `review.summary()` for selection counts and parent search limits.
+Check unassigned materials, solvent, base, outcomes and stages in the full
+reports. `systems.get(group_id)` opens the whole group with original review
+IDs. Each `None` key leaves that row separate. For dictionary access or
+first-row sampling see the [interface audit](workspace_discovery.md#when-method-names-overlap).
 
 ### Inspect literal ingredients and tentative groups
 
@@ -245,40 +273,28 @@ a conclusion. If no second approach is supported, say what is missing.
 Group and term IDs start at one in each local view.
 Only the **review row ID** identifies a record for export.
 
-### Export evidence by review row ID
+### Use a custom table
 
-Have the agent select original review row IDs and explain the chemical
-match, differences and decision. A separate read can attach literal source
-fields without asking the agent to reproduce names or long identifiers.
+Use `review.to_dataframe()` if pandas is available. The table keeps repeated
+reported identifiers, reference IDs, reaction SMILES, registry substance IDs,
+roles and confidence, recipe buckets and screening status. For a narrower
+table, pass column names. Keep the DataFrame local.
 
 ```python
-# Illustrate the API with two visible rows. Choose the actual shortlist on evidence.
-ids = [r.row_id for r in review.rows[:2]]
-if ids:
-    shortlist = review.select(ids)
-    print(shortlist.preview())
-    packet = q.evidence(review.artifact_ref, ids)
-    first = packet["records"][0]
-    print(first["observation_id"], first["reference_id"], first["citation"])
+frame = review.to_dataframe(["source", "ingredients", "raw_identifiers",
+                             "substance_ids", "roles", "other_components"])
+print(frame.shape)
 ```
 
-```powershell
-python -m chem_coworker.scientific_workspace condition-evidence $workspace $reviewRef 11 2
-```
+Reported components follow source order. The registry groups resolved
+components by role and can merge duplicates. Never zip the two lists by
+position. Inspect `row.observation.report.components` for original identifiers,
+stages and amounts, and `row.observation.recipe` for assignments and provenance.
+Use `review.summary()` for selection counts and parent search limits.
 
-`review.select(ids)` restricts selection to the current view. The export
-reopens the original review from its reference and accepts 1–10 distinct
-original IDs in the requested order. Save the review reference and selected
-IDs together. Reopening a filtered selection requires its IDs or predicate.
-No new search or compatibility assessment occurs.
+## Previous development checks
 
-The `condition_evidence.v1` packet is for programmatic attachment. Keep the
-full packet local when reasoning over a short preview. It preserves reported
-ingredient order, raw identifiers, stage membership, quantities, citation,
-source outcome, match gaps and the separate target screen. Missing or
-contradictory attribution withholds the report. An attached source may
-still be blocked for transfer or conflict with the target. A citation in
-the corpus does not establish that the agent read the original paper.
+### Evidence export
 
 In two six-case development runs, all 35 selected review IDs expanded to
 the recorded sources, including the original ingredient order and amounts.

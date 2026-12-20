@@ -181,7 +181,7 @@ def preview_leads(
     for record in records:
         if record["similarity"] is not None:
             record["similarity"] = round(record["similarity"], 3)
-    notes = ["indexed only", f"query {pool.query_graph_origin} ({pool.status})"]
+    notes = ["indexed only", "id and S# local to this selection", f"query {pool.query_graph_origin} ({pool.status})"]
     if pool.mapping_recovery:
         notes.append(f"mapping recovery {pool.mapping_recovery.status}")
     if pool.warnings:
@@ -198,7 +198,7 @@ def preview_reviews(
 ) -> str:
     """Display reports and target-screen limits, keeping omitted raw identifiers discoverable."""
     records = [review_fields(row, compact=True) for row in rows]
-    notes = ["source yields", "transfer unproven"]
+    notes = ["review IDs", "source yields", "transfer unproven"]
     if truncated:
         notes.append("search capped")
     for flag in ("BLOCKED", "CONFLICT"):

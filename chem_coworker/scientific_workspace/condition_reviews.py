@@ -46,7 +46,7 @@ class ReviewedLead:
         return (self.compatibility or {}).get("status", "not_checked")
 
     def fields(self) -> dict[str, Any]:
-        """Local columns with raw occurrences and registry buckets kept separate."""
+        """Read full local columns, including raw_identifiers, for filtering and export."""
         return review_fields(self)
 
     def brief(self) -> dict[str, Any]:
@@ -82,7 +82,12 @@ class ReviewedLead:
 
 @dataclass(frozen=True)
 class ConditionReview:
-    """Rows stay in selected order. No aggregation, ranking or positive-only filtering."""
+    """Inspect review.preview() and expand a displayed row with review.get(id).brief().
+
+    Rows include adverse and unresolved reports. Filter with a predicate or
+    pass a subset of the original search to for_leads(). Both preserve
+    review row IDs for q.evidence(review.artifact_ref, row_ids).
+    """
 
     artifact_ref: str
     search_ref: str
@@ -102,7 +107,7 @@ class ConditionReview:
     def preview(
         self, *, columns: Sequence[str] | None = None, limit: int = 10, offset: int = 0,
     ) -> str:
-        """Return a short table. IDs stay stable in filtered and grouped views."""
+        """Page original review IDs. Extra columns include reaction_smiles and raw_identifiers."""
         return preview_reviews(self.rows, self.candidate_truncated, columns, limit, offset)
 
     def get(self, row_id: int) -> ReviewedLead:
@@ -136,7 +141,7 @@ class ConditionReview:
         return replace(self, rows=tuple(self.rows[i] for i in positions))
 
     def groups(self, key: Callable[[ReviewedLead], Hashable | None]) -> ConditionGroups:
-        """Inspect reversible groups. Every None key remains individually accessible."""
+        """Preview groups and reopen their members. Each None key keeps a separate row."""
         from .condition_groups import group_review
 
         return group_review(self, key)
@@ -157,14 +162,14 @@ class ConditionReview:
         return Counter(key(row) for row in self)
 
     def group_by(self, key: Callable[[ReviewedLead], _Key]) -> dict[_Key, ConditionReview]:
-        """Create ordered views by exact caller-defined keys, with no identity inference."""
+        """Return a Python dictionary of selections. All None keys share one entry."""
         groups: dict[_Key, list[ReviewedLead]] = {}
         for row in self:
             groups.setdefault(key(row), []).append(row)
         return {k: replace(self, rows=tuple(group)) for k, group in groups.items()}
 
     def representatives(self, key: Callable[[ReviewedLead], Hashable | None]) -> ConditionReview:
-        """Keep the first row for each key. None leaves that row ungrouped."""
+        """Sample the first row per key in input order. Keep every None. No quality ranking."""
         return replace(self, rows=tuple(g.members.rows[0] for g in self.groups(key)))
 
     def to_dataframe(self, columns: Sequence[str] | None = None) -> DataFrame:

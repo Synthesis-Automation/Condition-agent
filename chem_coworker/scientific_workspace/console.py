@@ -28,7 +28,7 @@ class ScientificConsole:
         w = self.workspace
         action = request.get("action", "run")
         if action == "help":
-            return {"help": w.help(request["names"])}
+            return {"help": w.help(request.get("names"))}
         if action in {"record_question", "update_question", "list_questions", "step_dossier"}:
             result = getattr(w, action)(**request.get("arguments", {}))
             return result if action == "list_questions" else w.call_summary(result)

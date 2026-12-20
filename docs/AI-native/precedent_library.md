@@ -5,6 +5,21 @@ where an intermediate appeared next. The same observation ID can come from
 a condition search, a fragment match or a route. The observation retains its
 own evidence. A search match describes a relationship to a particular query.
 
+Start with `page = db.find_molecule(smiles)` and `print(page.preview())`.
+Use `page.get(id).details` to read one match. Accessing `.observation`
+requests the source report. If you have a condition search already, reuse
+`db.from_search(pool)` or `q.review(pool)`. A new
+`db.find_transformation(reaction_smiles, analogues=True)` starts a new search.
+
+Keep `page.artifact_ref` for the query. A collection of source reports can span
+several batches. If `reports = page.observations()`, keep `reports.artifact_refs`
+and check `reports.missing_ids`. An individual report has its own `artifact_ref`.
+Use `w.preview(ref)` to revisit a saved page or batch.
+
+The default preview for a saved `get_routes` call shows only memberships
+linked to one observation. Check the header for omitted memberships and
+missing or unresolved routes. Inspect the saved call to review those gaps.
+
 Pass a saved observation to [`w.materials().check_recipe(obs)`](materials.md#check-a-reported-recipe)
 to check reported ingredients against local and supplier records. For its
 reactant structures use `w.materials().check_many(obs.reactants)`.

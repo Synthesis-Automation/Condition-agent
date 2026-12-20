@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field, replace
 from functools import cached_property
@@ -20,12 +21,13 @@ _MATCH_FIELDS = (
     "id", "observation_id", "reaction_id", "reference_id", "reaction_smiles", "recipe_id",
     "matched_side", "component_index", "matched_molecule_smiles", "bond_evidence", "level",
     "outcome_status", "yield_pct", "measurement_bases", "link_scope", "warnings", "flags",
+    "route_id", "route_status", "join_status", "unresolved_reason",
 )
 
 
 @dataclass(frozen=True)
 class PrecedentMatch:
-    """One match to a query, distinct from the original source observation."""
+    """Inspect .details locally. Accessing .observation requests a linked source record."""
 
     library: PrecedentLibrary = field(repr=False, compare=False)
     artifact_ref: str
@@ -62,7 +64,11 @@ class PrecedentMatch:
 
 @dataclass(frozen=True)
 class SearchPage:
-    """Bounded query evidence. Multiple component matches may refer to one observation."""
+    """Inspect matches with .preview() and .get(1). Row IDs start at 1 in each selection.
+
+    Multiple matches can point to one observation. Use .observations() to fetch
+    distinct source records. Check .truncated for limits on the original search.
+    """
 
     library: PrecedentLibrary = field(repr=False, compare=False)
     artifact_ref: str
@@ -89,7 +95,7 @@ class SearchPage:
     def preview(
         self, *, columns: Sequence[str] | None = None, limit: int = 10, offset: int = 0,
     ) -> str:
-        """Show recorded matches, including repeated component and unresolved links."""
+        """Page over saved matches. The zero-based offset skips rows without another search."""
         rows = []
         for i, hit in enumerate(self, 1):
             data = hit.details
@@ -113,7 +119,9 @@ class SearchPage:
                 "reaction_smiles": data.get("reaction_smiles") or record.get("reaction_smiles"),
                 "outcome_status": data.get("outcome_status") or data.get("outcome") or report.get("outcome_status"),
                 "yield_pct": data.get("yield_pct", report.get("yield_pct")),
-                "measurement_bases": data.get("yield_measurement_bases") or report.get("measurement_bases"),
+                "measurement_bases": data.get(
+                    "measurement_bases", data.get("yield_measurement_bases") or report.get("measurement_bases"),
+                ),
                 "flags": ", ".join(flags),
             })
         notes = ["Matches may repeat observations. Condition transfer is unverified."]
@@ -129,17 +137,24 @@ class SearchPage:
                        if any(row[key] is not None for row in rows))
         if len(default) == 2:
             default.append("reaction_smiles")
+        if self.operation == "get_routes":
+            default = ["route_id", "route_status", "reaction_id", "observation_id"]
+            notes.extend(self.metadata.get("route_notes", ()))
         return render_table(
             rows, title=f"{self.operation} ({self.status})", columns=columns, limit=limit, offset=offset,
             default=default, available=_MATCH_FIELDS, notes=notes,
         )
 
     def filter(self, predicate: Callable[[PrecedentMatch], bool]) -> SearchPage:
-        """Filter matches locally. The receipt and search scope still describe the parent."""
+        """Select matches locally and renumber rows. The original search scope stays attached."""
         return replace(self, hits=tuple(hit for hit in self if predicate(hit)))
 
     def observations(self) -> ObservationSet:
-        """Read each distinct observation once in first-match order."""
+        """Fetch distinct observations in first-match order. All matches need an observation_id.
+
+        For a mixed page, use page.filter(lambda hit: bool(hit.observation_id)).observations().
+        Check the result's .missing_ids for IDs absent from the source catalog.
+        """
         if any(not hit.observation_id for hit in self):
             raise ValueError("Some matches lack observation IDs. Select linked matches explicitly.")
         selected = self.library.get_observations(
@@ -151,6 +166,28 @@ class SearchPage:
             if hit.observation_id in by_id:
                 hit._check_link(by_id[hit.observation_id])
         return replace(selected, search_ref=self.artifact_ref, truncated=self.truncated)
+
+
+def _resolved_member(member: dict[str, Any]) -> bool:
+    return member["join_status"] == "resolved" and len(member["observation_ids"]) == 1
+
+
+def _route_notes(data: dict[str, Any]) -> list[str]:
+    """Keep route-level gaps visible even if no membership can link to an observation."""
+    routes = data["records"]
+    notes = ["Resolved memberships only. Route connectivity is inferred."]
+    omitted = Counter(
+        m["join_status"] if m["join_status"] != "resolved" else "nonunique"
+        for route in routes for m in route["memberships"] if not _resolved_member(m)
+    )
+    if omitted:
+        notes.append("Omitted memberships " + ", ".join(f"{key}={n}" for key, n in omitted.items()))
+    unresolved = [r["route_id"] for r in routes if r.get("status") == "unresolved"
+                  or (r.get("observation_context") or {}).get("status") == "unresolved"]
+    for label, ids in (("Unresolved routes or links", unresolved), ("Missing routes", data.get("missing_route_ids"))):
+        if ids:
+            notes.append(f"{label} ({len(ids)}) " + ", ".join(ids))
+    return notes
 
 
 def _search_rows(operation: str, data: dict[str, Any]) -> list[dict[str, Any]]:
@@ -173,16 +210,22 @@ def _search_rows(operation: str, data: dict[str, Any]) -> list[dict[str, Any]]:
         return [
             {"observation_id": m["observation_ids"][0], "reaction_id": m["reaction_id"],
              "route_id": route["route_id"], "join_status": m["join_status"],
+             "route_status": route.get("status"), "unresolved_reason": route.get("unresolved_reason"),
              "link_scope": "catalog_membership_only_graph_unchecked"}
             for route in data["records"] for m in route["memberships"]
-            if m["join_status"] == "resolved" and len(m["observation_ids"]) == 1
+            if _resolved_member(m)
         ]
     raise ValueError(f"{operation} is not a supported observation search")
 
 
 @dataclass(frozen=True)
 class PrecedentLibrary:
-    """Shared Python access to a workspace's pinned observations and indexes."""
+    """Search the workspace's indexed reactions and read original source observations.
+
+    Start with page = w.precedents().find_transformation(reaction_smiles).
+    Print page.preview() and inspect page.get(1).details when there are matches.
+    Use find_molecule() for one component or get_observation() for a known source ID.
+    """
 
     workspace: ScientificWorkspace = field(repr=False)
 
@@ -234,14 +277,14 @@ class PrecedentLibrary:
         return ObservationSet(tuple(records), tuple(refs), tuple(missing))
 
     def get_observation(self, observation_id: str, *, evidence_refs: tuple[str, ...] = ()) -> Observation:
-        """Retrieve an exact source observation. Missing IDs raise KeyError."""
+        """Look up a source observation_id string. Missing IDs raise KeyError."""
         records = self.get_observations([observation_id], evidence_refs=evidence_refs)
         if not records:
             raise KeyError(observation_id)
         return records.records[0]
 
     def from_search(self, search: str | PrecedentCollection | ConditionLead) -> SearchPage:
-        """Reopen recorded matches. A locally filtered condition pool retains its subset."""
+        """Reopen a saved search by artifact_ref or inspect selected condition leads in search order."""
         from .conditions import ConditionLead, PrecedentCollection
 
         ref = search if isinstance(search, str) else search.artifact_ref
@@ -259,6 +302,8 @@ class PrecedentLibrary:
             row.get("bond_evidence"), row, condition_lead=operation == "find_condition_precedents",
         ) for row in rows)
         metadata = {k: v for k, v in data.items() if k not in ("hits", "records", "precedents")}
+        if operation == "get_routes":
+            metadata["route_notes"] = _route_notes(data)
         total = data.get("counts", {}).get("observations", {}).get("value") or 0
         truncated = bool(
             data.get("truncated") or data.get("candidate_truncated") or data.get("has_more")
@@ -276,7 +321,7 @@ class PrecedentLibrary:
     def find_molecule(
         self, smiles: str, *, side: str = "either", offset: int = 0, limit: int = 20,
     ) -> SearchPage:
-        """Page exact component occurrences on the reactant, product or either side."""
+        """Find exact components on either side. Use page.next_offset to request another page."""
         return self.from_search(self._run("find_molecule_occurrences", {
             "smiles": smiles, "side": side, "offset": offset, "limit": limit,
         }))
@@ -284,7 +329,7 @@ class PrecedentLibrary:
     def find_transformation(
         self, reaction_smiles: str, *, analogues: bool = False, limit: int = 20,
     ) -> SearchPage:
-        """Find exact reported material graphs, or search up to limit shared-core candidates."""
+        """Find exact reported material graphs. Set analogues=True for a bounded shared-core search."""
         if analogues:
             return self.from_search(self.workspace.conditions(reaction_smiles).search(candidate_limit=limit))
         return self.from_search(self._run("lookup_reported_experiments", {
@@ -303,7 +348,7 @@ class PrecedentLibrary:
         self, reaction_smiles: str, side: str, component_index: int, bond: tuple[int, int],
         *, evidence_refs: tuple[str, ...] = (),
     ) -> dict[str, Any]:
-        """Record and return the evidence for one bond in the input component's atom order."""
+        """Check a bond using zero-based component and atom indices in the original input order."""
         ref = self._run("analyze_bond_fate", {
             "reaction_smiles": reaction_smiles, "side": side, "component_index": component_index,
             "atom_indices": list(bond),
@@ -336,7 +381,7 @@ class PrecedentLibrary:
         self, product: str, bond: tuple[int, int], *, target_smiles: str | None = None,
         limit: int = 5, timeout_seconds: int = 30,
     ) -> SearchPage:
-        """Search product-side formation. Check each match's bond_evidence before counting it."""
+        """Search formation by zero-based product atom indices. Verify each match's .bond_evidence."""
         return self._bond_search(product, bond, "required_formed_bond", "product",
                                  target_smiles, limit, timeout_seconds)
 
@@ -344,7 +389,7 @@ class PrecedentLibrary:
         self, reactant: str, bond: tuple[int, int], *, target_smiles: str | None = None,
         limit: int = 5, timeout_seconds: int = 30,
     ) -> SearchPage:
-        """Find evidence for breakage on the specified reactant. Retain unresolved leads."""
+        """Search cleavage by zero-based reactant atom indices. Check .bond_evidence for uncertainty."""
         return self._bond_search(reactant, bond, "required_broken_bond", "reactant",
                                  target_smiles, limit, timeout_seconds)
 

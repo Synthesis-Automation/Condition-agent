@@ -8,12 +8,25 @@ import pytest
 from chem_coworker.scientific_workspace import ScientificWorkspace
 from chem_coworker.scientific_workspace.material_routes import RouteMaterial, RouteMaterials
 from chem_coworker.scientific_workspace.precedent_routes import Neighbor, NeighborPage
+from core_retrosynthesis.processed_routes import build_processed_route_catalog
 from tests.chem_coworker import test_precedent_library_search, test_recipe_materials
 from tests.chem_coworker.test_workspace_reported_experiments import _workspace
+from tests.core_retrosynthesis_tests.test_processed_routes import _wrapper, _write
 
 
 library_root = test_precedent_library_search.library_root
 material_indexes = test_recipe_materials.indexes
+
+
+def test_exact_transformation_preview_keeps_reported_assay_basis(library_root: Path) -> None:
+    with ScientificWorkspace.session(library_root) as workspace:
+        page = workspace.precedents().find_transformation("CO.CCBr>>CCOC")
+        hit = page.get(1)
+        assert hit.details["measurement_bases"] == ["isolated"] and hit.details["yield_pct"] == 0
+        count = len(workspace.store.events())
+        text = page.preview(columns=["yield_pct", "measurement_bases"])
+        assert f"1 | {hit.details['yield_pct']} | isolated |" in text
+        assert len(workspace.store.events()) == count and "observation" not in vars(hit)
 
 
 def test_search_and_observation_previews_use_saved_rows(library_root: Path) -> None:
@@ -73,3 +86,26 @@ def test_unlinked_routes_stay_inferred_with_custom_columns() -> None:
     text = page.preview(columns=["reaction_smiles"])
     assert "Inferred" in text and "unlinked" in text and "next_offset=2" in text
     assert page.get(1) is link
+
+
+def test_route_preview_discloses_omitted_memberships_and_missing_routes(tmp_path: Path) -> None:
+    routes, steps, index = (tmp_path / name for name in ("routes.gz", "steps.gz", "catalog.sqlite"))
+    _write(routes, [_wrapper()])
+    _write(steps, [
+        {"observation_id": "obs-root", "source": {"source_record_id": "root"}},
+        {"observation_id": "obs-a", "source": {"source_record_id": "methanol"}},
+        {"observation_id": "obs-b", "source": {"source_record_id": "methanol"}},
+    ])
+    build_processed_route_catalog(routes, steps, index)
+    workspace = _workspace(tmp_path / "workspace", route_catalog=index)
+    ref = workspace.run("get_routes", {"route_ids": ["US_TEST_0", "US_ABSENT"]}).artifact_ref
+    count = len(workspace.store.events())
+    page = workspace.precedents().from_search(ref)
+    assert [hit.observation_id for hit in page] == ["obs-root"]
+    text = workspace.preview(ref)
+    assert text == page.preview()
+    assert "US_TEST_0 | unresolved | root | obs-root" in text
+    for view in (text, workspace.preview(ref, columns=["observation_id"], offset=1)):
+        for label in ("Omitted memberships", "missing=1", "ambiguous=1", "US_TEST_0", "US_ABSENT"):
+            assert label in view
+    assert len(workspace.store.events()) == count

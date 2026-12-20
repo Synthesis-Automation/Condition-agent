@@ -46,7 +46,11 @@ class Neighbor:
 
 @dataclass(frozen=True)
 class NeighborPage:
-    """Page by route, keeping all branches of each returned route together."""
+    """Inferred route links. Inspect .preview() and .get(1).observation, which can be None.
+
+    Pass .next_offset to upstream() or downstream() to fetch more routes when available.
+    Each route can contribute several links. Preview offsets count links within this page.
+    """
 
     direction: str
     status: str

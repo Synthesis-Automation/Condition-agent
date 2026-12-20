@@ -48,7 +48,12 @@ def _report(data: dict[str, Any] | None) -> ReportedExperiment | None:
 
 @dataclass(frozen=True)
 class Observation:
-    """One indexed source record. A recorded product can be an intended assay target."""
+    """One source record. A listed product may be an intended assay target.
+
+    Read .outcome_status with .yield_pct and .measurement_bases. Check .report,
+    .procedure and .source for original evidence, and .source_transfer_blocked
+    before considering the recipe. Use .graph for local analysis of bond edits.
+    """
 
     library: PrecedentLibrary = field(compare=False, repr=False)
     artifact_ref: str = field(compare=False, repr=False)
@@ -110,7 +115,7 @@ class Observation:
 
     @property
     def yield_pct(self) -> float | None:
-        """Yield attributed to the reported target. A zero is retained."""
+        """Target yield, including measured zero. If None, check .outcome_status for the reason."""
         return self.report.yield_pct if self.report else None
 
     @property
@@ -161,7 +166,11 @@ class Observation:
 
 @dataclass(frozen=True)
 class ObservationSet:
-    """Distinct observations in request order. Filtering never changes the saved evidence."""
+    """Distinct source records in request order. Check .missing_ids for gaps.
+
+    Use .preview() and .get(1) to inspect the first record. Filtering and grouping
+    renumber rows from 1. Use .observation_id to track a record across selections.
+    """
 
     records: tuple[Observation, ...] = field(repr=False)
     artifact_refs: tuple[str, ...]

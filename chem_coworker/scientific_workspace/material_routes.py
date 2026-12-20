@@ -33,7 +33,7 @@ def _stock_flags(stock: StockCheck) -> list[str]:
 
 @dataclass(frozen=True)
 class RouteMaterial:
-    """A route leaf with its stock evidence, planning decision and optional text search."""
+    """One leaf. Check .stop_reason for route exclusions even when .stock.local matched."""
 
     smiles: str
     status: str
@@ -60,7 +60,11 @@ class RouteMaterial:
 
 @dataclass(frozen=True)
 class RouteMaterials:
-    """The input inspection receipt and all distinct starting materials for its route."""
+    """Distinct starting materials from one assessed route.
+
+    Use .preview() for planning decisions and .get(1).stock for the first leaf's
+    offline evidence. A decision to stop expansion does not verify current stock.
+    """
 
     artifact_ref: str
     source_ref: str

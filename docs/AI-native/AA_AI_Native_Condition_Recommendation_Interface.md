@@ -2,6 +2,10 @@
 
 19 December 2026 · Concept proposal · The Python examples illustrate a proposed API
 
+[Start with the current workspace](readme.md#start-with-one-question) for
+executable examples. The [interface audit](workspace_discovery.md) describes
+the default tools and when to reach for specialized views.
+
 [Try the implemented Python example](readme.md#search-by-a-missing-partner-feature)
 to compare two reactions, reuse a missing feature in a search and inspect the
 resulting observations. The [shared precedent library](precedent_library.md)

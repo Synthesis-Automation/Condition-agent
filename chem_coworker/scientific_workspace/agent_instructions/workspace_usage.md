@@ -1,94 +1,50 @@
-Workspace API usage:
+Workspace API usage
 
-Use a saved Python script with the recorded workspace:
+Open the recorded workspace in a saved Python script.
+
 ```python
 from chem_coworker.scientific_workspace import ScientificWorkspace
 w = ScientificWorkspace(@INVESTIGATION_ROOT@)
-print(w.describe())  # Selected inputs, baseline identity and recent event references.
-print([entry for entry in w.operations.catalog() if entry['name'] in selected_names])
-print(w.run_summary(operation_name, parameters))
+print(w.help())  # Conditions, reaction precedents and material checks
 ```
 
-Discover exact arguments for unfamiliar operations from the catalogue, choosing
-relevant names yourself. Batch independent signature lookups; do not print the
-whole catalogue or read implementation files solely to discover public arguments.
-Reuse saved calls for unchanged inputs. Put executable script bodies inside
-`if __name__ == '__main__':` so importing helpers does not repeat scientific calls.
-Prefer saved Python files for structured inputs over nested shell quoting.
-Use w.help(['capture_source_file', 'attach_literature_reaction']) for public helper
-signatures and callable examples. Helpers are not in w.operations.catalog().
-Do not guess old module paths or read implementation files to learn these APIs.
-For material questions, use `m = w.materials()`. Try `m.check_many(inputs, kind="smiles")`
-for known structures or `m.check_recipe(obs)` for a saved `w.precedents()` observation.
-Keep local listings, approved commercial assumptions, dated offers and literature
-mentions separate. Check ambiguous identifiers before proposing a substitution.
-For a consequential unresolved question, optionally use `w.record_question` on
-the exact saved call (and `step_id` for a route). State the resolution criterion
-and next useful check. `w.list_questions()` restores current questions on resume;
-`w.update_question` requires the latest revision_ref, a status and rationale.
-Resolved questions require completed-call or captured-passage resolution_refs,
-but remain agent-assessed and unreviewed. Contradictions remain visible. Changed
-routes or recipes need new scoped questions; old resolutions never transfer.
-`w.step_dossier(source_ref, step_id=...)` saves existing assessment views and scoped
-questions without running science. Optional evidence_refs attach relevant context.
-Inspect its call_summary, then root sections with inspect_artifact as needed.
-Cite underlying scientific calls/sources; questions and dossiers are not evidence
-of chemical feasibility. Use these helpers when useful, not as a required checklist.
-For several results, collect event.artifact_ref and print w.batch_summary(refs)
-once. Its 16 KiB budget applies to the entire batch, with every omitted ref retained.
-`w.run(...)` returns an InvestigationEvent, not a JSON object. Save only
-`event.artifact_ref` in JSON; `w.call_summary(event)` reads the recorded result.
-For repeated fragment queries, reuse one persistent terminal process:
-`python -u -m chem_coworker.scientific_workspace.console WORKSPACE`, using the
-recorded interpreter and investigation directory. Send one JSON line at a time:
-`{"operation":"search_fragment_precedents","arguments":{"target_smiles":"TARGET","query":"CORE","timeout_seconds":30},"reason":"Construction question"}`.
-Read each response before choosing the next query; allow time for the first index
-load. Use the catalogue for query arguments and
-`w.task_guide('retrosynthesis_fragments')` for additional console examples.
-In a Python investigation script, use `with ScientificWorkspace.session(@INVESTIGATION_ROOT@) as w:`
-around repeated searches. The index loads once and the worker closes on exit.
-With a fragment index, an optional focused lookup is
-`w.run_summary("find_scaffold_constructions", {"target_smiles": target, "core_smiles": core})`.
-Choose a connected core with whole rings. Check source bonds and alternative
-placements on the returned canonical target before transferring a precedent.
-With `route_similarity_index`, `route_catalog` and `evidence_catalog` pinned, use
-`w.run_summary("find_similar_routes", {"target_smiles": target})` to compare step order in routes to analogues.
+Choose the entry point relevant to the question. `w.help('conditions')`
+shows just one example. Use Python `help(obj.method)` for a returned object's
+methods. For workspace helpers or operations, request up to ten names with
+`w.help(['capture_source_file', 'attach_literature_reaction'])`. Avoid printing
+the full catalogue or reading implementation files to discover arguments.
+Use `w.describe()` for selected inputs, baseline identity and recent references.
+Save scripts with a main guard to avoid repeating calls when importing them.
 
-Manifest investigation.json identifies selected datasets, versions and limitations.
-Events and artifacts retain complete calls and notes. For a first look print
-`w.preview(event_or_ref)` or `review.preview()` (10 rows, selectable columns).
-Expand a few rows with `review.get(id).brief()`. Use
-`q.evidence(review.artifact_ref, row_ids)` for the exact source records
-behind selected condition review IDs. For structured summaries use
-w.run_summary(...) or w.call_summary(ref) for a saved result.
-Console summaries are bounded to 16 KiB; any omitted decision detail is explicit.
-Fragment summaries retain publication metadata and source reaction structures.
-Inspect only a decision-critical field when needed:
-```python
-print(w.inspect_artifact(event.artifact_ref, path=('result', 'warnings'), limit=5))
-```
-Paths are literal JSON keys/list indices, not expressions; next_offset continues a
-selected page. Read warnings and non-passing gates before relying on results.
-`inspect_artifact` accepts `path`, `offset`, and `limit`; it has no `keys_only` or
-`max_bytes` argument. Read `w.help('inspect_artifact')` before changing the call.
-For fragment searches, use `limit=1..10`, `query_format='smiles'` or `'smarts'`,
-and `topology='preserve_rings'` or `'subgraph'`; `topology='exact'` is not supported.
-A target-bound fragment must actually match the target graph: `[nH]` is not an
-N-methyl nitrogen and `c` is not an aromatic nitrogen. Use `propose_fragment_queries`
-to inspect explicit broadenings instead of guessing incompatible fragments.
-Pass the parent search call's `artifact_ref` to `investigate_fragment_precedent`,
-not a nested artifact or literature-source ref; preserve its selected observation ID.
-Counts refer to saved results; displayed lists may contain only a preview. Do not
-dump whole analyses, manifests or route trees to stdout or rerun a tool for detail.
-Use w.store.read_artifact(ref) for complete data in custom analysis. The store
-verifies and reconstructs linked compact sections; raw JSON may have a storage
-envelope rather than the expanded result. Cite the parent scientific-call ref.
+Keep large results in Python. Use `result.preview()` and `result.get(id)` for
+a displayed one-based row. Search positions can change after filtering.
+For condition evidence use original review IDs with `q.evidence(review.artifact_ref, row_ids)`.
+Compare the reacting site and both partners before choosing a recipe.
+Local listings, commercial assumptions, dated offers and literature mentions
+are separate evidence. Verify ambiguous forms before proposing substitutions.
 
-For condition alternatives or a repetitive first page, filter by the reacting
-site before comparing recipes. Inspect `terms = subset.ingredients()` and
-`terms.preview(named_only=True)`. Use `terms.groups(labels)` for tentative
-catalyst, ligand or activation labels. The conditions guide shows how to
-compare intact reports and keep ungrouped or adverse evidence visible.
+Reuse recorded results. `w.run(operation_name, parameters)` returns an event.
+Keep `event.artifact_ref` for JSON and citations. Read `w.preview(ref)` or
+`w.call_summary(ref)` for a saved call. `w.run_summary(...)` runs a new call.
+For several results use `w.batch_summary(refs)`. The 16 KiB console summary
+budget covers the whole batch. Check omissions, warnings and non-passing gates.
+Inspect a decision-critical field with
+`w.inspect_artifact(ref, path=('result', 'warnings'), limit=5)`.
+Use literal keys and list indices, follow next_offset and check
+`w.help('inspect_artifact')` for arguments. `w.store.read_artifact(ref)`
+verifies and reconstructs full saved evidence.
+
+For consequential open questions see `w.help(['record_question', 'step_dossier'])`.
+Use list_questions and update_question to revisit them. Keep questions scoped to the saved call and
+step. Cite the underlying evidence. Agent resolutions remain unreviewed and
+do not carry over to changed recipes or routes.
+
+For repeated fragment searches, reuse `ScientificWorkspace.session(workspace_path)`
+or `python -u -m chem_coworker.scientific_workspace.console WORKSPACE`.
+Use `w.task_guide('retrosynthesis_fragments')` for examples when available.
+Validate the target and bond placement. Preserve the parent search call's
+artifact_ref for investigate_fragment_precedent. Check conflicting evidence,
+incomplete searches and alternate placements before transferring a lead.
 
 Recipe assessments report a versioned coverage object separately from admission
 and score. Inspect coverage.capability_status and evaluated rule IDs: an empty

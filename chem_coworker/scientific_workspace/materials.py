@@ -24,7 +24,7 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True, kw_only=True)
 class ResolvedMaterial(MaterialIdentity):
-    """Offline identity, possibly unresolved, with a replayable evidence reference."""
+    """Check .status before using .mol. Inspect .candidates and .warnings for ambiguity."""
 
     artifact_ref: str
     indexes: dict[str, str] = field(repr=False)
@@ -43,7 +43,10 @@ MaterialInput = str | Chem.Mol | ResolvedMaterial
 
 @dataclass(frozen=True, kw_only=True)
 class MaterialMatches(MaterialSearch):
-    """A bounded structural search. Counts refer to records, including repeated structures."""
+    """Local or registry matches. Use .preview() then .get(1) for the first saved record.
+
+    Counts include repeated structures. A match alone cannot establish interchangeability.
+    """
 
     artifact_ref: str
     indexes: dict[str, str] = field(repr=False)
@@ -82,7 +85,10 @@ class MaterialMatches(MaterialSearch):
 
 @dataclass(frozen=True, kw_only=True)
 class SupplierMatches(StockSourceCheck):
-    """Supplier snapshot evidence for one exact identity, including source coverage."""
+    """Dated supplier records for one exact form. Current availability is unverified.
+
+    Use .preview() and .get(1) for the first listing. Check .truncated for omitted records.
+    """
 
     artifact_ref: str
     identity: MaterialIdentity
@@ -117,7 +123,11 @@ class SupplierMatches(StockSourceCheck):
 
 @dataclass(frozen=True, kw_only=True)
 class MaterialCheck(StockCheck):
-    """One exact check, linked to the source component when checking a reported recipe."""
+    """Offline evidence for one exact form. Check .identity.status before interpreting .status.
+
+    Inspect .local, .commercial, .suppliers and .literature separately. A local list
+    match carries no quantity claim. Supplier stock flags refer to saved snapshots.
+    """
 
     artifact_ref: str
     identity: MaterialIdentity
@@ -160,7 +170,11 @@ def _preview_checks(
 
 @dataclass(frozen=True)
 class MaterialBatch:
-    """Ordered occurrence-level checks from one receipt, including unresolved inputs."""
+    """Ordered checks, including repeated and unresolved inputs.
+
+    Use .preview() for source coverage. Row ID 1 maps to .get(1) or [0].
+    For a recipe, .get(1).component retains the reported ingredient.
+    """
 
     artifact_ref: str
     status: str
@@ -245,7 +259,12 @@ def _refs(values: Iterable[MaterialInput]) -> tuple[str, ...]:
 
 @dataclass(frozen=True)
 class MaterialLibrary:
-    """A read-only view over material identities, recorded evidence and local discovery."""
+    """Check exact forms against offline indexes and inspect the evidence by source.
+
+    Start with batch = w.materials().check_many(["CO", "CCO"], kind="smiles").
+    Print batch.preview() and inspect batch.get(1).local. For reported ingredients,
+    pass a saved Observation to check_recipe(). Current inventory is unverified.
+    """
 
     workspace: ScientificWorkspace = field(repr=False)
 
@@ -262,7 +281,9 @@ class MaterialLibrary:
                 "unpinned_indexes": tuple(result["unpinned_indexes"])}
 
     def resolve(self, query: str | Chem.Mol, *, kind: str = "auto") -> ResolvedMaterial:
-        """Resolve a SMILES, CAS, name, registry substance ID or RDKit molecule offline."""
+        """Resolve an RDKit molecule or text. Set kind to smiles, cas, name or substance_id
+        when known. Auto detection can flag text such as CO as ambiguous.
+        """
         return ResolvedMaterial.from_dict(self._run("resolve_material", _query(query, kind)))
 
     def check_stock(self, query: MaterialInput, *, kind: str = "auto") -> MaterialCheck:
@@ -270,7 +291,7 @@ class MaterialLibrary:
         return self.check_many([query], kind=kind)[0]
 
     def check_many(self, queries: Iterable[MaterialInput], *, kind: str = "auto") -> MaterialBatch:
-        """Check up to 500 occurrences in order, opening each stock index once."""
+        """Check up to 500 inputs in order. Use kind="smiles" for a list of structures."""
         if isinstance(queries, (str, bytes)):
             raise TypeError("Supply a collection of inputs or use check_stock for a single item")
         values = tuple(islice(queries, 501))
@@ -317,5 +338,5 @@ class MaterialLibrary:
         return self._search(query, "analogues", limit, min_similarity)
 
     def search_substructure(self, smarts: str, *, limit: int = 10) -> MaterialMatches:
-        """Find local and registry structures with a concrete SMARTS match witness."""
+        """Find local and registry SMARTS matches. Hit atom_indices use canonical_smiles order."""
         return self._search(smarts, "substructure", limit)

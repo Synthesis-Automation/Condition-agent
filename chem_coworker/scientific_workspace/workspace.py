@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 
 
 class ScientificWorkspace:
-    """A resumable scientific workspace usable directly from Python or the CLI."""
+    """Recorded scientific investigations. Start with w.help() for three Python examples."""
 
     def __init__(self, root: str | Path, *, operations: OperationProvider | None = None) -> None:
         self.store = InvestigationStore(root)
@@ -164,40 +164,31 @@ class ScientificWorkspace:
         return run_python(self.store, script, parameters, evidence_refs, timeout_seconds, cancel)
 
     def precedents(self) -> PrecedentLibrary:
-        """Explore source observations across condition and retrosynthesis searches.
+        """Find reported reactions by molecule, transformation or bond.
 
-        Use get_observation(id), from_search(ref_or_pool), find_molecule,
-        find_transformation, find_substructure, find_bond_formation, find_bond_cleavage,
-        find_preserved_site or find_related_experiments. Check hit.bond_evidence,
-        page.truncated and observation.report before transferring a lead.
+        Check page.truncated and open original reports with page.observations().
+        Use help(db.find_transformation) for exact reaction lookup.
         """
         from .precedent_library import PrecedentLibrary
 
         return PrecedentLibrary(self)
 
     def materials(self) -> MaterialLibrary:
-        """Resolve identities and inspect exact material evidence across applications.
+        """Check compounds, reported ingredients or starting materials.
 
-        Use resolve, check_stock, check_many, find_suppliers, check_recipe(observation)
-        or check_route(source_ref). Explore find_forms, find_analogues and
-        search_substructure separately. No call verifies physical inventory.
+        Use m.check_recipe(observation) or m.check_route(route_ref) for saved evidence.
+        Local listings and supplier records cannot establish physical stock.
         """
         from .materials import MaterialLibrary
 
         return MaterialLibrary(self)
 
     def conditions(self, reaction_smiles: str) -> ConditionQuery:
-        """Explore structural condition leads for a forward reaction.
+        """Find condition precedents for reactants>>products.
 
-        compare(source_smiles) needs no index. search(candidate_limit=128) uses pinned
-        condition and shared-core indexes. Refine the pool locally with where(*features)
-        or at_site(partner, smarts). Use review(pool) for original reports and intact
-        recipe checks. Start with review.preview(), expand with review.get(id).
-        For alternatives start with subset = review.for_leads(split.matched).
-        Inspect terms = subset.ingredients() and terms.preview(named_only=True).
-        Compare tentative marker combinations with terms.groups({term_id: label}).
-        Use evidence(review_ref, row_ids) for literal citations.
-        Reopen receipts with resume(ref) or resume_review(ref).
+        Use pool.at_site() for local chemistry and review.get(id).brief() for a report.
+        Keep review.artifact_ref for q.resume_review(ref) and q.evidence(ref, row_ids).
+        A source outcome does not establish transfer to the target.
         """
         from .conditions import ConditionQuery
 
@@ -311,15 +302,23 @@ class ScientificWorkspace:
 
         return step_dossier(self, source_ref, step_id=step_id, evidence_refs=evidence_refs)
 
-    def help(self, names: str | list[str]) -> list[dict[str, Any]]:
-        """Return signatures/examples for 1..10 named public helpers or scientific operations."""
-        import inspect
-        from .views.helper_help import HELPER_EXAMPLES, nested_input_help
+    def help(self, names: str | list[str] | None = None) -> list[dict[str, Any]]:
+        """Show three starting examples or look up 1..10 workspace helpers or operations.
 
-        selected = [names] if isinstance(names, str) else names
-        if not isinstance(selected, list) or not 1 <= len(selected) <= 10:
+        For a method on a returned object use Python help, e.g. help(pool.at_site).
+        """
+        import inspect
+        from .views.helper_help import HELPER_EXAMPLES, STARTING_HELPERS, nested_input_help
+
+        selected = list(STARTING_HELPERS) if names is None else names
+        if isinstance(selected, str):
+            selected = [selected]
+        if (not isinstance(selected, list) or not 1 <= len(selected) <= 10
+                or not all(isinstance(name, str) for name in selected)):
             raise ValueError("Select 1..10 public names")
-        operations = {entry["name"]: entry for entry in self.operations.catalog()}
+        operations = {}
+        if any(name not in HELPER_EXAMPLES for name in selected):
+            operations = {entry["name"]: entry for entry in self.operations.catalog()}
         entries = []
         for name in selected:
             if name in HELPER_EXAMPLES:
@@ -329,7 +328,8 @@ class ScientificWorkspace:
             elif name in operations:
                 entries.append(operations[name])
             else:
-                raise ValueError(f"Unknown public helper or operation: {name}")
+                raise ValueError(f"Unknown public helper or operation: {name}. "
+                                 "Use w.help() to start or Python help(obj.method) for object methods.")
             entries[-1].update(nested_input_help(name))
         return entries
 

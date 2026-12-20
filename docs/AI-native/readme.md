@@ -2,38 +2,54 @@
 
 Status: local development implementation; independent chemistry review remains pending.
 
-For direct Python access to the reaction corpus, use the
-[shared precedent library](precedent_library.md). Start with `db = w.precedents()`.
-Search by molecule or bond, filter corresponding partners with RDKit, inspect
-the reported observation and follow graph-checked links to neighboring steps.
+## Start with one question
 
-Use the [material library](materials.md) alongside those observations.
-`w.materials()` checks reported ingredients and proposed starting materials
-against the same exact-form evidence, with separate sources and route decisions.
+[Create a local investigation](#start-an-investigation) or open an existing one.
+The three starting examples are available without running a scientific call.
+
+```python
+from chem_coworker.scientific_workspace import ScientificWorkspace
+
+w = ScientificWorkspace("results/ai_native/my_investigation")
+print(w.help())
+```
+
+| What do you need? | Start here | Inspect |
+|---|---|---|
+| [Conditions for a reaction](condition_reviews.md) | `q = w.conditions(reaction_smiles)` | `pool = q.search()`, then `review = q.review(pool)` |
+| [Reported chemistry for a compound](precedent_library.md) | `db = w.precedents()` | `page = db.find_molecule(smiles)` |
+| [Material and stock evidence](materials.md) | `m = w.materials()` | `checks = m.check_many(inputs)` |
+
+For one entry use `w.help("conditions")`. The same lookup accepts up to ten
+workspace helpers or operation names. For a method on a returned object,
+use Python `help(pool.at_site)` or `help(db.get_observations)`. For example,
+`w.help("get_observations")` describes the underlying operation that shares
+that name. Check `w.capabilities()` if an index is missing.
 
 ## Inspect a few results at a time
 
-Keep the full result in Python. Use `print(result.preview())` on a condition
-search or review, a precedent page, a set of observations or a material
-collection. For a saved call use `print(w.preview(event_or_ref))`. The table
-shows ten rows by default. Choose fields with `columns=[...]`, advance with
-`offset=10`, or request up to 50 rows with `limit`. The same saved call is
-available from the command line.
+Print `result.preview()` and expand a displayed row with `result.get(id)`.
+Use `columns=[...]`, `offset=10` or `limit` up to 50. Keep the records in
+Python for filtering and RDKit checks. Read a saved call via `w.preview(ref)`,
+`w.call_summary(ref)` or `w.inspect_artifact(ref, path=...)`.
+
+Use the same examples and views from the command line.
 
 ```powershell
+python -m chem_coworker.scientific_workspace help $workspace
+python -m chem_coworker.scientific_workspace help $workspace conditions
 python -m chem_coworker.scientific_workspace preview $workspace $reviewRef --columns source ingredients yield --limit 5
 ```
 
-In a [condition review](condition_reviews.md#explore-a-large-review-locally),
-filter by the reacting site and compare distinct catalyst systems locally.
-For alternatives, [inspect names and raw identifiers](condition_reviews.md#inspect-literal-ingredients-and-tentative-groups)
-with `subset.ingredients()`. Check the full reports in each tentative group
-and use `groups.ungrouped()` to find evidence the chosen labels missed.
-The agent can return review row IDs and
-its chemical reasoning. Use [the evidence export](condition_reviews.md#export-evidence-by-review-row-id)
-to attach the original citation, conditions and outcome for each selection.
-Use `w.call_summary(ref)` for structured metadata or `w.inspect_artifact(...)`
-for a specific saved field. The preview leaves the complete records intact.
+In a condition review, compare the reacting site and both partners. If a
+filtered search has already been reviewed, `review.for_leads(subset)` restores
+the review IDs. Only these IDs and their original review reference belong
+in [the evidence export](condition_reviews.md#export-evidence-by-review-row-id).
+Open [ingredient groups](condition_reviews.md#inspect-literal-ingredients-and-tentative-groups)
+only when they help distinguish a crowded set of reports.
+
+See the [interface audit](workspace_discovery.md) for what is available on
+demand and how the different IDs work.
 
 ## Retrosynthesis in scientific chat
 
