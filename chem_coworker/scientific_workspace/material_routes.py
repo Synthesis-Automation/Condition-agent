@@ -2,14 +2,33 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 from cas_tools.stock_check import StockCheck
 
+from .views.tables import get_row, render_table
+
 if TYPE_CHECKING:
     from .workspace import ScientificWorkspace
+
+
+def _stock_notes(unpinned: Sequence[str] = ()) -> list[str]:
+    notes = ["Offline evidence only. Current stock is unverified."]
+    if unpinned:
+        notes.append(f"Unpinned indexes={', '.join(unpinned)}")
+    return notes
+
+
+def _stock_flags(stock: StockCheck) -> list[str]:
+    flags = [stock.reason] if stock.reason else []
+    for source in stock.sources:
+        if source.status not in {"matched", "no_match"}:
+            flags.append(f"{source.source} {source.status}")
+        if source.truncated:
+            flags.append(f"{source.source} truncated")
+    return flags
 
 
 @dataclass(frozen=True)
@@ -50,11 +69,48 @@ class RouteMaterials:
     scope: str
     evidence_refs: tuple[str, ...]
 
+    @classmethod
+    def from_result(cls, ref: str, result: dict[str, Any]) -> RouteMaterials:
+        """Restore the saved route material decisions without checking stock again."""
+        return cls(
+            artifact_ref=ref, source_ref=result["source_ref"],
+            leaves=tuple(RouteMaterial.from_leaf(leaf) for leaf in result["leaves"]),
+            limitations=tuple(result["limitations"]), scope=result["scope"],
+            evidence_refs=tuple(result["evidence_refs"]),
+        )
+
     def __iter__(self) -> Iterator[RouteMaterial]:
         return iter(self.leaves)
 
     def __len__(self) -> int:
         return len(self.leaves)
+
+    def __repr__(self) -> str:
+        return self.preview(limit=3)
+
+    def get(self, row_id: int) -> RouteMaterial:
+        """Return a saved route leaf by its one-based row ID."""
+        return get_row(self.leaves, row_id)
+
+    def preview(
+        self, *, columns: Sequence[str] | None = None, limit: int = 10, offset: int = 0,
+    ) -> str:
+        """Show recorded route decisions and limitations without repeating any checks."""
+        rows = [{
+            "id": i, "smiles": leaf.smiles, "status": leaf.status, "stock": leaf.stock.status,
+            "stop_expansion": leaf.stop_expansion, "stop_reason": leaf.stop_reason,
+            "source_search_status": leaf.source_search_status, "assessment_ref": leaf.assessment_ref,
+            "flags": [*([leaf.status] if not leaf.stop_expansion else []), *_stock_flags(leaf.stock)],
+        } for i, leaf in enumerate(self, 1)]
+        notes = _stock_notes()
+        if self.limitations:
+            notes.append(f"{len(self.limitations)} limitation(s) in .limitations")
+        return render_table(
+            rows, title="Route materials", columns=columns, limit=limit, offset=offset,
+            default=("smiles", "status", "stop_expansion", "stop_reason"),
+            available=("id", "smiles", "status", "stock", "stop_expansion", "stop_reason",
+                       "source_search_status", "assessment_ref", "flags"), notes=notes,
+        )
 
 
 def check_route(
@@ -73,10 +129,4 @@ def check_route(
     if saved["execution_status"] != "completed":
         message = saved.get("error", {}).get("message", saved["execution_status"])
         raise ValueError(f"inspect_route_inputs failed ({event.artifact_ref}): {message}")
-    result = saved["result"]
-    return RouteMaterials(
-        artifact_ref=event.artifact_ref, source_ref=result["source_ref"],
-        leaves=tuple(RouteMaterial.from_leaf(leaf) for leaf in result["leaves"]),
-        limitations=tuple(result["limitations"]), scope=result["scope"],
-        evidence_refs=tuple(result["evidence_refs"]),
-    )
+    return RouteMaterials.from_result(event.artifact_ref, saved["result"])

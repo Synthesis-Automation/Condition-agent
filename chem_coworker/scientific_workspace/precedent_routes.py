@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 from condition_recommender.reported_experiments import experiment_query
+
+from .views.tables import get_row, render_table
 
 if TYPE_CHECKING:
     from .precedents import Observation
@@ -62,6 +64,34 @@ class NeighborPage:
 
     def __len__(self) -> int:
         return len(self.links)
+
+    def __repr__(self) -> str:
+        return self.preview(limit=3)
+
+    def get(self, row_id: int) -> Neighbor:
+        """Return the saved link by its one-based ID within this page."""
+        return get_row(self.links, row_id)
+
+    def preview(
+        self, *, columns: Sequence[str] | None = None, limit: int = 10, offset: int = 0,
+    ) -> str:
+        """Page over saved links. Route pagination is separate from row selection."""
+        rows = [{
+            "id": i, "route_id": link.route_id, "source_reaction_id": link.source_reaction_id,
+            "observation_id": link.observation_id, "reaction_smiles": link.reaction_smiles,
+            "status": link.status, "connectivity_scope": link.connectivity_scope,
+            "flags": ("unlinked" if not link.observation else
+                      "transfer blocked" if link.source_transfer_blocked else ""),
+        } for i, link in enumerate(self, 1)]
+        notes = ["Inferred connectivity only.", f"Route offset={self.offset}, next_offset={self.next_offset}"]
+        if self.warnings:
+            notes.append(f"{len(self.warnings)} warning(s)")
+        return render_table(
+            rows, title=f"{self.direction} ({self.status})", columns=columns, limit=limit, offset=offset,
+            default=("route_id", "source_reaction_id", "observation_id", "status"),
+            available=("id", "route_id", "source_reaction_id", "observation_id", "reaction_smiles",
+                       "status", "connectivity_scope", "flags"), notes=notes,
+        )
 
 
 def _materials_match(first: str, second: str) -> bool:

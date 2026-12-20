@@ -55,8 +55,12 @@ With `route_similarity_index`, `route_catalog` and `evidence_catalog` pinned, us
 `w.run_summary("find_similar_routes", {"target_smiles": target})` to compare step order in routes to analogues.
 
 Manifest investigation.json identifies selected datasets, versions and limitations.
-Events and artifacts retain complete calls and notes. Start with w.run_summary(...)
-or w.call_summary(ref) for a saved result. No custom summary script is needed.
+Events and artifacts retain complete calls and notes. For a first look print
+`w.preview(event_or_ref)` or `review.preview()` (10 rows, selectable columns).
+Expand a few rows with `review.get(id).brief()`. Use
+`q.evidence(review.artifact_ref, row_ids)` for the exact source records
+behind selected condition review IDs. For structured summaries use
+w.run_summary(...) or w.call_summary(ref) for a saved result.
 Console summaries are bounded to 16 KiB; any omitted decision detail is explicit.
 Fragment summaries retain publication metadata and source reaction structures.
 Inspect only a decision-critical field when needed:
@@ -79,6 +83,12 @@ dump whole analyses, manifests or route trees to stdout or rerun a tool for deta
 Use w.store.read_artifact(ref) for complete data in custom analysis. The store
 verifies and reconstructs linked compact sections; raw JSON may have a storage
 envelope rather than the expanded result. Cite the parent scientific-call ref.
+
+For condition alternatives or a repetitive first page, filter by the reacting
+site before comparing recipes. Inspect `terms = subset.ingredients()` and
+`terms.preview(named_only=True)`. Use `terms.groups(labels)` for tentative
+catalyst, ligand or activation labels. The conditions guide shows how to
+compare intact reports and keep ungrouped or adverse evidence visible.
 
 Recipe assessments report a versioned coverage object separately from admission
 and score. Inspect coverage.capability_status and evaluated rule IDs: an empty

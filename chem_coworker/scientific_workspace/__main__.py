@@ -21,11 +21,22 @@ def main(argv: Sequence[str] | None = None) -> int:
     create.add_argument("--objective", required=True)
     create.add_argument("--repository", default=str(REPOSITORY_ROOT))
     create.add_argument("--artifacts", help="JSON file mapping artifact names to local paths")
-    for name in ("catalog", "summary", "describe", "call-summary", "capabilities", "run", "run-python", "show", "replay", "note", "attach", "status", "fetch-source", "inspect-source", "capture-source"):
+    for name in ("catalog", "summary", "describe", "call-summary", "preview", "condition-evidence",
+                 "capabilities", "run",
+                 "run-python", "show", "replay", "note", "attach", "status", "fetch-source",
+                 "inspect-source", "capture-source"):
         command = sub.add_parser(name)
         command.add_argument("workspace")
         if name == "catalog":
             command.add_argument("--operation", action="append", default=[])
+        elif name == "preview":
+            command.add_argument("reference")
+            command.add_argument("--columns", nargs="+")
+            command.add_argument("--offset", type=int, default=0)
+            command.add_argument("--limit", type=int, default=10)
+        elif name == "condition-evidence":
+            command.add_argument("reference", help="Saved condition review reference")
+            command.add_argument("row_ids", type=int, nargs="+", help="One-based original review IDs")
         elif name == "call-summary":
             command.add_argument("reference")
             command.add_argument("--detailed", action="store_true")
@@ -82,7 +93,17 @@ def main(argv: Sequence[str] | None = None) -> int:
             result = workspace.store.summary()
         else:
             workspace = ScientificWorkspace(args.workspace)
-            if args.command == "catalog":
+            if args.command == "preview":
+                print(workspace.preview(args.reference, columns=args.columns, limit=args.limit, offset=args.offset))
+                return 0
+            if args.command == "condition-evidence":
+                saved = workspace.store.read_artifact(args.reference)
+                if (not isinstance(saved, dict) or saved.get("operation") != "review_condition_leads"
+                        or saved.get("execution_status") != "completed"):
+                    raise ValueError("Provide a completed condition review reference")
+                query = workspace.conditions(saved["result"]["reaction_smiles"])
+                result = query.evidence(args.reference, args.row_ids)
+            elif args.command == "catalog":
                 result = workspace.operations.catalog()
                 if args.operation:
                     for name in args.operation:

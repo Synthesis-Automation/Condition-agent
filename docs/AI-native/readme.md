@@ -11,6 +11,30 @@ Use the [material library](materials.md) alongside those observations.
 `w.materials()` checks reported ingredients and proposed starting materials
 against the same exact-form evidence, with separate sources and route decisions.
 
+## Inspect a few results at a time
+
+Keep the full result in Python. Use `print(result.preview())` on a condition
+search or review, a precedent page, a set of observations or a material
+collection. For a saved call use `print(w.preview(event_or_ref))`. The table
+shows ten rows by default. Choose fields with `columns=[...]`, advance with
+`offset=10`, or request up to 50 rows with `limit`. The same saved call is
+available from the command line.
+
+```powershell
+python -m chem_coworker.scientific_workspace preview $workspace $reviewRef --columns source ingredients yield --limit 5
+```
+
+In a [condition review](condition_reviews.md#explore-a-large-review-locally),
+filter by the reacting site and compare distinct catalyst systems locally.
+For alternatives, [inspect names and raw identifiers](condition_reviews.md#inspect-literal-ingredients-and-tentative-groups)
+with `subset.ingredients()`. Check the full reports in each tentative group
+and use `groups.ungrouped()` to find evidence the chosen labels missed.
+The agent can return review row IDs and
+its chemical reasoning. Use [the evidence export](condition_reviews.md#export-evidence-by-review-row-id)
+to attach the original citation, conditions and outcome for each selection.
+Use `w.call_summary(ref)` for structured metadata or `w.inspect_artifact(...)`
+for a specific saved field. The preview leaves the complete records intact.
+
 ## Retrosynthesis in scientific chat
 
 For open route design, start with independent drafts. Compare
@@ -2126,8 +2150,12 @@ For custom local features, [review conditions at a specific site](condition_revi
 Select the reacting partner from `pool.query_graph.partners`, then use
 `pool.at_site(partner, smarts, atom=0)` to distinguish matches, absences and
 unresolved correspondences. `review = q.review(pool)` checks the sources and
-individual recipes in one recorded call. Use `review.summary()` for counts and
-`row.brief()` for the source, outcome, ingredients and target rule coverage.
+individual recipes in one recorded call. Apply `review.for_leads(split.matched)`
+to explore the matching reports. Inspect `review.ingredients()` for literal terms
+and `review.groups(key)` for reversible, caller-defined groups. Use
+`review.summary()` for counts and `row.brief()` for the source, outcome,
+ingredients and target rule coverage. Export exact selected observations
+with `q.evidence(review.artifact_ref, row_ids)`.
 To continue in another script, use `q.resume(search_ref)` or
 `q.resume_review(review_ref)` in the same investigation.
 

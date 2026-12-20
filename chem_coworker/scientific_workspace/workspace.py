@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import asdict
 from pathlib import Path
@@ -192,11 +192,26 @@ class ScientificWorkspace:
         compare(source_smiles) needs no index. search(candidate_limit=128) uses pinned
         condition and shared-core indexes. Refine the pool locally with where(*features)
         or at_site(partner, smarts). Use review(pool) for original reports and intact
-        recipe checks. Reopen receipts with resume(ref) or resume_review(ref).
+        recipe checks. Start with review.preview(), expand with review.get(id).
+        For alternatives start with subset = review.for_leads(split.matched).
+        Inspect terms = subset.ingredients() and terms.preview(named_only=True).
+        Compare tentative marker combinations with terms.groups({term_id: label}).
+        Use evidence(review_ref, row_ids) for literal citations.
+        Reopen receipts with resume(ref) or resume_review(ref).
         """
         from .conditions import ConditionQuery
 
         return ConditionQuery(self, reaction_smiles)
+
+    def preview(
+        self, event: InvestigationEvent | str, *, columns: Sequence[str] | None = None,
+        limit: int = 10, offset: int = 0,
+    ) -> str:
+        """Page a recorded result as short text without a new scientific call."""
+        from .views.previews import preview_artifact
+
+        ref = event if isinstance(event, str) else event.artifact_ref
+        return preview_artifact(self, ref, columns=columns, limit=limit, offset=offset)
 
     def call_summary(self, event: InvestigationEvent | str, *, detailed: bool = False) -> dict[str, Any]:
         """Summarize a new event or saved reference without rerunning science."""

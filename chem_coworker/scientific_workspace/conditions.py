@@ -13,6 +13,9 @@ from reactive_taxonomy.reaction_graph import ReactionGraph, ReactionPartner, bui
 from reactive_taxonomy.site_matching import match_partner_sites
 from reactive_taxonomy.step_precedent_context import StepContextRequirement
 
+from .views.condition_tables import preview_leads
+from .views.tables import get_row
+
 if TYPE_CHECKING:
     from .condition_reviews import ConditionReview
     from .workspace import ScientificWorkspace
@@ -54,17 +57,16 @@ class ConditionLead(ConditionComparison):
     excluded_by_low_yield: bool
     missing_source_fields: tuple[str, ...]
 
+    def __repr__(self) -> str:
+        return (f"ConditionLead(observation_id={self.observation_id!r}, context={self.status!r}, "
+                f"outcome={self.outcome!r}, warnings={len(self.warnings)})")
+
 
 @dataclass(frozen=True)
-class PrecedentCollection:
-    """A bounded set of structural leads. Status refers to the query context only.
-
-    Recovered query graphs use the mapped source's component and atom order.
-    The submitted reaction remains unchanged on the original ConditionQuery.
-    """
+class _RecordedPool:
+    """Fields restored directly from the saved search without analyzing the query."""
 
     artifact_ref: str
-    query_graph: ReactionGraph = field(repr=False)
     query_graph_origin: Literal["submitted", "recovered"]
     mapping_recovery: ExactReactionMapping | None = field(repr=False)
     status: str
@@ -84,6 +86,31 @@ class PrecedentCollection:
 
     def __len__(self) -> int:
         return len(self.hits)
+
+    def preview(
+        self, *, columns: Sequence[str] | None = None, limit: int = 10, offset: int = 0,
+    ) -> str:
+        """Page indexed structural leads. Use query.review for the source conditions."""
+        return preview_leads(self, columns, limit, offset)
+
+
+@dataclass(frozen=True)
+class PrecedentCollection(_RecordedPool):
+    """Bounded structural leads, with the query graph for local chemistry.
+
+    Recovered query graphs use the mapped source's component and atom order.
+    The submitted reaction remains unchanged on the original ConditionQuery.
+    """
+
+    query_graph: ReactionGraph = field(repr=False)
+
+    def __repr__(self) -> str:
+        return (f"PrecedentCollection(hits={len(self)}, candidate_truncated={self.candidate_truncated}, "
+                f"query_graph_origin={self.query_graph_origin!r})")
+
+    def get(self, row_id: int) -> ConditionLead:
+        """Return the one-based lead in this particular search selection."""
+        return get_row(self.hits, row_id)
 
     def filter(self, predicate: Callable[[ConditionLead], bool]) -> PrecedentCollection:
         """Select observations locally with a Python predicate, preserving the parent receipt."""
@@ -195,7 +222,7 @@ class ConditionQuery:
         """Check exact source reports and intact recipes for selected leads from one search.
 
         For example, inspect a local subset with review(pool.where(feature)).
-        Read row.brief() and row.observation for the recorded evidence and gaps.
+        Start with review.preview(), then review.get(id).brief() and row.observation.
         No ranking or transfer decision is made here.
         """
         from .condition_reviews import review_selection
@@ -208,7 +235,27 @@ class ConditionQuery:
 
         return resume_review(self, ref)
 
+    def evidence(self, review_ref: str, row_ids: Sequence[int]) -> dict[str, Any]:
+        """Expand 1–10 selected review IDs from verified receipts for citation or export.
+
+        Use IDs from review.preview(), including after local filtering. The supplied
+        IDs select original report rows. No caller-supplied ingredient or citation
+        text is accepted, and this read makes no new scientific call.
+        """
+        from .condition_evidence import evidence_packet
+
+        if (not isinstance(row_ids, Sequence) or isinstance(row_ids, (str, bytes))
+                or not 1 <= len(row_ids) <= 10):
+            raise ValueError("Supply 1–10 distinct review row IDs for evidence")
+        return evidence_packet(self.resume_review(review_ref).select(row_ids))
+
     def _collection(self, ref: str, result: dict[str, Any]) -> PrecedentCollection:
+        pool = self._recorded_pool(ref, result)
+        recovery = pool.mapping_recovery
+        mapped = recovery.mapped_reaction_smiles if recovery and pool.query_graph_origin == "recovered" else None
+        return PrecedentCollection(**vars(pool), query_graph=build_reaction_graph(mapped) if mapped else self.graph)
+
+    def _recorded_pool(self, ref: str, result: dict[str, Any]) -> _RecordedPool:
         if result.get("reaction_smiles") != self.reaction_smiles:
             raise ValueError("The recorded search belongs to a different reaction SMILES")
         features = _features(result)
@@ -233,9 +280,8 @@ class ConditionQuery:
                 yield_attribution=row["yield_attribution"], excluded_by_low_yield=row["excluded_by_low_yield"],
                 missing_source_fields=tuple(row["missing_source_fields"]),
             ))
-        return PrecedentCollection(
+        return _RecordedPool(
             artifact_ref=ref, status=result["status"], candidate_count=result["candidate_count"],
-            query_graph=build_reaction_graph(mapped) if mapped else self.graph,
             query_graph_origin="recovered" if mapped else "submitted", mapping_recovery=recovery,
             compatibility=result["compatibility"],
             experimental_feasibility=result["experimental_feasibility"],

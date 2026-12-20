@@ -7,7 +7,13 @@ from typing import Any
 HELPER_EXAMPLES = {
     "materials": "m = w.materials()\nchecks = m.check_many(['Nc1ccccn1', '64-17-5'])\nprint(checks[0].local.status)",
     "precedents": "db = w.precedents()\npage = db.find_molecule('Nc1ccccn1', side='reactant')\nrows = page.observations()",
-    "conditions": "q = w.conditions(rxn)\npool = q.search()\nreview = q.review(pool)\nprint(review.summary())",
+    "conditions": (
+        "q = w.conditions(rxn)\npool = q.search()\nreview = q.review(pool)\nprint(review.preview())\n"
+        "terms = review.ingredients()\nprint(terms.preview(named_only=True))\n"
+        "print(terms.preview(raw_only=True, limit=3))\n"
+        "if review: packet = q.evidence(review.artifact_ref, [review.get(1).row_id])"
+    ),
+    "preview": "print(w.preview(saved_ref, limit=5, offset=0))",
     "record_question": "q = w.record_question(source_ref=ref, question='Is site selectivity supported?', resolution_criterion='An inspected comparable experiment addresses the competing site', next_check='Inspect the closest precedent')",
     "update_question": "q = w.update_question(revision_ref, status='resolved', rationale='Explain how the evidence answers the criterion and any contradictions', resolution_refs=(evidence_ref,))",
     "list_questions": "print(w.list_questions(source_ref=ref))",

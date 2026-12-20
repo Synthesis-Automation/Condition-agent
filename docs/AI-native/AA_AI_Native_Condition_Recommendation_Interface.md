@@ -9,6 +9,10 @@ now exposes RDKit graphs, bond searches, source reports and route navigation
 through `w.precedents()`. The wider `reactiondb` interface below remains a proposal.
 The [condition review guide](condition_reviews.md) shows how to resume a search,
 test a SMARTS pattern at an edited atom and check each source recipe against the target.
+The implemented review also supports exact ingredient inventories, caller-defined
+groups and [source export by row ID](condition_reviews.md#export-evidence-by-review-row-id).
+The agent can describe what a selected report supports while the tool attaches
+its original ingredients, outcome and citation.
 
 ## 1. The central idea
 

@@ -9,11 +9,18 @@ from typing import TYPE_CHECKING, Any
 
 from reactive_taxonomy.reaction_graph import ReactionGraph, build_reaction_graph
 
-from .precedents import Observation, ObservationSet
+from .precedents import Observation, ObservationSet, _source_flags
+from .views.tables import get_row, render_table
 
 if TYPE_CHECKING:
     from .conditions import ConditionLead, PrecedentCollection
     from .workspace import ScientificWorkspace
+
+_MATCH_FIELDS = (
+    "id", "observation_id", "reaction_id", "reference_id", "reaction_smiles", "recipe_id",
+    "matched_side", "component_index", "matched_molecule_smiles", "bond_evidence", "level",
+    "outcome_status", "yield_pct", "measurement_bases", "link_scope", "warnings", "flags",
+)
 
 
 @dataclass(frozen=True)
@@ -71,6 +78,61 @@ class SearchPage:
 
     def __len__(self) -> int:
         return len(self.hits)
+
+    def __repr__(self) -> str:
+        return self.preview(limit=3)
+
+    def get(self, row_id: int) -> PrecedentMatch:
+        """Return a one-based match without reading its observation."""
+        return get_row(self.hits, row_id)
+
+    def preview(
+        self, *, columns: Sequence[str] | None = None, limit: int = 10, offset: int = 0,
+    ) -> str:
+        """Show recorded matches, including repeated component and unresolved links."""
+        rows = []
+        for i, hit in enumerate(self, 1):
+            data = hit.details
+            report = data.get("reported") or {}
+            record = data.get("record") or {}
+            flags = _source_flags(data.get("source_transfer_blocked", report.get("source_transfer_blocked")),
+                                  data.get("warnings") or report.get("warnings") or ())
+            if not hit.observation_id:
+                flags.append("unlinked")
+            if data.get("structurally_comparable") is False:
+                flags.append("not comparable")
+            if data.get("excluded_by_low_yield"):
+                flags.append("low yield excluded")
+            if data.get("link_scope"):
+                flags.append(data["link_scope"])
+            rows.append({
+                **{name: data.get(name) for name in _MATCH_FIELDS},
+                "id": i, "observation_id": hit.observation_id, "reaction_id": hit.reaction_id,
+                "reference_id": hit.reference_id, "bond_evidence": hit.bond_evidence,
+                "matched_side": data.get("matched_side") or data.get("matched_sides") or data.get("side"),
+                "reaction_smiles": data.get("reaction_smiles") or record.get("reaction_smiles"),
+                "outcome_status": data.get("outcome_status") or data.get("outcome") or report.get("outcome_status"),
+                "yield_pct": data.get("yield_pct", report.get("yield_pct")),
+                "measurement_bases": data.get("yield_measurement_bases") or report.get("measurement_bases"),
+                "flags": ", ".join(flags),
+            })
+        notes = ["Matches may repeat observations. Condition transfer is unverified."]
+        if self.truncated:
+            notes.append(f"Search truncated. next_offset={self.next_offset}")
+        if self.metadata.get("scope"):
+            notes.append(str(self.metadata["scope"]))
+        for key in ("warnings", "missing_observation_ids"):
+            if self.metadata.get(key):
+                notes.append(f"{key}={len(self.metadata[key])}")
+        default = ["observation_id", "reference_id"]
+        default.extend(key for key in ("matched_side", "bond_evidence", "level", "outcome_status", "yield_pct")
+                       if any(row[key] is not None for row in rows))
+        if len(default) == 2:
+            default.append("reaction_smiles")
+        return render_table(
+            rows, title=f"{self.operation} ({self.status})", columns=columns, limit=limit, offset=offset,
+            default=default, available=_MATCH_FIELDS, notes=notes,
+        )
 
     def filter(self, predicate: Callable[[PrecedentMatch], bool]) -> SearchPage:
         """Filter matches locally. The receipt and search scope still describe the parent."""

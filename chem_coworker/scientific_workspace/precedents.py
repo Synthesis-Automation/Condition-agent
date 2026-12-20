@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Callable, Hashable, Iterator
+from collections.abc import Callable, Hashable, Iterator, Sequence
 from dataclasses import dataclass, field, replace
 from functools import cached_property
 from typing import TYPE_CHECKING, Any, TypeVar
@@ -13,11 +13,26 @@ from rdkit import Chem
 from condition_recommender.reported_experiments import ReportedComponent, ReportedExperiment
 from reactive_taxonomy.reaction_graph import ReactionGraph, ReactionPartner, build_reaction_graph
 
+from .views.tables import get_row, render_table
+
 if TYPE_CHECKING:
     from .precedent_library import PrecedentLibrary, SearchPage
     from .precedent_routes import NeighborPage
 
 _Key = TypeVar("_Key", bound=Hashable)
+
+_OBSERVATION_FIELDS = (
+    "catalog_id", "observation_id", "reaction_id", "reference_id", "source_dataset",
+    "reaction_smiles", "recipe_id", "condition_status", "admission_tier", "outcome_status",
+    "yield_pct", "measurement_bases", "source_transfer_blocked", "warnings", "artifact_ref",
+)
+
+
+def _source_flags(blocked: bool | None, warnings: Sequence[str]) -> list[str]:
+    flags = ["transfer blocked"] if blocked else []
+    if warnings:
+        flags.append(f"{len(warnings)} warning(s)")
+    return flags
 
 
 def _report(data: dict[str, Any] | None) -> ReportedExperiment | None:
@@ -53,6 +68,10 @@ class Observation:
     report: ReportedExperiment | None = field(repr=False)
     source_transfer_blocked: bool
     warnings: tuple[str, ...]
+
+    def __repr__(self) -> str:
+        return (f"Observation(id={self.observation_id!r}, outcome={self.outcome_status!r}, "
+                f"blocked={self.source_transfer_blocked}, warnings={len(self.warnings)})")
 
     @classmethod
     def from_record(
@@ -156,6 +175,34 @@ class ObservationSet:
     def __len__(self) -> int:
         return len(self.records)
 
+    def __repr__(self) -> str:
+        return self.preview(limit=3)
+
+    def get(self, row_id: int) -> Observation:
+        """Return the saved observation at a one-based row ID in this selection."""
+        return get_row(self.records, row_id)
+
+    def preview(
+        self, *, columns: Sequence[str] | None = None, limit: int = 10, offset: int = 0,
+    ) -> str:
+        """Show target-specific reported measurements without analyzing any graphs."""
+        rows = self.rows()
+        for i, row in enumerate(rows, 1):
+            flags = _source_flags(row["source_transfer_blocked"], row["warnings"])
+            if row["yield_pct"] is None:
+                flags.append(row["outcome_status"])
+            row.update(id=i, flags=", ".join(flags))
+        notes = ["Reported observations may share a source. Product presence alone does not establish yield."]
+        if self.truncated:
+            notes.append("Source search truncated.")
+        if self.missing_ids:
+            notes.append(f"{len(self.missing_ids)} missing observation ID(s). See .missing_ids")
+        return render_table(
+            rows, title="Observations", columns=columns, limit=limit, offset=offset,
+            default=("observation_id", "reference_id", "outcome_status", "yield_pct", "measurement_bases"),
+            available=("id", *_OBSERVATION_FIELDS, "flags"), notes=notes,
+        )
+
     def filter(self, predicate: Callable[[Observation], bool]) -> ObservationSet:
         """Run an arbitrary local Python or RDKit predicate with no additional search."""
         return replace(self, records=tuple(o for o in self if predicate(o)))
@@ -173,8 +220,4 @@ class ObservationSet:
 
     def rows(self) -> list[dict[str, Any]]:
         """Return compact DataFrame-ready rows with measurement basis and source identity."""
-        return [{name: getattr(o, name) for name in (
-            "catalog_id", "observation_id", "reaction_id", "reference_id", "source_dataset",
-            "reaction_smiles", "recipe_id", "condition_status", "admission_tier", "outcome_status",
-            "yield_pct", "measurement_bases", "source_transfer_blocked", "warnings", "artifact_ref",
-        )} for o in self]
+        return [{name: getattr(o, name) for name in _OBSERVATION_FIELDS} for o in self]
