@@ -115,6 +115,21 @@ def _finish(client: TestClient, url: str) -> dict:
     pytest.fail("The offline worker did not finish")
 
 
+def test_default_and_explicit_snapshots_stay_distinct(
+    tmp_path: Path, snapshot: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("precedent_poc.web.search.DATA", tmp_path)
+    full = tmp_path / "full"
+    full.mkdir()
+    _snapshot(full, [("default", _AMINE, 1)])
+    with TestClient(create_app(enable_agent=False), base_url=_LOCAL) as client:
+        default = client.get("/api/workspace").json()["dataset"]
+    with TestClient(create_app(snapshot, enable_agent=False), base_url=_LOCAL) as client:
+        override = client.get("/api/workspace").json()["dataset"]
+    assert default["rows"] == 1 and override["rows"] == 3
+    assert default["sha256"] != override["sha256"]
+
+
 def test_target_search_and_evidence_round_trip(
     client: TestClient, agent: _OfflineAgent
 ) -> None:
@@ -127,6 +142,8 @@ def test_target_search_and_evidence_round_trip(
     (hit,) = page["rows"]
     assert len(target["matches"]) == 2 and target["matches"][0] == hit["ref"]
     assert hit["id"] == "one" and hit["svg"] == target["svg"]
+    assert hit["ids"] == [["EtOH", "64-17-5"]]
+    assert hit["citation"] == "Journal (2024)" and hit["stages"] == 1
     refs = [hit["ref"], "one", "invalid"]
     row, by_id, invalid = client.post("/api/evidence", json={"refs": refs}).json()
     assert row == by_id and row["ref"] == hit["ref"]
@@ -321,6 +338,9 @@ def test_python_view_uses_current_filters_and_quotes_values(client: TestClient) 
     )
     assert "hits.site_matches(" in code
     assert "for row in hits[8:16]" in code
+    assert "print(row.conditions)" in code
+    assert "# Optional: print(row.ingredient_names)" in code
+    assert "# Optional: print(row.conditions.context)" in code
 
 
 def test_optional_coverage_and_source_sites(client: TestClient) -> None:

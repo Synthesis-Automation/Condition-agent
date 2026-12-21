@@ -9,7 +9,7 @@ from pathlib import Path
 from pydantic import ValidationError
 import pytest
 
-from precedent_poc import Database
+from precedent_poc import Database, Observation
 from precedent_poc.build import build
 from precedent_poc.web.draw import draw
 from precedent_poc.web.search import (
@@ -97,10 +97,16 @@ def db(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Database]:
 def test_snapshot_preference(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("precedent_poc.web.search.DATA", tmp_path)
     assert choose_path() == tmp_path / "precedents.sqlite"
+    (tmp_path / "precedents.sqlite").touch()
     scale = tmp_path / "scale" / "precedents.sqlite"
     scale.parent.mkdir()
     scale.touch()
     assert choose_path() == scale
+    full = tmp_path / "full" / "precedents.sqlite"
+    full.parent.mkdir()
+    assert choose_path() == scale
+    full.touch()
+    assert choose_path() == full
 
 
 def test_inferred_input_still_highlights_both_observed_bonds(tmp_path: Path) -> None:
@@ -212,6 +218,10 @@ def test_verified_detail_preserves_original_evidence(db: Database) -> None:
     assert detail == record(db, "pooled")
     assert {k: detail[k] for k in hit} == hit
     assert hit["labels"] == hit["ingredients"] == ["EtOH"]
+    assert hit["ids"] == [["EtOH", "64-17-5"]]
+    assert hit["citation"] == "Journal (2024)" and hit["warnings"] == ["a", "b"]
+    assert not ({"annotations", "notes", "identifiers", "procedure", "outcomes"} & hit.keys())
+    assert detail["annotations"] == {}
     assert hit["title"] == "Pilot study" and hit["reference"] == "O'Brien"
     assert hit["stages"] == 3 and record(db, "unknown")["stages"] is None
     assert detail["identifiers"][1] == {
@@ -229,6 +239,35 @@ def test_verified_detail_preserves_original_evidence(db: Database) -> None:
     )
     with pytest.raises(KeyError):
         record(db, hit["ref"] + "0")
+
+
+def test_unknown_component_and_annotations_stay_separate(
+    db: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    raw = db.get("pooled").raw
+    raw["conditions"]["components"].insert(0, {"identifiers": []})
+    raw["raw_fields"].update(
+        catalyst_amd="silica-supported", reagent_amd="added later", solvent_amd=""
+    )
+    monkeypatch.setattr(Observation, "raw", property(lambda _: raw))
+    (hit,) = search(db, Search(ingredient="EtOH", limit=1))["rows"]
+    assert hit["ids"] == [[], ["EtOH", "64-17-5"]]
+    assert hit["labels"] == hit["ingredients"] == ["EtOH"]
+    assert "annotations" not in hit
+    detail = record(db, hit["ref"])
+    assert detail["annotations"] == {
+        "catalyst_amd": "silica-supported",
+        "reagent_amd": "added later",
+    }
+    assert detail["notes"] == "β" and "irrelevant" not in detail
+
+
+def test_search_carries_graph_warning_and_unknown_stage(db: Database) -> None:
+    hits = {r["id"]: r for r in search(db, Search(ingredient="EtOH"))["rows"]}
+    assert hits["unknown"]["stages"] is None
+    unresolved = hits["duplicate"]
+    assert unresolved["status"] == "unresolved" and unresolved["stages"] == 1
+    assert unresolved["warnings"] == ["a", "b", "unresolved"]
 
 
 def test_selection_cache_is_scoped_to_open_database(

@@ -1,5 +1,7 @@
 // Static line icons and common view helpers. User and record strings are plain text.
 const paths = {
+  compare: 'M12 2v20M8 5H3v14h5M16 5h5v14h-5',
+  check: 'M4 13l5 5L20 6',
   panel: 'M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2ZM9 4v16',
   plus: 'M12 5v14M5 12h14',
   close: 'M6 6l12 12M6 18 18 6',
@@ -131,6 +133,64 @@ export function copyButton(text, label) {
 export function stage(value) {
   const text = value === 1 ? 'Single stage' : value ? value + ' stages' : 'Stages unknown';
   return el('span', value === 1 ? 'stage' : 'stage caution', text);
+}
+
+// Labels skip unidentified components. Keep the original groups and their order.
+function components(row) {
+  const groups = row.ids ?? row.ingredients.map((id) => [id]);
+  let index = 0;
+  return groups.map((ids) => {
+    const name = ids.length ? row.labels[index++] || ids[0] : 'ID missing';
+    return { name, ids };
+  });
+}
+
+export function ingredients(row) {
+  return components(row).map((part) => part.name).join(' · ') || 'No ingredients listed';
+}
+
+export function identifiers(row) {
+  const list = el('dl', 'raw-ids');
+  components(row).forEach(({ name, ids }, i) => {
+    list.append(
+      el('dt', '', ids.includes(name) ? 'Component ' + (i + 1) : name),
+      el('dd', 'mono', ids.join(' / ') || 'No identifier recorded'),
+    );
+  });
+  if (!list.childElementCount) return el('p', 'hint', 'No component identifiers recorded.');
+  return list;
+}
+
+export function compactRecord(row) {
+  const meta = el('span', 'meta', stage(row.stages), el('code', 'reference', row.ref));
+  if (row.status !== 'resolved') meta.append(el('span', 'stage caution', 'Graph unresolved'));
+  const citation = row.citation || row.title || row.reference || 'No publication supplied';
+  return el('span', 'record-info', meta,
+    el('span', 'labels', ingredients(row)),
+    el('span', 'source', citation),
+  );
+}
+
+export function sourceNotes(row) {
+  const content = document.createDocumentFragment();
+  const labels = { catalyst_amd: 'Catalyst', reagent_amd: 'Reagent', solvent_amd: 'Solvent' };
+  const entries = Object.entries(row.annotations || {});
+  if (entries.length) {
+    content.append(el('h3', '', 'Source annotations'));
+    for (const [field, text] of entries)
+      content.append(el('div', 'annotation', el('b', '', labels[field] || field), text));
+    content.append(el('p', 'hint', 'Source labels alone do not establish ingredient roles.'));
+  }
+  if (row.notes) content.append(el('h3', '', 'Source notes'), el('p', '', row.notes));
+  return content;
+}
+
+export function outcomes(row) {
+  return row.outcomes.map((o) => {
+    const label = (o.outcome_type || '').replace(/^reported_/, '').replace(/_pct$/, '').replaceAll('_', ' ');
+    const unit = o.unit === 'percent' ? '%' : o.unit ? ' ' + o.unit : '';
+    return (label.charAt(0).toUpperCase() + label.slice(1) + ' ' + (o.value ?? o.raw_value ?? 'unreported') + unit).trim();
+  }).join(' · ');
 }
 
 export async function request(url, token, body, method) {

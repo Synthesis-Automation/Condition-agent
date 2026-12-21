@@ -117,6 +117,17 @@ async function run(browser) {
   await expect(rows).toHaveCount(3);
   await expect(row(extra.ref)).toContainText('Complements');
   await expect(row(alternative.ref)).toContainText('Proposed replacement');
+  await row(lead.ref).locator('.choose-source').click();
+  await tab('agent');
+  const cited = at('.citations').filter({ hasText: extra.ref });
+  await cited.locator('summary').click();
+  await cited.locator('.choose-source').click();
+  await at('#compare-open').click();
+  await expect(at('.source-panel .reference')).toHaveText([lead.ref, extra.ref]);
+  await at('#close').click();
+  await tab('pins');
+  await expect(row(extra.ref).locator('.choose-source')).toHaveAttribute('aria-pressed', 'true');
+  await expect(at('#pin-count')).toHaveText('1');
   checkEvidence(await exported(), false);
   const prefer = row(alternative.ref).locator('.prefer');
   await prefer.click();

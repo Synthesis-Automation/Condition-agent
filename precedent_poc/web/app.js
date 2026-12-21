@@ -12,6 +12,11 @@ import {
   notice,
   copyButton,
   stage,
+  compactRecord,
+  ingredients,
+  identifiers,
+  sourceNotes,
+  outcomes,
   request,
 } from './ui.js';
 import { retained, togglePreference } from './evidence.js';
@@ -19,6 +24,8 @@ import { retained, togglePreference } from './evidence.js';
 const limit = 8;
 const compact = matchMedia('(max-width: 1000px)');
 const imageCache = new Map();
+// A pair is a temporary view. Keep it out of saved notes, exports and model turns.
+const comparisons = new WeakMap();
 let config,
   storageKey,
   lastSaved,
@@ -156,6 +163,7 @@ async function openItem(i) {
   $('feed').scrollTop = 0;
   updateActive();
   updatePins();
+  updateComparison();
   selectTab(i.tab);
   if (!i.smiles) return;
   $('molecule').replaceChildren(loading('Drawing target…'));
@@ -633,21 +641,138 @@ function bookmark(row, large = false) {
   b.setAttribute('aria-pressed', String(pinned));
   return b;
 }
+
+function pair() {
+  if (!comparisons.has(current)) comparisons.set(current, new Map());
+  return comparisons.get(current);
+}
+function setCompareState(b) {
+  const ref = b.dataset.compareRef;
+  const selected = pair().has(ref);
+  b.disabled = pair().size === 2 && !selected;
+  b.setAttribute('aria-pressed', String(selected));
+  b.title = b.disabled ? 'Remove a source to compare another' :
+    selected ? 'Remove from comparison' : 'Add to comparison';
+  b.setAttribute('aria-label', 'Compare ' + ref);
+  b.replaceChildren(icon(selected ? 'check' : 'compare'), 'Compare');
+}
+function toggleComparison(ref, site) {
+  const records = pair();
+  if (records.has(ref)) records.delete(ref);
+  else if (records.size < 2) records.set(ref, site);
+  updateComparison();
+}
+function compareButton(ref, site) {
+  const b = button('', '', () => {
+    toggleComparison(ref, site);
+    if ($('modal').open) close();
+  }, 'choose-source soft');
+  b.dataset.compareRef = ref;
+  setCompareState(b);
+  return b;
+}
+function updateComparison() {
+  const records = pair();
+  document.querySelectorAll('[data-compare-ref]').forEach(setCompareState);
+  $('compare-bar').hidden = !records.size;
+  $('compare-open').disabled = records.size !== 2;
+  const refs = $('compare-refs');
+  refs.replaceChildren();
+  for (const ref of records.keys()) {
+    const remove = button(ref, 'close', () => toggleComparison(ref), 'reference', 'Remove ' + ref + ' from comparison');
+    refs.append(remove);
+  }
+  if (records.size === 1) refs.append(el('span', 'hint', 'Choose a second source'));
+}
+
+function comparisonPanel(row, site, returnToPair) {
+  const panel = el('section', 'source-panel');
+  const heading = el('div', 'flex', el('code', 'reference', row.ref), stage(row.stages), bookmark(row));
+  const plate = el('div', 'source-plate', picture(row.svg, row.smiles));
+  const cautions = el('div', 'source-status');
+  if (row.bonds?.length) {
+    const info = [row.svg ? 'Highlighted site match' : 'Site match'];
+    if (row.graph_warnings.includes('INFERRED_GLOBAL_ATOM_CORRESPONDENCE')) info.push('Inferred atom mapping');
+    if (row.bonds.some((bond) => bond.inferred_inputs?.length)) info.push('Inferred copy omitted from drawing');
+    cautions.append(el('div', 'hint', info.join(' · ')));
+  }
+  if (row.status !== 'resolved') cautions.append(el('p', 'warning', 'The reaction graph is unresolved.'));
+  if (row.stages !== 1) cautions.append(el('p', 'warning', 'Check which ingredients belong to the reported step.'));
+  const publication = el('div', 'publication', el('h3', '', 'Reference'),
+    el('p', '', row.citation || row.reference || 'No citation supplied'));
+  if (row.title && row.title !== row.citation) publication.append(el('p', 'hint', row.title));
+  const context = el('div', 'source-context', sourceNotes(row));
+  if (row.outcomes.length) context.append(el('h3', '', 'Reported outcomes'), el('p', '', outcomes(row)));
+  panel.append(
+    el('div', '', heading, plate),
+    cautions,
+    el('div', 'source-ingredients',
+      el('h3', '', 'Recorded ingredients'),
+      el('p', 'source-names', ingredients(row)),
+      el('details', 'original-ids', el('summary', '', 'Original IDs'), identifiers(row))),
+    publication,
+    context,
+    el('div', 'actions',
+      button('Open source', 'expand', () => inspect(row.ref, site, returnToPair), 'secondary'),
+      copyButton(row.ref, 'Copy ref')),
+  );
+  return panel;
+}
+
+async function compareSources(linkedRefs) {
+  // Links carry references only. Never associate them with the current target or filters.
+  const selected = linkedRefs ? linkedRefs.map((ref) => [ref]) : [...pair()];
+  if (selected.length !== 2) return;
+  const returnToPair = () => compareSources(linkedRefs);
+  const body = modal('Compare sources', 'compare-modal');
+  body.append(loading('Opening both observations…'));
+  try {
+    // Keep each source's original site even after paging or changing filters.
+    const refs = selected.map(([ref]) => ref);
+    const rows = selected.some(([, site]) => site)
+      ? await Promise.all(selected.map(async ([ref, site]) => (await api('evidence', { refs: [ref], site }))[0]))
+      : await api('evidence', { refs });
+    if (refs.some((ref, i) => rows[i]?.ref !== ref))
+      throw new Error('The record does not match the selected reference.');
+    if (!body.isConnected || !$('modal').open) return;
+    body.replaceChildren();
+    const target = !linkedRefs && imageCache.get(current.smiles);
+    const link = copyButton(location.origin + '/#compare=' + refs.join(','), 'Copy comparison link');
+    link.title = 'Reopen just these two records on the same local snapshot';
+    const tools = el('div', 'pair-tools', link);
+    if (target) tools.prepend(el('details', 'compare-target',
+      el('summary', '', 'Target reaction'), picture(target.svg, target.smiles)));
+    body.append(tools);
+    body.append(el('div', 'source-pair',
+      ...rows.map((row, i) => comparisonPanel(row, selected[i][1], returnToPair))));
+  } catch (error) {
+    body.replaceChildren(empty('Could not compare these sources', error.message,
+      button('Retry', '', returnToPair, 'secondary')));
+  }
+}
+
 function card(row, notes) {
   const citation = row.title || row.reference || 'No publication supplied';
-  const ids = row.labels.length ? row.labels : row.ingredients;
-  const info = el(
-    'span',
-    '',
-    el('span', 'meta', stage(row.stages), el('code', 'reference', row.ref)),
-    el('span', 'labels', ids.join(' · ') || 'No ingredients listed'),
-    el('span', 'source', citation),
-  );
   const site = notes || !config.site_evidence ? undefined : current.query.site || undefined;
   const open = button('', '', () => inspect(row.ref, site), 'row');
   open.setAttribute('aria-label', 'Inspect ' + row.ref + ' · ' + citation);
+  open.title = citation;
+  const info = compactRecord(row);
+  info.id = (notes ? 'pin-' : 'hit-') + row.ref;
+  open.setAttribute('aria-describedby', info.id);
   open.append(el('span', 'mini', picture(row.svg, row.smiles)), info);
-  const article = el('article', 'record', open, bookmark(row));
+  const raw = el('div', 'record-ids', identifiers(row));
+  raw.id = info.id + '-ids';
+  raw.hidden = true;
+  const toggle = button('Original IDs', '', () => {
+    raw.hidden = !raw.hidden;
+    toggle.setAttribute('aria-expanded', String(!raw.hidden));
+  }, 'soft show-ids');
+  toggle.setAttribute('aria-expanded', 'false');
+  toggle.setAttribute('aria-controls', raw.id);
+  toggle.setAttribute('aria-label', 'Original IDs for ' + row.ref);
+  const actions = el('div', 'record-tools', bookmark(row), compareButton(row.ref, site), toggle);
+  const article = el('article', 'record', open, actions, raw);
   if (notes) {
     const pin = pinFor(row.ref);
     if (!pin) return article;
@@ -663,17 +788,17 @@ function card(row, notes) {
   }
   return article;
 }
-async function inspect(ref, site) {
+async function inspect(ref, site, returnToPair) {
   const body = modal('Source record', 'large');
   body.append(loading('Opening the cited observation…'));
   try {
     const [row] = await api('evidence', { refs: [ref], site });
-    const names = row.labels.length ? row.labels : row.ingredients;
     const meta = el(
       'div',
       'flex source-meta',
       stage(row.stages),
       el('code', 'reference', row.ref),
+      returnToPair ? button('Back to comparison', 'back', returnToPair, 'secondary') : compareButton(row.ref, site),
       bookmark(row, true),
     );
     body.replaceChildren(meta, picture(row.svg, row.smiles));
@@ -703,28 +828,11 @@ async function inspect(ref, site) {
           'Check step attribution. The recorded ingredients may apply to different stages.',
         ),
       );
-    body.append(el('h3', '', 'Recorded ingredients'), el('p', '', names.join(' · ') || 'None listed.'));
-    if (row.labels.join() !== row.ingredients.join())
-      body.append(el('p', 'hint', 'Original identifiers · ' + row.ingredients.join(' · ')));
-    if (row.notes) body.append(el('h3', '', 'Source notes'), el('p', '', row.notes));
+    body.append(el('h3', '', 'Recorded ingredients'), el('p', '', ingredients(row)),
+      el('details', 'original-ids', el('summary', '', 'Original IDs'), identifiers(row)),
+      sourceNotes(row));
     if (row.procedure) body.append(el('h3', '', 'Reported procedure'), el('p', '', row.procedure));
-    if (row.outcomes.length) {
-      const values = row.outcomes.map((o) => {
-        const label = (o.outcome_type || '')
-          .replace(/^reported_/, '')
-          .replace(/_pct$/, '')
-          .replaceAll('_', ' ');
-        const unit = o.unit === 'percent' ? '%' : o.unit ? ' ' + o.unit : '';
-        return (
-          label.charAt(0).toUpperCase() +
-          label.slice(1) +
-          ' ' +
-          (o.value ?? o.raw_value ?? 'unreported') +
-          unit
-        ).trim();
-      });
-      body.append(el('h3', '', 'Reported outcomes'), el('p', '', values.join(' · ')));
-    }
+    if (row.outcomes.length) body.append(el('h3', '', 'Reported outcomes'), el('p', '', outcomes(row)));
     body.append(
       el('h3', '', 'Reference'),
       el('p', '', row.reference || row.citation || row.title || 'No reference supplied.'),
@@ -746,6 +854,7 @@ async function inspect(ref, site) {
             ingestion_status: row.ingestion_status,
             graph: row.status,
             identifiers: row.identifiers,
+            annotations: row.annotations,
             outcomes: row.outcomes,
             warnings: row.warnings,
             graph_warnings: row.graph_warnings,
@@ -820,13 +929,8 @@ async function recoverSources(item) {
 function evidenceRow(row, source, refresh, preference) {
   const { ref, turns, links } = source;
   const title = button('', '', () => inspect(ref), 'cite-title');
-  const labels = row.labels.length ? row.labels : row.ingredients;
-  title.append(
-    el('span', 'meta', stage(row.stages), el('code', 'reference', ref)),
-    el('span', 'labels', labels.join(' · ') || 'No ingredients listed'),
-    el('span', 'source', row.title || row.reference || 'No publication supplied'),
-  );
-  const article = el('article', 'evidence-row', el('div', 'flex', title, bookmark(row)));
+  title.append(compactRecord(row));
+  const article = el('article', 'evidence-row', el('div', 'flex', title, compareButton(ref), bookmark(row)));
   article.dataset.source = ref;
   article.append(el('div', 'hint', (turns.length === 1 ? 'Answer ' : 'Answers ') + turns.join(', ')));
   if (preference) {
@@ -1046,7 +1150,7 @@ async function showMessage(node, entry) {
           el('span', 'meta', stage(r.stages), el('code', 'reference', r.ref)),
           el('span', 'source', r.reference || 'No publication supplied'),
         );
-        list.append(el('div', 'flex', title, bookmark(r)));
+        list.append(el('div', 'flex', title, compareButton(r.ref), bookmark(r)));
       }
       if (sources.length > 20) list.append(el('p', 'hint', 'Showing 20 here. See the rest in Shortlist.'));
       node.append(list);
@@ -1239,6 +1343,7 @@ async function stop() {
 }
 
 function connect() {
+  $('compare-open').onclick = () => compareSources();
   $('new').onclick = () => openItem(newItem());
   $('manage').onclick = manage;
   $('edit').onclick = editTarget;
@@ -1303,10 +1408,13 @@ function connect() {
 }
 
 function openLinkedRecord() {
-  const ref = new URLSearchParams(location.hash.slice(1)).get('record');
-  if (!/^r[1-9]\d{0,17}\.[a-f0-9]{10}$/.test(ref || '')) return;
+  const params = new URLSearchParams(location.hash.slice(1));
+  const refs = params.has('compare') ? params.get('compare').split(',') : [params.get('record')];
+  if (params.has('compare') && (refs.length !== 2 || refs[0] === refs[1])) return;
+  if (!refs.every((ref) => /^r[1-9]\d{0,17}\.[a-f0-9]{10}$/.test(ref || ''))) return;
   history.replaceState(null, '', location.pathname + location.search);
-  inspect(ref);
+  if (refs.length === 2) compareSources(refs);
+  else inspect(refs[0]);
 }
 
 async function start() {
@@ -1321,7 +1429,7 @@ async function start() {
   } catch { /* The workspace remains usable without local storage. */ }
   saved = state?.saved || [];
   const selected = saved.find((item) => item.id === state?.active) || newItem(config.examples[0]);
-  $('dataset-name').textContent = config.dataset.literature ? 'Literature sample' : 'Pilot sample';
+  $('dataset-name').textContent = config.dataset.literature ? 'Literature library' : 'Pilot sample';
   $('dataset-size').textContent = config.dataset.rows.toLocaleString() + ' records';
   $('connection').classList.add('on');
   $('starters').replaceChildren(

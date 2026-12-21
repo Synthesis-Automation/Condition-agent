@@ -61,9 +61,12 @@ class Search(BaseModel):
 
 
 def choose_path() -> Path:
-    """Prefer the larger literature sample when it has been built locally."""
-    path = DATA / "scale" / "precedents.sqlite"
-    return path if path.is_file() else DATA / "precedents.sqlite"
+    """Prefer the full literature library, then the 100k and mixed samples."""
+    for folder in ("full", "scale"):
+        path = DATA / folder / "precedents.sqlite"
+        if path.is_file():
+            return path
+    return DATA / "precedents.sqlite"
 
 
 @lru_cache(maxsize=1)
@@ -165,16 +168,22 @@ def citations(db: Database, text: str) -> dict:
 
 
 def _row(row: Observation, raw: dict) -> dict:
-    labels = raw["reaction"].get("source_labels", {})
+    evidence = row.conditions
+    labels = raw["reaction"].get("source_labels") or {}
+    fields = raw.get("raw_fields") or {}
     return {
-        "ref": row.ref,
+        "ref": evidence.ref,
         "id": row.observation_id,
         "smiles": row.reaction_smiles,
+        # Labels and ingredients correspond to the nonempty identifier groups.
+        "ids": [list(group) for group in evidence.ids],
         "labels": list(row.ingredient_names),
         "ingredients": list(row.ingredients),
         "reference": row.reference,
-        "title": labels.get("title") or raw.get("raw_fields", {}).get("title") or "",
-        "stages": row.stage_count,
+        "title": fields.get("title") or labels.get("title") or "",
+        "citation": evidence.citation,
+        "stages": evidence.stages,
+        "warnings": list(evidence.warnings),
         "source": row.source,
         "status": row.graph_status,
     }
@@ -218,7 +227,9 @@ def python_query(path: Path, query: Search) -> str:
         [
             "    print(len(hits))",
             f"    for row in hits[{query.offset}:{query.offset + query.limit}]:",
-            "        print(row.ref, row.stage_count, row.ingredient_names)",
+            "        print(row.conditions)",
+            "        # Optional: print(row.ingredient_names)",
+            "        # Optional: print(row.conditions.context)",
         ]
     )
     return "\n".join(code)
@@ -297,10 +308,8 @@ def record(db: Database, ref: str, site: str | None = None) -> dict:
     """Fetch one verified observation with its reported evidence and caveats."""
     row = db.get(ref)
     raw = row.raw
-    fields = raw.get("raw_fields", {})
+    fields = raw.get("raw_fields") or {}
     conditions = raw["conditions"]
-    labels = raw["reaction"].get("source_labels", {})
-    warnings = [*raw.get("warnings", []), *conditions.get("warnings", [])]
     return {
         **_row(row, raw),
         **({"bonds": _bonds(row, site)} if site else {}),
@@ -313,14 +322,17 @@ def record(db: Database, ref: str, site: str | None = None) -> dict:
             for component in conditions["components"]
             for identifier in component["identifiers"]
         ],
+        "annotations": {
+            key: str(fields[key])
+            for key in ("catalyst_amd", "reagent_amd", "solvent_amd")
+            if fields.get(key)
+        },
         "notes": fields.get("notes") or "",
         "procedure": conditions.get("procedure_text")
         or fields.get("experimental_procedure")
         or "",
         "outcomes": raw.get("outcomes", []),
-        "warnings": list(dict.fromkeys(warnings)),
         "graph_warnings": list(row.graph.warnings),
         "ingestion_status": row.ingestion_status,
         "source_record_id": raw["source"].get("source_record_id", ""),
-        "citation": labels.get("citation") or fields.get("citation") or "",
     }

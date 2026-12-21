@@ -116,10 +116,12 @@ main {min-height: 0; min-width: 0; display: flex; flex-direction: column}
 .segmented button[aria-pressed=true] {background:var(--card); color:var(--ink); font-weight:600; box-shadow:0 1px 4px #122d3324}
 .check {font-size: 12.5px; gap:7px; color:var(--sub); font-weight:500; line-height:1.4}
 input[type=checkbox] {width:15px; height:15px; margin:0; accent-color: #08796e; cursor:pointer}
-.record {position:relative; margin-bottom: 12px; border:1px solid var(--line); border-radius: 12px; overflow:hidden; background:var(--card);}
+.record {display:grid; grid-template-columns:minmax(0,1fr) max-content; margin-bottom:12px;
+  border:1px solid var(--line); border-radius:12px; overflow:hidden; background:var(--card)}
 .record:hover {border-color:var(--strong)}
+.record:has(.choose-source[aria-pressed=true]) {border-color:var(--accent)}
 .row {display:grid; grid-template-columns: minmax(0,40%) minmax(0,1fr); text-align:left; width:100%;
-  border-radius:0; min-height: 126px; padding: 13px 50px 13px 14px; gap: 18px; font-weight:400}
+  border-radius:0; min-height:118px; padding:10px 12px; gap:16px; font-weight:400}
 button.row:hover:not(:disabled) {background:var(--card)}
 button.row:focus-visible {outline-offset:-3px}
 .row:hover .labels {color:var(--accent)}
@@ -127,7 +129,19 @@ button.row:focus-visible {outline-offset:-3px}
   display:flex; align-items:center; justify-content:center; border-radius: 8px}
 .mini img {width:100%; height:100%; object-fit:contain}
 .mini code {overflow:hidden; color:#263437}
-.record .pin {position:absolute; right:10px; top:11px}
+.record-tools {display:flex; flex-direction:column; align-items:flex-end; justify-content:space-between;
+  padding:8px 10px 8px 0}
+.record-tools button {min-height:31px; font-size:12px; padding:5px 8px}
+.record-info {display:block; min-width:0}
+.record-info .meta,.cite-title .meta {flex-wrap:wrap; gap:5px 9px}
+.choose-source {flex-shrink:0}
+.choose-source[aria-pressed=true], .show-ids[aria-expanded=true] {color:var(--accent); background:var(--selection)}
+.record-ids, .record .note {grid-column:1 / -1}
+.record-ids {border-top:1px solid var(--line); padding:4px 16px; background:var(--side)}
+.raw-ids {display:grid; grid-template-columns:minmax(0,2fr) minmax(0,3fr); gap:5px 16px;
+  margin:10px 0; font-size:12.5px; overflow-wrap:anywhere}
+.raw-ids dt {color:var(--sub)}
+.raw-ids dd {margin:0}
 .pin[aria-pressed=true] {color:var(--accent); background:var(--selection)}
 .pin[aria-pressed=true] svg {fill:currentColor}
 .meta {display:flex; align-items:center; gap:10px; color:var(--sub); font-size:11.5px}
@@ -161,6 +175,14 @@ button.row:focus-visible {outline-offset:-3px}
 .comparison button.prefer {margin-top:6px; min-height:30px}
 #pins-view label textarea {height:50px}
 .bottom {background:var(--bg); padding: 11px 0 19px; box-shadow:0 -8px 20px var(--bg); position:relative}
+#compare-bar, #compare-refs {display:flex; align-items:center; gap:6px; flex-wrap:wrap}
+#compare-bar {background:var(--dim); border-radius:11px; margin-bottom:8px; padding:7px 10px}
+#compare-refs {flex:1; min-width:0}
+#compare-refs button {font-size:12px; background:var(--card); padding:4px 8px; min-height:28px;
+  overflow-wrap:anywhere; border:1px solid var(--line)}
+#compare-refs button:hover {border-color:var(--accent)}
+#compare-refs .hint {margin-inline:4px; font-size:12.5px}
+#compare-open {font-size:13px; padding:6px 12px}
 #composer {border:1px solid var(--strong); background:var(--card); box-shadow:var(--shadow);
   border-radius:16px; padding:13px 13px 9px 17px}
 #composer:focus-within {border-color:var(--accent)}
@@ -188,7 +210,7 @@ button.row:focus-visible {outline-offset:-3px}
 .message.assistant p,.message.assistant li,.message.assistant h3 {margin: 9px 0}
 .message.assistant h1,.message.assistant h2 {font-size:18px; margin:13px 0 6px}
 .message.assistant pre {white-space:pre-wrap; background:var(--side); padding:12px; border-radius:8px;}
-.message.assistant button:not(.cite-title,.pin) {display:inline; padding:1px 5px; min-height:0; border-radius:5px; background:var(--selection); color:var(--accent); font: 12px Consolas,monospace}
+.message.assistant button:not(.cite-title,.pin,.choose-source) {display:inline; padding:1px 5px; min-height:0; border-radius:5px; background:var(--selection); color:var(--accent); font: 12px Consolas,monospace}
 .citations {background:var(--side); border:1px solid var(--line); padding:6px 12px; border-radius:10px;}
 .citations .flex {border-top:1px solid var(--line); padding-block:6px;}
 .cite-title {display:block; text-align:left; min-width:0; flex:1; font-weight:400;}
@@ -202,6 +224,30 @@ th {background:var(--side)}
 dialog {width:min(640px,95vw); max-height:90dvh; padding:0; color:var(--ink); background:var(--card); border:1px solid var(--line);
   box-shadow:0 20px 76px #07182035; border-radius:16px; overflow:hidden}
 dialog.large {width:min(950px,95vw)}
+dialog.compare-modal {width:min(1180px,96vw)}
+.source-pair {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px}
+.source-panel {border:1px solid var(--line); border-radius:12px; padding:14px 16px; font-size:13px}
+@media(min-width:751px) {
+  .source-panel {display:grid; grid-row:span 6; grid-template-rows:subgrid; row-gap:0}
+}
+#body .source-panel h3 {margin-top:12px}
+#body .source-panel p {margin-block:5px 8px}
+#body .source-panel .actions {margin-top:12px}
+#body .source-status .warning {margin-bottom:0; padding:6px 9px}
+.source-panel .flex {flex-wrap:wrap; gap:5px 10px}
+.source-panel .pin {margin-left:auto}
+.source-plate {height:clamp(110px,16vh,180px); display:grid; place-items:center; background:var(--plate);
+  overflow:hidden; border-radius:9px; margin-block:10px 12px; color:#263437}
+#body .source-plate img {height:100%; min-height:0}
+.pair-tools {display:flex; align-items:flex-start; flex-wrap:wrap; gap:8px; margin-bottom:13px}
+.pair-tools button {margin-left:auto}
+.compare-target {flex:1 0 145px; color:var(--sub)}
+#body .compare-target img {display:block; max-height:165px; margin-top:10px}
+.source-names {font-weight:550; font-size:14px}
+.original-ids {font-size:13px; color:var(--accent)}
+.original-ids .raw-ids {color:var(--ink)}
+.annotation {display:flex; gap:12px; margin:6px 0; white-space:pre-wrap}
+.annotation b {min-width:65px; font-weight:500; color:var(--sub)}
 dialog.small {width:min(490px,95vw)}
 dialog[open] {display:flex;flex-direction:column}
 dialog::backdrop {background:#0b1c255c}
@@ -254,6 +300,10 @@ summary {cursor:pointer; color:var(--accent); padding-block:5px; font-size:13px;
   :root {--gutter:24px}
   .top {padding:0 16px}
 }
+@media(max-width:750px) {
+  .source-pair {grid-template-columns:minmax(0,1fr)}
+  .source-panel {padding:10px 12px}
+}
 @media(max-width:650px) {
   :root {--gutter:15px}
   .wide, #tabs nav button>svg, #export span, #filter span, #query svg, .options .accent {display:none}
@@ -276,9 +326,18 @@ summary {cursor:pointer; color:var(--accent); padding-block:5px; font-size:13px;
   .segmented button {font-size:11.5px; padding:4px 7px}
   .check {font-size:12px}
   #query {font-size:12px; padding:3px}
-  .row {display:flex; gap:6px; flex-direction:column; padding:10px 13px 14px; align-items:stretch}
+  .record {grid-template-columns:minmax(0,1fr)}
+  .record-tools {flex-direction:row-reverse; gap:6px; align-items:center; padding:0 8px 5px}
+  .record-tools .show-ids {margin-right:auto}
+  .row {display:flex; gap:6px; flex-direction:column; padding:10px 13px 5px; align-items:stretch}
   .mini {height:84px; padding:0 10px;}
-  .record .pin {top:7px; right:7px; background:var(--card)}
+  .evidence-row>.flex,.citations .flex {flex-wrap:wrap; gap:2px 6px}
+  .evidence-row .cite-title,.citations .cite-title {flex:1 0 100%}
+  .evidence-row .pin,.citations .pin {margin-left:auto}
+  #compare-bar {padding:6px}
+  #compare-refs {gap:4px}
+  #compare-refs button {font-size:11.5px}
+  #compare-open {padding:6px 8px}
   .labels {font-size:13px;}
   .source {font-size:12px;}
   .bottom {padding-bottom:max(10px,env(safe-area-inset-bottom))}

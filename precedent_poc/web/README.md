@@ -15,19 +15,23 @@ root, run one of these commands, then open
 python -m precedent_poc.web
 python -m precedent_poc.web --no-agent
 python -m precedent_poc.web --database precedent_poc/data/precedents.sqlite --port 8017
-python -m precedent_poc.web --database precedent_poc/data/full/precedents.sqlite
+python -m precedent_poc.web --database precedent_poc/data/scale/precedents.sqlite
 ```
 
-By default the server prefers `precedent_poc/data/scale/precedents.sqlite`
-(100,000 literature observations) and falls back to the mixed 50,000-row
-snapshot when that file is absent. If neither exists, see the
+The default server opens the [full literature library](../README.md#full-literature-library)
+at `precedent_poc/data/full/precedents.sqlite` (257,499 observations).
+If absent, it tries `precedent_poc/data/scale/precedents.sqlite` (100,000
+literature records) followed by the mixed 50,000-row snapshot.
+An explicit `--database` takes precedence. If none exists, see the
 [pilot build instructions](../README.md). A snapshot built with incompatible
 chemistry or RDKit must be rebuilt. The dataset button shows the active
 row count, version and sample checksum.
 
-The last command opens the [Phase 5 full literature library](../README.md#full-literature-library)
-with 257,499 observations. Start a fresh investigation when changing snapshots.
-Use the permanent observation ID for cross-sample lookup.
+The last command reopens the 100k sample. To see earlier investigations,
+use the same browser profile, host, port and snapshot as before. You can
+keep the 100k server on port 8017 and run `python -m precedent_poc.web --port 8018`
+for a separate full-library workspace. Short references belong to one
+snapshot. Use the permanent observation ID for cross-sample lookup.
 
 ## Try a condition search
 
@@ -36,8 +40,8 @@ Use the permanent observation ID for cross-sample lookup.
    and graph edits. The sidebar has 12 example reactions.
 2. On these paired C–N questions, **Same N context** compares whether the
    reacting nitrogen was already attached to a carbonyl carbon. **Broader
-   site** omits that constraint. On the 100k snapshot, C35 returns 17 and
-   26 records respectively. C38 (2-pyrrolidone) returns 1 and 29. Try
+   site** omits that constraint. On the full library, C35 returns 41 and
+   63 records respectively. C38 (2-pyrrolidone) returns 1 and 61. Try
    **Single stage only** separately. A stage count cannot establish which
    ingredients belong to a particular step.
 3. **Filters** edits the site query, observed bonds, exact molecules,
@@ -47,6 +51,9 @@ Use the permanent observation ID for cross-sample lookup.
    citation**. Up to eight observations are shown at a time in database order.
    The first site search can take several seconds while the local index loads.
    **View query** shows copyable Python for the current search and page.
+   It prints `row.conditions` with optional lines for `row.ingredient_names`
+   and `row.conditions.context`. The latter includes available source
+   annotations, title and notes.
    When a site is set, **Check site coverage** in that dialog counts every
    record after the other filters, including records off the current page.
    Bond filters already exclude unresolved graphs. Clear them to measure
@@ -84,6 +91,33 @@ component order, atom map numbers and the middle agent field. These links
 also appear on the Agent tab. Open a record to check the original ingredients,
 stages, publication and warnings. Multiple records can describe one system.
 Use **Copy local link** to reopen a source on this server with the same sample.
+
+## Compare two sources
+
+Results show stage count, short reference, ingredient names where resolved
+and a citation. **Original IDs** expands the identifiers grouped by component.
+Multiple IDs on one line belong to one component. An unresolved ID can
+still appear in the ingredient list. Open the source for annotations,
+warnings, full identifiers and notes.
+
+1. Select **Compare** on one record. Choose a second from search results,
+   bookmarks, agent citations or retained evidence. You can change pages,
+   filters and tabs between selections. Each search result keeps its own
+   site highlights.
+2. Click **Compare** in the bar above the message box to inspect the two
+   reactions and conditions. Expand **Target reaction** for context and
+   **Original IDs** to check aliases. **Open source** shows the original
+   record. Use **Back to comparison** to return. **Copy comparison link**
+   reopens the two sources on this snapshot without the target, searches
+   or notes. It leaves the current pair untouched.
+3. Click a reference in the bar to remove it. Selections are temporary and
+   stay in their investigation until reload. They do not change bookmarks,
+   evidence preferences, exports or agent prompts. Bookmark a record to
+   keep it.
+
+The comparison preserves the reported records. It makes no automatic
+judgment about whether two condition systems are equivalent or which is
+more relevant. Check stage attribution before transferring ingredients.
 
 ## Keep discoveries across searches
 
@@ -169,7 +203,8 @@ citations from their saved assistant messages.
   `precedent_poc/data/web/runs/<job>/pilot/turn/` directory.
 - On Windows a published SQLite file can retain permissions that prevent
   the sandbox from reading it. Each agent turn uses a separate copy in
-  its temporary folder (about 601 MB for the 100k sample). The server
+  its temporary folder (about 1.49 GB for the full library or 601 MB for
+  the 100k sample). The server
   checks the file size, metadata and row count before starting Codex.
   The helper opens that copy read-only. The server removes it when the
   turn finishes, fails or is cancelled. Original permissions stay intact.
@@ -182,13 +217,16 @@ citations from their saved assistant messages.
 ```powershell
 python -m pytest -q precedent_poc/tests
 node precedent_poc/tests/web_smoke.cjs
+node precedent_poc/tests/web_compare.cjs
 node precedent_poc/tests/web_evidence.cjs
 ```
 
 The browser smoke test uses the project's installed Playwright dependency
 under `web/reaction_recommender`, Chrome and a running server. It uses
 a clean headless browser profile and intercepts all model submissions.
-Set `PILOT_PORT` if you chose a different port. Set `PILOT_BROWSER` to
+Run the browser checks against a server started with the updated Python code.
+For example, set `$env:PILOT_PORT = '8018'` if you kept the old 8017 instance
+open and started the new server on 8018. Set `PILOT_BROWSER` to
 `msedge` to use Edge. No frontend build is required to use the workspace.
 
 On Windows, exercise the native Codex sandbox with a local read and note save

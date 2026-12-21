@@ -38,10 +38,13 @@ useful leads when no exact product is available.
 From the repository root, start [Precedent Lab](web/README.md) with
 `python -m precedent_poc.web` and open [127.0.0.1:8017](http://127.0.0.1:8017).
 Use `--no-agent` for local search and source review without Codex.
-The browser prefers the 100,000-observation literature sample. It opens
-the default mixed sample if the larger database is absent.
+The browser opens the full 257,499-record literature library when available,
+then the 100,000-record literature sample, then the 50,000-record mixed sample.
+Browser history is separate for each server address and snapshot.
 
-Try **C35**, switch between the two site queries, then bookmark a source.
+Try **C35**. Choose **Compare** on two sources, then **Compare** above
+the message box. Switch site queries between selections to inspect different
+local environments. **Original IDs** shows the identifiers of each component.
 In **Agent**, choose a question or write your own. Only sending a message
 starts a model call. Use **New investigation** to enter a reaction.
 After a follow-up, open **Shortlist → Evidence across answers** to compare
@@ -50,11 +53,13 @@ changed in three fresh searches and a replay of earlier investigations.
 
 ## Full literature library
 
-Open the full local snapshot explicitly. The default browser snapshot stays
-at 100k when available. Run this from the repository root.
+To select a specific snapshot, run one of these commands from the repository
+root. To revisit saved 100k investigations, use the same address and browser
+as before with the 100k file selected.
 
 ```powershell
 python -m precedent_poc.web --database precedent_poc/data/full/precedents.sqlite
+python -m precedent_poc.web --database precedent_poc/data/scale/precedents.sqlite
 ```
 
 In Python, pass the path to the same read-only interface.
