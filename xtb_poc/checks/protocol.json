@@ -1,0 +1,12 @@
+{
+  "version": "aryl-bromide-pilot/1",
+  "question": "Does an isolated substrate's GFN2-xTB carbon charge identify more reported C-Br replacement sites than RDKit Gasteiger charge?",
+  "unit": "One canonical, neutral substrate with two inequivalent aromatic C-Br sites and an unambiguous reported single replacement. Exclude conflicting sites, unassigned products, and outcomes without a reported yield over 5 percent.",
+  "primary": "Pd-containing C-C coupling with C-B cleavage and an aromatic carbon donor. Report C-N, C-O and C-S separately.",
+  "input": "Canonical map-free substrate SMILES only. No source, conditions, partner, product, or observed site used by comparison methods.",
+  "geometry": "One ETKDGv3 start, seed 42, gas phase GFN2-xTB geometry optimization, charge 0, closed shell. Vertical Fukui indices at optimized geometry.",
+  "paired_test": "Count agreement with the reported carbon for each method on substrates where both make a pick. Report ties, failures, coverage and discordant pairs separately. No fitting.",
+  "hypotheses": "Higher Gasteiger and higher GFN2-xTB ipso C partial charge. Exploratory only: higher carbon f(+), lower C-Br Wiberg bond order, fewer occupied ortho positions.",
+  "ties": "Abstain for symmetry and for a gap at or below 0.000001 for Gasteiger, 0.001 for xTB charge, f(+) and Wiberg order, zero for ortho count. Numerical tolerances only.",
+  "limits": "Retrospective development test of descriptors, not agent accuracy or exclusive selectivity. No imputed failures. Where catalyst or partner changes the preferred site, a substrate alone cannot distinguish the reactions."
+}
