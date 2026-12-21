@@ -102,9 +102,16 @@ class Experiments(Mapping[str, Experiment]):
         if self._sample is not None and sample != self._sample:
             raise ValueError("Use one local sample per book.")
         row = db.get(ref)
-        raw, graph = row.raw, row.graph
-        if raw["observation_id"] != row.observation_id:
-            raise ValueError("Source and observation ID disagree.")
+        raw = row.raw
+        conditions = raw["conditions"]
+        if (
+            raw["observation_id"] != row.observation_id
+            or (raw["source"]["reference"] or "") != row.reference
+            or str(raw["reaction"]["reaction_smiles"] or "") != row.reaction_smiles
+            or tuple(_labels(conditions)[0]) != row.ingredients
+        ):
+            raise ValueError("Indexed observation and original record disagree.")
+        graph = row.graph
         center = ", ".join(
             edit.edit_type
             + " "
@@ -112,7 +119,6 @@ class Experiments(Mapping[str, Experiment]):
             + ("-" + edit.atom_2.element if edit.atom_2 else "")
             for edit in graph.edits
         )
-        conditions = raw["conditions"]
         warnings = [
             *raw.get("warnings", []),
             *conditions.get("warnings", []),

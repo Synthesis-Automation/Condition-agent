@@ -1,6 +1,6 @@
 """Verify that grouping cannot replace, combine or silently change an observation."""
 
-from dataclasses import FrozenInstanceError
+from dataclasses import FrozenInstanceError, replace
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -61,6 +61,31 @@ def test_source_rows_are_detached_and_conflicting_maps_stay_unresolved(
     assert preview[0]["center"] == item.center
     assert preview[-1]["graph"] == "unresolved"
     assert "raw_fields" not in repr(item)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"reference": "Different paper"},
+        {"ingredients": ("Different reagent",)},
+        {"reaction_smiles": "CC>>CC"},
+        {"observation_id": "Different ID"},
+    ],
+)
+def test_local_fields_must_match_source_on_import_and_reload(
+    snapshot: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, change: dict
+) -> None:
+    path = tmp_path / "book.json"
+    with Database(snapshot) as db:
+        book = Experiments()
+        ref = book.local(db, "one")
+        book.save(path)
+        changed = replace(db.get(ref), **change)
+        monkeypatch.setattr(db, "get", lambda _: changed)
+        with pytest.raises(ValueError, match="original record disagree"):
+            Experiments().local(db, ref)
+        with pytest.raises(ValueError, match="original record disagree"):
+            Experiments.load(path, db)
 
 
 def test_exact_transcriptions_only_and_overlapping_groups(tmp_path: Path) -> None:
