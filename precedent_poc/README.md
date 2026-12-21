@@ -1,5 +1,10 @@
 # Precedent pilot
 
+The [Phase 5 library study](PHASE5.md) compares 10,000, 35,000, 100,000
+and 257,499 literature observations on 16 targets. [Inspect the recommendations,
+citations and missed alternatives](../results/ai_native/phase5_20261221/review.html)
+or [open the full library](#full-literature-library).
+
 The [Phase 4 study](PHASE4.md) checks evidence retention on 94 earlier proposals
 and compares single, repeated and targeted searches on ten new reactions.
 [Inspect the sources and decisions](../results/ai_native/phase4_20261221/review.html)
@@ -37,6 +42,30 @@ starts a model call. Use **New investigation** to enter a reaction.
 After a follow-up, open **Shortlist → Evidence across answers** to compare
 all retained sources. The [follow-up study](ACCUMULATION.md) shows what
 changed in three fresh searches and a replay of earlier investigations.
+
+## Full literature library
+
+Open the full local snapshot explicitly. The default browser snapshot stays
+at 100k when available. Run this from the repository root.
+
+```powershell
+python -m precedent_poc.web --database precedent_poc/data/full/precedents.sqlite
+```
+
+In Python, pass the path to the same read-only interface.
+
+```python
+from pathlib import Path
+from precedent_poc import Database
+
+with Database(Path("precedent_poc/data/full/precedents.sqlite")) as db:
+    hits = db.reactions(formed_bond="C-N", broken_bond="C-Br")
+    print(len(hits), hits.preview(3, compact=True))
+```
+
+Short references are specific to one snapshot. Save `row.observation_id`
+when comparing records across samples. To rebuild with the original local
+literature intermediate and verify every prefix, use the [study commands](PHASE5.md#rebuild-and-check).
 
 ## Python workspace
 

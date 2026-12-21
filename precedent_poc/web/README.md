@@ -15,6 +15,7 @@ root, run one of these commands, then open
 python -m precedent_poc.web
 python -m precedent_poc.web --no-agent
 python -m precedent_poc.web --database precedent_poc/data/precedents.sqlite --port 8017
+python -m precedent_poc.web --database precedent_poc/data/full/precedents.sqlite
 ```
 
 By default the server prefers `precedent_poc/data/scale/precedents.sqlite`
@@ -23,6 +24,10 @@ snapshot when that file is absent. If neither exists, see the
 [pilot build instructions](../README.md). A snapshot built with incompatible
 chemistry or RDKit must be rebuilt. The dataset button shows the active
 row count, version and sample checksum.
+
+The last command opens the [Phase 5 full literature library](../README.md#full-literature-library)
+with 257,499 observations. Start a fresh investigation when changing snapshots.
+Use the permanent observation ID for cross-sample lookup.
 
 ## Try a condition search
 
