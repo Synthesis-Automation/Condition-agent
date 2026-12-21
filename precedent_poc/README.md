@@ -1,5 +1,10 @@
 # Precedent pilot
 
+The [Phase 6 study](PHASE6.md) tests faster refinements and a
+[one-line condition record](#inspect-one-experiment) on the full library.
+[Compare 32 searches on eight new reactions](../results/ai_native/phase6_20261221/review.html)
+with their citations and missed alternatives.
+
 The [Phase 5 library study](PHASE5.md) compares 10,000, 35,000, 100,000
 and 257,499 literature observations on 16 targets. [Inspect the recommendations,
 citations and missed alternatives](../results/ai_native/phase5_20261221/review.html)
@@ -100,6 +105,30 @@ with Database() as db:
 Short refs work across Python sessions on the same snapshot. They bind the
 row number to the sample checksum and observation ID. A changed sample needs
 fresh refs. Keep the full ID when sharing evidence or comparing databases.
+
+### Inspect one experiment
+
+Keep the selection in Python. Print a few records, then open the source
+context of an interesting example. This reference uses the full library.
+
+```python
+from pathlib import Path
+from precedent_poc import Database
+
+with Database(Path("precedent_poc/data/full/precedents.sqlite")) as db:
+    row = db.get("r119289.7363a70f1f")
+    print(row.conditions)          # ref, stages, component IDs, citation, warnings
+    print(row.conditions.context)  # title, source annotations and notes
+```
+
+In this example, the source describes a silica-supported catalyst and a
+packed-bed reactor. Those details matter when assessing transfer. Use
+`row.conditions.ids` for one tuple of source identifiers per component.
+The display joins IDs within a component with `/` and separates components
+with `+`. A `?` flags a missing count or identifier. All listed components
+are included, even on pooled records. Source annotations can be ambiguous.
+Use `row.ingredient_names` for optional registry labels and `row.raw` for
+identifier types, stage details and outcomes.
 
 ### Keep individual experiments
 

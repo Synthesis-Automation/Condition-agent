@@ -29,6 +29,8 @@ SCHEMA = "precedent_poc.v1"
 _DEFAULT = Path(__file__).resolve().parent / "data" / "precedents.sqlite"
 _SHORT_REF = re.compile(r"r([1-9][0-9]{0,17})\.[0-9a-f]{10}")
 _ELEMENTS = frozenset(Chem.GetPeriodicTable().GetElementSymbol(i) for i in range(1, 119))
+_DIRECT_SITE_ROWS = 512
+_DIRECT_SITE_PERCENT = 2
 
 
 def components(smiles: str) -> tuple[str, ...]:
@@ -75,6 +77,36 @@ def _labels(conditions: dict[str, Any], *, resolve: bool = False) -> tuple[list[
     return labels, values
 
 
+def _stage_count(conditions: dict[str, Any]) -> int | None:
+    value = conditions.get("declared_stage_count")
+    return value if type(value) is int and value > 0 else None
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class ConditionEvidence:
+    """One source observation. Each inner tuple contains IDs for one component.
+
+    Identifiers retain source order and may be aliases. A stage count covers the
+    observation as a whole. Context is unverified source text, including any
+    article title, ingredient annotations and notes. No chemical roles are inferred.
+    """
+
+    ref: str
+    stages: int | None
+    ids: tuple[tuple[str, ...], ...]
+    citation: str
+    context: str
+    warnings: tuple[str, ...]
+
+    def __repr__(self) -> str:
+        groups = [" / ".join(ids) or "?" for ids in self.ids]
+        fields = [self.ref, f"stages={self.stages or '?'}", " + ".join(groups) or "?",
+                  self.citation or "no citation"]
+        if self.warnings:
+            fields.append("!" + ", ".join(self.warnings))
+        return " | ".join(" ".join(field.split()) for field in fields)
+
+
 @dataclass(frozen=True, repr=False)
 class Observation:
     """An observation with lazy source and graph access while its database is open."""
@@ -114,8 +146,38 @@ class Observation:
     @cached_property
     def stage_count(self) -> int | None:
         """Return the declared count. A single stage alone does not establish a recipe."""
-        value = self.raw["conditions"].get("declared_stage_count")
-        return value if type(value) is int and value > 0 else None
+        return _stage_count(self.raw["conditions"])
+
+    @cached_property
+    def conditions(self) -> ConditionEvidence:
+        """Print one compact record or read .context for source clues and .ids for raw IDs.
+
+        All listed components are included, even on pooled records. Use .raw on
+        this observation for identifier types, stage assignments and outcomes.
+        """
+        raw = self.raw
+        conditions = raw["conditions"]
+        fields = raw.get("raw_fields") or {}
+        labels = raw["reaction"].get("source_labels") or {}
+        ids = tuple(
+            tuple(str(item["value"]).strip() for item in component["identifiers"]
+                  if item.get("value") is not None and str(item["value"]).strip())
+            for component in conditions["components"]
+        )
+        title = fields.get("title") or labels.get("title")
+        context = [f"title={title}"] if title else []
+        context.extend(f"{key}={fields[key]}" for key in (
+            "catalyst_amd", "reagent_amd", "solvent_amd", "notes"
+        ) if fields.get(key))
+        warnings = [*(raw.get("warnings") or ()), *(conditions.get("warnings") or ())]
+        if self.graph_status != "resolved":
+            warnings.append(self.graph_status)
+        citation = (str(fields.get("citation") or "").strip()
+                    or str(labels.get("citation") or "").strip() or self.reference)
+        return ConditionEvidence(
+            self.ref, _stage_count(conditions), ids, citation, "\n".join(context),
+            tuple(dict.fromkeys(warnings)),
+        )
 
     @cached_property
     def graph(self) -> ReactionGraph:
@@ -218,20 +280,24 @@ class Selection:
         return Selection(self._db, tuple(o._n for o in self if predicate(o)))
 
     def _site_candidates(self, query: _SiteQuery) -> Selection:
+        # A substructure prefilter scans the whole molecule library. For a small
+        # fraction of the snapshot, check edits in the selection directly.
+        # This cost heuristic changes neither the site test nor the result limit.
+        if (len(self) <= _DIRECT_SITE_ROWS
+                or 100 * len(self) <= _DIRECT_SITE_PERCENT * int(self._db.metadata["rows"])):
+            return self
         candidates = self
-        # Restrict large scans with the existing molecule index. When a side was
-        # unindexable, always check its underlying graph before deciding.
-        if len(self) > 512:
-            missing = {n for n, in self._db._con.execute(
-                "SELECT n FROM observations WHERE missing_sides != '[]'"
-            )}
-            for pattern, side in ((query.left, "reactant"), (query.right, "reactant"),
-                                  (query.product, "product")):
-                matched = self._db.substructure(pattern.text, side=side)
-                keep = missing.union(matched._keys)
-                candidates = Selection(self._db, tuple(n for n in candidates._keys if n in keep))
-                if len(candidates) <= 512:
-                    break
+        # Preserve the broad-search plan, including rows with an unindexable side.
+        missing = {n for n, in self._db._con.execute(
+            "SELECT n FROM observations WHERE missing_sides != '[]'"
+        )}
+        for pattern, side in ((query.left, "reactant"), (query.right, "reactant"),
+                              (query.product, "product")):
+            matched = self._db.substructure(pattern.text, side=side)
+            keep = missing.union(matched._keys)
+            candidates = Selection(self._db, tuple(n for n in candidates._keys if n in keep))
+            if len(candidates) <= _DIRECT_SITE_ROWS:
+                break
         return candidates
 
     def at_site(self, smarts: str) -> Selection:
