@@ -1,5 +1,10 @@
 # Precedent pilot
 
+The [Phase 1 benchmark](PHASE1.md) follows 55 supported systems from
+the frozen local reference through agent discovery and ranking.
+[Inspect the reactions and citations](../results/ai_native/phase1_20261221/review.html)
+or compare the independent repeat searches.
+
 The [six difficult condition searches](HARD_CONDITIONS.md) show how to read
 site-specific evidence, compare distinct catalyst systems and preserve
 useful leads when no exact product is available.

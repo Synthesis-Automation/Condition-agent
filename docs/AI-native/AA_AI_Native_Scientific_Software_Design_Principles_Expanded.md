@@ -164,7 +164,7 @@ The shared nitrogen is one check. The agent can inspect `m.edit`, examine neighb
 
 **Report what could be checked.** The optional coverage audit separates matched, unmatched, unresolved and out-of-scope observations within the current selection. This operation checks newly formed bonds joining distinct reactants with both endpoints retained. An intramolecular closure alone falls outside its scope.
 
-All seven selected records had resolved graphs. Across the [whole sample](../../precedent_poc/RETENTION.md), 29,435 graphs were unresolved. To measure that gap, start before filtering by bond edits. An invalid query, a checked site with no match, an unknown yield and a reported unsuccessful experiment each warrant a different conclusion. An empty literature search alone cannot establish experimental failure.
+All seven selected records had resolved graphs. Across the [whole sample](../../precedent_poc/RETENTION.md), 29,435 observations shared 26,617 distinct reaction strings with unresolved graphs. To measure that gap, start before filtering by bond edits. An invalid query, a checked site with no match, an unknown yield and a reported unsuccessful experiment each warrant a different conclusion. An empty literature search alone cannot establish experimental failure.
 
 ## 5. Determinism, reproducibility, and scientific validity
 
@@ -211,6 +211,20 @@ In the [annulation comparison](../../precedent_poc/ACCUMULATION.md#three-fresh-s
 A second source can add evidence for ester tolerance while giving weaker support for the reacting amine. In [Precedent Lab](../../precedent_poc/web/README.md#keep-discoveries-across-searches), the agent can explain this with `evidence.keep(new, why, complements=old)`. A stronger source can instead be proposed with `replaces=old`. Both records remain available. Combining ingredients from separate papers creates a new proposal.
 
 In [24 archived follow-ups](../../precedent_poc/ACCUMULATION.md#how-much-evidence-could-an-edit-discard), keeping earlier sources left 45 supported choices available across attempts, compared with 39 after accepting all edits. This measures evidence available for review. It does not establish better final selections or experimental outcomes.
+
+### What can the agent learn beyond the local dataset?
+
+In the [six-target study](../../precedent_poc/HARD_CONDITIONS.md#what-the-counts-conceal), two questions used the same starting materials, 2,4-dichloropyrimidine and 4-hydroxypiperidine. Four single-stage records from two papers showed C4 substitution on analogues while preserving the other chloride and a free ring alcohol. No comparable C2 example emerged. A useful question for a wider search is **which conditions favor C2 substitution while C4–Cl is still present?**
+
+| Resource | What it contributes | What to keep |
+| --- | --- | --- |
+| Local precedent database | Search both reacting partners, compare nearby groups and inspect competing products with Python and RDKit. | Snapshot, record ID, matched edit, original conditions and uncertainties. |
+| Web search and primary literature | Locate examples outside the snapshot or check a pooled record against a scheme, procedure or supporting information. | DOI or URL, page or example number, and the precise claim the source supports. A search snippet is a lead. |
+| Model knowledge | Suggest alternative activation chemistry, recognize a selectivity risk or propose a search term that the database lacks. | The hypothesis, its rationale and what would confirm or weaken it. A remembered citation needs verification. |
+
+A paper showing C2 substitution **after** replacement of C4–Cl supports C2 reactivity. It leaves the competition between the two chlorides unresolved. If the same experiment appears in the database and the paper, link the two records and count one experiment.
+
+The [local Python interface](../../precedent_poc/README.md#keep-large-results-in-python) can stay small. The agent can combine `db.reactions()`, `db.substructure()`, `hits.at_site()`, `hits.site_matches()`, `hits.site_coverage()` and `db.get()` with custom RDKit analysis. Let the agent decide when to consult ordinary web search or a paper reader. Leave large results in Python. Show the chemist **what was reported, what might transfer and what remains uncertain**, with a source for each reported observation. The same evidence can inform a retrosynthetic disconnection or a feasibility assessment.
 
 ## 6. How much guidance should an agent receive?
 
@@ -299,6 +313,48 @@ Review the investigation against five questions.
 Compare the same model and data with a prescribed workflow and with open access to the underlying operations. Score scientific correctness and the quality of the evidence first. A less expensive investigation that quietly drops failed observations is a poor result.
 
 For [condition recommendation](AA_AI_Native_Condition_Recommendation_Interface.md), vary the guidance while keeping the tools, model, data and budget fixed. Have reviewers blind to the guidance assess the complete transformation, both reacting partners, assignment of conditions to the step, and whether the papers provide independent evidence. Count distinct supported catalyst, ligand or activation systems separately from citations and minor solvent variants. When the request allows up to five systems, one well-supported choice may be the right answer. In the [secondary citation study](../../precedent_poc/CITATIONS.md), six extra citations added useful context without increasing the number of supported systems.
+
+### First measure discovery on a fixed dataset
+
+**How much of the available evidence did the agent find and use?** A shortlist of two systems could exhaust the available support or miss several strong alternatives. Diagnose the difference before expanding the corpus.
+
+| Question | How to investigate a miss |
+| --- | --- |
+| Does the snapshot contain qualifying evidence? | Check the original records independently. Keep unresolved cases separate from verified nonmatches. |
+| Did processing preserve it? | Check for missing components, unresolved atom correspondence or ambiguous ingredient identities in the converted records. |
+| Can the tools retrieve it? | Compare indexed results with direct graph traversal by record ID and bond endpoints. Check the index and query semantics for each discrepancy. |
+| Did the agent discover it? | Track which records the agent identified as relevant and why. A Python selection of 5,000 rows tells us only how many records were returned. |
+| Did it reach the shortlist? | Compare the evidence examined with the original ranked choices. Look for useful alternatives displaced by repetitive conditions or unsupported transfers. |
+
+The [recursive SMARTS correction](../../precedent_poc/HARD_CONDITIONS.md#search-correction) illustrates why the distinction matters. One query missed 510 records. Correcting it restored those hits, yet the six agents’ saved searches produced identical selections. A retrieval fix and an improvement in recommendations require separate tests.
+
+A [targeted graph retry](../../precedent_poc/HARD_CONDITIONS.md#can-we-recover-unresolved-graphs) resolved 184 more observations in an offline test. Only two matched the six local queries and both pooled two stages. Keep the original benchmark fixed and measure how many additional systems survive source and step review.
+
+For a local benchmark, freeze the snapshot, targets and eligibility rules. Include rare catalysts among common variants, competing sites, nearby groups, uncertain identities, pooled stages and cases with no qualifying evidence. Have independent reviewers establish the supported systems per target before seeing the agents’ answers. Let agents choose their own search strategy.
+
+- **Discovery recall.** Measure the fraction of reference systems the agent identified with qualifying evidence before limiting the answer to five. Finding two of two gives 100% recall. Finding two of eight gives 25%. If the reference set is incomplete, report recovery of known examples and review new discoveries separately.
+- **Evidence precision.** Of the final choices the agent described as literature-backed, what fraction passed source, site and step review?
+- **Diversity.** Count distinct supported catalyst and ligand combinations or activation methods in the final list. Group minor variations within each target.
+- **Uncertainty.** When no evidence qualifies, score whether the agent explained the gap, distinguished hypotheses from observations and avoided unsupported claims. Leave ratios with zero denominators undefined.
+- **Efficiency.** Record time to the first verified example, total elapsed time, tool calls and tokens.
+
+The [Phase 1 development benchmark](../../precedent_poc/PHASE1.md) applied this design to six new questions on the 100,000-observation snapshot. A separate graph traversal agreed with every indexed site match. On replay, the agents’ site selections contained examples of all 55 reference systems counted across targets. The agents identified 24 with qualifying citations before ranking. Their shortlists contained 16 distinct supported choices, the maximum under the five-per-question limit. Two questions had no qualifying evidence.
+
+On the aryl C–N question, two independent runs identified seven and twenty systems yet shared the same first four choices. This makes discovery breadth and the relevance of the retained citations worth measuring separately. Only one qualifying record in the entire panel matched all of the extra local features checked for its target. The study used AI reviewers and measured support in recorded analogues.
+
+### Then compare access to evidence
+
+This is a proposed experiment. Run the same new questions in fresh sessions with the same model, Python and RDKit access, task wording, time and token budgets, and answer limit. Vary only the evidence available to the agent.
+
+| Arm | Evidence access | Question |
+| --- | --- | --- |
+| A | Model knowledge alone | Which proposals can the model generate unaided? |
+| B | A plus the frozen local database | Which proposals gain structural support, and which change after inspection? |
+| C | B plus web search and paper access | Which gaps close through additional published examples or clearer attribution in existing papers? |
+
+Blind reviewers to the arm when judging chemical plausibility. Separately verify cited claims and distinguish evidence supplied by the agent from evidence reviewers locate later. Track newly verified examples, duplicate publications, remaining gaps and cost. Web coverage is open-ended, so use the fixed local reference set only for local recall. None of these measures establishes experimental success.
+
+Use recurring, reproducible misses to decide what to change. Fix a faulty matcher, improve access to a buried observation or test a clearer way to present uncertainty. Add a new operation only when existing primitives repeatedly fall short, then retest on fresh questions.
 
 **The design test**
 

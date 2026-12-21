@@ -118,6 +118,36 @@ also reproduced their archived IDs. The six agents' original scripts
 replayed with identical results before and after the change. The fix
 improved affected queries. Its effect on future agent choices is unmeasured.
 
+## What to evaluate next
+
+The increase from eight to thirteen counts distinct systems with evidence
+available for review. It leaves two questions open. How many qualifying
+systems could the agents have found in this snapshot? How often would
+they choose those systems for the final shortlist?
+
+The [Phase 1 follow-up](PHASE1.md) uses six new questions and a fixed
+local reference set to separate coverage gaps from retrieval and selection
+errors. A [later comparison](../docs/AI-native/AA_AI_Native_Scientific_Software_Design_Principles_Expanded.md#then-compare-access-to-evidence) would give fresh agents
+access to model knowledge alone, then local records, then web search and
+papers. The two paper checks above were made after scoring and provide
+no comparison between those three settings.
+
+## Can we recover unresolved graphs?
+
+The [local audit](../results/ai_native/graph_resolution_20261221/REPORT.md)
+found 26,617 distinct reaction strings among 29,435 unresolved observations.
+For 304 strings that hit the component matching limit, we retried with
+64 candidates per component instead of 32. The existing graph checks
+resolved 181 strings covering 184 observations. All carried review warnings.
+Only two matched a local query, both for D with two declared stages.
+
+Separately, 817 multi-product observations had a reference, one declared
+stage and a positive yield linked to a product for which we could identify
+a new bond between reactants. These are review leads. The original graphs
+remain unresolved. None of the derived matches met the extra requirements
+on both partners for any of the six targets. Neither test changed the index
+or the scores above.
+
 ## Reproduction and limits
 
 The [local investigation](../results/ai_native/hard_conditions_20261221/PROTOCOL.md)
@@ -126,7 +156,7 @@ workspace. These local corpus artifacts are excluded from Git. Run the
 offline regressions without the corpus with
 `python -m pytest -q precedent_poc/tests/test_recursive_sites.py`.
 
-This is a development study. The 29,435 unresolved graphs in the full
-sample and incomplete stage data leave coverage gaps. A missing match
+This is a development study. Unresolved graphs and incomplete stage data
+leave coverage gaps. A missing match
 cannot establish experimental failure. The AI reviewers do not satisfy
 independent chemist review or untouched evaluation release gates.
