@@ -407,8 +407,14 @@ function tools() {
   $('query').hidden = !hasQuery(q);
 }
 
-function showQuery(code) {
+function showQuery(code, query) {
   const body = modal('Python query');
+  const actions = el(
+    'div',
+    'actions',
+    button('Edit filters', 'filter', showFilters, 'secondary'),
+    copyButton(code, 'Copy Python'),
+  );
   body.append(
     el(
       'p',
@@ -416,13 +422,34 @@ function showQuery(code) {
       'Run from the repository root with the pilot environment. The full selection stays in Python.',
     ),
     el('pre', 'mono', code),
-    el(
-      'div',
-      'actions',
-      button('Edit filters', 'filter', showFilters, 'secondary'),
-      copyButton(code, 'Copy Python'),
-    ),
+    actions,
   );
+  if (!query.site || !config.site_evidence) return;
+  const output = el('div', '');
+  output.setAttribute('aria-live', 'polite');
+  body.append(output);
+  const audit = button('Check site coverage', '', async () => {
+    audit.disabled = true;
+    output.replaceChildren(loading('Checking all records after the other filters…'));
+    try {
+      const counts = await api('coverage', query);
+      const fmt = (n) => n.toLocaleString();
+      const scope = query.formed_bond || query.broken_bond
+        ? ' The bond filters already exclude unresolved graphs.'
+        : '';
+      output.replaceChildren(
+        el('h3', '', 'Site coverage'),
+        el('p', '', fmt(counts.total) + ' records after the other filters.' + scope),
+        el('p', '', fmt(counts.matched) + ' matched · ' + fmt(counts.unmatched) + ' eligible without a match'),
+        el('p', '', fmt(counts.unresolved) + ' unresolved · ' + fmt(counts.out_of_scope) + ' without a retained bond between inputs'),
+        el('p', 'hint', 'A missing match gives no evidence that a reaction failed.'),
+      );
+    } catch (error) {
+      output.replaceChildren(el('p', 'warning', error.message));
+      audit.disabled = false;
+    }
+  }, 'secondary');
+  actions.prepend(audit);
 }
 
 function showFilters() {
@@ -513,7 +540,8 @@ async function loadPage(start) {
     const data = await api('search', { ...current.query, offset: start, limit });
     if (generation !== queryVersion) return;
     count.textContent = data.total.toLocaleString();
-    $('query').onclick = () => showQuery(data.python);
+    const query = { ...current.query };
+    $('query').onclick = () => showQuery(data.python, query);
     $('query').disabled = !data.python;
     results.replaceChildren(...data.rows.map((r) => card(r, false)));
     if (!data.total) {
@@ -615,7 +643,8 @@ function card(row, notes) {
     el('span', 'labels', ids.join(' · ') || 'No ingredients listed'),
     el('span', 'source', citation),
   );
-  const open = button('', '', () => inspect(row.ref), 'row');
+  const site = notes || !config.site_evidence ? undefined : current.query.site || undefined;
+  const open = button('', '', () => inspect(row.ref, site), 'row');
   open.setAttribute('aria-label', 'Inspect ' + row.ref + ' · ' + citation);
   open.append(el('span', 'mini', picture(row.svg, row.smiles)), info);
   const article = el('article', 'record', open, bookmark(row));
@@ -634,11 +663,11 @@ function card(row, notes) {
   }
   return article;
 }
-async function inspect(ref) {
+async function inspect(ref, site) {
   const body = modal('Source record', 'large');
   body.append(loading('Opening the cited observation…'));
   try {
-    const [row] = await api('evidence', { refs: [ref] });
+    const [row] = await api('evidence', { refs: [ref], site });
     const names = row.labels.length ? row.labels : row.ingredients;
     const meta = el(
       'div',
@@ -648,6 +677,23 @@ async function inspect(ref) {
       bookmark(row, true),
     );
     body.replaceChildren(meta, picture(row.svg, row.smiles));
+    if (row.bonds?.length) {
+      const positions = (pair) => pair.map(([s, c, i]) => s + '[' + c + ', ' + i + ']').join(' – ');
+      body.append(el('h3', '', row.bonds.length === 1 ? 'Matched bond' : 'Matched bonds'));
+      for (const bond of row.bonds) {
+        const evidence = bond.evidence.replaceAll('_', ' ');
+        const copy = bond.inferred_inputs?.length
+          ? ' · Inferred input omitted from drawing (' + bond.inferred_inputs.join(', ') + ')'
+          : '';
+        body.append(
+          el('p', 'mono', positions(bond.reactants) + ' → ' + positions(bond.products)),
+          el('p', 'hint', evidence + copy),
+        );
+      }
+      body.append(el('p', 'hint', 'Each atom is shown as element[component, atom], counting from zero on each side.'));
+      if (row.graph_warnings.includes('INFERRED_GLOBAL_ATOM_CORRESPONDENCE'))
+        body.append(el('p', 'warning', 'Atom correspondence was inferred from the recorded structures.'));
+    }
     if (row.status !== 'resolved') body.append(el('p', 'warning', 'The reaction graph is unresolved.'));
     if (row.stages !== 1)
       body.append(

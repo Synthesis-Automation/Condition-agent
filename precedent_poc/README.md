@@ -1,5 +1,9 @@
 # Precedent pilot
 
+The [six difficult condition searches](HARD_CONDITIONS.md) show how to read
+site-specific evidence, compare distinct catalyst systems and preserve
+useful leads when no exact product is available.
+
 ## Test in the browser
 
 From the repository root, start [Precedent Lab](web/README.md) with
@@ -79,6 +83,8 @@ record's graph to check the same newly formed bond in either orientation.
 This operation covers intercomponent bond formation. It requires a resolved
 graph and retained product endpoints. Combine nearby constraints in one query.
 Two separate searches can match different edits in a multistep record.
+Use [matched atoms and coverage](SITE_EVIDENCE.md) to check which atom reacted
+or how much of a selection could be examined. These are optional inspections.
 For a complementary precedent, constrain the feature you need. A product
 `[NH:2]` requires one hydrogen on nitrogen. A product `[N:2]` leaves its
 hydrogen count open. See the [C16 example](CITATIONS.md#which-pairs-failed-and-why).
@@ -116,6 +122,8 @@ with Database() as db:
 | `ingredient=`, `reference=`, `source=` | One recorded ingredient identifier, full citation string, or corpus ID. Case-sensitive. Ingredient whitespace is trimmed. |
 | `db.substructure(smarts, side="reactant")` | Required keyword `side` accepts `"reactant"` or `"product"`. Matches one component with RDKit chirality checks enabled. |
 | `hits.at_site(smarts)` | Match two reactant motifs and their retained product bond together. |
+| `hits.site_matches(smarts)` | Iterate matching bonds with the observation, original edit, and both endpoint pairs in reactant query order. |
+| `hits.site_coverage(smarts)` | Partition the current selection into `matched`, `unmatched`, `unresolved` and `out_of_scope`. Each remains a Python selection. |
 | `hits[:k]`, `a & b`, `hits.filter(fn)` | Slice, intersect selections from this open database, or run ordinary Python. |
 | `hits.preview(k)` | Up to 20 display rows. The default is five. Set `compact=True` to replace `id` with `ref`. Ellipses indicate shortened text. |
 | `db.get(row.ref)`, `db.get(row.observation_id)` | Retrieve one observation by short sample reference or full stable ID. |

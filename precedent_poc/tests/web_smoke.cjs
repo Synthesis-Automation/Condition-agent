@@ -53,6 +53,10 @@ async function run(browser) {
   await click('#query');
   await expect(at('#body pre')).toContainText('hits.at_site(');
   await expect(at('#body pre')).toContainText('hits[0:8]');
+  await page.getByRole('button', { name: 'Check site coverage' }).click();
+  await expect(at('#body')).toContainText((large ? '17' : '6') + ' matched', { timeout: 75000 });
+  await expect(at('#body')).toContainText('bond filters already exclude unresolved graphs');
+  await screenshot('coverage');
   await click('#close');
   const ref = await at('#results .reference').first().textContent();
   const recorded = await at('#results .row img').first().getAttribute('alt');
@@ -61,6 +65,9 @@ async function run(browser) {
   await click('#close');
   await at('#results .row').first().click();
   await expect(at('#modal .reference')).toHaveText(ref);
+  await expect(at('#body')).toContainText('Matched bond');
+  await expect(at('#body img').first()).toBeVisible();
+  await screenshot('site');
   await click('#modal [data-ref]');
   await click('#close');
   await expect(at('#pin-count')).toHaveText('1');

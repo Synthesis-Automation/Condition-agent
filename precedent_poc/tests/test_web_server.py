@@ -314,4 +314,47 @@ def test_python_view_uses_current_filters_and_quotes_values(client: TestClient) 
     assert f"reference={name!r}" in code
     assert "db.substructure('N', side='product')" in code
     assert "hits.at_site(" in code and "row.stage_count == 1" in code
+    assert (
+        code.index("row.stage_count")
+        < code.index("hits.site_coverage(")
+        < code.index("hits.at_site(")
+    )
+    assert "hits.site_matches(" in code
     assert "for row in hits[8:16]" in code
+
+
+def test_optional_coverage_and_source_sites(client: TestClient) -> None:
+    site = "[c:1]I.[N:2]>>[c:1]-[N:2]"
+    query = {"site": site, "offset": 1, "limit": 1}
+    page = client.post("/api/search", json=query).json()
+    assert "bonds" not in page["rows"][0]
+    audit = client.post("/api/coverage", json=query).json()
+    assert audit == {
+        "matched": 2,
+        "unresolved": 1,
+        "unmatched": 0,
+        "out_of_scope": 0,
+        "total": 3,
+    }
+    query.update(single_stage=True, formed_bond="C-N", substructure="I")
+    audit = client.post("/api/coverage", json=query).json()
+    assert audit["matched"] == audit["total"] == 1
+    assert client.post("/api/coverage", json={}).status_code == 422
+    assert client.post("/api/coverage", json={"site": "invalid"}).status_code == 422
+    row = {"refs": ["one"]}
+    plain = client.post("/api/evidence", json=row).json()[0]
+    assert "bonds" not in plain
+    item = client.post("/api/evidence", json={**row, "site": site}).json()[0]
+    (bond,) = item["bonds"]
+    assert bond["reactants"] == [["C", 1, 1], ["N", 0, 3]]
+    assert bond["products"] == [["C", 0, 3], ["N", 0, 4]]
+    assert bond["evidence"] and not bond["inferred_inputs"]
+    assert item["svg"] and item["svg"] != plain["svg"]
+    assert item["svg"].count("<ellipse") == 4
+    assert client.post("/api/evidence", json=row).json()[0] == plain
+    wrong = client.post(
+        "/api/evidence", json={**row, "site": site.replace("I", "Br")}
+    ).json()[0]
+    assert wrong["bonds"] == [] and wrong["svg"] == plain["svg"]
+    batch = {"refs": ["one", "pooled"], "site": site}
+    assert client.post("/api/evidence", json=batch).status_code == 422

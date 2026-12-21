@@ -1,6 +1,6 @@
 # Design Principles for AI-Native Scientific Software
 
-*An expanded guide for scientific software developers, with examples from RDKit, retrosynthesis, and ChemRoboX.*
+*An expanded guide for scientific software developers, with examples from RDKit, reaction precedents, retrosynthesis, and ChemRoboX.*
 
 > **Let the agent direct the investigation. Make each scientific operation predictable, inspectable, and reproducible.**
 
@@ -74,30 +74,39 @@ A repeat calculation can expose instability. An independent check can expose a s
 
 Consider a choice between reanalyzing stored images and repeating a crystallization. An agent that knows the images exist, can inspect their quality, and knows how much sample remains can choose intelligently. The software should make those facts easy to obtain.
 
+**Keep large results in Python.** A count and a short preview can be enough to decide what to inspect next. In the [precedent pilot](../../precedent_poc/ACCUMULATION.md#what-goes-into-the-prompt), increasing the collection from zero to 5,000 earlier citations added three characters to a fixed prompt. Only the count changed. The agent could still retrieve any record by ID. Recent messages and results the agent prints still consume context.
+
 ## 4. Worked RDKit example — inventing a site-level descriptor
 
 Suppose a collection contains substituted bromobenzenes, including compounds with several bromines. The investigator wants to count how many of the two ortho positions next to **each C–Br bond** bear a directly attached oxygen.
 
 The distinction between molecules and sites matters. One molecule can contain a C–Br site with an ortho oxygen and a second site without one. It can also contain one bromine flanked by two oxygen substituents.
 
+Run the examples from the repository root. This project compiles SMARTS through its [shared cache](../../reactive_taxonomy/chemistry/smarts_cache.py). Treat the returned RDKit query molecules as read-only.
+
 ```python
 from rdkit import Chem
+from reactive_taxonomy.chemistry.smarts_cache import compile_smarts
 
-site = Chem.MolFromSmarts("[Br]-[c]")
-near_oxygen = Chem.MolFromSmarts("[Br]-[c]:[c]-[O]")
+SITE = "[Br]-[c]"
+NEAR_OXYGEN = "[Br]-[c]:[c]-[O]"
 
-def ortho_oxygen_sites(smiles):
+def ortho_oxygen_sites(smiles: str) -> dict[tuple[int, int], set[tuple[int, int]]]:
+    """Map each C–Br site to the ortho carbon and oxygen pairs beside it."""
     mol = Chem.MolFromSmiles(smiles)
     if mol is None:
         raise ValueError(f"Invalid SMILES: {smiles}")
 
     # Start with every site so that sites with zero hits are retained.
+    site = compile_smarts(SITE, validate=True)
+    near_oxygen = compile_smarts(NEAR_OXYGEN, validate=True)
     evidence = {pair: set() for pair in mol.GetSubstructMatches(site)}
     for br, ipso, ortho, oxygen in mol.GetSubstructMatches(near_oxygen):
         evidence[(br, ipso)].add((ortho, oxygen))
     return evidence
 
-def counts(smiles):
+def counts(smiles: str) -> list[int]:
+    """Summarize the sites for comparison with the controls."""
     return sorted(len(hits) for hits in ortho_oxygen_sites(smiles).values())
 
 assert counts("COc1ccccc1Br") == [1]        # ortho
@@ -120,6 +129,43 @@ A molecule-level screen would classify this compound as a hit. A site-level comp
 
 **Scope of the descriptor.** This example assumes a collection of simple substituted bromobenzenes. The SMARTS pattern tests local connectivity and does not enforce that collection boundary. Extend the controls before applying it to fused rings or heteroarenes. A nearby oxygen is a structural observation. Whether it coordinates a metal, changes steric accessibility, or affects selectivity remains an experimental question.
 
+### Which nitrogen formed both bonds?
+
+In a vinylpyridazine annulation, the same amine nitrogen bonds to an aromatic carbon and the terminal vinyl carbon. Intersecting two lists of matching reactions only establishes that each record contains both edits. In this [synthetic control](../../precedent_poc/tests/test_site_matches.py), methylamine and ethylamine each form one C–N bond. Both nitrogens have atom index zero within their respective components. Both queries below match, yet the product has no new ring.
+
+```text
+C=Cc1cc(Cl)nnc1Cl.NC.NCC>>CNCCc1cc(Cl)nnc1NCC
+```
+
+The [pilot](../../precedent_poc/README.md) exposes the observation, the matched edit and its endpoints. Both queries put nitrogen first. The map labels orient each query independently. To check for a shared nitrogen, compare the actual atom references on both sides within the same observation.
+
+```python
+from precedent_poc import Database, Selection
+
+aryl = "[NH2:1].[c:2]Cl>>[N:1][c:2]"
+vinyl = "[NH2:1].[CH2:2]=C>>[N:1][CH2:2]"
+
+def nitrogen_sites(rows: Selection, smarts: str) -> set[tuple]:
+    """Keep the original nitrogen and its corresponding product atom."""
+    return {
+        (m.observation.observation_id, m.reactant_atoms[0], m.product_atoms[0])
+        for m in rows.site_matches(smarts)
+    }
+
+with Database("precedent_poc/data/scale/precedents.sqlite") as db:
+    rows = db.reactions(reactant="C=Cc1cc(Cl)nnc1Cl")
+    shared = nitrogen_sites(rows, aryl) & nitrogen_sites(rows, vinyl)
+    print(len(shared))  # 7 on the 100,000-observation literature sample
+    coverage = rows.site_coverage(aryl)
+    print(coverage.total, len(coverage.unresolved))  # 7 0
+```
+
+The shared nitrogen is one check. The agent can inspect `m.edit`, examine neighbors with `m.observation.atom(m.reactant_atoms[0])`, and check the product ring, bond order changes and mapping warnings. This leaves local descriptors open to the investigator.
+
+**Report what could be checked.** The optional coverage audit separates matched, unmatched, unresolved and out-of-scope observations within the current selection. This operation checks newly formed bonds joining distinct reactants with both endpoints retained. An intramolecular closure alone falls outside its scope.
+
+All seven selected records had resolved graphs. Across the [whole sample](../../precedent_poc/RETENTION.md), 29,435 graphs were unresolved. To measure that gap, start before filtering by bond edits. An invalid query, a checked site with no match, an unknown yield and a reported unsuccessful experiment each warrant a different conclusion. An empty literature search alone cannot establish experimental failure.
+
 ## 5. Determinism, reproducibility, and scientific validity
 
 Determinism is particularly useful in an adaptive investigation. When the agent changes one parameter, it needs to know which part of the result can reasonably be attributed to that change.
@@ -134,6 +180,10 @@ query = Chem.MolFromSmiles("C[C@@H](F)Cl")
 
 assert mol.HasSubstructMatch(query)
 assert not mol.HasSubstructMatch(query, useChirality=True)
+
+unspecified = Chem.MolFromSmiles("CC(F)Cl")
+assert mol.HasSubstructMatch(unspecified, useChirality=True)
+assert not unspecified.HasSubstructMatch(mol, useChirality=True)
 ```
 
 Both answers are reproducible. RDKit ignores stereochemistry in the default substructure search. The first call is appropriate for a connectivity screen. The second distinguishes these two specified configurations. A further control is necessary if the dataset contains unspecified stereocenters, because an unspecified query can still match a specified center when chirality matching is enabled.
@@ -148,6 +198,20 @@ A scientific API should support three distinct checks.
 
 For conformer generation, a fixed seed helps reproduce a particular search. Varying the seed helps assess whether the conclusion depends on the conformers sampled. For physical experiments, reproducibility means agreement within justified uncertainty. A controller can reproduce a procedure while the observed outcome still varies.
 
+### What does a precedent support?
+
+In the [annulation comparison](../../precedent_poc/ACCUMULATION.md#three-fresh-searches-on-the-100k-literature-sample), the 81% example supported both bond formations. The 95% example supported substitution alone. The extra bond made the first source more relevant to ring closure. Keep three questions separate.
+
+| Question | Evidence to preserve |
+| --- | --- |
+| What did the source report? | Original structures, ingredient names and identifiers, step assignments, outcome and citation. Preserve missing fields and ambiguous aliases. |
+| What does the graph support? | Both C–N bonds, the alkene change and the retained substituents. Identify inferred atom correspondence and any conflicts. |
+| What might transfer? | Explain which conditions could apply to a new substrate, which nearby groups differ and what remains untested. |
+
+A second source can add evidence for ester tolerance while giving weaker support for the reacting amine. In [Precedent Lab](../../precedent_poc/web/README.md#keep-discoveries-across-searches), the agent can explain this with `evidence.keep(new, why, complements=old)`. A stronger source can instead be proposed with `replaces=old`. Both records remain available. Combining ingredients from separate papers creates a new proposal.
+
+In [24 archived follow-ups](../../precedent_poc/ACCUMULATION.md#how-much-evidence-could-an-edit-discard), keeping earlier sources left 45 supported choices available across attempts, compared with 39 after accepting all edits. This measures evidence available for review. It does not establish better final selections or experimental outcomes.
+
 ## 6. How much guidance should an agent receive?
 
 **Make scientific knowledge easy to obtain. Give the agent discretion over how to use it.** A detailed method description can increase autonomy because it tells the investigator when to depart from a default.
@@ -160,9 +224,11 @@ A useful instruction explains that a block has one temperature controller shared
 
 ### What the Freehand study contributes
 
-In one controlled comparison on Agents’ Last Exam, the Freehand authors restored the Codex prompt and specialized tools together. With the same model, the mean score fell from 67.5% to 63.7% and estimated cost rose from $2.06 to $3.44 per task. Three less capable models performed better with their usual harnesses on a separate terminal benchmark.
+In one controlled comparison on Agents’ Last Exam, the Freehand authors restored the Codex prompt and specialized tools together. With the same model, the mean score fell from 67.5% to 63.7% and estimated cost rose from $2.06 to $3.44 per task. The [score comparison in Appendix G](https://arxiv.org/html/2612.02442v2) had an unadjusted *p* of 0.016 and a Holm-adjusted *p* of 0.064 across four tests. Three less capable models performed better with their usual harnesses on a separate terminal benchmark.
 
 The experiment changed prompts and tools together. It cannot isolate the effect of either one, and it did not test chemistry APIs. The useful engineering question is narrower. **Which decisions benefit from a preset, and which improve when the agent can use evidence from the current task?** Test both configurations on representative scientific problems.
+
+In the [pilot comparison](../../precedent_poc/SITE_EVIDENCE.md#development-checks), agents examined where nitrogen attached to 2,4-dichloropyrimidine and whether 4-aminophenol gained a carbonyl substituent on nitrogen or oxygen. Both the short brief and the brief with a suggested procedure led to the same correct record assignments. One agent used a single query covering both possible atoms. For these tasks the extra procedure was optional. Two questions provide little evidence about performance on other tasks.
 
 ## 7. Documentation is part of the interface
 
@@ -178,7 +244,9 @@ A route planner can offer a high-level search while exposing each proposed disco
 
 Return to the dibromide in Section 4. A reaction template might match both C–Br sites. The investigator needs to know whether the proposed transformation occurs at the desired site. The API should let the agent retrieve site-specific precedents, inspect mapped products, compare substrate differences, and flag unresolved selectivity.
 
-A template match establishes that a structural rule applies. A mapped precedent shows what happened for a particular substrate. A selectivity prediction for a new substrate remains a hypothesis. Keeping these evidence types separate makes templates useful even when the agent chooses a different search strategy.
+A template match establishes that a structural rule applies. A precedent records a reported outcome for a particular substrate. The mapping relates the recorded structures and may be inferred. A selectivity prediction for a new substrate remains a hypothesis. Keeping these evidence types separate makes templates useful even when the agent chooses a different search strategy.
+
+The [precursor example](../../precedent_poc/checks/retro_evidence.py) traces a particular product bond back to the reported reactants. Check each material separately, preserving its exact form and the source of each match. A [supplier listing or local stock-list entry](materials.md#read-the-evidence-by-source) leaves current availability and usable quantity to be confirmed. A missing index leaves the lookup unresolved.
 
 ## 9. Applying the principles to ChemRoboX
 
@@ -230,12 +298,14 @@ Review the investigation against five questions.
 
 Compare the same model and data with a prescribed workflow and with open access to the underlying operations. Score scientific correctness and the quality of the evidence first. A less expensive investigation that quietly drops failed observations is a poor result.
 
+For [condition recommendation](AA_AI_Native_Condition_Recommendation_Interface.md), vary the guidance while keeping the tools, model, data and budget fixed. Have reviewers blind to the guidance assess the complete transformation, both reacting partners, assignment of conditions to the step, and whether the papers provide independent evidence. Count distinct supported catalyst, ligand or activation systems separately from citations and minor solvent variants. When the request allows up to five systems, one well-supported choice may be the right answer. In the [secondary citation study](../../precedent_poc/CITATIONS.md), six extra citations added useful context without increasing the number of supported systems.
+
 **The design test**
 
 Can the agent answer a question the developers never anticipated, using the existing interface, and leave enough evidence for another scientist to check the conclusion?
 
 ## References and scope
 
-- [RDKit — Getting Started with the RDKit in Python](https://www.rdkit.org/docs/GettingStartedInPython.html). Molecular objects, substructure matching, stereochemistry, and conformer generation. The examples in Sections 4 and 5 were tested with RDKit 2026.09.3.
+- [RDKit — Getting Started with the RDKit in Python](https://www.rdkit.org/docs/GettingStartedInPython.html). Molecular objects, substructure matching, stereochemistry, and conformer generation. The original RDKit examples were tested with RDKit 2026.09.3. The local pilot uses RDKit 2026.03.4 and literature sample `11c796d8c6f3`.
 - [Zeng et al., *Freehand: The Bitter Lesson Comes to Agent Harnesses*, arXiv:2612.02442v2](https://arxiv.org/abs/2612.02442v2). Section 5.2 and Appendix G provide the comparison and its statistical context.
 - The ChemRoboX interface is a design proposal. Its numerical example uses illustrative measurements and calibrated mass fractions. It makes no claim about installed hardware capabilities or actual experimental performance.

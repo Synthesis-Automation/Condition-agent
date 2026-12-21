@@ -20,10 +20,10 @@ from reactive_taxonomy.chemistry.molecule_components import (
     concrete_material_side,
 )
 from reactive_taxonomy.chemistry.smarts_cache import compile_smarts
-from reactive_taxonomy.reaction_graph import ReactionGraph
+from reactive_taxonomy.reaction_graph import ReactionGraph, ReactionGraphEdit
 from reactive_taxonomy.reaction_models import ReactionAtomReference
 
-from .sites import _SiteQuery
+from .sites import _SiteQuery, _eligible_sites
 
 SCHEMA = "precedent_poc.v1"
 _DEFAULT = Path(__file__).resolve().parent / "data" / "precedents.sqlite"
@@ -142,6 +142,10 @@ class Observation:
             raise ValueError("Graph endpoint disagrees with its component")
         return atom
 
+    def _site_matches(self, query: _SiteQuery) -> Iterator[SiteMatch]:
+        for edit, before, after in query.iter_matches(self.graph):
+            yield SiteMatch(self, edit, before, after)
+
     @property
     def reactants(self) -> tuple[Chem.Mol, ...]:
         """Fresh RDKit molecules in the graph's component and atom order."""
@@ -151,6 +155,28 @@ class Observation:
     def products(self) -> tuple[Chem.Mol, ...]:
         """Fresh RDKit products in graph order."""
         return tuple(c.mol() for c in self.graph.products)
+
+
+@dataclass(frozen=True, repr=False)
+class SiteMatch:
+    """One retained bond with endpoints in left/right reactant query order.
+
+    Both pairs refer to the same atoms before and after the edit. The original
+    edit may have the opposite orientation. Pass an endpoint to observation.atom()
+    to inspect its local environment. Compare positions only within one record.
+    """
+
+    observation: Observation
+    edit: ReactionGraphEdit
+    reactant_atoms: tuple[ReactionAtomReference, ReactionAtomReference]
+    product_atoms: tuple[ReactionAtomReference, ReactionAtomReference]
+
+    def __repr__(self) -> str:
+        def positions(pair: tuple[ReactionAtomReference, ReactionAtomReference]) -> str:
+            return ", ".join(f"{a.element}[{a.component_index},{a.atom_index}]" for a in pair)
+
+        return (f"SiteMatch({self.observation.ref}, {positions(self.reactant_atoms)}"
+                f" >> {positions(self.product_atoms)})")
 
 
 @dataclass(frozen=True, repr=False)
@@ -191,13 +217,7 @@ class Selection:
         """Apply a custom Python test locally while preserving order."""
         return Selection(self._db, tuple(o._n for o in self if predicate(o)))
 
-    def at_site(self, smarts: str) -> Selection:
-        """Match one observed intercomponent bond, e.g. [c:1]Cl.[NH2:2]c>>[c:1][NH:2]c.
-
-        Each reactant motif marks one endpoint. The product marks both ends of
-        that same new bond. Query maps need not match source atom-map numbers.
-        """
-        query = _SiteQuery.parse(smarts)
+    def _site_candidates(self, query: _SiteQuery) -> Selection:
         candidates = self
         # Restrict large scans with the existing molecule index. When a side was
         # unindexable, always check its underlying graph before deciding.
@@ -212,6 +232,17 @@ class Selection:
                 candidates = Selection(self._db, tuple(n for n in candidates._keys if n in keep))
                 if len(candidates) <= 512:
                     break
+        return candidates
+
+    def at_site(self, smarts: str) -> Selection:
+        """Match one observed intercomponent bond, e.g. [c:1]Cl.[NH2:2]c>>[c:1][NH:2]c.
+
+        Each reactant motif marks one endpoint. The product marks both ends of
+        that same new bond. Query maps need not match source atom-map numbers.
+        Use site_matches for the endpoints or site_coverage to inspect omissions.
+        """
+        query = _SiteQuery.parse(smarts)
+        candidates = self._site_candidates(query)
         checked: dict[str, bool] = {}
 
         def matches(row: Observation) -> bool:
@@ -220,6 +251,52 @@ class Selection:
             return checked[row.reaction_smiles]
 
         return candidates.filter(matches)
+
+    def site_matches(self, smarts: str) -> Iterator[SiteMatch]:
+        """Iterate all matching oriented bonds in this selection, with chirality enabled.
+
+        For example, next(hits.site_matches("[C:1]Br.[N:2]>>[C:1][N:2]"), None).
+        Pair positions follow reactant query order even if the product SMARTS
+        reverses it. Both orientations may match a symmetric query.
+        Only resolved retained intercomponent bonds qualify. Invalid queries raise.
+        """
+        query = _SiteQuery.parse(smarts)
+        return (
+            match
+            for row in self._site_candidates(query)
+            for match in row._site_matches(query)
+        )
+
+    def site_coverage(self, smarts: str) -> SiteCoverage:
+        """Partition the current rows, including graphs skipped by site search.
+
+        This optional audit inspects resolved graphs even outside the SMARTS
+        prefilter. Start before edit filters to include unresolved observations.
+        A nonmatch is a structural result, never a failed experiment.
+        """
+        return self._partition_sites(self.at_site(smarts))
+
+    def _partition_sites(self, matched: Selection) -> SiteCoverage:
+        """Partition around a completed at_site search on these rows."""
+        found = set(matched._keys)
+        unresolved, outside, unmatched = [], [], []
+        eligible: dict[str, bool] = {}
+        for row in self:
+            if row._n in found:
+                continue
+            if row.graph_status != "resolved":
+                unresolved.append(row._n)
+                continue
+            key = row.reaction_smiles
+            if key not in eligible:
+                eligible[key] = next(_eligible_sites(row.graph), None) is not None
+            (unmatched if eligible[key] else outside).append(row._n)
+        return SiteCoverage(
+            matched=matched,
+            unmatched=Selection(self._db, tuple(unmatched)),
+            unresolved=Selection(self._db, tuple(unresolved)),
+            out_of_scope=Selection(self._db, tuple(outside)),
+        )
 
     def preview(self, limit: int = 5, *, compact: bool = False) -> list[dict[str, str | int | None]]:
         """Show up to 20 rows with full IDs or sample-scoped refs for db.get()."""
@@ -232,6 +309,26 @@ class Selection:
              "reference": _short(o.reference, 64)}
             for o in self[:limit]
         ]
+
+
+@dataclass(frozen=True)
+class SiteCoverage:
+    """Disjoint selections in input order. Each observation counts at most once.
+
+    Matched and unmatched rows have a retained bond between distinct inputs.
+    Out-of-scope rows are resolved but lack such a bond. Unresolved graphs
+    retain their original warnings and source records for independent review.
+    """
+
+    matched: Selection
+    unmatched: Selection
+    unresolved: Selection
+    out_of_scope: Selection
+
+    @property
+    def total(self) -> int:
+        """Number of observations presented to this site query."""
+        return len(self.matched) + len(self.unmatched) + len(self.unresolved) + len(self.out_of_scope)
 
 
 class Database:

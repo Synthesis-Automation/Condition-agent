@@ -11,6 +11,7 @@ import pytest
 
 from precedent_poc import Database
 from precedent_poc.build import build
+from precedent_poc.web.draw import draw
 from precedent_poc.web.search import (
     Search,
     choose_path,
@@ -100,6 +101,26 @@ def test_snapshot_preference(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
     scale.parent.mkdir()
     scale.touch()
     assert choose_path() == scale
+
+
+def test_inferred_input_still_highlights_both_observed_bonds(tmp_path: Path) -> None:
+    smiles = "Brc1ccc(Br)cc1.CC(N)=O>>CC(=O)Nc1ccc(NC(C)=O)cc1"
+    with Database(_snapshot(tmp_path, [("double", smiles, 1)])) as db:
+        bonds = record(db, "double", "[c:1]Br.[N:2]>>[c:1][N:2]")["bonds"]
+    assert len(bonds) == 2
+    assert sorted(b["inferred_inputs"] for b in bonds) == [[], [2]]
+    # One supplied amide N, both aryl carbons and four retained product endpoints.
+    assert draw(smiles, bonds).count("<ellipse") == 7
+
+
+def test_source_drawing_counts_a_symmetric_bond_once(tmp_path: Path) -> None:
+    smiles = "Brc1ccccc1.OB(O)c1ccccc1>>c1ccc(-c2ccccc2)cc1"
+    with Database(_snapshot(tmp_path, [("symmetric", smiles, 1)])) as db:
+        query = "[c:1].[c:2]>>[c:1]-[c:2]"
+        assert len(list(db.reactions().site_matches(query))) == 2
+        bonds = record(db, "symmetric", query)["bonds"]
+    assert len(bonds) == 1
+    assert draw(smiles, bonds).count("<ellipse") == 4
 
 
 def test_inline_summary_limit_does_not_discard_earlier_sources(tmp_path: Path) -> None:

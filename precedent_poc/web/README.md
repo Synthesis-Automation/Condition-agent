@@ -42,8 +42,15 @@ row count, version and sample checksum.
    citation**. Up to eight observations are shown at a time in database order.
    The first site search can take several seconds while the local index loads.
    **View query** shows copyable Python for the current search and page.
+   When a site is set, **Check site coverage** in that dialog counts every
+   record after the other filters, including records off the current page.
+   Bond filters already exclude unresolved graphs. Clear them to measure
+   that gap. This optional scan can take several seconds.
 4. Open any result to inspect the publication, structures, original
-   identifiers, outcomes and available step evidence. Bookmark records
+   identifiers, outcomes and available step evidence. A site search highlights
+   the matched atoms and new product bond. Positions are zero-based within
+   each component. Inferred input copies are labelled and left off the drawing.
+   [Read the evidence and limitations](../SITE_EVIDENCE.md). Bookmark records
    into **Shortlist** and annotate them. They survive search changes.
 5. On the **Agent** tab, try asking for up to five distinct catalyst
    systems supported by close examples. The question suggestions are

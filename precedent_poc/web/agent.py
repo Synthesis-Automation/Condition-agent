@@ -166,6 +166,8 @@ Adapt the search to the question. db.reactions also filters exact reactant or pr
 component SMILES, ingredient, source or reference. Intersect selections with &.
 Use db.substructure(smarts, side="reactant") or side="product". For a new bond use
 hits.at_site("[c:1]Br.[NH2:2]c>>[c:1]-[NH:2]c") with both endpoints on one edit.
+hits.site_matches(query) yields m.observation, m.edit, m.reactant_atoms and m.product_atoms.
+hits.site_coverage(query) splits the current rows into matched, unmatched, unresolved and out_of_scope.
 Use db.get(ref) for pins and citations. Check row.graph.edits, row.graph.warnings,
 row.ingredients, row.stage_count, row.raw["conditions"] and row.raw["outcomes"] as relevant.
 

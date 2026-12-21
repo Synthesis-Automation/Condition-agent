@@ -25,6 +25,7 @@ from .search import (
     choose_path,
     citations,
     clear_cache,
+    coverage,
     examples,
     matching_refs,
     python_query,
@@ -62,6 +63,7 @@ class _Target(_Body):
 
 class _Refs(_Body):
     refs: list[str] = Field(min_length=1, max_length=20)
+    site: str | None = Field(default=None, min_length=1, max_length=12000)
 
 
 class _Text(_Body):
@@ -70,18 +72,18 @@ class _Text(_Body):
 
 def _illustrated(item: dict[str, Any]) -> dict[str, Any]:
     try:
-        svg = draw(item["smiles"])
+        svg = draw(item["smiles"], item.get("bonds", ()))
     except (ValueError, RuntimeError):
         # Source observations can have unresolved structures. Preserve their citation.
         svg = ""
     return {**item, "svg": svg}
 
 
-def _lookup(db: Database, ref: str) -> dict[str, Any]:
+def _lookup(db: Database, ref: str, site: str | None = None) -> dict[str, Any]:
     if not ref.strip() or len(ref) > 512:
         raise ValueError("Provide a short reference or a full observation ID.")
     try:
-        return record(db, ref.strip())
+        return record(db, ref.strip(), site)
     except KeyError as exc:
         raise HTTPException(404, "Citation not found in this snapshot.") from exc
 
@@ -125,6 +127,7 @@ def create_app(
                 )
                 state.update(
                     token=token,
+                    site_evidence=True,
                     dataset=dict(
                         rows=int(meta["rows"]),
                         literature=literature == int(meta["rows"]),
@@ -225,9 +228,17 @@ def create_app(
             "python": python_query(dataset, payload),
         }
 
+    @app.post("/api/coverage")
+    async def audit(payload: Search) -> dict[str, int]:
+        return await read(coverage, payload)
+
     @app.post("/api/evidence")
     async def evidence(payload: _Refs) -> list:
-        records = await read(lambda db: [_lookup(db, ref) for ref in payload.refs])
+        if payload.site and len(payload.refs) != 1:
+            raise ValueError("Inspect one observation at a time for a site query.")
+        records = await read(
+            lambda db: [_lookup(db, ref, payload.site) for ref in payload.refs]
+        )
         return await asyncio.to_thread(lambda: [_illustrated(r) for r in records])
 
     @app.post("/api/format")

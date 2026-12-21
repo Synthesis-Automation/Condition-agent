@@ -18,6 +18,7 @@ from ..checks.site_access import _smarts
 from ..checks.site_check import _questions
 from ..database import _SHORT_REF, components
 from ..graphs import DATA
+from ..sites import _SiteQuery
 
 _TITLES = {
     "C35": "Piperidine + aryl iodide",
@@ -202,10 +203,17 @@ def python_query(path: Path, query: Search) -> str:
         code.append(
             f"    hits = hits & db.substructure({query.substructure!r}, side={query.side!r})"
         )
-    if query.site:
-        code.append(f"    hits = hits.at_site({query.site!r})")
     if query.single_stage:
         code.append("    hits = hits.filter(lambda row: row.stage_count == 1)")
+    if query.site:
+        code.extend(
+            [
+                f"    site = {query.site!r}",
+                "    # Optional: print(hits.site_coverage(site))",
+                "    # Optional: print(next(hits.site_matches(site), None))",
+                "    hits = hits.at_site(site)",
+            ]
+        )
     code.extend(
         [
             "    print(len(hits))",
@@ -228,7 +236,64 @@ def search(db: Database, query: Search) -> dict:
     return {"total": len(rows), "rows": [_row(row, row.raw) for row in page]}
 
 
-def record(db: Database, ref: str) -> dict:
+def coverage(db: Database, query: Search) -> dict[str, int]:
+    """Audit the full selection after every other filter, ignoring pagination."""
+    if not query.site:
+        raise ValueError("Provide a site query to inspect coverage.")
+    filters = _filters(query)
+    # Reuse the cached search result. Both selections include all other filters.
+    matched = _select(
+        db, query.single_stage, query.side, query.site, query.substructure, **filters
+    )
+    rows = _select(
+        db, query.single_stage, query.side, None, query.substructure, **filters
+    )
+    audit = rows._partition_sites(matched)
+    return {
+        "total": audit.total,
+        "matched": len(audit.matched),
+        "unmatched": len(audit.unmatched),
+        "unresolved": len(audit.unresolved),
+        "out_of_scope": len(audit.out_of_scope),
+    }
+
+
+def _bonds(row: Observation, site: str) -> list[dict]:
+    """Show each physical bond once, even for symmetric query orientations."""
+    bonds = []
+    seen = set()
+    copies = {
+        c.component_index
+        for c in row.graph.reactants
+        if c.inferred_copy_of_component_index is not None
+    }
+    for match in row._site_matches(_SiteQuery.parse(site)):
+        key = frozenset(match.product_atoms)
+        if key in seen:
+            continue
+        seen.add(key)
+        bonds.append(
+            {
+                "reactants": [
+                    (a.element, a.component_index, a.atom_index)
+                    for a in match.reactant_atoms
+                ],
+                "products": [
+                    (a.element, a.component_index, a.atom_index)
+                    for a in match.product_atoms
+                ],
+                "inferred_inputs": [
+                    a.component_index
+                    for a in match.reactant_atoms
+                    if a.component_index in copies
+                ],
+                "evidence": match.edit.evidence,
+            }
+        )
+    return bonds
+
+
+def record(db: Database, ref: str, site: str | None = None) -> dict:
     """Fetch one verified observation with its reported evidence and caveats."""
     row = db.get(ref)
     raw = row.raw
@@ -238,6 +303,7 @@ def record(db: Database, ref: str) -> dict:
     warnings = [*raw.get("warnings", []), *conditions.get("warnings", [])]
     return {
         **_row(row, raw),
+        **({"bonds": _bonds(row, site)} if site else {}),
         "identifiers": [
             {
                 **identifier,

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import NamedTuple
 from xml.etree import ElementTree
 
@@ -96,7 +97,10 @@ def _molecule(mol: Chem.Mol, scale: float, agent: bool) -> _Piece:
             17: (0.0, 0.55, 0.24),
         }
     )
-    drawer.DrawMolecule(mol)
+    atoms = [a.GetIdx() for a in mol.GetAtoms() if a.HasProp("_site")]
+    bonds = [b.GetIdx() for b in mol.GetBonds() if b.HasProp("_site")]
+    options.setHighlightColour((0.39, 0.86, 0.74))
+    drawer.DrawMolecule(mol, highlightAtoms=atoms, highlightBonds=bonds)
     drawer.FinishDrawing()
     body = _shapes(drawer.GetDrawingText())
     return _Piece(drawer.Width(), drawer.Height(), body)
@@ -162,9 +166,29 @@ def _scheme(sides: list[list[Chem.Mol]]) -> str:
     )
 
 
-def draw(smiles: str) -> str:
-    """Draw only supplied molecules as a transparent, map-free SVG."""
-    return _scheme(_parse(smiles, _DRAW_ATOMS))
+def draw(smiles: str, bonds: Sequence[dict] = ()) -> str:
+    """Draw the original input order. Never project inferred copies onto a source."""
+    sides = _parse(smiles, _DRAW_ATOMS)
+    for match in bonds:
+        for side, key in ((sides[0], "reactants"), (sides[2], "products")):
+            for element, part, index in match[key]:
+                if key == "reactants" and part in match["inferred_inputs"]:
+                    continue
+                if (
+                    not 0 <= part < len(side)
+                    or not 0 <= index < side[part].GetNumAtoms()
+                ):
+                    raise ValueError("Site endpoint missing in the source drawing.")
+                atom = side[part].GetAtomWithIdx(index)
+                if atom.GetSymbol() != element:
+                    raise ValueError("Site endpoint disagrees with the source drawing.")
+                atom.SetBoolProp("_site", True)
+        (_, part, i), (_, _, j) = match["products"]
+        bond = sides[2][part].GetBondBetweenAtoms(i, j)
+        if bond is None:
+            raise ValueError("Site bond missing in the source drawing.")
+        bond.SetBoolProp("_site", True)
+    return _scheme(sides)
 
 
 def target(smiles: str) -> dict[str, str | list[str]]:
