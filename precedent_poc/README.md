@@ -1,5 +1,19 @@
 # Precedent pilot
 
+The [Phase 4 study](PHASE4.md) checks evidence retention on 94 earlier proposals
+and compares single, repeated and targeted searches on ten new reactions.
+[Inspect the sources and decisions](../results/ai_native/phase4_20261221/review.html)
+or [keep your own experiments in Python](#keep-individual-experiments).
+
+The [Phase 3 ranking study](PHASE3.md) compares three ways of pairing
+independent searches on six new targets. [Inspect the merged shortlists](../results/ai_native/phase3_20261221/review.html)
+to see which examples were kept, omitted or repeated.
+
+The [Phase 2 evidence comparison](PHASE2.md) covers 48 fresh runs with
+model knowledge alone, local precedents, live web search or both sources.
+[Compare the conditions and citations side by side](../results/ai_native/phase2_20261221/review.html)
+to see which choices have direct support and where transfer remains uncertain.
+
 The [Phase 1 benchmark](PHASE1.md) follows 55 supported systems from
 the frozen local reference through agent discovery and ranking.
 [Inspect the reactions and citations](../results/ai_native/phase1_20261221/review.html)
@@ -57,6 +71,46 @@ with Database() as db:
 Short refs work across Python sessions on the same snapshot. They bind the
 row number to the sample checksum and observation ID. A changed sample needs
 fresh refs. Keep the full ID when sharing evidence or comparing databases.
+
+### Keep individual experiments
+
+Use the database to search and filter. Keep only the observations you want to
+compare in an [Experiments](experiments.py) collection. Its keys are short
+references. Each value carries the source, locator and original evidence.
+
+```python
+from pathlib import Path
+from precedent_poc import Database
+from precedent_poc.experiments import Experiments
+
+sample = Path("precedent_poc/data/scale/precedents.sqlite")
+path = Path("results/ai_native/experiment_notes.json")
+path.parent.mkdir(parents=True, exist_ok=True)
+with Database(sample) as db:
+    book = Experiments.load(path, db) if path.exists() else Experiments()
+    ref = book.local(db, "r28996.7a90e12a1f")  # this 100k sample
+    print(book.preview(3))
+    print(book[ref].reaction, book[ref].center)
+    print(book[ref].raw["conditions"])
+    book.assign("Pd with PPh3", ref)
+    book.save(path)
+```
+
+For a paper, call `book.report(source=url, locator=entry, evidence=observed)`
+once per example. Optional fields are `reaction`, `center`, `conditions` and
+`uncertainty`. Leave unknowns blank. Keep proposed changes in your own notes.
+An identical transcription returns the same reference. A second reading can
+have a different reference even when it describes the same experiment.
+
+`book.assign(label, *refs)` adds to a tentative group. Inspect `book.groups`
+or retrieve any full record with `book[ref]`. Group membership never transfers
+conditions, outcomes or support between experiments. Preview uses registry
+names where unambiguous. The local record keeps original labels and the graph.
+Saved books contain public transcriptions and checked pointers to local records.
+Reopening local evidence needs the same snapshot. Keep books under
+`results/ai_native/` with the rest of the private investigation.
+
+### Search by reacting site
 
 For the [larger literature-only sample](data/scale/review.html), pass its
 path explicitly. The default database still opens the mixed 50,000 rows.

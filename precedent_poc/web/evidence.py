@@ -11,6 +11,7 @@ from typing import Annotated, Any
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from ..database import Database, _SHORT_REF
+from ..experiments import Experiments
 
 _REF = Annotated[str, Field(pattern=f"^{_SHORT_REF.pattern}$")]
 _FILE = "discoveries.jsonl"
@@ -123,6 +124,14 @@ class Evidence(Mapping[str, list[dict[str, Any]]]):
 
     def __getitem__(self, ref: str) -> list[dict[str, Any]]:
         return [dict(note) for note in self._notes[ref]]
+
+    def experiments(self) -> Experiments:
+        """Return a fresh local experiment book. Reader notes stay in evidence[ref]."""
+        book = Experiments()
+        for ref in self:
+            if book.local(self._db, ref) != ref:
+                raise ValueError("A retained source belongs to a different sample.")
+        return book
 
     def _remember(self, item: dict[str, str]) -> None:
         self._notes.setdefault(item["ref"], []).append(

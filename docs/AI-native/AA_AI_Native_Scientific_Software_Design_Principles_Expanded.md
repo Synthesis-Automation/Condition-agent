@@ -344,15 +344,34 @@ On the aryl C–N question, two independent runs identified seven and twenty sys
 
 ### Then compare access to evidence
 
-This is a proposed experiment. Run the same new questions in fresh sessions with the same model, Python and RDKit access, task wording, time and token budgets, and answer limit. Vary only the evidence available to the agent.
+The [Phase 2 comparison](../../precedent_poc/PHASE2.md) used six new target products, two fresh sessions per target and four access settings. Each session requested the same model and reasoning effort with Python, RDKit, a common question, time target and answer limit. Measure actual usage because the evidence channels have different costs.
 
 | Arm | Evidence access | Question |
 | --- | --- | --- |
 | A | Model knowledge alone | Which proposals can the model generate unaided? |
 | B | A plus the frozen local database | Which proposals gain structural support, and which change after inspection? |
-| C | B plus web search and paper access | Which gaps close through additional published examples or clearer attribution in existing papers? |
+| C | A plus web search and paper access | Which examples does an independent literature search find? |
+| D | A plus both sources | Which gaps close when the agent can inspect both records and publications? |
 
 Blind reviewers to the arm when judging chemical plausibility. Separately verify cited claims and distinguish evidence supplied by the agent from evidence reviewers locate later. Track newly verified examples, duplicate publications, remaining gaps and cost. Web coverage is open-ended, so use the fixed local reference set only for local recall. None of these measures establishes experimental success.
+
+The combined arm supplied qualifying evidence for 12 of 12 first choices, compared with 10 for web alone and five for local alone. All 12 combined first choices qualified through a public source. Four also qualified locally. Web alone found nine exact first choices and the combined arm found eight. The model-only arm had no citation channel. Other arms independently supported the same principal system for nine of its twelve first choices.
+
+For aryl amination, the two web runs found three exact systems that neither combined run cited. The combined runs found five different supported analogues between them. Preserve earlier evidence so that an independent search can contribute alternatives.
+
+### Test whether an extra search changes the decision
+
+The [Phase 3 ranking study](../../precedent_poc/PHASE3.md) used six fresh products and the same allocated time for each pair of searches followed by a ranking pass. Local plus web retained 19 supported systems, web plus combined retained 20 and two combined searches retained 19. All 18 ranked lists matched the supported count of the stronger input for that target. The stronger input was identifiable only after review. Actual costs varied.
+
+Preserve the source and specific experiment behind each observation. A single paper can describe different catalysts for the bromide and iodide, while two patent numbers can reproduce one procedure. Keep identifiers in Python, show the agent a short description and allow inspection of the original evidence. Of 40 extra links selected by rankers, 20 repeated existing evidence. Other links exposed conflicting precursor identities or supported transfer under a different condition.
+
+An exploratory check alternated two lists in both orders, keeping the first appearance of each manually grouped system. It retained 53 or 55 supported choices across 18 lists. Keeping all the evidence attached to each selected system raised that to 57 or 58, compared with 58 for the agent. This supports a simple implementation boundary. Python can keep every citation once a group is known. The agent can judge whether a particular experiment backs a particular recipe.
+
+The [Phase 4 study](../../precedent_poc/PHASE4.md) tested this boundary. In a blind replay on 94 previous proposals, agents grouped 41 of 42 same-system pairs and kept all 497 different-system pairs separate. The [experiment collection](../../precedent_poc/README.md#keep-individual-experiments) retained all 113 citation links. References identify local observations or individual transcriptions. Whether two sources report the same experiment remains a scientific judgment. Keep the specific locator and uncertainty available when the short summary omits a critical detail.
+
+On ten new targets, one longer combined search retained 33 supported systems, two independent searches retained 30, and a targeted follow-up retained 29. Each had the same allocated time, with different actual costs. All first searches requested a follow-up, so the trial could not establish when to stop. A targeted search sometimes clarified a source even when it added no new system.
+
+The new inventories exposed a grouping problem concentrated in one direct substitution. Rewording one sentence reduced repeated variants but also merged two distinct activation reagents. Keep groups editable and observations separate. Use one combined search as a starting point and test follow-up value against the cost of continuing. No wet-lab outcome or human review is implied.
 
 Use recurring, reproducible misses to decide what to change. Fix a faulty matcher, improve access to a buried observation or test a clearer way to present uncertainty. Add a new operation only when existing primitives repeatedly fall short, then retest on fresh questions.
 

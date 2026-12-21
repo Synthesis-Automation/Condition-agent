@@ -115,6 +115,14 @@ for ref in list(evidence)[:3]:
 # evidence.keep(new, "Both partners and the product match.", replaces=old)
 ```
 
+In Python, `book = evidence.experiments()` makes a fresh
+[collection](../README.md#keep-individual-experiments) of the retained local
+observations. Use `book.preview(3)` or `book[ref].graph` to inspect them.
+Earlier annotations stay in `evidence[ref]`. The browser retains local
+citations and notes across successful turns. A book's temporary groups and
+any public reports added in Python stay in that session unless explicitly
+saved in a persistent Python workspace.
+
 Only successful turns contribute. Each turn can save 20 additional notes
 of up to 400 characters each. Use an earlier retained reference or a source
 already saved in the current turn for the comparison. The app checks up to
