@@ -77,6 +77,37 @@ Short references are specific to one snapshot. Save `row.observation_id`
 when comparing records across samples. To rebuild with the original local
 literature intermediate and verify every prefix, use the [study commands](PHASE5.md#rebuild-and-check).
 
+## Intermediate datasets
+
+The expanded condition snapshot combines the full RDF literature baseline, all
+39,546 HiTEA screening observations, all 343,249 cleaned USPTO condition observations, and
+54,317 CbyD steps selected by the local structural disposition ledger. HiTEA
+stores UV-area outcomes in `row.raw["outcomes"]`. CbyD preserves reported
+outcomes and route references. The patent-route snapshot contains all
+1,414,143 original USPTO route-step observations for separate search-scale tests.
+Rows retain their source observations, including missing fields and warnings.
+
+```powershell
+python -m precedent_poc.checks.intermediate expanded-conditions --workers 6
+python -m precedent_poc.checks.intermediate patent-routes --workers 6
+python -m precedent_poc.web --database precedent_poc/data/expanded-conditions/precedents.sqlite --port 8019
+python -m precedent_poc.web --database precedent_poc/data/patent-routes/precedents.sqlite --port 8020
+```
+
+Both builders freeze checksummed samples, resume cached graph analysis, and
+publish only completed SQLite snapshots. In Python, filter each experiment by its
+source when comparing evidence.
+
+```python
+from pathlib import Path
+from precedent_poc import Database
+
+with Database(Path("precedent_poc/data/expanded-conditions/precedents.sqlite")) as db:
+    screening = db.reactions(source="hitea", formed_bond="C-N")
+    reported = db.reactions(source="cbyd", formed_bond="C-N")
+    patents = db.reactions(source="uspto_condition_reactions_cleaned", formed_bond="C-N")
+```
+
 ## Python workspace
 
 Open [the local database](data/precedents.sqlite) from a Python session in the

@@ -79,3 +79,22 @@ def test_sample_rejects_untraceable_or_short_inputs(
     with pytest.raises(ValueError, match=error):
         build_sample(tmp_path, tmp_path / "out", (group,))
     assert not (tmp_path / "out").exists()
+
+
+def test_sample_preserves_only_the_screened_observations(tmp_path: Path) -> None:
+    group = Stratum("a", "a.gz", 2, frozenset({"eligible-1", "eligible-2"}))
+    _source(tmp_path, group, ["eligible-1", "quarantined", "eligible-2", "lookup-only"])
+
+    dest = tmp_path / "screened"
+    manifest = build_sample(tmp_path, dest, (group,))
+    source, = manifest["sources"]
+    assert source["source_count"] == 4
+    assert source["eligible_count"] == 2
+    assert source["eligibility_sha256"] == group.eligibility_sha256
+    with gzip.open(dest / "sample.jsonl.gz", "rb") as stream:
+        stored = {json.loads(line)["observation_id"]: line for line in stream}
+    assert stored == {oid: _row(group.source, oid) for oid in group.eligible_ids}
+
+    _source(tmp_path, group, ["eligible-1", "quarantined", "lookup-only", "other"])
+    with pytest.raises(ValueError, match="missing 1 eligible observations"):
+        build_sample(tmp_path, tmp_path / "incomplete", (group,))

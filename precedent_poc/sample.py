@@ -23,6 +23,16 @@ class Stratum:
     source: str
     path: str
     count: int
+    eligible_ids: frozenset[str] | None = None
+
+    @property
+    def eligibility_sha256(self) -> str | None:
+        """Identify the exact accepted observation-ID set, if supplied."""
+        if self.eligible_ids is None:
+            return None
+        return hashlib.sha256(
+            json.dumps(sorted(self.eligible_ids), separators=(",", ":")).encode()
+        ).hexdigest()
 
 
 SOURCES = (
@@ -44,11 +54,12 @@ def _digest(path: Path) -> str:
 
 
 def _select(path: Path, group: Stratum) -> tuple[list[tuple[int, str, bytes]], dict]:
-    """Keep only the k lowest ranked rows in memory. All source statuses participate."""
+    """Keep the k lowest ranked eligible rows, regardless of ingestion status."""
     if group.count < 1:
         raise ValueError("Source quotas must be positive")
     heap: list[tuple[int, str, bytes]] = []
     versions: set[tuple[str, str, str]] = set()
+    seen_eligible: set[str] = set()
     total = 0
     digest = _digest(path)
     with gzip.open(path, "rb") as stream:
@@ -61,22 +72,36 @@ def _select(path: Path, group: Stratum) -> tuple[list[tuple[int, str, bytes]], d
                     or not isinstance(oid, str) or not oid.strip()):
                 raise ValueError(f"{path.name} line {total}: invalid schema, source or observation ID")
             versions.add((source["adapter_id"], source["adapter_version"], source["release_id"]))
+            if group.eligible_ids is not None:
+                if oid not in group.eligible_ids:
+                    continue
+                if oid in seen_eligible:
+                    raise ValueError(f"{path.name}: duplicate eligible observation {oid}")
+                seen_eligible.add(oid)
             key = hashlib.sha256(f"{SEED}\0{oid}".encode("utf-8")).digest()
             item = (-int.from_bytes(key, "big"), oid, line)
             if len(heap) < group.count:
                 heapq.heappush(heap, item)
             elif item > heap[0]:
                 heapq.heapreplace(heap, item)
+    if group.eligible_ids is not None and seen_eligible != group.eligible_ids:
+        missing = len(group.eligible_ids - seen_eligible)
+        raise ValueError(f"{group.source} is missing {missing} eligible observations")
     if len(heap) != group.count:
-        raise ValueError(f"{group.source} has {total} rows, expected at least {group.count}")
+        count = len(seen_eligible) if group.eligible_ids is not None else total
+        raise ValueError(f"{group.source} has {count} eligible rows, expected at least {group.count}")
     if _digest(path) != digest:
         raise ValueError(f"Source changed while sampling {group.source}")
-    return heap, {
+    metadata = {
         "source": group.source, "path": group.path, "sha256": digest,
         "source_count": total, "selected_count": len(heap),
         "versions": [{"adapter_id": a, "adapter_version": v, "release_id": r}
                      for a, v, r in sorted(versions)],
     }
+    if group.eligible_ids is not None:
+        metadata["eligible_count"] = len(seen_eligible)
+        metadata["eligibility_sha256"] = group.eligibility_sha256
+    return heap, metadata
 
 
 def build_sample(
