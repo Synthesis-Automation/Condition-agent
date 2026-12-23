@@ -105,7 +105,7 @@ export function manualRoutes(item, api, save) {
   input.placeholder = '## Route 1\nCCO>>CC=O | oxidation\nCC=O>>CC(=O)O | oxidation';
   const editor = el('details', 'route-editor', el('summary', '', 'Check a pasted route'),
     el('label', '', 'Forward reactions', input),
-    el('p', 'hint', 'One reactants>>product | conditions line per step. Separate alternatives with ## Route headings. Checked routes stay in this investigation.'),
+    el('p', 'hint', 'One reactants>>product | conditions line per step. Separate alternatives with ## Route headings. Checked routes stay in this chat.'),
     el('div', 'actions',
       button('Draw and check', 'check', () => {
         item.routeText = input.value.trim();
@@ -130,7 +130,8 @@ export function manualRoutes(item, api, save) {
 }
 
 export async function routeExport(item, api) {
-  const entries = item.messages.filter(m => m.role === 'assistant' && m.text.includes('>'));
+  const entries = item.messages.slice(item.structureStart || 0)
+    .filter(m => m.role === 'assistant' && m.text.includes('>'));
   const checks = [];
   if (item.routeText) entries.unshift({ text: item.routeText, job: 'pasted' });
   for (const { text, job } of entries) {

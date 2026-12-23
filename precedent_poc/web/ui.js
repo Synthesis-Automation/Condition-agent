@@ -1,5 +1,42 @@
+// Optional conversation presets. Input type always comes from the submitted structure.
+export const chatModes = {
+  general: {
+    label: 'General', icon: 'chat', task: '',
+    heading: 'What are you working on?',
+    placeholder: 'Ask anything, or paste a reaction or compound SMILES',
+    examples: ['C35', 'W04'],
+    suggestions: [
+      'Describe this structure and highlight useful questions to investigate.',
+      'What related experiments have been reported? Cite the sources and flag gaps.',
+    ],
+  },
+  conditions: {
+    label: 'Conditions', icon: 'flask', task: 'Reaction condition recommendation',
+    heading: 'Which reaction needs conditions?',
+    placeholder: 'Paste a reaction SMILES or ask for conditions',
+    examples: ['C35', 'S13', 'A12'],
+    suggestions: [
+      'Recommend conditions using the closest experimental precedents. Explain the evidence, differences and uncertainties.',
+      'Which nearby functional groups could change the choice of conditions?',
+    ],
+  },
+  retro: {
+    label: 'Retrosynthesis', icon: 'branch', task: 'Retrosynthesis',
+    heading: 'What would you like to synthesize?',
+    placeholder: 'Paste a target SMILES or ask for a synthesis route',
+    examples: ['W04', 'W14', 'W15'],
+    suggestions: [
+      'Propose two distinct retrosynthetic routes. Show the key steps and cite experimental evidence. Flag gaps and check stereochemistry.',
+      'Find experiments that construct the core of this product. Which bonds are formed in each example?',
+    ],
+  },
+};
+
 // Static line icons and common view helpers. User and record strings are plain text.
 const paths = {
+  flask: 'M9 3h6m-5 0v7L4 19q-1 2 1 2h14q2 0 1-2l-6-9V3M7 15h10',
+  branch: 'M6 8v8m0-4h6q3 0 3-3V8m-3 4q3 0 3 3v1M4 4h4v4H4zM4 16h4v4H4zM13 4h4v4h-4zM13 16h4v4h-4z',
+  globe: 'M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0M2 12h20M12 2c-6 5-6 15 0 20 6-5 6-15 0-20Z',
   compare: 'M12 2v20M8 5H3v14h5M16 5h5v14h-5',
   check: 'M4 13l5 5L20 6',
   panel: 'M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2ZM9 4v16',

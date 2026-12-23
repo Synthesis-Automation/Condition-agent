@@ -11,7 +11,7 @@
 <body>
   <div id="shell">
     <button id="veil" aria-label="Close sidebar"></button>
-    <aside id="sidebar" aria-label="Investigations">
+    <aside id="sidebar" aria-label="Chat history">
       <div class="brand">
         <svg width="32" height="34" viewBox="0 0 32 34" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
           <path d="M16 3 28 10v14l-12 7-12-7V10Z M9 13v8m5 3 7-4m-5-10 7 4"/>
@@ -19,16 +19,12 @@
         </svg>
         <span>Precedent Lab</span>
       </div>
-      <button id="new" class="primary" data-icon="plus">New investigation</button>
+      <button id="new" class="primary" data-icon="edit">New chat</button>
+      <button id="all" class="side-link" data-icon="grid">Examples</button>
       <div class="side-scroll">
         <section>
-          <div class="eyebrow">Investigations</div>
-          <nav id="recent" aria-label="Saved investigations"></nav>
-        </section>
-        <section>
-          <div class="eyebrow">Examples</div>
-          <nav id="starters" aria-label="Example reactions"></nav>
-          <button id="all" class="side-link" data-icon="grid">All examples</button>
+          <div class="eyebrow">Recent chats</div>
+          <nav id="recent" aria-label="Saved chats"></nav>
         </section>
       </div>
       <div class="side-foot">
@@ -42,9 +38,16 @@
     <main>
       <header class="top">
         <button class="icon" id="toggle" data-icon="panel" aria-label="Toggle sidebar" title="Toggle sidebar" aria-controls="sidebar"></button>
-        <div class="crumb"><span class="wide">Workspace</span><i class="wide" data-icon="chevron"></i><strong id="crumb">Investigation</strong></div>
-        <button class="icon" id="manage" title="Manage investigation" aria-label="Manage investigation" data-icon="more"></button>
-        <button id="export" data-icon="download" class="secondary right" title="Export investigation as JSON"><span>Export</span></button>
+        <div class="crumb"><strong id="crumb">Precedent Lab</strong></div>
+        <button class="icon" id="manage" title="Manage chat" aria-label="Manage chat" data-icon="more"></button>
+        <div id="tabs" class="right">
+          <nav aria-label="Workspace views">
+            <button data-view="agent" data-icon="chat">Chat <i id="busy-dot" class="dot" hidden></i></button>
+            <button data-view="search" data-icon="stack">Precedents <span id="total" class="count"></span></button>
+            <button data-view="pins" data-icon="bookmark">Shortlist <span id="pin-count" class="count">0</span></button>
+          </nav>
+        </div>
+        <button id="export" data-icon="download" class="icon" title="Export chat as JSON" aria-label="Export chat as JSON"></button>
       </header>
       <div id="feed">
         <div class="page">
@@ -52,10 +55,7 @@
           <section id="workspace" hidden>
             <div class="target-row">
               <div><h1 id="heading"></h1><span id="family" class="pill"></span></div>
-              <div class="right target-actions">
-                <button id="edit" class="soft" data-icon="edit">Edit reaction</button>
-                <button id="retro" class="secondary" data-icon="molecule">Retrosynthesis</button>
-              </div>
+              <button id="edit" class="soft right" data-icon="edit">Edit structure</button>
             </div>
             <button type="button" class="scheme" id="scheme" aria-label="Enlarge target reaction">
               <span class="kicker" id="target-type">Target reaction</span>
@@ -64,16 +64,9 @@
             </button>
             <div id="target-records" aria-live="polite" hidden></div>
             <section id="manual-routes" hidden></section>
-            <div id="tabs">
-              <nav aria-label="Workspace views">
-                <button data-view="search" data-icon="stack">Precedents <span id="total" class="count"></span></button>
-                <button data-view="agent" data-icon="spark">Agent <i id="busy-dot" class="dot" hidden></i></button>
-                <button data-view="pins" data-icon="bookmark">Shortlist <span id="pin-count" class="count">0</span></button>
-              </nav>
-              <button id="filter" class="secondary right" data-icon="filter" aria-label="Search filters"><span>Filters</span></button>
-            </div>
             <section id="search-view" aria-label="Search results">
               <div class="tools">
+                <button id="filter" class="secondary" data-icon="filter" aria-label="Search filters"><span>Filters</span></button>
                 <div id="scope" class="segmented">
                   <button id="specific" aria-pressed="true" title="Match direct carbonyl attachment at the incoming nitrogen">Same N context</button>
                   <button id="broad" aria-pressed="false" title="Allow both amines and lactams at the reacting nitrogen">Broader site</button>
@@ -92,8 +85,9 @@
           </section>
         </div>
       </div>
-      <div class="bottom">
+      <div class="bottom" hidden>
         <div class="wrap">
+          <h1 id="welcome">What are you working on?</h1>
           <div id="compare-bar" hidden>
             <div id="compare-refs" aria-live="polite"></div>
             <button type="button" class="primary" data-icon="compare" id="compare-open">Compare</button>
@@ -101,27 +95,34 @@
           <div id="active" hidden><span class="spinner"></span><span id="progress"></span>
             <button id="open-job" class="right">View</button><button id="stop" data-icon="stop">Stop</button>
           </div>
+          <div id="modes" role="group" aria-label="Chat mode"></div>
           <form id="composer">
-            <textarea id="question" maxlength="20000" rows="1" placeholder="Ask the agent about conditions or compare precedents…" aria-label="Message the precedent agent"></textarea>
-            <div class="research-options">
-              <label class="check" id="both-option"><input id="both" type="checkbox">Expanded + patents</label>
-              <label class="check"><input id="live" type="checkbox">Live literature search</label>
-            </div>
-            <p class="hint" id="live-note" hidden>Public web queries can leave this computer. Use only material you may share.</p>
+            <div id="detected" aria-live="polite" hidden></div>
+            <textarea id="question" maxlength="20000" rows="1" placeholder="Ask anything or paste SMILES…" aria-label="Message Precedent Lab"></textarea>
+            <div id="input-error" class="error" role="alert"></div>
+            <p class="hint" id="live-note" hidden>Public web queries may leave this computer. Use only material you may share.</p>
             <div class="options">
-              <span data-icon="spark" class="accent"></span>
-              <select id="model" title="Model for this turn" aria-label="Model"></select>
-              <select id="effort" title="Thinking level" aria-label="Thinking level"></select>
-              <button type="button" class="icon" id="info" data-icon="info" title="What is shared with Codex?" aria-label="What is shared with Codex?"></button>
-              <button id="send" class="primary right" type="submit" data-icon="up" title="Send to Codex" aria-label="Send to Codex" disabled></button>
+              <button id="attach" type="button" data-icon="molecule" title="Add a reaction or compound">Structure</button>
+              <label class="check" id="web-option" data-icon="globe" title="Live literature search for this message only"><input id="live" type="checkbox" aria-label="Live literature search">Web search</label>
+              <button type="button" id="settings" class="icon right" popovertarget="chat-options" data-icon="filter" title="Model and sources" aria-label="Model and sources"></button>
+              <button id="send" class="primary" type="submit" data-icon="up" title="Send message" aria-label="Send message" disabled></button>
             </div>
           </form>
+          <div id="starters"></div>
           <div id="manual" hidden></div>
         </div>
       </div>
     </main>
   </div>
   <div id="notice" role="status" hidden></div>
+  <div id="chat-options" popover>
+    <h3>Model and sources</h3>
+    <label>Model<select id="model" aria-label="Model"></select></label>
+    <label id="thinking">Thinking level<select id="effort" aria-label="Thinking level"></select></label>
+    <label class="check" id="both-option"><input id="both" type="checkbox">Expanded conditions + patent routes</label>
+    <p class="hint" id="source-note"></p>
+    <button type="button" class="soft" id="info" data-icon="info">What is shared with Codex?</button>
+  </div>
   <dialog id="modal" aria-labelledby="modal-title">
     <header><h2 id="modal-title"></h2><button class="icon right" id="close" data-icon="close" aria-label="Close"></button></header>
     <div id="body"></div>

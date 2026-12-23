@@ -44,17 +44,21 @@ From the repository root, start [Precedent Lab](web/README.md) with
 Use `--no-agent` for local search and source review without Codex.
 To start with a specific snapshot, see [Choose a dataset](#choose-a-dataset).
 
-For [retrosynthesis tests](web/README.md#try-retrosynthesis), choose
-**Retrosynthesis**, select an archived product or paste a product SMILES,
-then click **Use product**. Ask for routes or check pasted steps locally.
-The agent can use both the expanded conditions and patent route libraries.
-Live literature search is optional for each message.
+Start a **New chat**. **General** accepts an open question. Choose
+**Conditions** to ask for reaction conditions or **Retrosynthesis** for
+a route proposal. All three use the [same input](web/README.md#start-a-chat).
+Paste a reaction or compound SMILES on its own line and add a question
+on another line. **Structure** opens the shared editor and example list.
+Only sending a message starts a model call.
 
-Try **C35**. Choose **Compare** on two sources, then **Compare** above
+For [retrosynthesis tests](web/README.md#try-retrosynthesis), select a
+target under **Structure** and click **Use structure**. Ask for routes
+or check pasted steps locally. **Web search** is optional for each message.
+
+Try **Examples → C35**. Choose **Compare** on two sources, then **Compare** above
 the message box. Switch site queries between selections to inspect different
 local environments. **Original IDs** shows the identifiers of each component.
-In **Agent**, choose a question or write your own. Only sending a message
-starts a model call. Use **New investigation** to enter a reaction.
+In **Chat**, choose a question or write your own.
 After a follow-up, open **Shortlist → Evidence across answers** to compare
 all retained sources. The [follow-up study](ACCUMULATION.md) shows what
 changed in three fresh searches and a replay of earlier investigations.

@@ -60,7 +60,7 @@ button.primary:hover:not(:disabled) {background: #056156}
 #sidebar nav button svg {color: var(--sub)}
 #sidebar nav button.selected {background: var(--selection); font-weight: 600; color: var(--accent)}
 #sidebar nav button.selected svg {color: inherit}
-#sidebar nav:empty::before {content: "No saved work yet"; padding: 10px; color: var(--sub); font-size: 13px}
+#sidebar nav:empty::before {content: "No chats yet"; padding: 10px; color: var(--sub); font-size: 13px}
 .side-link {color: var(--sub)}
 .side-foot {border-top: 1px solid var(--line); padding-top: 11px;}
 #dataset {width: 100%; padding: 8px; text-align: left; justify-content: flex-start; font-size: 13px; gap: 10px}
@@ -100,16 +100,14 @@ main {min-height: 0; min-width: 0; display: flex; flex-direction: column}
 #target-records button {font:12.5px Consolas,monospace; color:var(--accent); min-height:27px;
   border:1px solid var(--strong); padding:3px 8px; background:var(--card)}
 #target-records button:hover {border-color:var(--accent)}
-#tabs {border-bottom: 1px solid var(--line); margin-top: 15px; min-height: 49px}
-#tabs nav {gap: 24px; align-self: stretch;}
-#tabs nav button {font-size:14px; font-weight: 550; color:var(--sub); padding: 10px 1px 12px;
-  border-radius: 0; position:relative; background:none; gap:7px; white-space:nowrap}
-#tabs nav button:hover, #tabs nav button.selected {color: var(--accent)}
-#tabs nav button.selected::after {position:absolute; inset:auto 0 -1px; height: 2.5px; border-radius:2px; content:""; background:var(--accent)}
+#tabs {min-width:0}
+#tabs nav {gap:4px}
+#tabs nav button {font-size:13px; font-weight:500; color:var(--sub); gap:6px; white-space:nowrap}
+#tabs nav button.selected {color:var(--accent); background:var(--dim)}
 .count {font-size: 11.5px; border-radius: 6px; padding: 1px 6px; color:var(--sub); background:var(--hover); font-weight:650;}
 .count:empty {display:none}
 .selected .count {background:var(--selection); color:var(--accent)}
-#filter {min-height:30px; margin-bottom:5px}
+#filter {min-height:30px}
 .tools {min-height: 61px; gap: 6px; flex-wrap:wrap; padding-block: 9px}
 .segmented {border-radius: 8px; background:var(--side); padding: 3px; display: flex; gap: 2px}
 .segmented button {border-radius:6px; min-height:27px; padding: 4px 10px; font-size:12px; color:var(--sub); line-height: 1.25}
@@ -183,19 +181,57 @@ button.row:focus-visible {outline-offset:-3px}
 #compare-refs button:hover {border-color:var(--accent)}
 #compare-refs .hint {margin-inline:4px; font-size:12.5px}
 #compare-open {font-size:13px; padding:6px 12px}
+/* The same composer sits in the center of an empty chat and below the thread. */
+.wrap {max-width:880px}
+main.home {overflow-y:auto}
+.home #feed, main:not(.home) #welcome, main:not(.home) #starters {display:none}
+.home .bottom {margin-block:auto; padding-block:40px clamp(48px,15vh,160px)}
+.home .top {border-color:transparent}
+#welcome {font-size:clamp(26px,3vw,35px); text-align:center; font-weight:600;
+  line-height:1.2; letter-spacing:-1.1px; margin-bottom:28px}
+#modes, #starters {display:flex; align-items:center; gap:5px; flex-wrap:wrap}
+#modes {margin-bottom:10px}
+.home #modes, #starters {justify-content:center}
+.home #modes {margin-bottom:17px}
+#modes button, #starters button {font-size:13px; font-weight:500; border-radius:20px;
+  color:var(--sub); gap:6px; padding:7px 13px}
+#modes button[aria-pressed=true] {background:var(--selection); color:var(--accent); font-weight:600}
+#starters {font-size:13px; margin:19px 0 0; color:var(--sub); gap:8px}
+#starters>span {margin-right:4px}
+#starters button {border:1px solid var(--line); font-weight:450; color:var(--ink)}
+#starters svg {color:var(--accent)}
 #composer {border:1px solid var(--strong); background:var(--card); box-shadow:var(--shadow);
-  border-radius:16px; padding:13px 13px 9px 17px}
+  border-radius:22px; padding:16px 13px 10px}
 #composer:focus-within {border-color:var(--accent)}
-#question {border:0; outline:0; resize:none; width:100%; line-height:1.5; padding:0;
-  background:none; max-height:130px; overflow:auto; min-height:26px; font-size:15px}
+#question {display:block; border:0; outline:0; resize:none; width:100%; line-height:1.5; padding:0 6px;
+  background:none; max-height:130px; overflow:auto; min-height:26px; font-size:16px}
 #question::placeholder {color:var(--sub)}
-.options {gap:5px; margin-top:5px;}
-.options select {border:0; color:var(--sub); background: var(--card); font-weight: 500;
-  font-size:12.5px; padding:5px 1px; width:auto; max-width:32%;}
-.options #model {max-width:48%}
-.options .icon {padding:3px; min-width:24px}
-#send {width:34px; height:34px; padding:5px; border-radius:50%}
-#send:disabled {opacity:.65}
+.options {gap:6px; margin-top:12px}
+#attach,#web-option,#settings {color:var(--sub); font-size:13px; line-height:1.3; min-height:34px;
+  padding:7px 9px; position:relative; border-radius:18px; gap:6px}
+#web-option input {position:absolute; inset:0; opacity:0; width:100%; height:100%; cursor:pointer}
+#web-option:hover {background:var(--hover)}
+#web-option:has(:focus-visible) {outline:2px solid var(--accent)}
+#web-option:has(:checked),body:has(#chat-options:popover-open) #settings {color:var(--accent); background:var(--selection)}
+#settings {anchor-name:--options; flex-shrink:0}
+#chat-options {position:fixed; inset:auto 16px 10vh auto; margin:0; color:var(--ink);
+  width:min(330px,calc(100vw - 24px)); background:var(--card); padding:18px;
+  border:1px solid var(--line); box-shadow:0 12px 44px #112c3526; border-radius:16px; max-height:78dvh}
+@supports (position-anchor:--options) {
+  #chat-options {position-anchor:--options; bottom:anchor(top); right:anchor(right);
+    margin-bottom:8px; position-try-fallbacks:flip-block,flip-inline; max-width:calc(100vw - 90px)}
+}
+#chat-options label {display:block; font-size:13px; margin-top:12px}
+#chat-options label.check {display:flex; color:var(--ink)}
+#source-note {margin-top:8px}
+#info {margin:12px 0 0; padding:0; color:var(--accent)}
+#send {width:36px; height:36px; padding:5px; border-radius:50%; flex-shrink:0}
+#send:disabled {opacity:.6}
+#detected {display:flex; align-items:center; flex-wrap:wrap; gap:4px; margin-bottom:10px}
+#detected button {color:var(--accent); background:var(--dim)}
+#detected img {background:white; width:126px; height:49px; object-fit:contain; border-radius:6px}
+#input-error:not(:empty), #live-note {margin:8px 6px 0; overflow-wrap:anywhere}
+.message-mode {display:block; font-size:12px; color:var(--accent); font-weight:550; margin-bottom:3px}
 #active,#manual {font-size:13px; padding:4px 0 10px; color:var(--sub)}
 #active button {min-height:25px; padding: 4px 7px}
 #progress {min-width: 0; overflow-wrap:anywhere}
@@ -306,7 +342,7 @@ summary {cursor:pointer; color:var(--accent); padding-block:5px; font-size:13px;
 }
 @media(max-width:650px) {
   :root {--gutter:15px}
-  .wide, #tabs nav button>svg, #export span, #filter span, #query svg, .options .accent {display:none}
+  #tabs nav button>svg, #filter span, #query svg {display:none}
   .top {min-height:49px; padding:0 10px; gap:6px}
   .top button, #filter {padding: 6px; border:0}
   .page {padding-top:15px}
@@ -318,10 +354,21 @@ summary {cursor:pointer; color:var(--accent); padding-block:5px; font-size:13px;
   #molecule img {width:98%; height:99px; margin: 7px auto 0}
   .scheme .kicker {font-size:9px; top:8px; left:11px}
   .scheme .expand {top:8px; right:9px}
-  #tabs {gap:0; margin-top:6px; min-height:44px}
-  #tabs nav {gap:13px}
-  #tabs nav button {font-size:13px; gap:4px}
+  .top {flex-wrap:wrap; min-height:auto; padding-block:7px; gap:4px}
+  #tabs {order:5; width:100%}
+  #tabs nav {gap:1px; width:100%; justify-content:space-between}
+  #tabs nav button {font-size:13px; gap:4px; padding-inline:7px}
+  #export {margin-left:auto}
+  .crumb {flex:1}
   #filter {gap:0; margin-bottom:0}
+  .home .bottom {padding-block:15px 10vh}
+  #welcome {margin-bottom:20px}
+  #modes {gap:2px; justify-content:center}
+  #modes button {font-size:12px; gap:4px; padding:6px 9px}
+  #modes svg {display:none}
+  #starters>span {width:100%; text-align:center}
+  #starters button {font-size:12px; padding:6px 9px}
+  #attach, #web-option, #settings {font-size:12px; padding:6px; gap:4px}
   .tools {gap: 5px; min-height:43px; padding:8px 0}
   .segmented button {font-size:11.5px; padding:4px 7px}
   .check {font-size:12px}
@@ -343,8 +390,6 @@ summary {cursor:pointer; color:var(--accent); padding-block:5px; font-size:13px;
   .bottom {padding-bottom:max(10px,env(safe-area-inset-bottom))}
   #composer {padding:10px 10px 7px 12px}
   #question {font-size:14px; max-height:88px}
-  .options select {min-width:0; font-size:12px;}
-  #send {flex-shrink:0}
   .options {gap: 1px;}
   #body {padding:16px}
   #body .source-meta .primary {width:100%; min-height:32px; padding:7px; font-size:13px;}
@@ -357,15 +402,15 @@ summary {cursor:pointer; color:var(--accent); padding-block:5px; font-size:13px;
   #pages button {padding:5px}
 }
 @media(max-width:370px) {
-  #tabs nav {gap:8px}
+  #modes button {font-size:11.5px; padding-inline:6px}
+  #tabs nav {gap:0}
+  #attach, #web-option, #settings {padding-inline:4px}
+  #tabs nav button {padding-inline:3px}
   #tabs nav button {font-size:12px}
   .count {padding:1px 4px}
 }
 
 /* Product investigations */
-.target-actions {justify-content:flex-end}
-.research-options {display:flex; align-items:center; flex-wrap:wrap; gap:5px 18px; padding:4px 0}
-.research-options .check {font-size:13px; font-weight:500; color:var(--sub); gap:6px; margin:0}
 #live-note {color:var(--warn)}
 .route-editor {margin:12px 0; color:var(--ink)}
 .route-editor>summary {color:var(--accent); font-weight:600; padding:6px 0}
@@ -389,9 +434,5 @@ summary {cursor:pointer; color:var(--accent); padding-block:5px; font-size:13px;
 .route-panel pre {white-space:pre-wrap; overflow-wrap:anywhere; font-size:13px}
 .route-panel>.hint {padding:12px 15px; border-top:1px solid var(--line)}
 @media(max-width:600px) {
-  .research-options {gap:6px 12px}
-  .research-options .check {font-size:12px}
-  .target-row .target-actions {margin-left:0; justify-content:flex-start}
-  .target-actions button {font-size:13px}
   .route-step,.route-head {padding:10px}
 }

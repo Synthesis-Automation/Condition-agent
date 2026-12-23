@@ -58,6 +58,8 @@ async function run(browser) {
 
   const search = page.waitForResponse('**/api/search', { timeout: 75000 });
   await page.goto(base);
+  await at('#all').click();
+  await at('.example').filter({ hasText: 'C35' }).click();
   const pageData = await (await search).json();
   const [lead, extra, alternative, pin] = pageData.rows;
   await expect(at('#crumb')).toContainText('C35');

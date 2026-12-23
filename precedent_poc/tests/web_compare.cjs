@@ -24,7 +24,9 @@ async function run(browser) {
     await expect(at('#results .reference').first()).toHaveText(data.rows[0].ref);
     return data;
   };
-  const firstPage = await ready(() => page.goto(base));
+  await page.goto(base);
+  await at('#all').click();
+  const firstPage = await ready(() => at('.example').filter({ hasText: 'C35' }).click());
   const first = firstPage.rows[0];
   const row = (ref) => at('#results .record').filter({ hasText: ref });
   const select = (ref) => row(ref).locator('.choose-source');

@@ -43,20 +43,24 @@ async function run(browser) {
   await page.goto('http://127.0.0.1:' + (Number(process.env.PILOT_PORT) || 8017) + '/#retro');
   await expect(at('#body textarea')).toBeVisible();
   await page.keyboard.press('Escape');
-  await at('#retro').click();
+  await expect(at('[data-mode=retro]')).toHaveAttribute('aria-pressed', 'true');
+  await at('#attach').click();
   if (config.products.length) {
     await at('#body select').selectOption('W04');
     await expect(at('#body textarea')).toHaveValue(target.replace('[C@@H]', 'C'));
     await expect(at('#body img')).toBeVisible();
   }
   await at('#body textarea').fill('CCO>>CC=O');
-  await page.getByText('Use product', { exact: true }).click();
-  await expect(at('#body .error')).toContainText('product');
+  await page.getByText('Preview', { exact: true }).click();
+  await expect(at('#body img')).toHaveAttribute('alt', 'CCO>>CC=O');
+  await at('#body textarea').fill('C1');
+  await page.getByText('Use structure', { exact: true }).click();
+  await expect(at('#body .error')).not.toBeEmpty();
   await at('#body textarea').fill(target);
   if (config.products.length) await expect(at('#body select')).toHaveValue('');
   await page.getByText('Preview', { exact: true }).click();
   await expect(at('#body img')).toBeVisible();
-  await page.getByText('Use product', { exact: true }).click();
+  await page.getByText('Use structure', { exact: true }).click();
   await expect(at('#molecule img')).toHaveAttribute('alt', target);
   await expect(at('#target-records')).toContainText('Exact product');
   const both = !!(config.libraries.expanded && config.libraries.patents);
@@ -85,6 +89,7 @@ async function run(browser) {
   await expect(panel).toContainText('oxidation');
   await expect(at('#live')).not.toBeChecked();
   assert.equal(sent[0].live_literature, true);
+  assert.match(sent[0].question, /Retrosynthesis/);
   assert.equal(sent[0].product, target);
   assert.equal(sent[0].smiles, '');
   if (both) assert.equal(sent[0].libraries.patents, config.libraries.patents.sha256);
@@ -101,7 +106,11 @@ async function run(browser) {
   await page.setViewportSize({ width: 390, height: 844 });
   await panel.scrollIntoViewIfNeeded();
   await capture('retro-mobile');
-  if (both) await at('#both').uncheck();
+  if (both) {
+    await at('#settings').click();
+    await at('#both').uncheck();
+    await page.keyboard.press('Escape');
+  }
   await at('#question').fill('Check again.');
   await at('#send').click();
   await expect(at('#agent-view')).toContainText('Review complete.', { timeout: 15000 });

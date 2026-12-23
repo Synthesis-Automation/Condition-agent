@@ -42,6 +42,9 @@ async function run(browser) {
     }
   });
   await page.goto(base);
+  await expect(at('#welcome')).toBeVisible();
+  await click('#all');
+  await at('.example').filter({ hasText: 'C35' }).click();
   const conf = await page.evaluate(async () => (await fetch('/api/workspace')).json());
   assert.equal(conf.examples.length, 12);
   const c35 = {
@@ -142,7 +145,8 @@ async function run(browser) {
     await expect(at('.message.error')).toHaveText('Stopped');
     assert.equal(calls[1].history.length, 2);
   } else {
-    await expect(at('#composer')).toBeHidden();
+    await expect(at('#composer')).toBeVisible();
+    await expect(at('#web-option')).toBeHidden();
     await expect(at('#manual')).toBeVisible();
   }
   await click('#manage');
@@ -163,13 +167,14 @@ async function run(browser) {
   await expect(at('#heading')).toContainText('2-Pyrrolidone');
   await expect(at('#pin-count')).toHaveText('0');
   await click('#new');
-  await click('#edit');
+  await click('#attach');
   await at('#body textarea').fill('not smiles');
   await at('#body form .primary').click();
   await expect(at('#body .error')).not.toBeEmpty();
   await at('#body textarea').fill('CCBr.N>>CCN');
   await at('#body form .primary').click();
   await expect(at('#molecule img')).toHaveAttribute('alt', 'CCBr.N>>CCN');
+  await views('search');
   await click('#filter');
   await expect(at('input[name=formed_bond]')).toHaveValue('C-N');
   await click('#close');

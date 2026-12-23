@@ -3,6 +3,7 @@ import {
   el,
   icon,
   icons,
+  chatModes,
   button,
   picture,
   modal,
@@ -20,12 +21,12 @@ import {
   request,
 } from './ui.js';
 import { retained, togglePreference } from './evidence.js';
-
-let routes;
+import { displayRoutes, manualRoutes, routeExport } from './routes.js';
 
 const limit = 8;
 const compact = matchMedia('(max-width: 1000px)');
 const imageCache = new Map();
+const pendingStructures = new Map();
 // A pair is a temporary view. Keep it out of saved notes, exports and model turns.
 const comparisons = new WeakMap();
 let config,
@@ -51,6 +52,13 @@ const activeLibrary = () => Object.keys(config.libraries).find(
 );
 const targetName = () => current.product ? 'Target product' : 'Target reaction';
 const hasBoth = () => !!(config.libraries.expanded && config.libraries.patents);
+const canAttach = i => !i.product && !i.smiles && !i.job && i !== running;
+const modeFor = i => Object.hasOwn(chatModes, i.mode) ? i.mode :
+  i.product ? 'retro' : i.smiles ? 'conditions' : 'general';
+const isBlank = (i) => !i.messages.length && !i.product && !i.smiles && !i.job &&
+  !i.pins.length && !hasQuery(i.query) && !i.previous.length;
+const main = document.querySelector('main');
+let checking = false;
 
 function read(key) {
   try {
@@ -63,7 +71,7 @@ function write(key, value) {
   try {
     localStorage.setItem(key, JSON.stringify(value));
   } catch {
-    notice('Browser storage is full or disabled. Export to keep this investigation.');
+    notice('Browser storage is full or disabled. Export to keep this chat.');
   }
 }
 function save() {
@@ -77,7 +85,7 @@ function save() {
     localStorage.setItem(storageKey, state);
     lastSaved = state;
   } catch {
-    notice('Browser storage is full or disabled. Export to keep this investigation.');
+    notice('Browser storage is full or disabled. Export to keep this chat.');
   }
 }
 function sidebar(open) {
@@ -91,7 +99,7 @@ function theme(dark) {
   $('theme').replaceChildren(icon(dark ? 'sun' : 'moon'), dark ? 'Light mode' : 'Dark mode');
 }
 function newItem(e = null) {
-  const name = e ? e.id + ' · ' + e.family : 'New investigation';
+  const name = e ? e.id + ' · ' + e.family : 'New chat';
   const i = {
     id: crypto.randomUUID(),
     name,
@@ -113,15 +121,16 @@ function choose(e) {
   openItem(i || newItem(e));
 }
 function navigation() {
-  $('crumb').textContent = current.name;
+  $('crumb').textContent = current.name === 'New investigation' ? 'New chat' : current.name;
   $('recent').replaceChildren(
-    ...saved.map((item) => {
+    ...saved.filter(item => !isBlank(item) || item.draft || item.name !== 'New chat').map((item) => {
+      const title = item.name === 'New chat' && item.draft ? 'Draft · ' + item.draft.slice(0, 45) : item.name;
       const b = button(
-        el('span', '', item.name),
+        el('span', '', title),
         item.job ? 'spark' : 'chat',
         () => openItem(item),
         item === current ? 'selected' : '',
-        item.name,
+        title,
       );
       if (item === current) b.setAttribute('aria-current', 'page');
       return b;
@@ -129,7 +138,13 @@ function navigation() {
   );
 }
 function allExamples() {
-  const body = modal('Example reactions');
+  const body = modal('Examples');
+  if (config.products?.length) {
+    body.append(el('h3', '', 'Compounds'),
+      button('Choose a target (' + config.products.length + ')', 'molecule',
+        () => editTarget('', 'retro'), 'secondary'));
+  }
+  body.append(el('h3', '', 'Reaction searches'));
   for (const family of new Set(config.examples.map((e) => e.family))) {
     body.append(el('h3', '', family));
     for (const e of config.examples.filter((item) => item.family === family)) {
@@ -156,25 +171,23 @@ async function openItem(i) {
   navigation();
   save();
   const e = activeExample();
-  $('heading').textContent = e?.title || (i.product ? 'Retrosynthesis' : i.smiles ? 'Target reaction' : 'Start an investigation');
+  $('heading').textContent = e?.title || (i.product ? 'Compound' : 'Reaction');
   $('family').hidden = !e;
   $('family').textContent = e?.family || '';
   const structure = i.product || i.smiles;
+  document.querySelector('.target-row').hidden = !structure;
   $('scheme').hidden = !structure;
   $('target-type').textContent = targetName();
   $('scheme').setAttribute('aria-label', 'Enlarge ' + targetName().toLowerCase());
   $('target-records').hidden = true;
   $('target-records').replaceChildren();
-  $('edit').replaceChildren(icon(i.smiles ? 'edit' : 'plus'), i.smiles ? 'Edit reaction' : 'Add reaction');
-  $('edit').hidden = !!i.product;
-  $('retro').replaceChildren(icon(i.product ? 'edit' : 'molecule'), i.product ? 'Edit product' : 'Retrosynthesis');
-  $('both').checked = hasBoth() && (i.both ?? !!i.product);
   $('live').checked = false;
   $('live-note').hidden = true;
-  $('question').placeholder = i.product ? 'Ask for routes, alternatives or evidence for a step…' : 'Ask the agent about conditions or compare precedents…';
-  routes?.manualRoutes(i, api, save);
+  manualRoutes(i, api, save);
   $('question').value = i.draft;
-  resizeInput();
+  $('input-error').textContent = '';
+  updateMode();
+  previewDraft();
   $('results').replaceChildren();
   $('total').textContent = '';
   $('pages').replaceChildren();
@@ -186,8 +199,7 @@ async function openItem(i) {
   if (!structure) return;
   $('molecule').replaceChildren(loading('Drawing target…'));
   try {
-    const data = imageCache.get(structure) || (await api(i.product ? 'product' : 'target', { smiles: structure }));
-    cacheTarget(data);
+    const data = await readStructure(structure);
     if (version !== v) return;
     $('molecule').replaceChildren(picture(data.svg, structure));
     if (i.product) {
@@ -239,7 +251,7 @@ function showTarget() {
       'div',
       'actions',
       copyButton(d.smiles, 'Copy SMILES'),
-      button(current.product ? 'Edit product' : 'Edit reaction', 'edit', () => editTarget(!!current.product), 'soft right'),
+      button('Edit structure', 'edit', () => editTarget(), 'soft right'),
     ),
   );
 }
@@ -251,6 +263,7 @@ function repeat() {
   i.name = base + ' · Run ' + number;
   i.smiles = current.smiles;
   i.product = current.product;
+  i.mode = current.mode;
   i.both = current.both;
   i.query = { ...current.query };
   i.tab = config.agent ? 'agent' : 'search';
@@ -258,7 +271,7 @@ function repeat() {
 }
 function removeFromBrowser() {
   if (current === running) return;
-  const body = modal('Remove investigation?', 'small');
+  const body = modal('Remove chat?', 'small');
   const remove = button(
     'Remove',
     '',
@@ -275,7 +288,7 @@ function removeFromBrowser() {
   );
 }
 function manage() {
-  const body = modal('Manage investigation', 'small');
+  const body = modal('Manage chat', 'small');
   const input = el('input');
   input.type = 'text';
   input.value = current.name;
@@ -309,128 +322,224 @@ function manage() {
   body.append(el('div', 'actions', remove));
   input.select();
 }
-function editTarget(retro = false) {
-  const body = modal(retro ? 'Retrosynthesis' : current.smiles ? 'Edit reaction' : 'Add reaction');
-  const input = el('textarea', 'mono'),
-    error = el('p', 'error'),
-    preview = el('div');
-  input.rows = 4;
+function updateMode() {
+  const mode = modeFor(current);
+  for (const b of $('modes').children)
+    b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
+  const prompt = current.product || current.smiles || current.messages.length
+    ? 'Ask a question or add instructions…' : chatModes[mode].placeholder;
+  $('question').placeholder = config.agent ? prompt : 'Paste a reaction or compound SMILES';
+  $('question').maxLength = 20000 - taskQuestion(mode, '').length;
+  $('both').checked = hasBoth() && (current.both ?? (mode === 'retro' || !!current.product));
+  $('source-note').textContent = $('both').checked
+    ? 'The agent can search both libraries and the active sample.'
+    : 'Using the active sample only · ' + $('dataset-name').textContent;
+  $('attach').title = current.product || current.smiles ? 'Edit structure' : 'Add a reaction or compound';
+  $('welcome').textContent = config.agent ? chatModes[mode].heading : 'Explore local precedents';
+  const starters = $('starters');
+  starters.replaceChildren();
+  for (const id of chatModes[mode].examples) {
+    const e = example(id) || config.products?.find(p => p.id === id);
+    if (!e) continue;
+    starters.append(button(e.family || e.scaffold,
+      e.family ? 'flask' : 'molecule', () => editTarget(e.smiles), 'starter'));
+  }
+  if (starters.childElementCount) starters.prepend(el('span', '', 'Try an example'));
+}
+
+function updateLayout() {
+  const home = current.tab === 'agent' && !current.messages.length &&
+    !current.product && !current.smiles && !current.job;
+  main.classList.toggle('home', home);
+  $('manage').hidden = home && isBlank(current);
+  $('export').hidden = home && isBlank(current);
+  resizeInput();
+}
+
+async function readStructure(value) {
+  if (imageCache.has(value)) return imageCache.get(value);
+  // Preview, Use structure and Enter can overlap while the local index loads.
+  if (pendingStructures.has(value)) return pendingStructures.get(value);
+  const request = api(value.includes('>') ? 'target' : 'product', { smiles: value });
+  pendingStructures.set(value, request);
+  try {
+    const data = await request;
+    cacheTarget(data);
+    return data;
+  } finally {
+    pendingStructures.delete(value);
+  }
+}
+
+// A standalone line can be reviewed as a structure. Never extract arbitrary
+// substrings from prose or use a string pattern as evidence of valid chemistry.
+function draftStructure(text) {
+  if (!canAttach(current)) return null;
+  const lines = text.trim().split(/\r?\n/);
+  const choices = lines.filter(line => {
+    const s = line.trim();
+    if (/^SMILES\s*:/i.test(s) || /^\S+>\S*>\S*$/.test(s)) return true;
+    if (/^[A-Z]\d+$/i.test(s)) return false; // e.g. W04 or C35
+    return /^[A-Za-z0-9@+:\[\]().=#%\\/\-]+$/.test(s) &&
+      (/[()[\]@=#]|[a-zA-Z]\d|[A-Z].*[A-Z]/.test(s) || /^[A-Z][a-z]?$/.test(s));
+  });
+  if (choices.length !== 1) return null;
+  const value = choices[0].trim().replace(/^SMILES\s*:\s*/i, '');
+  return {
+    value,
+    explicit: /^SMILES\s*:/i.test(choices[0].trim()) || /[>\[\]()=#]/.test(value),
+    question: lines.filter(line => line !== choices[0]).join('\n').trim(),
+  };
+}
+
+let previewTimer;
+function previewDraft() {
+  clearTimeout(previewTimer);
+  const box = $('detected');
+  box.hidden = true;
+  box.replaceChildren();
+  const candidate = draftStructure($('question').value);
+  if (!candidate) return;
+  const { value } = candidate;
+  const owner = current;
+  previewTimer = setTimeout(async () => {
+    try {
+      const d = await readStructure(value);
+      if (current !== owner || draftStructure($('question').value)?.value !== value) return;
+      const review = button(d.products ? 'Compound' : 'Reaction', '', () => editTarget(value), 'soft');
+      review.prepend(picture(d.svg, value));
+      box.replaceChildren(review, button('Use structure', 'check', () => attach(d, modeFor(owner)), 'soft'));
+      box.hidden = false;
+    } catch {
+      // Ordinary text may resemble SMILES. Show errors for explicit structures on submit.
+    }
+  }, 350);
+}
+
+function attach(data, mode, original = data.smiles) {
+  const smiles = data.smiles;
+  const compound = !!data.products;
+  const prior = current;
+  const item = canAttach(prior) ? prior : newItem();
+  const candidate = draftStructure(prior.draft);
+  const match = (compound ? config.products : config.examples)?.find(e => e.smiles === smiles);
+  item.mode = mode;
+  item.both = prior.both;
+  item.structureStart = item.messages.length;
+  if (candidate && [original, smiles].includes(candidate.value)) item.draft = candidate.question;
+  if (hasQuery(item.query)) item.previous = [item.query, ...item.previous].slice(0, 10);
+  item.query = {};
+  if (compound) {
+    item.product = smiles;
+    item.query = { product: smiles };
+  } else {
+    item.smiles = smiles;
+    if (match) {
+      item.example = match.id;
+      item.query = defaults(match);
+    } else {
+      if (data.formed.length === 1) item.query.formed_bond = data.formed[0];
+      if (data.broken.length === 1) item.query.broken_bond = data.broken[0];
+    }
+  }
+  if (['New chat', 'New investigation'].includes(item.name))
+    item.name = match ? match.id + ' · ' + (match.family || match.scaffold) :
+      (compound ? 'Compound' : 'Reaction') + ' · ' + smiles.split('>').at(-1).slice(0, 35);
+  item.tab = config.agent ? 'agent' : 'search';
+  const live = $('live').checked && item === prior;
+  openItem(item);
+  $('live').checked = live;
+  $('live-note').hidden = !live;
+  if (config.agent) $('question').focus();
+}
+
+function editTarget(initial = current.product || current.smiles || '', mode = modeFor(current)) {
+  const body = modal('Reaction or compound');
+  const input = el('textarea', 'mono');
+  const error = el('p', 'error');
+  const preview = el('div');
+  input.rows = 3;
   input.maxLength = 12000;
-  input.value = retro ? current.product || '' : current.smiles;
-  input.placeholder = retro ? 'Cc1nc2ccc3ccnc(Nc4cccnc4)c3c2s1' : 'Brc1ccccc1.N1CCCCC1>>c1ccc(N2CCCCC2)cc1';
+  input.value = initial;
+  input.placeholder = 'CCBr.N>>CCN  or  CC(=O)Oc1ccccc1C(=O)O';
   input.required = true;
-  const submit = el('button', 'primary right', retro ? 'Use product' : 'Use reaction');
-  const examples = retro ? config.products || [] : [];
-  const selectedProduct = () => examples.find(e => e.smiles === input.value.trim());
-  const picker = el('select', '', new Option('Paste your own product', ''),
-    ...examples.map(e => new Option(e.id + ' · ' + e.scaffold, e.id)));
-  picker.value = selectedProduct()?.id || '';
+  const picker = el('select', '', new Option('Paste your own SMILES', ''));
+  const groups = [
+    ['Reactions', config.examples], ['Compounds', config.products || []],
+  ];
+  if (mode === 'retro') groups.reverse();
+  for (const [name, items] of groups) {
+    if (!items.length) continue;
+    const group = el('optgroup');
+    group.label = name;
+    for (const e of items) group.append(new Option(e.id + ' · ' + (e.title || e.scaffold), e.id));
+    picker.append(group);
+  }
+  const samples = [...config.examples, ...(config.products || [])];
+  const submit = el('button', 'primary right', 'Use structure');
+  const hint = canAttach(current) ? 'Paste one compound or a complete reaction, including any required stereochemistry.' :
+    'Changing the structure starts a new chat and keeps this one in your history.';
+  const form = el('form', '', el('label', '', 'Example', picker),
+    el('label', '', 'Reaction or compound SMILES', input),
+    el('p', 'hint', hint), error, preview,
+    el('div', 'actions', button('Cancel', '', close),
+      button('Preview', 'search', () => check(false), 'secondary'), submit));
+  body.append(form);
   picker.onchange = () => {
-    input.value = examples.find(e => e.id === picker.value)?.smiles || '';
+    input.value = samples.find(e => e.id === picker.value)?.smiles || '';
     input.dispatchEvent(new Event('input'));
     if (input.value) check(false);
     else input.focus();
   };
-  const hint = retro ? 'Enter a single product, including any required stereochemistry. A new target opens a separate investigation.' : current.smiles
-    ? 'Changing the structure starts a new investigation and preserves the current evidence.'
-    : 'Use reactants>>products. We can start the search with the observed bond changes.';
-  const form = el(
-    'form',
-    '',
-    el('label', '', retro ? 'Product SMILES' : 'Reaction SMILES', input),
-    el('p', 'hint', hint),
-    error,
-    preview,
-    el(
-      'div',
-      'actions',
-      button('Preview', 'search', () => check(false), 'secondary'),
-      submit,
-    ),
-  );
-  if (examples.length) form.prepend(el('label', '', 'Saved test target', picker));
-  body.append(form);
+  let revision = 0;
   input.oninput = () => {
-    picker.value = selectedProduct()?.id || '';
+    revision++;
+    submit.disabled = false;
+    picker.value = samples.find(e => e.smiles === input.value.trim())?.id || '';
     preview.replaceChildren();
     error.textContent = '';
   };
   async function check(use) {
     const smiles = input.value.trim();
     if (!smiles) {
-      error.textContent = retro ? 'Paste product SMILES first.' : 'Paste reaction SMILES first.';
+      error.textContent = 'Enter a reaction or compound SMILES.';
       return;
     }
+    const id = ++revision;
     error.textContent = '';
     submit.disabled = true;
-    preview.replaceChildren(loading(retro ? 'Checking the product…' : 'Checking the reaction graph…'));
+    preview.replaceChildren(loading('Checking structure…'));
     try {
-      const d = imageCache.get(smiles) || (await api(retro ? 'product' : 'target', { smiles }));
-      if (retro !== !!d.products) throw new Error(retro ? 'Enter one product SMILES.' : 'Enter a reaction SMILES.');
-      if (!body.isConnected || !$('modal').open || smiles !== input.value.trim()) return;
-      cacheTarget(d);
+      const d = await readStructure(smiles);
+      if (id !== revision || !body.isConnected || !$('modal').open) return;
       if (!use) {
-        preview.replaceChildren(
-          picture(d.svg, d.smiles),
-          el(
-            'p',
-            'hint',
-            retro ? 'Canonical SMILES · ' + d.canonical : d.status === 'resolved'
-              ? 'Formed ' + (d.formed.join(', ') || '—') + '  ·  Broken ' + (d.broken.join(', ') || '—')
-              : 'Graph unresolved. Set the search filters manually.',
-          ),
-        );
-        return;
-      }
-      if ((retro ? current.product : current.smiles) === smiles) {
-        close();
-        return;
-      }
-      const i =
-        current.product || current.smiles ||
-        current.pins.length ||
-        current.messages.length ||
-        current.job ||
-        hasQuery(current.query)
-          ? newItem()
-          : current;
-      if (retro) {
-        i.product = smiles;
-        const example = selectedProduct();
-        i.name = example ? example.id + ' · ' + example.scaffold : 'Retro · ' + smiles.slice(0, 30);
-        i.tab = config.agent ? 'agent' : 'search';
-        i.query = { product: smiles };
-        openItem(i);
-        return;
-      }
-      i.smiles = smiles;
-      if (d.formed.length === 1) i.query.formed_bond = d.formed[0];
-      if (d.broken.length === 1) i.query.broken_bond = d.broken[0];
-      if (i.name === 'New investigation')
-        i.name =
-          (d.formed.length ? d.formed.join(', ') + ' formation' : 'Reaction') +
-          ' · ' +
-          smiles.split('>').at(-1).slice(0, 20);
-      i.tab = 'search';
-      openItem(i);
-      if (hasQuery(i.query)) notice('Showing bond matches. Use Filters to refine the reacting sites.');
+        const label = d.products ? 'Compound · ' + d.canonical :
+          d.status === 'resolved' ? 'Reaction · Formed ' + (d.formed.join(', ') || '—') +
+            ' · Broken ' + (d.broken.join(', ') || '—') : 'Reaction · Bond changes unresolved';
+        preview.replaceChildren(picture(d.svg, d.smiles), el('p', 'hint', label));
+      } else if ((current.product || current.smiles) === smiles) close();
+      else attach(d, mode, initial);
     } catch (err) {
+      if (id !== revision) return;
       preview.replaceChildren();
       error.textContent = err.message;
     } finally {
-      submit.disabled = false;
+      if (id === revision) submit.disabled = false;
     }
   }
   form.onsubmit = (evt) => {
     evt.preventDefault();
     check(true);
   };
+  input.dispatchEvent(new Event('input'));
+  if (initial) check(false);
   input.focus();
 }
 
 function selectTab(name, review = false) {
   current.tab = name;
   save();
+  updateLayout();
   for (const btn of document.querySelectorAll('[data-view]')) {
     const active = btn.dataset.view === name;
     btn.classList.toggle('selected', active);
@@ -618,7 +727,7 @@ async function loadPage(start) {
       const next = start + data.rows.length;
       const go = (n) => {
         loadPage(n);
-        $('tabs').scrollIntoView();
+        $('results').scrollIntoView();
       };
       const prev = button('', 'back', () => go(start - limit), 'secondary right', 'Previous page');
       const more = button('', 'chevron', () => go(next), 'secondary', 'Next page');
@@ -1081,7 +1190,7 @@ async function download() {
       exported: new Date().toISOString(),
       dataset: config.dataset,
       ...investigation,
-      ...(item.product ? { route_checks: await routes.routeExport(item, api) } : {}),
+      ...(item.product ? { route_checks: await routeExport(item, api) } : {}),
       evidence: retained(item),
       shortlist: rows.map((r, n) => ({ ...noImage(r), note: pins[n].note })),
     };
@@ -1112,6 +1221,7 @@ function setEffort(value = '') {
     ...choices.map((level) => new Option('Thinking · ' + level, level)),
   );
   $('effort').hidden = !choices.length;
+  $('thinking').hidden = !choices.length;
   if (choices.includes(value)) $('effort').value = value;
 }
 function shareInfo() {
@@ -1138,7 +1248,7 @@ function shareInfo() {
     el(
       'p',
       'hint',
-      'The browser saves investigations locally for this dataset. Turn logs are under precedent_poc/data/web/runs. Agent responses are unverified research suggestions.',
+      'The browser saves chats locally for this dataset. Turn logs are under precedent_poc/data/web/runs. Agent responses are unverified research suggestions.',
     ),
   );
 }
@@ -1162,19 +1272,18 @@ function updateActive() {
   $('active').hidden = !running;
   $('open-job').hidden = current === running;
   $('busy-dot').hidden = !current.job;
-  $('send').disabled = !config.agent || !!running || !$('question').value.trim();
+  $('send').disabled = !!running || checking || !$('question').value.trim();
   if (running) $('progress').textContent = running.name + ' · ' + (running.progress || 'Starting…');
 }
 function resizeInput() {
   // Native rows keep the field responsive even with a strict style policy.
   const input = $('question');
-  input.rows = 1;
+  input.rows = main.classList.contains('home') ? 2 : 1;
   const baseline = input.clientHeight;
   while (input.rows < 5 && baseline > 0 && input.scrollHeight > input.clientHeight + 3) input.rows++;
 }
-async function showMessage(node, entry) {
+async function showMessage(node, entry, product) {
   const { text } = entry;
-  const product = current.product;
   try {
     const result = await api('format', { text });
     if (!node.isConnected) return;
@@ -1242,28 +1351,18 @@ async function showMessage(node, entry) {
     /* Preserve the original plain message. */
   } finally {
     if (node.isConnected && product && (/>[^\n>]*>/.test(text) || text.includes('```route')))
-      routes.displayRoutes(node, product, text, api);
+      displayRoutes(node, product, text, api);
   }
 }
 function conversation() {
   const view = $('agent-view');
   view.replaceChildren();
   if (!current.messages.length) {
-    const prompts = current.product ? [
-      'Propose two distinct retrosynthetic routes from simple precursors. Show the key construction in each, check the stereochemistry and cite the strongest experimental evidence. Flag gaps.',
-      'Find experiments that construct the core of this product. Which bonds are actually formed in each example?',
-    ] : [
-      'Find up to five distinct condition systems supported by the closest precedents. Cite the sources and explain any gaps.',
-      'Compare the shortlisted sources. Which reagents and catalysts are supported for this step?',
-      'Which nearby functional groups could change the choice of conditions?',
-    ];
-    const intro =
-      activeExample()?.description ||
-      (current.product ? 'Explore how the target could be made. Inspect the proposed steps and check transferred chemistry.' :
-        'Use a reaction above or choose Retrosynthesis to start with just a product.');
-    view.append(el('p', '', intro));
+    const mode = modeFor(current);
+    if (!current.product && !current.smiles) return;
+    const prompts = chatModes[mode].suggestions;
     if (config.agent) {
-      view.append(el('h3', '', current.product ? 'Ask about the target product' : 'Ask about this reaction'));
+      view.append(el('h3', '', 'Try asking'));
       for (const suggestion of prompts)
         view.append(
           button(
@@ -1287,10 +1386,13 @@ function conversation() {
       );
     return;
   }
-  for (const entry of current.messages) {
+  for (const [index, entry] of current.messages.entries()) {
     const item = el('div', 'message ' + entry.role, entry.text);
+    if (entry.role === 'user' && entry.mode && entry.mode !== 'general')
+      item.prepend(el('span', 'message-mode', chatModes[entry.mode].label));
     view.append(item);
-    if (entry.role === 'assistant') showMessage(item, entry);
+    if (entry.role === 'assistant')
+      showMessage(item, entry, index >= (current.structureStart || 0) ? current.product : '');
   }
   const count = retained(current).length;
   if (count) {
@@ -1298,14 +1400,58 @@ function conversation() {
   }
   if (current.job) view.append(loading('Waiting for the local agent…'));
 }
+function taskQuestion(mode, text) {
+  const task = chatModes[mode]?.task;
+  return task ? '[' + task + ']\n' + text : text;
+}
+
 async function send(evt) {
   evt.preventDefault();
-  const question = $('question').value.trim();
-  if (!config.agent || running || !question) return;
+  let question = $('question').value.trim();
+  if (checking || running || !question) return;
+  if (question.length > $('question').maxLength) {
+    $('input-error').textContent = 'Shorten this message to fit the selected mode.';
+    return;
+  }
+  const candidate = draftStructure(question);
+  const owner = current;
+  const mode = modeFor(owner);
+  if (candidate) {
+    checking = true;
+    clearTimeout(previewTimer);
+    updateActive();
+    try {
+      const data = await readStructure(candidate.value);
+      if (current !== owner || !canAttach(owner) || question !== $('question').value.trim() ||
+          modeFor(owner) !== mode) return;
+      attach(data, mode);
+      question = candidate.question || chatModes[mode].suggestions[0];
+      if (!config.agent) return;
+      $('question').value = current.draft = question;
+      save();
+    } catch (err) {
+      if (current !== owner || question !== $('question').value.trim() || modeFor(owner) !== mode) return;
+      if (candidate.explicit || err.status !== 422) {
+        $('input-error').textContent = err.message;
+        return;
+      }
+    } finally {
+      checking = false;
+      updateActive();
+    }
+  }
+  if (!config.agent) {
+    editTarget(question);
+    return;
+  }
   const i = current;
   const payload = {
-    question,
+    question: taskQuestion(mode, question),
     smiles: i.smiles,
+    product: i.product || '',
+    live_literature: $('live').checked,
+    libraries: $('both').checked && hasBoth()
+      ? { expanded: config.libraries.expanded.sha256, patents: config.libraries.patents.sha256 } : {},
     search: i.query,
     pins: i.pins.map((p) => p.ref),
     model: $('model').value,
@@ -1313,14 +1459,8 @@ async function send(evt) {
     history: i.messages
       .filter((m) => m.role !== 'error')
       .slice(-12)
-      .map((m) => ({ role: m.role, text: m.text.slice(0, 6000) })),
+      .map((m) => ({ role: m.role, text: taskQuestion(m.mode, m.text).slice(0, 6000) })),
   };
-  if (routes) {
-    payload.product = i.product || '';
-    payload.live_literature = $('live').checked;
-    payload.libraries = $('both').checked && hasBoth()
-      ? { expanded: config.libraries.expanded.sha256, patents: config.libraries.patents.sha256 } : {};
-  }
   running = i;
   $('stop').disabled = true;
   updateActive();
@@ -1330,9 +1470,10 @@ async function send(evt) {
     const { job } = await api('turn', payload);
     i.job = job;
     i.draft = '';
-    if (i.name === 'New investigation') i.name = question.slice(0, 45);
+    if (['New chat', 'New investigation'].includes(i.name)) i.name = question.slice(0, 45);
     i.messages.push({
       role: 'user',
+      mode,
       text: question,
       job,
       model: payload.model,
@@ -1347,6 +1488,7 @@ async function send(evt) {
     if (i === current) {
       $('live').checked = false;
       $('live-note').hidden = true;
+      $('detected').hidden = true;
       $('question').value = '';
       resizeInput();
       selectTab('agent');
@@ -1431,13 +1573,34 @@ async function stop() {
 
 function connect() {
   $('compare-open').onclick = () => compareSources();
-  $('new').onclick = () => openItem(newItem());
+  $('new').onclick = () => {
+    const blank = saved.find(i => isBlank(i) && !i.draft && i.name === 'New chat');
+    const i = blank || newItem();
+    i.tab = 'agent';
+    i.mode = 'general';
+    delete i.both;
+    openItem(i);
+    $('question').focus();
+  };
   $('manage').onclick = manage;
   $('edit').onclick = () => editTarget();
-  $('retro').onclick = () => editTarget(true);
+  $('attach').onclick = () => editTarget(draftStructure($('question').value)?.value);
+  for (const [key, mode] of Object.entries(chatModes)) {
+    const b = button(mode.label, mode.icon, () => {
+      current.mode = key;
+      updateMode();
+      if (current.tab === 'agent' && !current.messages.length) conversation();
+      save();
+      $('question').focus();
+    });
+    b.dataset.mode = key;
+    b.title = mode.task || 'Ask any question';
+    $('modes').append(b);
+  }
   $('live').onchange = () => { $('live-note').hidden = !$('live').checked; };
   $('both').onchange = () => {
     current.both = $('both').checked;
+    updateMode();
     save();
   };
   $('scheme').onclick = showTarget;
@@ -1475,6 +1638,8 @@ function connect() {
   $('broad').onclick = () => changeQuery({ ...current.query, site: activeExample().broad });
   $('question').oninput = () => {
     current.draft = $('question').value;
+    $('input-error').textContent = '';
+    previewDraft();
     save();
     resizeInput();
     updateActive();
@@ -1501,9 +1666,19 @@ function connect() {
 }
 
 function openLinkedRecord() {
-  if (routes && location.hash === '#retro') {
+  if (location.hash === '#chat') {
     history.replaceState(null, '', location.pathname + location.search);
-    editTarget(true);
+    $('new').click();
+    return;
+  }
+  if (['#retro', '#conditions'].includes(location.hash)) {
+    const mode = location.hash.slice(1);
+    history.replaceState(null, '', location.pathname + location.search);
+    if (!isBlank(current) || current.draft) openItem(newItem());
+    current.mode = mode;
+    updateMode();
+    selectTab('agent');
+    editTarget('', mode);
     return;
   }
   const params = new URLSearchParams(location.hash.slice(1));
@@ -1526,25 +1701,12 @@ async function start() {
     lastSaved = localStorage.getItem(storageKey);
   } catch { /* The workspace remains usable without local storage. */ }
   saved = state?.saved || [];
-  // An already running server may serve the updated files before its next restart.
-  if (config.libraries) routes = await import('./routes.js');
-  else {
-    config.libraries = {};
-    $('retro').hidden = true;
-    document.querySelector('.research-options').hidden = true;
-  }
   $('both-option').hidden = !hasBoth();
   $('dataset-name').textContent = libraryNames[activeLibrary()] || (config.dataset.literature ? 'Literature library' : 'Pilot sample');
   $('dataset-size').textContent = config.dataset.rows.toLocaleString() + ' records';
   $('connection').classList.add('on');
-  $('starters').replaceChildren(
-    ...['C35', 'S13', 'A12'].map((id) => {
-      const e = example(id);
-      return button(el('span', '', e.family), 'molecule', () => choose(e), '', e.family);
-    }),
-  );
-  $('all').append(' (' + config.examples.length + ')');
-  $('composer').hidden = !config.agent;
+  document.querySelector('.bottom').hidden = false;
+  for (const id of ['settings', 'web-option', 'modes']) $(id).hidden = !config.agent;
   $('manual').hidden = config.agent;
   if (config.agent) {
     const [model, effort] = read('pl-model') || ['', ''];
@@ -1558,8 +1720,10 @@ async function start() {
   $('workspace').hidden = false;
   connect();
   running = saved.find((item) => item.job);
-  const selected = saved.find(item => item.id === state?.active) ||
-    newItem(routes && location.hash === '#retro' ? null : config.examples[0]);
+  const startMode = ['#chat', '#retro', '#conditions'].includes(location.hash);
+  const selected = saved.find(item => startMode
+    ? isBlank(item) && !item.draft && item.name === 'New chat'
+    : item.id === state?.active) || newItem();
   openItem(selected);
   window.addEventListener('hashchange', openLinkedRecord);
   openLinkedRecord();
