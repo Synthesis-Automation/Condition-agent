@@ -21,6 +21,8 @@ import {
 } from './ui.js';
 import { retained, togglePreference } from './evidence.js';
 
+let routes;
+
 const limit = 8;
 const compact = matchMedia('(max-width: 1000px)');
 const imageCache = new Map();
@@ -43,6 +45,12 @@ const defaults = (e) => ({ formed_bond: e.formed_bond, site: e.site });
 const activeExample = () => example(current.example);
 const pinFor = (ref) => current.pins.find((item) => item.ref === ref);
 const noImage = ({ svg, ...data }) => data;
+const libraryNames = { expanded: 'Expanded conditions', patents: 'Patent routes' };
+const activeLibrary = () => Object.keys(config.libraries).find(
+  (key) => config.libraries[key].sha256 === config.dataset.sha256,
+);
+const targetName = () => current.product ? 'Target product' : 'Target reaction';
+const hasBoth = () => !!(config.libraries.expanded && config.libraries.patents);
 
 function read(key) {
   try {
@@ -148,13 +156,23 @@ async function openItem(i) {
   navigation();
   save();
   const e = activeExample();
-  $('heading').textContent = e?.title || (i.smiles ? 'Target reaction' : 'Start an investigation');
+  $('heading').textContent = e?.title || (i.product ? 'Retrosynthesis' : i.smiles ? 'Target reaction' : 'Start an investigation');
   $('family').hidden = !e;
   $('family').textContent = e?.family || '';
-  $('scheme').hidden = !i.smiles;
+  const structure = i.product || i.smiles;
+  $('scheme').hidden = !structure;
+  $('target-type').textContent = targetName();
+  $('scheme').setAttribute('aria-label', 'Enlarge ' + targetName().toLowerCase());
   $('target-records').hidden = true;
   $('target-records').replaceChildren();
   $('edit').replaceChildren(icon(i.smiles ? 'edit' : 'plus'), i.smiles ? 'Edit reaction' : 'Add reaction');
+  $('edit').hidden = !!i.product;
+  $('retro').replaceChildren(icon(i.product ? 'edit' : 'molecule'), i.product ? 'Edit product' : 'Retrosynthesis');
+  $('both').checked = hasBoth() && (i.both ?? !!i.product);
+  $('live').checked = false;
+  $('live-note').hidden = true;
+  $('question').placeholder = i.product ? 'Ask for routes, alternatives or evidence for a step…' : 'Ask the agent about conditions or compare precedents…';
+  routes?.manualRoutes(i, api, save);
   $('question').value = i.draft;
   resizeInput();
   $('results').replaceChildren();
@@ -165,13 +183,24 @@ async function openItem(i) {
   updatePins();
   updateComparison();
   selectTab(i.tab);
-  if (!i.smiles) return;
+  if (!structure) return;
   $('molecule').replaceChildren(loading('Drawing target…'));
   try {
-    const data = imageCache.get(i.smiles) || (await api('target', { smiles: i.smiles }));
+    const data = imageCache.get(structure) || (await api(i.product ? 'product' : 'target', { smiles: structure }));
     cacheTarget(data);
     if (version !== v) return;
-    $('molecule').replaceChildren(picture(data.svg, i.smiles));
+    $('molecule').replaceChildren(picture(data.svg, structure));
+    if (i.product) {
+      const links = $('target-records');
+      links.hidden = false;
+      links.append(el('b', '', 'Exact product'));
+      for (const [name, result] of Object.entries(data.products)) {
+        const key = name === 'active' ? activeLibrary() : name;
+        links.append(el('span', 'hint', (libraryNames[key] || 'Active sample') + ' · ' + result.count),
+          ...result.refs.map(ref => button(ref, 'stack', () => inspect(ref, null, null, key))));
+      }
+      links.append(el('span', 'hint', 'Up to 5 links per library. A product hit may reflect a different step.'));
+    }
     if (data.matches?.length) {
       const links = $('target-records');
       links.hidden = false;
@@ -190,13 +219,13 @@ function cacheTarget(t) {
   imageCache.set(t.smiles, t);
 }
 function showTarget() {
-  const d = imageCache.get(current.smiles),
+  const d = imageCache.get(current.product || current.smiles),
     e = activeExample();
   if (!d) return;
-  const body = modal('Target reaction', 'large');
+  const body = modal(targetName(), 'large');
   body.append(picture(d.svg, d.smiles));
   if (e) body.append(el('p', '', e.description));
-  const edits =
+  const edits = current.product ? 'Product · ' + d.canonical :
     d.status === 'resolved'
       ? 'Formed ' +
         (d.formed.join(', ') || 'none recorded') +
@@ -210,7 +239,7 @@ function showTarget() {
       'div',
       'actions',
       copyButton(d.smiles, 'Copy SMILES'),
-      button('Edit reaction', 'edit', editTarget, 'soft right'),
+      button(current.product ? 'Edit product' : 'Edit reaction', 'edit', () => editTarget(!!current.product), 'soft right'),
     ),
   );
 }
@@ -221,6 +250,8 @@ function repeat() {
   while (saved.some((entry) => entry.name === base + ' · Run ' + number)) number++;
   i.name = base + ' · Run ' + number;
   i.smiles = current.smiles;
+  i.product = current.product;
+  i.both = current.both;
   i.query = { ...current.query };
   i.tab = config.agent ? 'agent' : 'search';
   openItem(i);
@@ -266,7 +297,7 @@ function manage() {
     close();
   };
   body.append(form);
-  if (current.smiles || hasQuery(current.query)) {
+  if (current.product || current.smiles || hasQuery(current.query)) {
     body.append(
       el('h3', '', 'Repeat the test'),
       el('p', 'hint', 'Keep the target and current filters. Start with an empty chat and shortlist.'),
@@ -278,24 +309,35 @@ function manage() {
   body.append(el('div', 'actions', remove));
   input.select();
 }
-function editTarget() {
-  const body = modal(current.smiles ? 'Edit reaction' : 'Add reaction');
+function editTarget(retro = false) {
+  const body = modal(retro ? 'Retrosynthesis' : current.smiles ? 'Edit reaction' : 'Add reaction');
   const input = el('textarea', 'mono'),
     error = el('p', 'error'),
     preview = el('div');
   input.rows = 4;
   input.maxLength = 12000;
-  input.value = current.smiles;
-  input.placeholder = 'Brc1ccccc1.N1CCCCC1>>c1ccc(N2CCCCC2)cc1';
+  input.value = retro ? current.product || '' : current.smiles;
+  input.placeholder = retro ? 'Cc1nc2ccc3ccnc(Nc4cccnc4)c3c2s1' : 'Brc1ccccc1.N1CCCCC1>>c1ccc(N2CCCCC2)cc1';
   input.required = true;
-  const submit = el('button', 'primary right', 'Use reaction');
-  const hint = current.smiles
+  const submit = el('button', 'primary right', retro ? 'Use product' : 'Use reaction');
+  const examples = retro ? config.products || [] : [];
+  const selectedProduct = () => examples.find(e => e.smiles === input.value.trim());
+  const picker = el('select', '', new Option('Paste your own product', ''),
+    ...examples.map(e => new Option(e.id + ' · ' + e.scaffold, e.id)));
+  picker.value = selectedProduct()?.id || '';
+  picker.onchange = () => {
+    input.value = examples.find(e => e.id === picker.value)?.smiles || '';
+    input.dispatchEvent(new Event('input'));
+    if (input.value) check(false);
+    else input.focus();
+  };
+  const hint = retro ? 'Enter a single product, including any required stereochemistry. A new target opens a separate investigation.' : current.smiles
     ? 'Changing the structure starts a new investigation and preserves the current evidence.'
     : 'Use reactants>>products. We can start the search with the observed bond changes.';
   const form = el(
     'form',
     '',
-    el('label', '', 'Reaction SMILES', input),
+    el('label', '', retro ? 'Product SMILES' : 'Reaction SMILES', input),
     el('p', 'hint', hint),
     error,
     preview,
@@ -306,22 +348,25 @@ function editTarget() {
       submit,
     ),
   );
+  if (examples.length) form.prepend(el('label', '', 'Saved test target', picker));
   body.append(form);
   input.oninput = () => {
+    picker.value = selectedProduct()?.id || '';
     preview.replaceChildren();
     error.textContent = '';
   };
   async function check(use) {
     const smiles = input.value.trim();
     if (!smiles) {
-      error.textContent = 'Paste reaction SMILES first.';
+      error.textContent = retro ? 'Paste product SMILES first.' : 'Paste reaction SMILES first.';
       return;
     }
     error.textContent = '';
     submit.disabled = true;
-    preview.replaceChildren(loading('Checking the reaction graph…'));
+    preview.replaceChildren(loading(retro ? 'Checking the product…' : 'Checking the reaction graph…'));
     try {
-      const d = imageCache.get(smiles) || (await api('target', { smiles }));
+      const d = imageCache.get(smiles) || (await api(retro ? 'product' : 'target', { smiles }));
+      if (retro !== !!d.products) throw new Error(retro ? 'Enter one product SMILES.' : 'Enter a reaction SMILES.');
       if (!body.isConnected || !$('modal').open || smiles !== input.value.trim()) return;
       cacheTarget(d);
       if (!use) {
@@ -330,25 +375,34 @@ function editTarget() {
           el(
             'p',
             'hint',
-            d.status === 'resolved'
+            retro ? 'Canonical SMILES · ' + d.canonical : d.status === 'resolved'
               ? 'Formed ' + (d.formed.join(', ') || '—') + '  ·  Broken ' + (d.broken.join(', ') || '—')
               : 'Graph unresolved. Set the search filters manually.',
           ),
         );
         return;
       }
-      if (current.smiles === smiles) {
+      if ((retro ? current.product : current.smiles) === smiles) {
         close();
         return;
       }
       const i =
-        current.smiles ||
+        current.product || current.smiles ||
         current.pins.length ||
         current.messages.length ||
         current.job ||
         hasQuery(current.query)
           ? newItem()
           : current;
+      if (retro) {
+        i.product = smiles;
+        const example = selectedProduct();
+        i.name = example ? example.id + ' · ' + example.scaffold : 'Retro · ' + smiles.slice(0, 30);
+        i.tab = config.agent ? 'agent' : 'search';
+        i.query = { product: smiles };
+        openItem(i);
+        return;
+      }
       i.smiles = smiles;
       if (d.formed.length === 1) i.query.formed_bond = d.formed[0];
       if (d.broken.length === 1) i.query.broken_bond = d.broken[0];
@@ -736,12 +790,12 @@ async function compareSources(linkedRefs) {
       throw new Error('The record does not match the selected reference.');
     if (!body.isConnected || !$('modal').open) return;
     body.replaceChildren();
-    const target = !linkedRefs && imageCache.get(current.smiles);
+    const target = !linkedRefs && imageCache.get(current.product || current.smiles);
     const link = copyButton(location.origin + '/#compare=' + refs.join(','), 'Copy comparison link');
     link.title = 'Reopen just these two records on the same local snapshot';
     const tools = el('div', 'pair-tools', link);
     if (target) tools.prepend(el('details', 'compare-target',
-      el('summary', '', 'Target reaction'), picture(target.svg, target.smiles)));
+      el('summary', '', targetName()), picture(target.svg, target.smiles)));
     body.append(tools);
     body.append(el('div', 'source-pair',
       ...rows.map((row, i) => comparisonPanel(row, selected[i][1], returnToPair))));
@@ -788,18 +842,22 @@ function card(row, notes) {
   }
   return article;
 }
-async function inspect(ref, site, returnToPair) {
-  const body = modal('Source record', 'large');
+async function inspect(ref, site, returnToPair, library, checksum) {
+  const secondary = library && library !== activeLibrary();
+  const body = modal(secondary ? libraryNames[library] + ' · Source record' : 'Source record', 'large');
   body.append(loading('Opening the cited observation…'));
   try {
-    const [row] = await api('evidence', { refs: [ref], site });
+    if (library && (!config.libraries[library] || (checksum && checksum !== config.libraries[library].sha256)))
+      throw new Error('The cited snapshot has changed or is unavailable.');
+    const [row] = await api('evidence', { refs: [ref], site, library, sha256: config.libraries[library]?.sha256 });
     const meta = el(
       'div',
       'flex source-meta',
       stage(row.stages),
       el('code', 'reference', row.ref),
-      returnToPair ? button('Back to comparison', 'back', returnToPair, 'secondary') : compareButton(row.ref, site),
-      bookmark(row, true),
+      secondary ? el('span', 'hint', 'Companion library · shortlist applies to the active sample') :
+        returnToPair ? button('Back to comparison', 'back', returnToPair, 'secondary') : compareButton(row.ref, site),
+      secondary ? '' : bookmark(row, true),
     );
     body.replaceChildren(meta, picture(row.svg, row.smiles));
     if (row.bonds?.length) {
@@ -869,8 +927,8 @@ async function inspect(ref, site, returnToPair) {
       el(
         'div',
         'actions',
-        copyButton(row.ref, 'Copy ref'),
-        copyButton(location.origin + '/#record=' + row.ref, 'Copy local link'),
+        copyButton(secondary ? library + ':' + row.ref : row.ref, 'Copy ref'),
+        secondary ? '' : copyButton(location.origin + '/#record=' + row.ref, 'Copy local link'),
         copyButton(row.id, 'Copy full ID'),
         copyButton(row.smiles, 'Copy reaction'),
       ),
@@ -1023,6 +1081,7 @@ async function download() {
       exported: new Date().toISOString(),
       dataset: config.dataset,
       ...investigation,
+      ...(item.product ? { route_checks: await routes.routeExport(item, api) } : {}),
       evidence: retained(item),
       shortlist: rows.map((r, n) => ({ ...noImage(r), note: pins[n].note })),
     };
@@ -1071,8 +1130,11 @@ function shareInfo() {
     el(
       'p',
       '',
-      'Web search and inherited MCP servers are disabled for the pilot. Only use data you are permitted to share with your model provider.',
+      'Live literature search is off unless selected for this message. Public searches may send queries outside this computer. Inherited MCP servers stay disabled. Only use data you are permitted to share.',
     ),
+    el('p', '', hasBoth()
+      ? 'Expanded + patents gives the agent both read-only libraries. Manual filters, bookmarks and retained evidence use the active sample. Windows prepares a private copy of each selected file.'
+      : 'Only the active sample is available. Install both the expanded conditions and patent routes snapshots to enable joint searches.'),
     el(
       'p',
       'hint',
@@ -1112,6 +1174,7 @@ function resizeInput() {
 }
 async function showMessage(node, entry) {
   const { text } = entry;
+  const product = current.product;
   try {
     const result = await api('format', { text });
     if (!node.isConnected) return;
@@ -1123,11 +1186,17 @@ async function showMessage(node, entry) {
     const nodes = [];
     while (walker.nextNode()) nodes.push(walker.currentNode);
     for (const n of nodes) {
-      const chunks = n.data.split(/\b(r[1-9]\d{0,17}\.[a-f0-9]{10})\b/g);
+      const chunks = n.data.split(/\b((?:(?:expanded|patents):)?r[1-9]\d{0,17}\.[a-f0-9]{10})\b/g);
       if (chunks.length > 1)
         n.replaceWith(
           ...chunks.map((s, k) => {
             if (k % 2 === 0) return s;
+            if (s.includes(':')) {
+              const [name, ref] = s.split(':');
+              const sha = entry.libraries?.[name];
+              return sha ? button(s, '', () => inspect(ref, null, null, name, sha)) :
+                el('span', 'caution', s + ' (unverified)');
+            }
             if (result.sources[s]) return button(s, '', () => inspect(s), '', 'Inspect ' + s);
             const label = el('span', 'caution', s + ' (unverified)');
             return label;
@@ -1171,23 +1240,30 @@ async function showMessage(node, entry) {
     }
   } catch {
     /* Preserve the original plain message. */
+  } finally {
+    if (node.isConnected && product && (/>[^\n>]*>/.test(text) || text.includes('```route')))
+      routes.displayRoutes(node, product, text, api);
   }
 }
 function conversation() {
   const view = $('agent-view');
   view.replaceChildren();
   if (!current.messages.length) {
-    const prompts = [
+    const prompts = current.product ? [
+      'Propose two distinct retrosynthetic routes from simple precursors. Show the key construction in each, check the stereochemistry and cite the strongest experimental evidence. Flag gaps.',
+      'Find experiments that construct the core of this product. Which bonds are actually formed in each example?',
+    ] : [
       'Find up to five distinct condition systems supported by the closest precedents. Cite the sources and explain any gaps.',
       'Compare the shortlisted sources. Which reagents and catalysts are supported for this step?',
       'Which nearby functional groups could change the choice of conditions?',
     ];
     const intro =
       activeExample()?.description ||
-      'Use a reaction above or include reactants and products in your question.';
+      (current.product ? 'Explore how the target could be made. Inspect the proposed steps and check transferred chemistry.' :
+        'Use a reaction above or choose Retrosynthesis to start with just a product.');
     view.append(el('p', '', intro));
     if (config.agent) {
-      view.append(el('h3', '', 'Ask about this reaction'));
+      view.append(el('h3', '', current.product ? 'Ask about the target product' : 'Ask about this reaction'));
       for (const suggestion of prompts)
         view.append(
           button(
@@ -1239,6 +1315,12 @@ async function send(evt) {
       .slice(-12)
       .map((m) => ({ role: m.role, text: m.text.slice(0, 6000) })),
   };
+  if (routes) {
+    payload.product = i.product || '';
+    payload.live_literature = $('live').checked;
+    payload.libraries = $('both').checked && hasBoth()
+      ? { expanded: config.libraries.expanded.sha256, patents: config.libraries.patents.sha256 } : {};
+  }
   running = i;
   $('stop').disabled = true;
   updateActive();
@@ -1255,12 +1337,16 @@ async function send(evt) {
       job,
       model: payload.model,
       effort: payload.reasoning_effort,
+      live_literature: payload.live_literature,
+      libraries: payload.libraries,
       time: new Date().toISOString(),
       pins: payload.pins,
       search: payload.search,
     });
     i.tab = 'agent';
     if (i === current) {
+      $('live').checked = false;
+      $('live-note').hidden = true;
       $('question').value = '';
       resizeInput();
       selectTab('agent');
@@ -1295,6 +1381,7 @@ async function poll(i) {
           job: i.job,
         };
         if (success) {
+          entry.libraries = i.messages.find(m => m.job === i.job && m.role === 'user')?.libraries;
           if (data.sources) {
             entry.citations = citationIds(data.sources);
             entry.unresolved = data.unresolved;
@@ -1346,7 +1433,13 @@ function connect() {
   $('compare-open').onclick = () => compareSources();
   $('new').onclick = () => openItem(newItem());
   $('manage').onclick = manage;
-  $('edit').onclick = editTarget;
+  $('edit').onclick = () => editTarget();
+  $('retro').onclick = () => editTarget(true);
+  $('live').onchange = () => { $('live-note').hidden = !$('live').checked; };
+  $('both').onchange = () => {
+    current.both = $('both').checked;
+    save();
+  };
   $('scheme').onclick = showTarget;
   $('export').onclick = download;
   $('dataset').onclick = dataInfo;
@@ -1408,6 +1501,11 @@ function connect() {
 }
 
 function openLinkedRecord() {
+  if (routes && location.hash === '#retro') {
+    history.replaceState(null, '', location.pathname + location.search);
+    editTarget(true);
+    return;
+  }
   const params = new URLSearchParams(location.hash.slice(1));
   const refs = params.has('compare') ? params.get('compare').split(',') : [params.get('record')];
   if (params.has('compare') && (refs.length !== 2 || refs[0] === refs[1])) return;
@@ -1428,8 +1526,15 @@ async function start() {
     lastSaved = localStorage.getItem(storageKey);
   } catch { /* The workspace remains usable without local storage. */ }
   saved = state?.saved || [];
-  const selected = saved.find((item) => item.id === state?.active) || newItem(config.examples[0]);
-  $('dataset-name').textContent = config.dataset.literature ? 'Literature library' : 'Pilot sample';
+  // An already running server may serve the updated files before its next restart.
+  if (config.libraries) routes = await import('./routes.js');
+  else {
+    config.libraries = {};
+    $('retro').hidden = true;
+    document.querySelector('.research-options').hidden = true;
+  }
+  $('both-option').hidden = !hasBoth();
+  $('dataset-name').textContent = libraryNames[activeLibrary()] || (config.dataset.literature ? 'Literature library' : 'Pilot sample');
   $('dataset-size').textContent = config.dataset.rows.toLocaleString() + ' records';
   $('connection').classList.add('on');
   $('starters').replaceChildren(
@@ -1453,6 +1558,8 @@ async function start() {
   $('workspace').hidden = false;
   connect();
   running = saved.find((item) => item.job);
+  const selected = saved.find(item => item.id === state?.active) ||
+    newItem(routes && location.hash === '#retro' ? null : config.examples[0]);
   openItem(selected);
   window.addEventListener('hashchange', openLinkedRecord);
   openLinkedRecord();

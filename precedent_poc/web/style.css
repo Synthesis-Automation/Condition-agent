@@ -361,3 +361,37 @@ summary {cursor:pointer; color:var(--accent); padding-block:5px; font-size:13px;
   #tabs nav button {font-size:12px}
   .count {padding:1px 4px}
 }
+
+/* Product investigations */
+.target-actions {justify-content:flex-end}
+.research-options {display:flex; align-items:center; flex-wrap:wrap; gap:5px 18px; padding:4px 0}
+.research-options .check {font-size:13px; font-weight:500; color:var(--sub); gap:6px; margin:0}
+#live-note {color:var(--warn)}
+.route-editor {margin:12px 0; color:var(--ink)}
+.route-editor>summary {color:var(--accent); font-weight:600; padding:6px 0}
+.route-editor label {display:block; font-size:13px; margin:8px 0}
+.route-editor textarea {display:block; box-sizing:border-box; width:100%; margin-top:6px; resize:vertical;
+  background:var(--card); padding:12px; border:1px solid var(--strong); border-radius:9px}
+.route-editor .actions {margin:10px 0}
+.route-panel {background:var(--card); border:1px solid var(--line); margin:14px 0;
+  border-radius:12px; overflow:hidden; overflow-wrap:anywhere; color:var(--ink)}
+.route-head,.route-label {display:flex; flex-wrap:wrap; align-items:baseline; gap:5px 14px}
+.route-head {padding:13px 15px; background:var(--side); justify-content:space-between}
+.route-panel .warning {color:var(--warn); font-size:13px}
+.route-step {padding:14px; border-top:1px solid var(--line)}
+.route-label {font-size:14px}
+.route-label b {color:var(--accent)}
+.route-panel .route-image,.message.assistant .route-panel button.route-image {
+  display:block; width:100%; background:var(--plate); border:1px solid var(--line);
+  border-radius:8px; padding:6px; cursor:zoom-in; margin:10px 0 6px}
+.route-image img {width:100%; max-height:172px; display:block; object-fit:contain}
+.route-raw summary {font-size:13px; color:var(--sub)}
+.route-panel pre {white-space:pre-wrap; overflow-wrap:anywhere; font-size:13px}
+.route-panel>.hint {padding:12px 15px; border-top:1px solid var(--line)}
+@media(max-width:600px) {
+  .research-options {gap:6px 12px}
+  .research-options .check {font-size:12px}
+  .target-row .target-actions {margin-left:0; justify-content:flex-start}
+  .target-actions button {font-size:13px}
+  .route-step,.route-head {padding:10px}
+}

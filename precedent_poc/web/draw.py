@@ -191,6 +191,39 @@ def draw(smiles: str, bonds: Sequence[dict] = ()) -> str:
     return _scheme(sides)
 
 
+def product_molecule(smiles: str) -> Chem.Mol:
+    """Validate a single concrete molecule without treating it as a reaction."""
+    value = smiles.strip()
+    if (
+        not value or len(value) > 12000 or not value.isascii()
+        or any(c in value for c in ".>|*") or any(c.isspace() for c in value)
+        or not concrete_material_side(value)
+    ):
+        raise ValueError("Paste one complete product SMILES without a reaction or a name.")
+    mol = Chem.MolFromSmiles(value)
+    if mol is None or not 1 <= mol.GetNumAtoms() <= _ANALYSIS_ATOMS:
+        raise ValueError(f"Use a product with 1 to {_ANALYSIS_ATOMS} atoms.")
+    for atom in mol.GetAtoms():
+        atom.SetAtomMapNum(0)
+    return mol
+
+
+def product(smiles: str) -> dict[str, str]:
+    """Render a product on the same canvas as a reaction, without an arrow."""
+    mol = product_molecule(smiles)
+    rdDepictor.Compute2DCoords(mol)
+    rdDepictor.StraightenDepiction(mol)
+    piece = _row([mol], 26, False)
+    scale = min(1.2, (_WIDTH - 24) / piece.width, (_HEIGHT - 10) / piece.height)
+    svg = (
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{_WIDTH}" height="{_HEIGHT}" '
+        f'viewBox="0 0 {_WIDTH} {_HEIGHT}"><g transform="translate('
+        f'{(_WIDTH - scale * piece.width) / 2} {_HEIGHT / 2}) scale({scale})">'
+        f'{piece.svg}</g></svg>'
+    )
+    return {"smiles": smiles.strip(), "canonical": Chem.MolToSmiles(mol), "svg": svg}
+
+
 def target(smiles: str) -> dict[str, str | list[str]]:
     """Suggest only the distinct bond filters supported by resolved graph edits."""
     svg = _scheme(_parse(smiles, _ANALYSIS_ATOMS))

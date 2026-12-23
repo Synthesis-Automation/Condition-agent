@@ -7,7 +7,8 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from pathlib import Path
 import secrets
-from typing import Any, AsyncIterator, Callable
+import sqlite3
+from typing import Any, AsyncIterator, Callable, Literal
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, HTTPException, Request
@@ -17,9 +18,10 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .. import Database
 from .agent import Agent, Turn
-from .draw import draw, target
+from .draw import draw, product, target
 from .evidence import verify_sources
 from .jobs import Jobs
+from .routes import diagrams
 from .search import (
     Search,
     choose_path,
@@ -27,7 +29,10 @@ from .search import (
     clear_cache,
     coverage,
     examples,
+    has_active_citations,
+    library_paths,
     matching_refs,
+    product_examples,
     python_query,
     record,
     search,
@@ -39,6 +44,7 @@ ASSETS = {
     "index.html": "text/html",
     "app.js": "text/javascript",
     "evidence.js": "text/javascript",
+    "routes.js": "text/javascript",
     "ui.js": "text/javascript",
     "style.css": "text/css",
 }
@@ -64,10 +70,34 @@ class _Target(_Body):
 class _Refs(_Body):
     refs: list[str] = Field(min_length=1, max_length=20)
     site: str | None = Field(default=None, min_length=1, max_length=12000)
+    library: Literal["expanded", "patents"] | None = None
+    sha256: str | None = Field(default=None, max_length=64)
 
 
 class _Text(_Body):
     text: str = Field(max_length=150000)
+
+
+class _Plans(_Text):
+    product: str = Field(min_length=1, max_length=12000)
+    pasted: bool = Field(default=False, strict=True)
+
+
+def _library_info() -> dict:
+    info = {}
+    for name, path in library_paths().items():
+        if not path.is_file():
+            continue
+        try:
+            with Database(path) as db:
+                info[name] = {
+                    "rows": int(db.metadata["rows"]),
+                    "sha256": db.metadata["sample_sha256"],
+                }
+        except (OSError, sqlite3.Error, ValueError, KeyError, RuntimeError):
+            # An optional snapshot cannot prevent a valid primary from opening.
+            continue
+    return info
 
 
 def _illustrated(item: dict[str, Any]) -> dict[str, Any]:
@@ -127,6 +157,8 @@ def create_app(
                 )
                 state.update(
                     token=token,
+                    libraries=await asyncio.to_thread(_library_info),
+                    products=product_examples(),
                     site_evidence=True,
                     dataset=dict(
                         rows=int(meta["rows"]),
@@ -216,6 +248,33 @@ def create_app(
         refs = await read(matching_refs, payload.smiles)
         return {**data, "matches": refs}
 
+    def named(name: str, checksum: str | None, fn: Callable) -> Any:
+        if not checksum or state["libraries"].get(name, {}).get("sha256") != checksum:
+            raise ValueError("This library is unavailable or its snapshot changed.")
+        with Database(library_paths()[name]) as db:
+            if db.metadata["sample_sha256"] != checksum:
+                raise ValueError("This library changed. Restart the workspace.")
+            return fn(db)
+
+    @app.post("/api/product")
+    def analyze_product(payload: _Target) -> dict:
+        data = product(payload.smiles)
+
+        def hits(db: Database) -> dict:
+            rows = db.reactions(product=data["smiles"])
+            return {"count": len(rows), "refs": [row.ref for row in rows[:5]]}
+
+        with Database(dataset) as db:
+            matches = {"active": hits(db)}
+        for name, info in state["libraries"].items():
+            if info["sha256"] != state["dataset"]["sha256"]:
+                matches[name] = named(name, info["sha256"], hits)
+        return {**data, "products": matches}
+
+    @app.post("/api/routes")
+    def check_routes(payload: _Plans) -> dict:
+        return {"routes": diagrams(payload.product, payload.text, pasted=payload.pasted)}
+
     @app.post("/api/search")
     async def search_rows(payload: Search) -> dict:
         result = await read(search, payload)
@@ -236,21 +295,36 @@ def create_app(
     async def evidence(payload: _Refs) -> list:
         if payload.site and len(payload.refs) != 1:
             raise ValueError("Inspect one observation at a time for a site query.")
-        records = await read(
-            lambda db: [_lookup(db, ref, payload.site) for ref in payload.refs]
-        )
+
+        def lookup(db: Database) -> list:
+            return [_lookup(db, ref, payload.site) for ref in payload.refs]
+
+        if payload.library:
+            records = await asyncio.to_thread(named, payload.library, payload.sha256, lookup)
+        else:
+            records = await read(lookup)
         return await asyncio.to_thread(lambda: [_illustrated(r) for r in records])
+
+    async def resolve_citations(text: str) -> dict:
+        # A cold site query can occupy the active database thread for several
+        # seconds. Product-only replies and named sources need no work there.
+        if not has_active_citations(text):
+            return {"sources": {}, "unresolved": 0}
+        return await read(citations, text)
 
     @app.post("/api/format")
     async def formatted(payload: _Text) -> dict:
         # Never pass stored HTML, remote images or model-provided URLs to the browser.
         html = await asyncio.to_thread(markdown.render, payload.text)
-        return {"html": html, **await read(citations, payload.text)}
+        return {"html": html, **await resolve_citations(payload.text)}
 
     @app.post("/api/turn", status_code=202)
     async def start_turn(payload: Turn) -> dict:
         if not jobs:
             raise HTTPException(503, state["reason"])
+        for name, checksum in payload.libraries.items():
+            if state["libraries"].get(name, {}).get("sha256") != checksum:
+                raise ValueError("Library unavailable or changed. Reload the workspace.")
         if payload.pins:
             await read(lambda db: [_lookup(db, ref) for ref in payload.pins])
         if payload.evidence:
@@ -269,7 +343,7 @@ def create_app(
                 pass
             else:
                 if result["status"] == "complete":
-                    result.update(await read(citations, result["answer"]))
+                    result.update(await resolve_citations(result["answer"]))
                 return result
         raise HTTPException(
             404, "This turn is no longer available. Check the local run folder."

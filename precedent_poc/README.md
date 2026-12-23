@@ -44,6 +44,12 @@ From the repository root, start [Precedent Lab](web/README.md) with
 Use `--no-agent` for local search and source review without Codex.
 To start with a specific snapshot, see [Choose a dataset](#choose-a-dataset).
 
+For [retrosynthesis tests](web/README.md#try-retrosynthesis), choose
+**Retrosynthesis**, select an archived product or paste a product SMILES,
+then click **Use product**. Ask for routes or check pasted steps locally.
+The agent can use both the expanded conditions and patent route libraries.
+Live literature search is optional for each message.
+
 Try **C35**. Choose **Compare** on two sources, then **Compare** above
 the message box. Switch site queries between selections to inspect different
 local environments. **Original IDs** shows the identifiers of each component.

@@ -52,14 +52,18 @@
           <section id="workspace" hidden>
             <div class="target-row">
               <div><h1 id="heading"></h1><span id="family" class="pill"></span></div>
-              <button id="edit" class="soft right" data-icon="edit">Edit reaction</button>
+              <div class="right target-actions">
+                <button id="edit" class="soft" data-icon="edit">Edit reaction</button>
+                <button id="retro" class="secondary" data-icon="molecule">Retrosynthesis</button>
+              </div>
             </div>
             <button type="button" class="scheme" id="scheme" aria-label="Enlarge target reaction">
-              <span class="kicker">Target reaction</span>
+              <span class="kicker" id="target-type">Target reaction</span>
               <span id="molecule"></span>
               <span data-icon="expand" class="expand"></span>
             </button>
             <div id="target-records" aria-live="polite" hidden></div>
+            <section id="manual-routes" hidden></section>
             <div id="tabs">
               <nav aria-label="Workspace views">
                 <button data-view="search" data-icon="stack">Precedents <span id="total" class="count"></span></button>
@@ -99,6 +103,11 @@
           </div>
           <form id="composer">
             <textarea id="question" maxlength="20000" rows="1" placeholder="Ask the agent about conditions or compare precedents…" aria-label="Message the precedent agent"></textarea>
+            <div class="research-options">
+              <label class="check" id="both-option"><input id="both" type="checkbox">Expanded + patents</label>
+              <label class="check"><input id="live" type="checkbox">Live literature search</label>
+            </div>
+            <p class="hint" id="live-note" hidden>Public web queries can leave this computer. Use only material you may share.</p>
             <div class="options">
               <span data-icon="spark" class="accent"></span>
               <select id="model" title="Model for this turn" aria-label="Model"></select>

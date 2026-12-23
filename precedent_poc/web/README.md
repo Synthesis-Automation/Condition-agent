@@ -1,7 +1,7 @@
 # Precedent Lab
 
-A local workspace for inspecting the pilot database and testing the agent
-on the same snapshot. The application opens the existing database read-only.
+A local workspace for inspecting reactions, testing condition recommendations
+and reviewing proposed routes. The application opens pilot databases read-only.
 It runs separately from the production recommender and scientific chat.
 
 ## Start
@@ -26,6 +26,66 @@ If you need to create a snapshot, see the
 [pilot build instructions](../README.md#rebuild-or-check) or the
 [intermediate dataset builders](../README.md#intermediate-datasets).
 A snapshot built with incompatible chemistry or RDKit must be rebuilt.
+
+## Try retrosynthesis
+
+Open [the product editor](http://127.0.0.1:8017/#retro) directly on
+a fresh profile to skip loading the initial C35 site search. Adjust the
+port if you started the server on a different one.
+
+1. Choose **Retrosynthesis**. Pick a **Saved test target** from the
+   [27 archived products](../../examples/retro_target_list_20261218/targets.csv)
+   or paste one product SMILES. Check the preview and click **Use product**.
+   The original stereo specification is preserved. For example, W04 leaves
+   a stereocenter unspecified. Entering a specific isomer changes the query.
+2. The product view counts records with an exact product component and
+   links up to five per available library. Open each source to see which
+   step was reported. A match can concern a late modification only.
+3. In **Agent**, edit a suggested question or ask for alternatives, pivotal
+   evidence and unresolved steps. **Expanded + patents** defaults on for
+   products and off for reactions when both snapshots are installed. It
+   gives the agent access to both libraries alongside the active database.
+   The agent chooses its searches. **Live literature search** allows public
+   web searches for the next message only. Queries may leave this computer.
+   Leave it off for confidential material.
+4. Route cards show numbered forward steps, proposed conditions, intermediate
+   dependencies and the final target comparison. Click a drawing to enlarge
+   it. Expand a step to copy its reaction SMILES. Review unresolved stereo,
+   missing inputs, feasibility, selectivity and evidence separately. A clean
+   structural check does not establish that the chemistry works.
+5. **Export** saves the conversation, library checksums for joint turns,
+   pasted steps and machine-readable route checks in JSON.
+
+For local review without a model, use **Check a pasted route** and then
+**Draw and check**. For example, try product `CC(=O)O` and these illustrative
+forward steps. The text after the vertical bar is an annotation.
+
+```text
+## Route 1
+CCO>>CC=O | oxidation
+CC=O>>CC(=O)O | oxidation
+```
+
+Use another `##` heading to start an independent alternative. Enter up to
+48 steps total with up to 12,000 characters per reaction. The checker uses
+`reactive_taxonomy` to compare complete intermediates and the final product.
+For unmapped chiral steps, the separate stereo assessment can return
+`unresolved`. Incomplete correspondence can hide stereochemical changes.
+
+The server discovers `precedent_poc/data/expanded-conditions/precedents.sqlite`
+and `precedent_poc/data/patent-routes/precedents.sqlite` at startup. Joint
+turns provide Python handles `expanded` and `patents` from `access`. Named
+citations such as `patents:r123.0123456789` open against the corresponding
+snapshot after a checksum check. Manual filters, comparison, bookmarks and
+retained evidence use the active database and its unprefixed references.
+
+The local API accepts `{smiles}` at `POST /api/product` and
+`{product, text, pasted}` at `POST /api/routes`. Agent answers can use
+one fenced Markdown block tagged `route` per alternative. `POST /api/turn`
+accepts a `product` in place of reaction `smiles`, an optional
+`live_literature` boolean and an optional `libraries` object containing
+both checksums from `GET /api/workspace`. For named records, provide
+`library` and its `sha256` with `refs` at `POST /api/evidence`.
 
 ## Try a condition search
 
@@ -189,16 +249,18 @@ citations from their saved assistant messages.
   browser and export. The agent can run Python with
   RDKit and the pilot in a temporary working directory. Data the agent
   reads may reach the model provider. Use only material you may share.
-- The CLI runs with its workspace-write sandbox. Web search and inherited
-  MCP servers are disabled. Those settings do not guarantee isolation of
+- The CLI runs with its workspace-write sandbox. Web search defaults off
+  and inherited MCP servers stay disabled. Those settings do not guarantee isolation of
   file reads or network access. Use `--no-agent` for strictly local review.
   One job can run at a time. Stop requests signal the worker. Local prompts,
   activity and answers are stored in the ignored
   `precedent_poc/data/web/runs/<job>/pilot/turn/` directory.
 - On Windows a published SQLite file can retain permissions that prevent
   the sandbox from reading it. Each agent turn uses a separate copy in
-  its temporary folder (about 1.49 GB for the full library or 601 MB for
-  the 100k sample). The server
+  its temporary folder for each distinct selected database. Allow about
+  11.2 GB for expanded conditions and patent routes together, plus any
+  separate active sample (about 1.49 GB for the full literature library).
+  The server
   checks the file size, metadata and row count before starting Codex.
   The helper opens that copy read-only. The server removes it when the
   turn finishes, fails or is cancelled. Original permissions stay intact.
@@ -213,6 +275,7 @@ python -m pytest -q precedent_poc/tests
 node precedent_poc/tests/web_smoke.cjs
 node precedent_poc/tests/web_compare.cjs
 node precedent_poc/tests/web_evidence.cjs
+node precedent_poc/tests/web_retro.cjs
 ```
 
 The browser smoke test uses the project's installed Playwright dependency

@@ -11,6 +11,7 @@ import pytest
 
 from precedent_poc.tests.test_web_search import _AMINE, _snapshot
 from precedent_poc.web.agent import Turn, TurnResult
+from precedent_poc.web import server
 from precedent_poc.web.server import create_app
 
 _LOCAL = "http://127.0.0.1:8017"
@@ -95,6 +96,89 @@ def client(
         assert info["agent"] and info["models"] == agent.models
         browser.headers["x-pilot-token"] = info["token"]
         yield browser
+
+
+def test_archived_products_preserve_structure_and_stereo(client: TestClient) -> None:
+    examples = client.get("/api/workspace").json()["products"]
+    catalog = {e["id"]: e["smiles"] for e in examples}
+    assert len(catalog) == len(examples) == 27
+    assert catalog["W04"] == "CC1CC(=O)c2ncnc(N3CCN(C(=O)OC(C)(C)C)CC3)c21"
+    assert "@" in catalog["W15"]
+    for smiles in catalog.values():
+        result = client.post("/api/product", json={"smiles": smiles})
+        assert result.status_code == 200 and result.json()["smiles"] == smiles
+
+
+def test_product_lookup_pins_the_correct_library(
+    snapshot: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, agent: _OfflineAgent,
+) -> None:
+    companion = _snapshot(tmp_path, [("patent", _AMINE, 1)])
+    paths = {"expanded": snapshot, "patents": companion}
+    monkeypatch.setattr(server, "library_paths", lambda: paths)
+    app = create_app(snapshot, agent_factory=lambda _: agent, runs=tmp_path)
+    with TestClient(app, base_url=_LOCAL) as client:
+        info = client.get("/api/workspace").json()
+        client.headers["x-pilot-token"] = info["token"]
+        keys = {k: v["sha256"] for k, v in info["libraries"].items()}
+        assert keys["expanded"] == info["dataset"]["sha256"] != keys["patents"]
+        product = _AMINE.split(">>")[1]
+        result = client.post("/api/product", json={"smiles": product}).json()
+        assert result["svg"].startswith("<svg")
+        hits = result["products"]
+        assert set(hits) == {"active", "patents"}
+        assert hits["active"]["count"] == 2 and hits["patents"]["count"] == 1
+        ref = hits["patents"]["refs"][0]
+        payload = {"library": "patents", "refs": [ref], "sha256": keys["patents"]}
+        assert client.post("/api/evidence", json=payload).json()[0]["id"] == "patent"
+        for bad in ({"library": "../other"}, {"sha256": keys["expanded"]}, {"sha256": None}):
+            assert client.post("/api/evidence", json={**payload, **bad}).status_code == 422
+        active = hits["active"]["refs"][0]
+        # No need to queue behind a cold C35 site search for named citations.
+        monkeypatch.setattr(server, "citations", lambda *_: pytest.fail("active lookup"))
+        cited = client.post("/api/format", json={"text": f"expanded:{active} patents:{ref}"})
+        assert not cited.json()["sources"] and not cited.json()["unresolved"]
+        stale = {**keys, "patents": keys["expanded"]}
+        assert client.post("/api/turn", json={**_QUESTION, "libraries": stale}).status_code == 422
+        assert not agent.calls
+        url = _submit(client, product=product, libraries=keys, live_literature=True)
+        assert _finish(client, url)["status"] == "complete"
+        assert agent.calls[0][0].libraries == keys
+
+
+@pytest.mark.parametrize("smiles", ["", "C1", "*", "C.O", "CCO ethanol", "CO>>C", "COСCl"])
+def test_product_requires_one_concrete_structure(client: TestClient, smiles: str) -> None:
+    assert client.post("/api/product", json={"smiles": smiles}).status_code == 422
+
+
+def test_check_routes_independently(client: TestClient) -> None:
+    text = (
+        "Some context C>>N\n## Linked\n```route\nCCO>>CC=O | first\n"
+        "CC=O>>CC(=O)O | next\n```\n## Broken\n```route\nCOСCl>>CC(=O)O\n```"
+    )
+    response = client.post("/api/routes", json={"product": "CC(=O)O", "text": text})
+    linked, broken = response.json()["routes"]
+    assert linked["title"] == "Linked" and len(linked["steps"]) == 2
+    assert linked["report"]["target_match"] == "exact"
+    assert linked["steps"][1]["depends_on"] == [1]
+    assert linked["steps"][1]["conditions"] == "next"
+    assert all(step["svg"] for step in linked["steps"])
+    assert broken["report"]["status"] == "invalid" and not broken["steps"][0]["svg"]
+
+
+def test_pasted_route_keeps_bad_steps_and_checks_stereo(client: TestClient) -> None:
+    text = (
+        "## Trial\n1. CCO>>CC=O | first\n2. malformed\n3. C>>CO\nRisk: check\n"
+        "## Enantiomer\nFC(Cl)Br>>F[C@@H](Cl)Br | proposal"
+    )
+    payload = {"product": "F[C@H](Cl)Br", "text": text, "pasted": True}
+    trial, stereo = client.post("/api/routes", json=payload).json()["routes"]
+    assert len(trial["steps"]) == 3 and trial["report"]["status"] == "invalid"
+    assert trial["steps"][1]["smiles"] == "malformed"
+    assert not trial["steps"][2]["depends_on"]
+    assert stereo["report"]["target_match"] == "mismatch"
+    assert stereo["steps"][0]["stereo"]["status"] in {"created", "unresolved"}
+    for bad in ("CCO>>CC=O\n" * 49, "```route\nCCO>>CC=O"):
+        assert client.post("/api/routes", json={**payload, "text": bad}).status_code == 422
 
 
 def _submit(client: TestClient, **context: object) -> str:

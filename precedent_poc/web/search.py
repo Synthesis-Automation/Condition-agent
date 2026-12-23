@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 from functools import lru_cache
 import json
 from pathlib import Path
@@ -36,7 +37,15 @@ _TITLES = {
 }
 _FAMILIES = {"C": "C–N coupling", "S": "Suzuki coupling", "A": "Amide formation"}
 _Side = Literal["reactant", "product"]
-_CITATION = re.compile(r"\b" + _SHORT_REF.pattern + r"\b")
+_CITATION = re.compile(r"(?<!expanded:)(?<!patents:)\b" + _SHORT_REF.pattern + r"\b")
+
+
+def library_paths() -> dict[str, Path]:
+    """Only these published files may be added to a turn by the server."""
+    return {
+        "expanded": DATA / "expanded-conditions" / "precedents.sqlite",
+        "patents": DATA / "patent-routes" / "precedents.sqlite",
+    }
 
 
 class Search(BaseModel):
@@ -96,6 +105,19 @@ def examples() -> list[dict]:
     return [dict(item) for item in _examples()]
 
 
+def product_examples() -> list[dict[str, str]]:
+    """Offer the original study structures if the optional example panel is present."""
+    root = Path(__file__).resolve().parents[2]
+    panel = root / "examples" / "retro_target_list_20261218" / "targets.csv"
+    if not panel.is_file():
+        return []
+    with panel.open(encoding="utf-8-sig", newline="") as stream:
+        return [
+            {key: row[key] for key in ("id", "scaffold", "smiles")}
+            for row in csv.DictReader(stream)
+        ]
+
+
 @lru_cache(maxsize=8)
 def _select(
     db: Database,
@@ -148,6 +170,11 @@ def matching_refs(db: Database, smiles: str) -> list[str]:
             if len(refs) == 5:
                 break
     return refs
+
+
+def has_active_citations(text: str) -> bool:
+    """Only unqualified references require a lookup on the active database."""
+    return bool(_CITATION.search(text))
 
 
 def citations(db: Database, text: str) -> dict:

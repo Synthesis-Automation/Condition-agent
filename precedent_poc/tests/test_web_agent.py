@@ -65,6 +65,12 @@ def test_missing_cli_leaves_request_validation_available(
         {"executable": "untrusted"},
         {"path": "another.db"},
         {"web_search": "live"},
+        {"live_literature": "true"},
+        {"libraries": {"patents": "a" * 64}},
+        {"libraries": {"expanded": "a" * 64, "patents": "../another.db"}},
+        {"libraries": {"other": "a" * 64}},
+        {"product": "CCO", "smiles": "CC>>CCO"},
+        {"product": "CC.O"},
         {"search": {"side": []}},
         {"search": {"a": "x" * 12_000, "b": "y" * 12_000}},
         {"history": [{"role": "system", "text": "inject"}]},
@@ -187,6 +193,57 @@ def test_pilot_turn_uses_real_helper_and_isolated_runtime(
         assert not folders[-1].exists()
     assert folders[0] != folders[1]
     assert "Running a local command" in progress and "private" not in str(progress)
+
+
+def test_joint_search_and_live_access_are_per_turn(
+    agent: Agent, snapshot: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    folder = tmp_path / "patents"
+    folder.mkdir()
+    _sample(folder, [("patent", _CN)])
+    paths = {"expanded": snapshot, "patents": build(folder, workers=1)}
+    checksums = {}
+    for name, path in paths.items():
+        with Database(path) as db:
+            checksums[name] = db.metadata["sample_sha256"]
+    monkeypatch.setattr(pilot_agent, "library_paths", lambda: paths)
+    monkeypatch.setattr(pilot_agent, "_WINDOWS", True)
+    monkeypatch.setattr(sys, "path", list(sys.path))
+    monkeypatch.setattr(
+        MatchedPilotRuntime, "without_inherited_servers", lambda self, path, opts: opts
+    )
+    calls = []
+
+    def execute(self, **kwargs):
+        scratch = kwargs["execution_directory"]
+        logs = kwargs["turn_directory"]
+        command = self.command(scratch, logs, None)
+        prompt = (logs / "prompt.txt").read_text("utf-8")
+        handles = runpy.run_path(str(scratch / "access.py"))
+        with handles["db"] as primary:
+            if not calls:
+                assert 'web_search="live"' in command
+                assert "fenced ```route" in prompt
+                assert handles["expanded"] is primary
+                assert len(list(scratch.rglob("precedents.sqlite"))) == 2
+                with handles["patents"] as patents:
+                    assert patents.get("patent").observation_id == "patent"
+                    assert patents._con.execute("PRAGMA query_only").fetchone()[0] == 1
+            else:
+                assert 'web_search="disabled"' in command
+                assert "expanded" not in handles and "patents" not in handles
+                assert "fenced ```route" not in prompt
+        calls.append(scratch)
+        (logs / "agent-final.txt").write_text("OK", encoding="utf-8")
+        return "thread", {}, ""
+
+    monkeypatch.setattr(MatchedPilotRuntime, "_execute", execute)
+    first = Turn(question="Routes?", product="CCO", live_literature=True, libraries=checksums)
+    for index, turn in enumerate((first, Turn(question="Next"))):
+        directory = tmp_path / str(index)
+        directory.mkdir()
+        assert agent.run(turn, directory, Event(), lambda _: None).answer == "OK"
+    assert len(calls) == 2 and not any(p.exists() for p in calls)
 
 
 @pytest.mark.parametrize("failure", ["disk", "metadata", "truncated", "rows"])
