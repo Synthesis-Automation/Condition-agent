@@ -52,3 +52,25 @@ to check an intercomponent join. For an exact product, the
 to that product and looks up each precursor separately. Keep observations,
 analogue transfer and any proposed route assembled from different articles
 separate.
+
+## What did the example change?
+
+Two paired development studies on 23 December 2026 asked for up to two
+routes per target. Each point required a distinct set of strategic joins,
+a connected sequence ending at the correct isomer and direct or close
+experimental support for the decisive step. The reports below are local.
+
+| Six targets per study | Supported construction strategies | Supported methods |
+|---|---:|---:|
+| [Web alone → web with local precedents](../results/ai_native/retro_pilot_20261223/review.html) | 8 → 9 | 9 → 9 |
+| [Web and local precedents → same tools plus the example](../results/ai_native/retro_example_20261223/review.html) | 9 → 8 | 10 → 9 |
+
+The second study used different targets. Five pairs tied. For S-naproxen,
+two example-assisted methods made the same side-chain C–C bond. Keep the
+example available for inspecting evidence. These small, unblinded trials
+with one attempt per arm do not establish a route-quality improvement.
+
+In a [separate replay](../results/ai_native/retro_example_20261223/README.md),
+we inspected the first 20 phenyl methylisoxazole hits in each snapshot.
+Only 3 of 40 showed a new bond inside the core. That sample illustrates why
+the bond check matters. It cannot measure coverage of the full library.
