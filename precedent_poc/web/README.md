@@ -14,24 +14,18 @@ root, run one of these commands, then open
 ```powershell
 python -m precedent_poc.web
 python -m precedent_poc.web --no-agent
-python -m precedent_poc.web --database precedent_poc/data/precedents.sqlite --port 8017
-python -m precedent_poc.web --database precedent_poc/data/scale/precedents.sqlite
 ```
 
-The default server opens the [full literature library](../README.md#full-literature-library)
-at `precedent_poc/data/full/precedents.sqlite` (257,499 observations).
-If absent, it tries `precedent_poc/data/scale/precedents.sqlite` (100,000
-literature records) followed by the mixed 50,000-row snapshot.
-An explicit `--database` takes precedence. If none exists, see the
-[pilot build instructions](../README.md). A snapshot built with incompatible
-chemistry or RDKit must be rebuilt. The dataset button shows the active
-row count, version and sample checksum.
+See [Choose a dataset](../README.md#choose-a-dataset) for startup commands
+for the literature samples, expanded conditions, and patent route steps.
+The dataset button displays the active row count, version, and sample
+checksum. Select the snapshot at startup with `--database`. Use a separate
+`--port` for each instance you want to keep open.
 
-The last command reopens the 100k sample. To see earlier investigations,
-use the same browser profile, host, port and snapshot as before. You can
-keep the 100k server on port 8017 and run `python -m precedent_poc.web --port 8018`
-for a separate full-library workspace. Short references belong to one
-snapshot. Use the permanent observation ID for cross-sample lookup.
+If you need to create a snapshot, see the
+[pilot build instructions](../README.md#rebuild-or-check) or the
+[intermediate dataset builders](../README.md#intermediate-datasets).
+A snapshot built with incompatible chemistry or RDKit must be rebuilt.
 
 ## Try a condition search
 

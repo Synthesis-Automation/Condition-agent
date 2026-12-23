@@ -8,7 +8,7 @@ with their citations and missed alternatives.
 The [Phase 5 library study](PHASE5.md) compares 10,000, 35,000, 100,000
 and 257,499 literature observations on 16 targets. [Inspect the recommendations,
 citations and missed alternatives](../results/ai_native/phase5_20261221/review.html)
-or [open the full library](#full-literature-library).
+or [open the full library](#choose-a-dataset).
 
 The [Phase 4 study](PHASE4.md) checks evidence retention on 94 earlier proposals
 and compares single, repeated and targeted searches on ten new reactions.
@@ -38,9 +38,7 @@ useful leads when no exact product is available.
 From the repository root, start [Precedent Lab](web/README.md) with
 `python -m precedent_poc.web` and open [127.0.0.1:8017](http://127.0.0.1:8017).
 Use `--no-agent` for local search and source review without Codex.
-The browser opens the full 257,499-record literature library when available,
-then the 100,000-record literature sample, then the 50,000-record mixed sample.
-Browser history is separate for each server address and snapshot.
+To start with a specific snapshot, see [Choose a dataset](#choose-a-dataset).
 
 Try **C35**. Choose **Compare** on two sources, then **Compare** above
 the message box. Switch site queries between selections to inspect different
@@ -51,16 +49,48 @@ After a follow-up, open **Shortlist → Evidence across answers** to compare
 all retained sources. The [follow-up study](ACCUMULATION.md) shows what
 changed in three fresh searches and a replay of earlier investigations.
 
-## Full literature library
+## Choose a dataset
 
-To select a specific snapshot, run one of these commands from the repository
-root. To revisit saved 100k investigations, use the same address and browser
-as before with the 100k file selected.
+Run the command for your dataset from the repository root. Open
+`http://127.0.0.1:<port>` using the port in the command. These commands use
+existing SQLite snapshots.
 
 ```powershell
-python -m precedent_poc.web --database precedent_poc/data/full/precedents.sqlite
-python -m precedent_poc.web --database precedent_poc/data/scale/precedents.sqlite
+# Expanded conditions · 694,611 observations
+python -m precedent_poc.web --database precedent_poc/data/expanded-conditions/precedents.sqlite --port 8019
+
+# Patent route steps · 1,414,143 observations
+python -m precedent_poc.web --database precedent_poc/data/patent-routes/precedents.sqlite --port 8020
+
+# Full RDF literature library · 257,499 observations
+python -m precedent_poc.web --database precedent_poc/data/full/precedents.sqlite --port 8018
+
+# RDF literature sample · 100,000 observations
+python -m precedent_poc.web --database precedent_poc/data/scale/precedents.sqlite --port 8017
+
+# Original mixed pilot · 50,000 observations
+python -m precedent_poc.web --database precedent_poc/data/precedents.sqlite --port 8021
+
+# RDF literature samples · 35,000 or 10,000 observations
+python -m precedent_poc.web --database precedent_poc/data/lit35/precedents.sqlite --port 8022
+python -m precedent_poc.web --database precedent_poc/data/lit10/precedents.sqlite --port 8023
 ```
+
+Without `--database`, the server opens the full literature library if present.
+It then falls back to the 100,000-observation literature sample and the
+50,000-observation mixed pilot, in that order.
+
+The dataset button in the sidebar opens details for the active snapshot.
+Dataset selection happens at server startup. To switch on the same port,
+stop the server with Ctrl+C and restart it with the desired `--database`.
+To keep multiple datasets open, run each command in its own terminal with a
+different port.
+
+To recover saved investigations, use the same browser profile, host, port,
+and snapshot as before. Short references belong to one snapshot. Save
+`row.observation_id` for cross-snapshot lookup.
+
+## Full literature library
 
 In Python, pass the path to the same read-only interface.
 
@@ -73,9 +103,8 @@ with Database(Path("precedent_poc/data/full/precedents.sqlite")) as db:
     print(len(hits), hits.preview(3, compact=True))
 ```
 
-Short references are specific to one snapshot. Save `row.observation_id`
-when comparing records across samples. To rebuild with the original local
-literature intermediate and verify every prefix, use the [study commands](PHASE5.md#rebuild-and-check).
+To rebuild with the original local literature intermediate and verify every
+prefix, use the [study commands](PHASE5.md#rebuild-and-check).
 
 ## Intermediate datasets
 
@@ -87,11 +116,12 @@ outcomes and route references. The patent-route snapshot contains all
 1,414,143 original USPTO route-step observations for separate search-scale tests.
 Rows retain their source observations, including missing fields and warnings.
 
+See [Choose a dataset](#choose-a-dataset) for the web launch commands. To
+rebuild either snapshot from the local intermediate data, run its builder.
+
 ```powershell
 python -m precedent_poc.checks.intermediate expanded-conditions --workers 6
 python -m precedent_poc.checks.intermediate patent-routes --workers 6
-python -m precedent_poc.web --database precedent_poc/data/expanded-conditions/precedents.sqlite --port 8019
-python -m precedent_poc.web --database precedent_poc/data/patent-routes/precedents.sqlite --port 8020
 ```
 
 Both builders freeze checksummed samples, resume cached graph analysis, and
@@ -267,25 +297,25 @@ with Database() as db:
     print(len(hits), len(counts))
 ```
 
-| Call or field | Meaning |
-| --- | --- |
-| `db.reactions()` | All observations in reproducible sample order. Keyword filters intersect. No ranking or implicit result limit. |
-| `reactant=`, `product=` | Exact single component SMILES, map-free, stereo and isotopes retained. |
-| `formed_bond=`, `broken_bond=` | Unordered element pair such as `"C-N"` on a resolved graph. No bond order or site constraint. |
-| `ingredient=`, `reference=`, `source=` | One recorded ingredient identifier, full citation string, or corpus ID. Case-sensitive. Ingredient whitespace is trimmed. |
-| `db.substructure(smarts, side="reactant")` | Required keyword `side` accepts `"reactant"` or `"product"`. Matches one component with RDKit chirality checks enabled. |
-| `hits.at_site(smarts)` | Match two reactant motifs and their retained product bond together. |
-| `hits.site_matches(smarts)` | Iterate matching bonds with the observation, original edit, and both endpoint pairs in reactant query order. |
-| `hits.site_coverage(smarts)` | Partition the current selection into `matched`, `unmatched`, `unresolved` and `out_of_scope`. Each remains a Python selection. |
-| `hits[:k]`, `a & b`, `hits.filter(fn)` | Slice, intersect selections from this open database, or run ordinary Python. |
-| `hits.preview(k)` | Up to 20 display rows. The default is five. Set `compact=True` to replace `id` with `ref`. Ellipses indicate shortened text. |
-| `db.get(row.ref)`, `db.get(row.observation_id)` | Retrieve one observation by short sample reference or full stable ID. |
-| `row.stage_count` | Declared stage count or `None` if unknown. The preview shows this as `stages`. Multiple stages can pool reagents from different steps. |
-| `row.ingredients`, `row.reference` | One display label per identified source component and the full reference when present. |
-| `row.ingredient_names` | Optional readable labels using the installed `condition_registry`. Only a single CAS or SMILES with an unambiguous, warning-free resolution is relabelled. |
-| `row.reaction_smiles`, `row.reactants`, `row.products` | Input string and fresh RDKit molecules in graph order, including any inferred copies identified in the graph. |
-| `row.graph` | Typed edits, mapped or inferred correspondence, partner anchors, component indices and warnings. |
-| `row.raw` | Fresh complete intermediate record. Inspect `["conditions"]`, `["outcomes"]`, `["source"]` or `["raw_fields"]` when needed. |
+| Call or field                                                | Meaning                                                                                                                                                      |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `db.reactions()`                                           | All observations in reproducible sample order. Keyword filters intersect. No ranking or implicit result limit.                                               |
+| `reactant=`, `product=`                                  | Exact single component SMILES, map-free, stereo and isotopes retained.                                                                                       |
+| `formed_bond=`, `broken_bond=`                           | Unordered element pair such as `"C-N"` on a resolved graph. No bond order or site constraint.                                                              |
+| `ingredient=`, `reference=`, `source=`                 | One recorded ingredient identifier, full citation string, or corpus ID. Case-sensitive. Ingredient whitespace is trimmed.                                    |
+| `db.substructure(smarts, side="reactant")`                 | Required keyword `side` accepts `"reactant"` or `"product"`. Matches one component with RDKit chirality checks enabled.                                |
+| `hits.at_site(smarts)`                                     | Match two reactant motifs and their retained product bond together.                                                                                          |
+| `hits.site_matches(smarts)`                                | Iterate matching bonds with the observation, original edit, and both endpoint pairs in reactant query order.                                                 |
+| `hits.site_coverage(smarts)`                               | Partition the current selection into `matched`, `unmatched`, `unresolved` and `out_of_scope`. Each remains a Python selection.                       |
+| `hits[:k]`, `a & b`, `hits.filter(fn)`                 | Slice, intersect selections from this open database, or run ordinary Python.                                                                                 |
+| `hits.preview(k)`                                          | Up to 20 display rows. The default is five. Set `compact=True` to replace `id` with `ref`. Ellipses indicate shortened text.                           |
+| `db.get(row.ref)`, `db.get(row.observation_id)`          | Retrieve one observation by short sample reference or full stable ID.                                                                                        |
+| `row.stage_count`                                          | Declared stage count or `None` if unknown. The preview shows this as `stages`. Multiple stages can pool reagents from different steps.                   |
+| `row.ingredients`, `row.reference`                       | One display label per identified source component and the full reference when present.                                                                       |
+| `row.ingredient_names`                                     | Optional readable labels using the installed `condition_registry`. Only a single CAS or SMILES with an unambiguous, warning-free resolution is relabelled. |
+| `row.reaction_smiles`, `row.reactants`, `row.products` | Input string and fresh RDKit molecules in graph order, including any inferred copies identified in the graph.                                                |
+| `row.graph`                                                | Typed edits, mapped or inferred correspondence, partner anchors, component indices and warnings.                                                             |
+| `row.raw`                                                  | Fresh complete intermediate record. Inspect `["conditions"]`, `["outcomes"]`, `["source"]` or `["raw_fields"]` when needed.                          |
 
 Selections hold integer keys locally. Iteration fetches up to 256 compact rows
 per batch. The first SMARTS search loads the local RDKit library. Raw records
