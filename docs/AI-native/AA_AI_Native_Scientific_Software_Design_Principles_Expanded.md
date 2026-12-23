@@ -14,12 +14,12 @@ The second question exposes a design choice. If the software preserves the match
 
 A capable agent can write code, compare methods, design controls, and revise a hypothesis. The developer defines what an operation means, what evidence it returns, and which constraints it enforces.
 
-| Responsibility | Who owns it | Example |
-| --- | --- | --- |
-| Scientific objective | Scientist | Define the outcome, acceptance criteria, resource budget, and scope of authorized work. |
+| Responsibility         | Who owns it                       | Example                                                                                                         |
+| ---------------------- | --------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Scientific objective   | Scientist                         | Define the outcome, acceptance criteria, resource budget, and scope of authorized work.                         |
 | Investigation strategy | Agent, under scientific oversight | Choose a structural query, test counterexamples, and decide which observation would distinguish two hypotheses. |
-| Computational methods | Scientific package | Define matching semantics, expose parameters, and return the evidence behind each result. |
-| Physical execution | Validated laboratory controller | Check resources, enforce operating limits, verify actions, and record deviations. |
+| Computational methods  | Scientific package                | Define matching semantics, expose parameters, and return the evidence behind each result.                       |
+| Physical execution     | Validated laboratory controller   | Check resources, enforce operating limits, verify actions, and record deviations.                               |
 
 A proven workflow can save time. Its individual scientific operations should remain accessible so the agent can examine assumptions, replace a method, or pursue an unexpected observation. Mandatory safety procedures remain in force regardless of the route the agent chooses.
 
@@ -27,16 +27,16 @@ A proven workflow can save time. Its individual scientific operations should rem
 
 RDKit predates modern AI agents. It makes chemistry programmable in a language that both agents and human scientists can use.
 
-| Characteristic | What it enables | RDKit example |
-| --- | --- | --- |
-| **Simple entry point** | Start with one known case and obtain a useful result quickly. | `Chem.MolFromSmiles("CCO")` creates a molecule for immediate inspection. |
-| **Meaningful objects** | Express questions in scientific terms. | Molecules contain atoms, bonds, and conformers that can be examined individually. |
-| **Composability** | Combine small operations to answer a new question. | Find a C–Br bond, inspect neighboring atoms, then measure distances in selected conformers. |
-| **Inspectability** | Trace a conclusion to the evidence that produced it. | `GetSubstructMatches()` returns the indices of matched atoms in query order. |
-| **Programmability** | Invent a descriptor or algorithm during the investigation. | Use Python dictionaries and sets to group structural matches by reaction site. |
-| **Fast feedback** | Detect a bad assumption before scaling up. | Test a SMARTS pattern on ortho and para isomers before searching 10,000 structures. |
-| **Familiar conventions** | Reuse existing programming knowledge and examples. | Use Python functions, iteration, indexing, and standard chemical representations such as SMILES. |
-| **Deterministic behavior** | Compare results after deliberately changing one factor. | Repeat a graph query on the same molecular representation with the same options and software version. |
+| Characteristic                   | What it enables                                               | RDKit example                                                                                         |
+| -------------------------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| **Simple entry point**     | Start with one known case and obtain a useful result quickly. | `Chem.MolFromSmiles("CCO")` creates a molecule for immediate inspection.                            |
+| **Meaningful objects**     | Express questions in scientific terms.                        | Molecules contain atoms, bonds, and conformers that can be examined individually.                     |
+| **Composability**          | Combine small operations to answer a new question.            | Find a C–Br bond, inspect neighboring atoms, then measure distances in selected conformers.          |
+| **Inspectability**         | Trace a conclusion to the evidence that produced it.          | `GetSubstructMatches()` returns the indices of matched atoms in query order.                        |
+| **Programmability**        | Invent a descriptor or algorithm during the investigation.    | Use Python dictionaries and sets to group structural matches by reaction site.                        |
+| **Fast feedback**          | Detect a bad assumption before scaling up.                    | Test a SMARTS pattern on ortho and para isomers before searching 10,000 structures.                   |
+| **Familiar conventions**   | Reuse existing programming knowledge and examples.            | Use Python functions, iteration, indexing, and standard chemical representations such as SMILES.      |
+| **Deterministic behavior** | Compare results after deliberately changing one factor.       | Repeat a graph query on the same molecular representation with the same options and software version. |
 
 These properties reinforce one another. A fast yes/no search is useful. A fast search that also exposes matched atom indices lets the investigator build a new analysis without modifying the search engine.
 
@@ -46,25 +46,25 @@ The following properties are design goals for a new package. They also provide a
 
 ### 3.1 Give the investigator room to change methods
 
-| Characteristic | Design implication | Practical test |
-| --- | --- | --- |
-| **Orthogonality** | Keep independent choices separate. Reading a result should have no unrelated side effects. | Can the agent change a scoring function without regenerating conformers or repeating an experiment? |
-| **Multiple levels of abstraction** | Offer convenient workflows and access to their component operations. | Can the agent use a standard conformer workflow, then replace only its ranking step? |
-| **Discoverability** | Expose signatures, available methods, parameter definitions, units, and short examples at the point of use. | Can a new agent find out how stereochemistry is handled without reading the implementation? |
-| **Interoperability** | Support standard formats and preserve identity when data moves between tools. | After an export and reimport, can the agent verify charge, stereochemistry, and atom correspondence? |
+| Characteristic                           | Design implication                                                                                          | Practical test                                                                                       |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| **Orthogonality**                  | Keep independent choices separate. Reading a result should have no unrelated side effects.                  | Can the agent change a scoring function without regenerating conformers or repeating an experiment?  |
+| **Multiple levels of abstraction** | Offer convenient workflows and access to their component operations.                                        | Can the agent use a standard conformer workflow, then replace only its ranking step?                 |
+| **Discoverability**                | Expose signatures, available methods, parameter definitions, units, and short examples at the point of use. | Can a new agent find out how stereochemistry is handled without reading the implementation?          |
+| **Interoperability**               | Support standard formats and preserve identity when data moves between tools.                               | After an export and reimport, can the agent verify charge, stereochemistry, and atom correspondence? |
 
 Orthogonality and composability address different questions. Composability asks whether operations fit together. Orthogonality asks whether one operation can change without disturbing the others.
 
 ### 3.2 Make results understandable and open to challenge
 
-| Characteristic | Design implication | Practical test |
-| --- | --- | --- |
-| **Explicit scientific assumptions** | Document defaults, units, approximations, and limits of applicability. | Does a reported similarity score identify the fingerprint, metric, and preprocessing choices? |
-| **Informative failure** | Distinguish invalid inputs, missing evidence, unsupported operations, and valid negative findings. | Can the agent tell that a structure failed to parse rather than concluding that it contained no matches? |
-| **Minimal hidden state** | Expose mutations, active settings, and dependencies on prior operations. | Can the agent tell whether standardization changed the original molecule or returned a copy? |
-| **Machine-readable output** | Return structured values with identifiers, units, status, and links to supporting evidence. | Can a script compare 1,000 results without parsing prose or reading plots? |
-| **Provenance** | Link each derived result to its inputs, transformations, versions, and raw records. | Can a reviewer trace one recovery value to the original sample, balance reading, and assay record? |
-| **Independent verification** | Preserve enough evidence to challenge a result through another method. | Can the investigator check a SMARTS query by traversing the molecular graph or reviewing hand-labeled controls? |
+| Characteristic                            | Design implication                                                                                 | Practical test                                                                                                  |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| **Explicit scientific assumptions** | Document defaults, units, approximations, and limits of applicability.                             | Does a reported similarity score identify the fingerprint, metric, and preprocessing choices?                   |
+| **Informative failure**             | Distinguish invalid inputs, missing evidence, unsupported operations, and valid negative findings. | Can the agent tell that a structure failed to parse rather than concluding that it contained no matches?        |
+| **Minimal hidden state**            | Expose mutations, active settings, and dependencies on prior operations.                           | Can the agent tell whether standardization changed the original molecule or returned a copy?                    |
+| **Machine-readable output**         | Return structured values with identifiers, units, status, and links to supporting evidence.        | Can a script compare 1,000 results without parsing prose or reading plots?                                      |
+| **Provenance**                      | Link each derived result to its inputs, transformations, versions, and raw records.                | Can a reviewer trace one recovery value to the original sample, balance reading, and assay record?              |
+| **Independent verification**        | Preserve enough evidence to challenge a result through another method.                             | Can the investigator check a SMARTS query by traversing the molecular graph or reviewing hand-labeled controls? |
 
 A repeat calculation can expose instability. An independent check can expose a shared misconception. Both are useful, and they answer different questions.
 
@@ -121,9 +121,9 @@ The most consequential line initializes every site before searching for oxygen. 
 For the dibromide `COc1c(Br)cc(Br)cc1`, the function returns the following evidence. Indices start at zero.
 
 | C–Br site (Br, ipso carbon) | Matched pair (ortho carbon, oxygen) | Count |
-| --- | --- | ---: |
-| `(4, 3)` | `(2, 1)` | 1 |
-| `(7, 6)` | None | 0 |
+| ---------------------------- | ----------------------------------- | ----: |
+| `(4, 3)`                   | `(2, 1)`                          |     1 |
+| `(7, 6)`                   | None                                |     0 |
 
 A molecule-level screen would classify this compound as a hit. A site-level comparison puts one bond in each group. To establish which bond reacted, the agent still needs product evidence and a reliable mapping between reactant and product atoms. Local atom indices alone do not survive arbitrary renumbering.
 
@@ -190,11 +190,11 @@ Both answers are reproducible. RDKit ignores stereochemistry in the default subs
 
 A scientific API should support three distinct checks.
 
-| Question | What the software should preserve |
-| --- | --- |
-| Can I repeat the computation? | Inputs, representation, parameters, dependencies, and software versions. For stochastic methods, include the random seed and execution settings. |
-| Is the result robust? | Alternative seeds, sensitivity to assumptions, measurement uncertainty, and independent repeats. |
-| Does it answer the scientific question? | Definitions, positive and negative controls, independent evidence, and known limitations. |
+| Question                                | What the software should preserve                                                                                                                |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Can I repeat the computation?           | Inputs, representation, parameters, dependencies, and software versions. For stochastic methods, include the random seed and execution settings. |
+| Is the result robust?                   | Alternative seeds, sensitivity to assumptions, measurement uncertainty, and independent repeats.                                                 |
+| Does it answer the scientific question? | Definitions, positive and negative controls, independent evidence, and known limitations.                                                        |
 
 For conformer generation, a fixed seed helps reproduce a particular search. Varying the seed helps assess whether the conclusion depends on the conformers sampled. For physical experiments, reproducibility means agreement within justified uncertainty. A controller can reproduce a procedure while the observed outcome still varies.
 
@@ -202,11 +202,11 @@ For conformer generation, a fixed seed helps reproduce a particular search. Vary
 
 In the [annulation comparison](../../precedent_poc/ACCUMULATION.md#three-fresh-searches-on-the-100k-literature-sample), the 81% example supported both bond formations. The 95% example supported substitution alone. The extra bond made the first source more relevant to ring closure. Keep three questions separate.
 
-| Question | Evidence to preserve |
-| --- | --- |
-| What did the source report? | Original structures, ingredient names and identifiers, step assignments, outcome and citation. Preserve missing fields and ambiguous aliases. |
-| What does the graph support? | Both C–N bonds, the alkene change and the retained substituents. Identify inferred atom correspondence and any conflicts. |
-| What might transfer? | Explain which conditions could apply to a new substrate, which nearby groups differ and what remains untested. |
+| Question                     | Evidence to preserve                                                                                                                          |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| What did the source report?  | Original structures, ingredient names and identifiers, step assignments, outcome and citation. Preserve missing fields and ambiguous aliases. |
+| What does the graph support? | Both C–N bonds, the alkene change and the retained substituents. Identify inferred atom correspondence and any conflicts.                    |
+| What might transfer?         | Explain which conditions could apply to a new substrate, which nearby groups differ and what remains untested.                                |
 
 A second source can add evidence for ester tolerance while giving weaker support for the reacting amine. In [Precedent Lab](../../precedent_poc/web/README.md#keep-discoveries-across-searches), the agent can explain this with `evidence.keep(new, why, complements=old)`. A stronger source can instead be proposed with `replaces=old`. Both records remain available. Combining ingredients from separate papers creates a new proposal.
 
@@ -216,11 +216,11 @@ In [24 archived follow-ups](../../precedent_poc/ACCUMULATION.md#how-much-evidenc
 
 In the [six-target study](../../precedent_poc/HARD_CONDITIONS.md#what-the-counts-conceal), two questions used the same starting materials, 2,4-dichloropyrimidine and 4-hydroxypiperidine. Four single-stage records from two papers showed C4 substitution on analogues while preserving the other chloride and a free ring alcohol. No comparable C2 example emerged. A useful question for a wider search is **which conditions favor C2 substitution while C4–Cl is still present?**
 
-| Resource | What it contributes | What to keep |
-| --- | --- | --- |
-| Local precedent database | Search both reacting partners, compare nearby groups and inspect competing products with Python and RDKit. | Snapshot, record ID, matched edit, original conditions and uncertainties. |
-| Web search and primary literature | Locate examples outside the snapshot or check a pooled record against a scheme, procedure or supporting information. | DOI or URL, page or example number, and the precise claim the source supports. A search snippet is a lead. |
-| Model knowledge | Suggest alternative activation chemistry, recognize a selectivity risk or propose a search term that the database lacks. | The hypothesis, its rationale and what would confirm or weaken it. A remembered citation needs verification. |
+| Resource                          | What it contributes                                                                                                      | What to keep                                                                                                 |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| Local precedent database          | Search both reacting partners, compare nearby groups and inspect competing products with Python and RDKit.               | Snapshot, record ID, matched edit, original conditions and uncertainties.                                    |
+| Web search and primary literature | Locate examples outside the snapshot or check a pooled record against a scheme, procedure or supporting information.     | DOI or URL, page or example number, and the precise claim the source supports. A search snippet is a lead.   |
+| Model knowledge                   | Suggest alternative activation chemistry, recognize a selectivity risk or propose a search term that the database lacks. | The hypothesis, its rationale and what would confirm or weaken it. A remembered citation needs verification. |
 
 A paper showing C2 substitution **after** replacement of C4–Cl supports C2 reactivity. It leaves the competition between the two chlorides unresolved. If the same experiment appears in the database and the paper, link the two records and count one experiment.
 
@@ -230,8 +230,8 @@ The [local Python interface](../../precedent_poc/README.md#keep-large-results-in
 
 **Make scientific knowledge easy to obtain. Give the agent discretion over how to use it.** A detailed method description can increase autonomy because it tells the investigator when to depart from a default.
 
-| Provide in depth | Offer as reusable options | Enforce independently |
-| --- | --- | --- |
+| Provide in depth                                                                          | Offer as reusable options                                                                    | Enforce independently                                                                                        |
+| ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | Scientific definitions, assumptions, examples, failure modes, and measurement uncertainty | Starting workflows, search strategies, optimization algorithms, and suggested decision trees | Access permissions, approved operating limits, mandatory procedures, resource ceilings, and record integrity |
 
 A useful instruction explains that a block has one temperature controller shared by all vials. That fact lets the agent design a feasible comparison. A rule requiring every recrystallization study to screen solvents in a fixed order would settle a scientific decision before the agent sees the evidence.
@@ -282,11 +282,11 @@ Both fractions retain a link to their parent vial. The agent can calculate recov
 
 In this **synthetic recrystallization example**, the goal is at least 98% target by mass in the dry cake and at least 75% recovery. Each vial starts with 20 mg of feed at 90% assay, or 18 mg of target.
 
-| Run | Solvent delivered | Dry cake | Cake assay | Target in mother liquor | Target recovery |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Initial screen | 499 µL | 12.0 mg | 99.0% | 5.40 mg | 66.0% |
-| Repeat control | 501 µL | 12.2 mg | 99.0% | 5.28 mg | 67.1% |
-| Lower volume | 399 µL | 14.4 mg | 98.5% | 3.00 mg | 78.8% |
+| Run            | Solvent delivered | Dry cake | Cake assay | Target in mother liquor | Target recovery |
+| -------------- | ----------------: | -------: | ---------: | ----------------------: | --------------: |
+| Initial screen |           499 µL |  12.0 mg |      99.0% |                 5.40 mg |           66.0% |
+| Repeat control |           501 µL |  12.2 mg |      99.0% |                 5.28 mg |           67.1% |
+| Lower volume   |           399 µL |  14.4 mg |      98.5% |                 3.00 mg |           78.8% |
 
 All three vials looked clear when warm and showed particles after cooling. The images alone offered little basis for choosing among them.
 
@@ -318,13 +318,13 @@ For [condition recommendation](AA_AI_Native_Condition_Recommendation_Interface.m
 
 **How much of the available evidence did the agent find and use?** A shortlist of two systems could exhaust the available support or miss several strong alternatives. Diagnose the difference before expanding the corpus.
 
-| Question | How to investigate a miss |
-| --- | --- |
-| Does the snapshot contain qualifying evidence? | Check the original records independently. Keep unresolved cases separate from verified nonmatches. |
-| Did processing preserve it? | Check for missing components, unresolved atom correspondence or ambiguous ingredient identities in the converted records. |
-| Can the tools retrieve it? | Compare indexed results with direct graph traversal by record ID and bond endpoints. Check the index and query semantics for each discrepancy. |
-| Did the agent discover it? | Track which records the agent identified as relevant and why. A Python selection of 5,000 rows tells us only how many records were returned. |
-| Did it reach the shortlist? | Compare the evidence examined with the original ranked choices. Look for useful alternatives displaced by repetitive conditions or unsupported transfers. |
+| Question                                       | How to investigate a miss                                                                                                                                 |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Does the snapshot contain qualifying evidence? | Check the original records independently. Keep unresolved cases separate from verified nonmatches.                                                        |
+| Did processing preserve it?                    | Check for missing components, unresolved atom correspondence or ambiguous ingredient identities in the converted records.                                 |
+| Can the tools retrieve it?                     | Compare indexed results with direct graph traversal by record ID and bond endpoints. Check the index and query semantics for each discrepancy.            |
+| Did the agent discover it?                     | Track which records the agent identified as relevant and why. A Python selection of 5,000 rows tells us only how many records were returned.              |
+| Did it reach the shortlist?                    | Compare the evidence examined with the original ranked choices. Look for useful alternatives displaced by repetitive conditions or unsupported transfers. |
 
 The [recursive SMARTS correction](../../precedent_poc/HARD_CONDITIONS.md#search-correction) illustrates why the distinction matters. One query missed 510 records. Correcting it restored those hits, yet the six agents’ saved searches produced identical selections. A retrieval fix and an improvement in recommendations require separate tests.
 
@@ -346,12 +346,12 @@ On the aryl C–N question, two independent runs identified seven and twenty sys
 
 The [Phase 2 comparison](../../precedent_poc/PHASE2.md) used six new target products, two fresh sessions per target and four access settings. Each session requested the same model and reasoning effort with Python, RDKit, a common question, time target and answer limit. Measure actual usage because the evidence channels have different costs.
 
-| Arm | Evidence access | Question |
-| --- | --- | --- |
-| A | Model knowledge alone | Which proposals can the model generate unaided? |
-| B | A plus the frozen local database | Which proposals gain structural support, and which change after inspection? |
-| C | A plus web search and paper access | Which examples does an independent literature search find? |
-| D | A plus both sources | Which gaps close when the agent can inspect both records and publications? |
+| Arm | Evidence access                    | Question                                                                    |
+| --- | ---------------------------------- | --------------------------------------------------------------------------- |
+| A   | Model knowledge alone              | Which proposals can the model generate unaided?                             |
+| B   | A plus the frozen local database   | Which proposals gain structural support, and which change after inspection? |
+| C   | A plus web search and paper access | Which examples does an independent literature search find?                  |
+| D   | A plus both sources                | Which gaps close when the agent can inspect both records and publications?  |
 
 Blind reviewers to the arm when judging chemical plausibility. Separately verify cited claims and distinguish evidence supplied by the agent from evidence reviewers locate later. Track newly verified examples, duplicate publications, remaining gaps and cost. Web coverage is open-ended, so use the fixed local reference set only for local recall. None of these measures establishes experimental success.
 

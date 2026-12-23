@@ -13,6 +13,7 @@ from rdkit import Chem
 from rdkit.Chem import rdSubstructLibrary as sl
 
 from precedent_poc import Database
+from precedent_poc import database as pilot_database
 from precedent_poc.build import build
 from precedent_poc.checks.record import _coverage
 from precedent_poc.database import _labels
@@ -57,6 +58,55 @@ def snapshot(tmp_path_factory: pytest.TempPathFactory) -> Path:
         ("isotope", "[13CH3]C>>CC"),
     ])
     return build(folder, workers=1)
+
+
+def test_counts_use_stored_rows_without_selections(snapshot: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with Database(snapshot) as db:
+        monkeypatch.setitem(db.metadata, "rows", "1")
+        monkeypatch.setattr(db, "reactions", lambda **kw: pytest.fail("materialized selection"))
+        assert db._count_observations() == db._count_observations(source="lab") == 8
+        assert db._count_observations(source="' OR 1=1 --") == 0
+
+
+def test_matching_molecules_are_reused_across_sides_only_in_one_snapshot(
+    snapshot: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Scan once even for misses, but always project the requested side."""
+    calls = []
+    compile_pattern = pilot_database.compile_smarts
+
+    def track(smarts, **kwargs):
+        calls.append(smarts)
+        return compile_pattern(smarts, **kwargs)
+
+    monkeypatch.setattr(pilot_database, "compile_smarts", track)
+    with Database(snapshot) as db:
+        for _ in range(2):
+            assert [r.observation_id for r in db.substructure("cBr", side="reactant")] == ["s"]
+            assert not db.substructure("cBr", side="product")
+            assert not db.substructure("[Xe]", side="product")
+        assert calls == ["cBr", "[Xe]"]
+        with pytest.raises(ValueError):
+            db.substructure("cBr", side="unknown")
+    assert not db._molecule_ids
+    with Database(snapshot) as fresh:
+        assert len(fresh.substructure("cBr", side="reactant")) == 1
+        assert calls == ["cBr", "[Xe]", "cBr"]
+
+
+def test_eviction_and_oversize_queries_do_not_limit_results(
+    snapshot: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(pilot_database, "_SUBSTRUCTURE_CACHE_ENTRIES", 2)
+    with Database(snapshot) as db:
+        expected = db.substructure(_PHENYL, side="reactant")
+        db.substructure("[Xe]", side="product")
+        assert db.substructure(_PHENYL, side="reactant") == expected
+        db.substructure("cBr", side="product")
+        assert list(db._molecule_ids) == [_PHENYL, "cBr"]
+        monkeypatch.setattr(pilot_database, "_SUBSTRUCTURE_ENTRY_BYTES", 1)
+        assert db.substructure("c1:c:c:c:c:c:1", side="reactant") == expected
+        assert list(db._molecule_ids) == [_PHENYL, "cBr"]
 
 
 def test_short_refs_survive_reopening_and_query_reordering(snapshot: Path) -> None:

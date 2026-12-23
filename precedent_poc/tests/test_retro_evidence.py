@@ -19,6 +19,29 @@ _PLAIN = "CO.CC(=O)Cl>>CC(=O)OC"
 material_indexes = test_recipe_materials.indexes
 
 
+def test_documented_core_example_checks_the_actual_product_bond(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str],
+) -> None:
+    """An edit outside the core or in a co-product cannot support ester formation."""
+    core = "[CH3:1][O:2][C:3](=[O:4])[c:5]1[cH:6][cH:7][c:8]([Cl:9])[cH:10][cH:11]1"
+    _sample(tmp_path, [
+        ("ester", "CO.O=C(Cl)c1ccc(Cl)cc1>>COC(=O)c1ccc(Cl)cc1"),
+        ("other", "COC(=O)c1cc(Br)c(Cl)cc1.Nc1ccccc1>>COC(=O)c1cc(Nc2ccccc2)c(Cl)cc1"),
+        ("co", f"{core}.[CH3:12][Br:13].[NH3:14]>>{core}.[CH3:12][NH2:14].[BrH:13]"),
+    ])
+    doc = Path(__file__).parents[1] / "RETROSYNTHESIS.md"
+    example = doc.read_text("utf-8").split("```python\n")[1].split("```")[0]
+    with Database(build(tmp_path, workers=1)) as db:
+        scope = {"db": db}
+        capsys.readouterr()
+        exec(compile(example, str(doc), "exec"), scope)
+        assert [row.observation_id for row in scope["hits"]] == ["ester", "other", "co"]
+        assert all(row.graph_status == "resolved" for row in scope["hits"])
+        lines = capsys.readouterr().out.splitlines()
+        assert len(lines) == 2  # Two symmetry-equivalent embeddings of the para ring.
+        assert set(lines) == {f"{db.get('ester').ref} (1, 2) global_atom_correspondence"}
+
+
 @pytest.fixture(scope="module")
 def snapshot(tmp_path_factory: pytest.TempPathFactory) -> Path:
     directory = tmp_path_factory.mktemp("retro")

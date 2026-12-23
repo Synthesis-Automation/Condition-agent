@@ -1,5 +1,9 @@
 # Precedent pilot
 
+For retrosynthesis, [trace the bonds formed inside a product core](RETROSYNTHESIS.md).
+The example uses the existing database and RDKit. It also shows how to spot
+a core that was already present in the starting material.
+
 The [Phase 6 study](PHASE6.md) tests faster refinements and a
 [one-line condition record](#inspect-one-experiment) on the full library.
 [Compare 32 searches on eight new reactions](../results/ai_native/phase6_20261221/review.html)
@@ -318,7 +322,11 @@ with Database() as db:
 | `row.raw`                                                  | Fresh complete intermediate record. Inspect `["conditions"]`, `["outcomes"]`, `["source"]` or `["raw_fields"]` when needed.                          |
 
 Selections hold integer keys locally. Iteration fetches up to 256 compact rows
-per batch. The first SMARTS search loads the local RDKit library. Raw records
+per batch. The first SMARTS search loads the local RDKit library. Keep the
+database open for related queries. Each instance remembers up to 16 recent
+SMARTS and their matching molecule IDs across both sides. Entries above
+256 KiB bypass the cache and still return every hit. Closing the database
+releases the cache. Raw records
 and full graphs load on request. Use selections inside the open database.
 Only open trusted locally built database files.
 

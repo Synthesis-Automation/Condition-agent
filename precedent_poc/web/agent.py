@@ -94,9 +94,7 @@ def _stage_snapshot(scratch: Path, path: Path, expected: dict[str, str]) -> Path
         if staged.stat().st_size != path.stat().st_size:
             raise ValueError("Incomplete pilot copy")
         with Database(staged) as check:
-            if check.metadata != expected or len(check.reactions()) != int(
-                expected["rows"]
-            ):
+            if check.metadata != expected or check._count_observations() != int(expected["rows"]):
                 raise ValueError("Pilot copy does not match the selected sample")
     except (OSError, sqlite3.Error, KeyError, ValueError) as exc:
         raise RuntimeError(

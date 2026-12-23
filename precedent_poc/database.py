@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import OrderedDict
 from dataclasses import dataclass
 from functools import cached_property
 from hashlib import sha256
@@ -26,6 +27,9 @@ from reactive_taxonomy.reaction_models import ReactionAtomReference
 from .sites import _SiteQuery, _eligible_sites
 
 SCHEMA = "precedent_poc.v1"
+# Keep only compact molecule-ID lists. Broad queries still return all rows.
+_SUBSTRUCTURE_CACHE_ENTRIES = 16
+_SUBSTRUCTURE_ENTRY_BYTES = 256 * 1024
 _DEFAULT = Path(__file__).resolve().parent / "data" / "precedents.sqlite"
 _SHORT_REF = re.compile(r"r([1-9][0-9]{0,17})\.[0-9a-f]{10}")
 _ELEMENTS = frozenset(Chem.GetPeriodicTable().GetElementSymbol(i) for i in range(1, 119))
@@ -403,6 +407,8 @@ class Database:
     def __init__(self, path: Path = _DEFAULT) -> None:
         from .graphs import chemistry_key
 
+        self._library: sl.SubstructLibrary | None = None
+        self._molecule_ids: OrderedDict[str, str] = OrderedDict()
         self._con = sqlite3.connect(Path(path).resolve().as_uri() + "?mode=ro", uri=True)
         try:
             self._con.execute("PRAGMA query_only=ON")
@@ -414,7 +420,6 @@ class Database:
         except Exception:
             self.close()
             raise
-        self._library: sl.SubstructLibrary | None = None
 
     def __enter__(self) -> Database:
         return self
@@ -424,8 +429,17 @@ class Database:
 
     def close(self) -> None:
         """Release the SQLite handle and any loaded substructure library."""
+        self._molecule_ids.clear()
         self._library = None
         self._con.close()
+
+    def _count_observations(self, *, source: str | None = None) -> int:
+        """Check the stored rows without materializing a selection or trusting metadata."""
+        if source is None:
+            return self._con.execute("SELECT COUNT(*) FROM observations").fetchone()[0]
+        return self._con.execute(
+            "SELECT COUNT(*) FROM observations WHERE source=?", (source,)
+        ).fetchone()[0]
 
     def _rows(self, keys: tuple[int, ...]) -> Iterator[Observation]:
         sql = """SELECT o.n, o.observation_id, o.source, o.reference, o.smiles, o.ingredients,
@@ -484,10 +498,11 @@ class Database:
         rows = self._con.execute("SELECT n FROM observations" + where + " ORDER BY n", params)
         return Selection(self, tuple(n for n, in rows))
 
-    def substructure(self, smarts: str, *, side: Literal["reactant", "product"]) -> Selection:
-        """Match a SMARTS within one concrete component on the specified side."""
-        if side not in ("reactant", "product"):
-            raise ValueError("Expected 'reactant' or 'product'")
+    def _matching_molecules(self, smarts: str) -> str:
+        """Search the common molecule library once per cached SMARTS, before side filtering."""
+        if smarts in self._molecule_ids:
+            self._molecule_ids.move_to_end(smarts)
+            return self._molecule_ids[smarts]
         pattern = compile_smarts(smarts, validate=True)
         if pattern is None or not pattern.GetNumAtoms():
             raise ValueError("Expected nonempty SMARTS")
@@ -495,12 +510,24 @@ class Database:
             payload, = self._con.execute("SELECT payload FROM library").fetchone()
             self._library = sl.SubstructLibrary(payload)
         if not len(self._library):
-            return Selection(self, ())
+            return "[]"
         ids = self._library.GetMatches(pattern, useChirality=True, numThreads=1,
                                        maxResults=len(self._library))
+        encoded = json.dumps(list(ids), separators=(",", ":"))
+        if len(encoded) + len(smarts.encode("utf-8")) <= _SUBSTRUCTURE_ENTRY_BYTES:
+            self._molecule_ids[smarts] = encoded
+            if len(self._molecule_ids) > _SUBSTRUCTURE_CACHE_ENTRIES:
+                self._molecule_ids.popitem(last=False)
+        return encoded
+
+    def substructure(self, smarts: str, *, side: Literal["reactant", "product"]) -> Selection:
+        """Match one component with chirality. Reuse compact matches on this open snapshot."""
+        if side not in ("reactant", "product"):
+            raise ValueError("Expected 'reactant' or 'product'")
+        ids = self._matching_molecules(smarts)
         rows = self._con.execute(
             """SELECT DISTINCT n FROM components WHERE side=?
                AND id IN (SELECT value FROM json_each(?)) ORDER BY n""",
-            (side, json.dumps(list(ids))),
+            (side, ids),
         )
         return Selection(self, tuple(n for n, in rows))

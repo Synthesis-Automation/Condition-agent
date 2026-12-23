@@ -123,7 +123,7 @@ def create_app(
                 meta = db.metadata
                 literature = await loop.run_in_executor(
                     executor,
-                    lambda: len(db.reactions(source="literature_reaction_dataset")),
+                    lambda: db._count_observations(source="literature_reaction_dataset"),
                 )
                 state.update(
                     token=token,

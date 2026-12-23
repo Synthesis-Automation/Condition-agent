@@ -189,7 +189,7 @@ def test_pilot_turn_uses_real_helper_and_isolated_runtime(
     assert "Running a local command" in progress and "private" not in str(progress)
 
 
-@pytest.mark.parametrize("failure", ["disk", "metadata", "truncated"])
+@pytest.mark.parametrize("failure", ["disk", "metadata", "truncated", "rows"])
 def test_staging_failure_prevents_model_call(
     agent: Agent, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failure: str
 ) -> None:
@@ -210,9 +210,12 @@ def test_staging_failure_prevents_model_call(
             return
         original(source, staged)
         with closing(sqlite3.connect(staged)) as con:
-            con.execute(
-                "UPDATE metadata SET value=? WHERE key='sample_sha256'", ("0" * 64,)
-            )
+            if failure == "rows":
+                con.execute("DELETE FROM observations")
+            else:
+                con.execute(
+                    "UPDATE metadata SET value=? WHERE key='sample_sha256'", ("0" * 64,)
+                )
             con.commit()
 
     monkeypatch.setattr(pilot_agent.shutil, "copyfile", damage)
