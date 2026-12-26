@@ -104,7 +104,7 @@ def record_to_substance(payload: Mapping[str, Any], line_number: int) -> Substan
             identifier_type="canonical_name",
             value=canonical_name,
             is_preferred=True,
-            normalization_profile="chemical_name_v1",
+            normalization_profile=identifier_normalization_profile("canonical_name"),
         )
     ]
     if cas:

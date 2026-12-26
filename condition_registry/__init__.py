@@ -8,6 +8,13 @@ from .api import (
     resolve_substance_id,
 )
 from .contextual_roles import resolve_contextual_component
+from .identity import (
+    IdentityResolver,
+    MaterialIdentity,
+    NameDecision,
+    make_name_decision,
+    read_name_decisions,
+)
 from .constraints import (
     CONDITION_CONSTRAINT_SCHEMA_VERSION,
     ConditionConstraint,
@@ -79,6 +86,11 @@ from .template_models import (
 from .validation import validate_registry
 
 __all__ = [
+    "IdentityResolver",
+    "MaterialIdentity",
+    "NameDecision",
+    "make_name_decision",
+    "read_name_decisions",
     "ContextualRoleAssignment",
     "CONDITION_IDENTIFIER_TYPES",
     "CONDITION_NAME_IDENTIFIER_TYPES",

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from collections import defaultdict
+from functools import cached_property
 from pathlib import Path
 from typing import DefaultDict, Dict, Iterable, List, Optional, Tuple
 
@@ -18,8 +19,12 @@ from .models import (
     Substance,
     SubstanceIdentifier,
 )
-from .normalization import normalize_cas, normalize_identifier
-from .normalization import identifier_normalization_profile
+from .normalization import (
+    identifier_normalization_profile,
+    name_suggestion_key,
+    normalize_cas,
+    normalize_identifier,
+)
 
 _CAS_SHAPE_RE = re.compile(r"\d{2,7}-\d{2}-\d")
 
@@ -39,6 +44,8 @@ class ConditionRegistry:
         self._by_id: Dict[str, Substance] = {}
         self._by_cas: DefaultDict[str, List[Substance]] = defaultdict(list)
         self._by_name: DefaultDict[str, List[SubstanceIdentifier]] = defaultdict(list)
+        structures: list[SubstanceIdentifier] = []
+        spellings: DefaultDict[str, set[str]] = defaultdict(set)
         self._by_identifier_type: Dict[
             str, DefaultDict[str, List[SubstanceIdentifier]]
         ] = {
@@ -84,6 +91,10 @@ class ConditionRegistry:
                 identifier_ids.add(identifier.identifier_id)
                 if identifier.status != "active":
                     continue
+                if identifier.identifier_type == "smiles":
+                    structures.append(identifier)
+                    self._identifier_substances[identifier.identifier_id] = substance
+                    continue
                 normalized = normalize_identifier(
                     identifier.value, identifier.identifier_type
                 )
@@ -95,6 +106,53 @@ class ConditionRegistry:
                 self._identifier_substances[identifier.identifier_id] = substance
                 if identifier.identifier_type in CONDITION_NAME_IDENTIFIER_TYPES:
                     self._by_name[normalized].append(identifier)
+                    key = name_suggestion_key(identifier.value)
+                    spellings[key].add(substance.substance_id)
+        self._name_suggestions = {
+            key: tuple(sorted(ids)) for key, ids in spellings.items()
+        }
+        self._structures = tuple(structures)
+
+    @cached_property
+    def _structure_index(self) -> dict[str, tuple[SubstanceIdentifier, ...]]:
+        """Build the full exact graph index only on the first structure query."""
+        index: DefaultDict[str, List[SubstanceIdentifier]] = defaultdict(list)
+        for identifier in self._structures:
+            key = normalize_identifier(identifier.value, "smiles")
+            if key:
+                index[key].append(identifier)
+        return {key: tuple(rows) for key, rows in index.items()}
+
+    def suggest_names(self, value: str, *, limit: int = 5) -> tuple[str, ...]:
+        """Return sorted spelling candidates for review, without assigning identity."""
+        if limit <= 0:
+            return ()
+        key = name_suggestion_key(value)
+        return self._name_suggestions.get(key, ())[:limit]
+
+    def search(
+        self, text: str = "", *, role: str = "", limit: int = 20, offset: int = 0,
+    ) -> tuple[Substance, ...]:
+        """Browse names, aliases and CAS numbers. Hits are not identity decisions."""
+        if not (text.strip() or role):
+            raise ValueError("Provide a search term or possible role")
+        if offset < 0 or not 1 <= limit <= 100:
+            raise ValueError("Use a nonnegative offset and a limit from 1 to 100")
+        term = text.strip().casefold()
+        matches = []
+        for item in self._by_id.values():
+            if item.status != "active" or (role and not any(
+                capability.role_id == role for capability in item.roles
+            )):
+                continue
+            labels = (item.canonical_name, *item.aliases, item.cas or "")
+            hits = [label.casefold() for label in labels if term in label.casefold()]
+            if hits:
+                priority = 0 if term in hits else 1 if any(
+                    label.startswith(term) for label in hits
+                ) else 2
+                matches.append((priority, item.canonical_name.casefold(), item.substance_id))
+        return tuple(self._by_id[key] for _, _, key in sorted(matches)[offset:offset+limit])
 
     @staticmethod
     def _identifier_sort_key(
@@ -178,11 +236,10 @@ class ConditionRegistry:
                 status="invalid_identifier",
                 warnings=("INVALID_SMILES",),
             )
+        index = (self._structure_index if identifier_type == "smiles"
+                 else self._by_identifier_type[identifier_type])
         return self._result_from_identifiers(
-            query=query,
-            identifiers=self._by_identifier_type[identifier_type].get(
-                normalized or "", ()
-            ),
+            query=query, identifiers=index.get(normalized or "", ()),
         )
 
     def resolve(
@@ -191,6 +248,18 @@ class ConditionRegistry:
         cas: Optional[str] = None,
         name: Optional[str] = None,
     ) -> ResolutionResult:
+        if cas and name:
+            # Use the same evidence checks as bulk imports. A supplied CAS
+            # must never silently discard the independently reported name.
+            from .identity import IdentityResolver
+
+            match = IdentityResolver(registry=self).resolve(name, cas=cas, suggest=False)
+            return ResolutionResult(
+                query=name, status=match.status, match_kind="paired_name_cas",
+                substance=self._by_id.get(match.substance_id or ""),
+                candidates=() if match.substance_id else match.candidates,
+                warnings=match.warnings,
+            )
         if cas:
             normalized_cas = normalize_cas(cas)
             if normalized_cas is None:

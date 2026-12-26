@@ -1,14 +1,132 @@
-# Reagent PoC · Pd ligands
+# Reagent and catalyst library
 
-Given a ligand from a precedent, find its structural neighbors and the exact
-precatalysts that Roche compared on the same plate. The Python API and JSON CLI
-work independently of the production recommender.
+Resolve a reported chemical, check supplier products and identify substitutions
+that keep a precursor form fixed. Use the same library to review a batch of ELN
+names or explore a Pd ligand screen. The Python API and JSON CLI work offline
+from the repository root with RDKit and PyArrow installed. Only the Roche audit
+and well comparisons need the separate dataset.
 
-## Try XPhos
+## Look up a precedent
 
-From the repository root, use a Python environment with the repository's
-chemistry dependencies, RDKit and PyArrow. Fetch the pinned 0.8 MB source once.
-Subsequent calls read the local file.
+```powershell
+python -m reagent_poc lookup XPhos --stock
+python -m reagent_poc lookup 'XPhos Pd(crotyl)Cl'
+python -m reagent_poc lookup Pd-170 --supplier 'Johnson Matthey'
+python -m reagent_poc lookup 'rac-BINAP Pd G3' --ligand BINAP
+python -m reagent_poc lookup 'Octanoic acid, TMEDA' --scope roche-v2.1
+python -m reagent_poc lookup EtOH --cas 64-17-5 --smiles CCO
+```
+
+Free XPhos has two TCI listings, a conventional ligand and a capsule. The
+crotyl chloride query returns JM Pd-170 and four other registered complexes
+with the same precursor form. These are candidates for a controlled ligand
+change. Check reaction compatibility and supplier evidence for each. An
+already bound ligand does not imply a second addition.
+
+Use the literal name, a registry ID, a CAS number or an explicit `--smiles`.
+Use `--supplier` only with a product code. `CO` as a chemical name and `CO` as
+SMILES represent different materials. Supplying disagreeing identifiers
+returns the conflicting claims without choosing one.
+
+## Find candidates
+
+```powershell
+python -m reagent_poc search Phos --role ligand --limit 8 --stock
+python -m reagent_poc search --role base --limit 10 --offset 0
+python -m reagent_poc products --form complex
+python -m reagent_poc products --supplier TCI
+```
+
+`search` browses names and aliases across the registry. A possible role
+describes a substance's capabilities. Reaction-specific roles still depend on
+the reported chemistry. `products` searches supplier listings, including
+compositions and held records. Neither command assigns identities based on
+partial strings.
+
+### Reading the evidence
+
+- **Chemical identity** comes from `identity.substance_id` and `substance`.
+  Inspect `identity.claims`, `identity.decisions`, warnings and `alternatives`
+  when the selected ID is empty. Spelling suggestions require review.
+- **Supplier evidence** appears in `listings`. A `linked` listing has a matching
+  name and CAS. `active_ingredient` identifies the chemical within a solution
+  or capsule. `composition_only` preserves mixtures, supported products and kits.
+  Leave `conflict`, `cas_only` and `unlinked` entries open. A chemical may be
+  resolved while a product link remains disputed.
+- **Stock** is optional. `--stock` checks the local list and dated supplier
+  index by exact structure. A missing or ambiguous graph leaves stock unchecked.
+  A match says nothing about current quantities, the exact pack or live supply.
+- **Roche labels** use `--scope roche-v2.1` for explicit controls, missing values
+  and top-level comma-space lists. Check `components` for each material.
+  Ratios and premixing remain unknown. `--ligand` interprets a co-reported
+  ligand within this one observation.
+
+## Use from an agent
+
+Construct the library once for repeated queries. Use `dataclasses.asdict` for
+JSON, or pass one JSON object per line to `batch requests.jsonl` or `batch -`.
+Each request accepts the keyword arguments of `lookup`. Output order preserves
+input order and duplicate requests.
+
+```python
+from reagent_poc import ReagentLibrary, ligand_observation
+
+db = ReagentLibrary()
+anchor = db.lookup("Pd-170", supplier="Johnson Matthey")
+for form in anchor.same_precursor:
+    record = db.lookup(form.substance_id)
+    print(form.ligand, [(e.product.code, e.status) for e in record.listings])
+
+obs = ligand_observation(db.lookup("rac-BINAP Pd G3"), db.lookup("BINAP"))
+assert obs.bound_ligand_id == "cas:98327-87-8"
+assert db.lookup("BINAP").status == "ambiguous"
+```
+
+### Reuse a reviewed name
+
+Suppose a specific plate legend identifies L1 as XPhos. The following example
+records that decision for one version of that legend. Supply the actual
+evidence and reviewer when curating data.
+
+```powershell
+$reviews = 'results/reagent_poc/example-decisions.jsonl'
+python -m reagent_poc record accept L1 cas:564483-18-7 --scope demo-plate-v1 --reviewer 'Example curator' --evidence 'Example legend, row A' --reviews $reviews
+python -m reagent_poc lookup L1 --scope demo-plate-v1 --reviews $reviews
+```
+
+The same file works with `ReagentLibrary(reviews=Path(...))`. The literal is
+case-sensitive within its scope. Use `record reject` to suppress a bad
+suggestion. Conflicting decisions are refused and a changed target definition
+reopens the decision. For a corrected legend, use a new versioned scope. Review
+universal aliases through [condition_registry](../condition_registry/README.md).
+
+## Refresh products and audit names
+
+The [product snapshot](products.v1.json) contains 37 dated records across
+four suppliers. Of these, 27 have identity links, two cover active ingredients,
+three describe compositions and five have conflicting evidence. The
+[source notes](identity_evidence.v1.jsonl) cover this pilot's registry edits.
+Supply a complete snapshot of the same schema with `--catalog PATH`.
+Keep supplier codes, the reported form, evidence URL and observation date.
+Include a separate `active` among `components` for capsules and solutions.
+
+```powershell
+python -m reagent_poc changes reagent_poc/products.v1.json reagent_poc/products.v1.json
+python -m reagent_poc fetch
+python -m reagent_poc audit --output results/reagent_poc/roche-audit.json
+```
+
+Replace the second path in `changes` with the next snapshot. An unchanged
+snapshot returns an empty list. Date-only refreshes and row order are ignored.
+The audit counts occurrences separately for six Roche fields. Its JSON
+includes all source labels, candidate IDs, product conflicts and co-reported
+ligand evidence. Filter `rows` on `priority` and `needs_review` for the first
+review batch. See [the name resolution results](NAME_RESOLUTION.md) and
+[commercial coverage plan](PLAN.md) for the development baseline and limits.
+
+## Compare Pd ligands on measured screens
+
+Fetch the pinned Roche source once. Subsequent calls read the local file.
 
 ```powershell
 python -m reagent_poc fetch
@@ -97,8 +215,8 @@ and [Pd-172](https://matthey.com/products-and-markets/pgms-and-circularity/pgm-c
   unmapped forms stay outside the comparison. Each form is summarized
   separately when `--form` is omitted. The 21 mapped precatalysts occur in
   11,798 of 72,142 upstream rows. All 11,798 also have the same ligand label
-  in the corresponding local CSV row. The five supplier listings refer to
-  specific precatalysts. Lab stock is unknown.
+  in the corresponding local CSV row. Comparisons attach a supplier product
+  only for a unique linked listing. Use `lookup` to see held claims separately.
 
 ## Sources and extension
 

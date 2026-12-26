@@ -8,7 +8,9 @@ from pathlib import Path
 from rdkit import Chem, DataStructs
 from rdkit.Chem import rdFingerprintGenerator
 
-from condition_registry import resolve_substance_id
+from condition_registry import resolve_identifier, resolve_substance_id
+
+from .products import Product, load_products
 
 
 @dataclass(frozen=True)
@@ -22,17 +24,6 @@ class Ligand:
 
 
 @dataclass(frozen=True)
-class Product:
-    """Supplier record for the exact precatalyst material."""
-
-    catalyst: str
-    supplier: str
-    product: str
-    cas: str
-    url: str
-
-
-@dataclass(frozen=True)
 class Catalog:
     """Versioned panel linked to the condition registry."""
 
@@ -42,12 +33,16 @@ class Catalog:
 
     def product_for(self, catalyst: str) -> Product | None:
         """Return the checked listing for this exact source material, if available."""
-        return next((p for p in self.products if p.catalyst == catalyst), None)
+        matches = [p for p in self.products if p.name == catalyst]
+        return matches[0] if len(matches) == 1 else None
 
     def get(self, query: str) -> Ligand:
         """Resolve a panel name or stable ID."""
+        found = resolve_identifier(query)
         for item in self.ligands:
-            if query.strip().casefold() in (item.name.casefold(), item.substance_id):
+            if query.strip() == item.substance_id or (
+                found.substance and found.substance.substance_id == item.substance_id
+            ):
                 return item
         raise ValueError(
             f"Unknown panel ligand {query!r}. Use 'panel' to see the list."
@@ -75,10 +70,11 @@ def load_catalog() -> Catalog:
         names.add(name.casefold())
         identities.add(identity)
         ligands.append(Ligand(name, identity, substance.smiles, forms))
-    products = tuple(Product(**item) for item in data["products"])
-    listed = {p.catalyst for p in products}
-    if listed - catalysts or len(listed) != len(products):
-        raise ValueError("Commercial entries must map uniquely to a panel precatalyst.")
+    products = tuple(
+        entry.product
+        for entry in load_products()
+        if entry.status == "linked" and entry.product.name in catalysts
+    )
     return Catalog(data["version"], tuple(ligands), products)
 
 

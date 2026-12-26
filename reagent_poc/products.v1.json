@@ -1,0 +1,443 @@
+{
+  "version": "products.1",
+  "products": [
+    {
+      "supplier": "Johnson Matthey",
+      "code": "Pd-152",
+      "name": "QPhos Pd(crotyl)Cl",
+      "cas": "1252598-33-6",
+      "url": "https://matthey.com/products-and-markets/pgms-and-circularity/pgm-chemicals-and-catalysts/catalysts/pd-152",
+      "as_of": "2026-12-26",
+      "form": "complex",
+      "details": "Crotyl chloride complex with a ferrocenyl phosphine ligand.",
+      "ligand": "QPhos",
+      "precursor": "Pd(crotyl)Cl"
+    },
+    {
+      "supplier": "Johnson Matthey",
+      "code": "Pd-161",
+      "name": "AmPhos Pd(crotyl)Cl",
+      "cas": "1334497-06-1",
+      "url": "https://matthey.com/products-and-markets/pgms-and-circularity/pgm-chemicals-and-catalysts/catalysts/pd-161",
+      "as_of": "2026-12-26",
+      "form": "complex",
+      "details": "Crotyl chloride complex with AmPhos.",
+      "ligand": "AmPhos",
+      "precursor": "Pd(crotyl)Cl",
+      "conflict": "The supplier's kit lists CAS 1334497-00-5 for Pd-161. The individual product page lists 1334497-06-1.",
+      "conflict_url": "https://matthey.com/products-and-markets/pgms-and-circularity/pgm-chemicals-and-catalysts/catalysts/phosphine-pi-allyl-catalyst-kit"
+    },
+    {
+      "supplier": "Johnson Matthey",
+      "code": "Pd-162",
+      "name": "P(tBu)3 Pd(crotyl)Cl",
+      "cas": "1334497-00-5",
+      "url": "https://matthey.com/products-and-markets/pgms-and-circularity/pgm-chemicals-and-catalysts/catalysts/pd-162",
+      "as_of": "2026-12-26",
+      "form": "complex",
+      "details": "Crotyl chloride complex with tri-tert-butylphosphine.",
+      "ligand": "P(tBu)3",
+      "precursor": "Pd(crotyl)Cl",
+      "conflict": "The supplier's kit assigns CAS 1334497-00-5 to both Pd-161 and Pd-162. It gives a molecular weight of 560.11 for Pd-162, while the individual product page gives 399.29. The identifier attribution needs review.",
+      "conflict_url": "https://matthey.com/products-and-markets/pgms-and-circularity/pgm-chemicals-and-catalysts/catalysts/phosphine-pi-allyl-catalyst-kit"
+    },
+    {
+      "supplier": "Johnson Matthey",
+      "code": "Pd-170",
+      "name": "XPhos Pd(crotyl)Cl",
+      "cas": "1798782-02-1",
+      "url": "https://matthey.com/products-and-markets/pgms-and-circularity/pgm-chemicals-and-catalysts/catalysts/pd-170",
+      "as_of": "2026-12-26",
+      "form": "complex",
+      "details": "Palladium(II) crotyl chloride with bound XPhos.",
+      "ligand": "XPhos",
+      "precursor": "Pd(crotyl)Cl"
+    },
+    {
+      "supplier": "Johnson Matthey",
+      "code": "Pd-171",
+      "name": "RuPhos Pd(crotyl)Cl",
+      "cas": "1798781-96-0",
+      "url": "https://matthey.com/products-and-markets/pgms-and-circularity/pgm-chemicals-and-catalysts/catalysts/pd-171",
+      "as_of": "2026-12-26",
+      "form": "complex",
+      "details": "Palladium(II) crotyl chloride with bound RuPhos.",
+      "ligand": "RuPhos",
+      "precursor": "Pd(crotyl)Cl"
+    },
+    {
+      "supplier": "Johnson Matthey",
+      "code": "Pd-172",
+      "name": "SPhos Pd(crotyl)Cl",
+      "cas": "1798781-99-3",
+      "url": "https://matthey.com/products-and-markets/pgms-and-circularity/pgm-chemicals-and-catalysts/catalysts/pd-172",
+      "as_of": "2026-12-26",
+      "form": "complex",
+      "details": "Palladium(II) crotyl chloride with bound SPhos.",
+      "ligand": "SPhos",
+      "precursor": "Pd(crotyl)Cl"
+    },
+    {
+      "supplier": "Johnson Matthey",
+      "code": "Pd-173",
+      "name": "BrettPhos Pd(crotyl)OTf",
+      "cas": "1798782-11-2",
+      "url": "https://matthey.com/products-and-markets/pgms-and-circularity/pgm-chemicals-and-catalysts/catalysts/pd-173",
+      "as_of": "2026-12-26",
+      "form": "complex",
+      "details": "Supplier name [BrettPhos Pd(crotyl)]OTf. Triflate counterion.",
+      "ligand": "BrettPhos",
+      "precursor": "Pd(crotyl)OTf"
+    },
+    {
+      "supplier": "Johnson Matthey",
+      "code": "Pd-174",
+      "name": "tBuXPhos Pd(allyl)OTf",
+      "cas": "1798782-25-8",
+      "url": "https://matthey.com/products-and-markets/pgms-and-circularity/pgm-chemicals-and-catalysts/catalysts/pd-174",
+      "as_of": "2026-12-26",
+      "form": "complex",
+      "details": "Supplier name [tBuXPhos Pd(allyl)]OTf. Triflate counterion.",
+      "ligand": "tBuXPhos",
+      "precursor": "Pd(allyl)OTf"
+    },
+    {
+      "supplier": "Johnson Matthey",
+      "code": "Pd-175",
+      "name": "tBuBrettPhos Pd(allyl)OTf",
+      "cas": "1798782-15-6",
+      "url": "https://matthey.com/products-and-markets/pgms-and-circularity/pgm-chemicals-and-catalysts/catalysts/pd-175",
+      "as_of": "2026-12-26",
+      "form": "complex",
+      "details": "Supplier name [tBuBrettPhos Pd(allyl)]OTf. Triflate counterion.",
+      "ligand": "tBuBrettPhos",
+      "precursor": "Pd(allyl)OTf",
+      "conflict": "The supplier's kit lists CAS 1798782-17-8 for Pd-175. The individual product page lists 1798782-15-6.",
+      "conflict_url": "https://matthey.com/products-and-markets/pgms-and-circularity/pgm-chemicals-and-catalysts/catalysts/phosphine-pi-allyl-catalyst-kit"
+    },
+    {
+      "supplier": "Johnson Matthey",
+      "code": "Pd-176",
+      "name": "(R)-BINAP Pd(allyl)Cl",
+      "cas": "879689-47-1",
+      "url": "https://matthey.com/products-and-markets/pgms-and-circularity/pgm-chemicals-and-catalysts/catalysts/pd-176",
+      "as_of": "2026-12-26",
+      "form": "complex",
+      "details": "Supplier name [(R)-BINAP Pd(allyl)]Cl. The ligand has specified axial configuration.",
+      "ligand": "(R)-BINAP",
+      "precursor": "Pd(allyl)Cl"
+    },
+    {
+      "supplier": "Johnson Matthey",
+      "code": "Pd-177",
+      "name": "XantPhos Pd(allyl)Cl",
+      "cas": "879689-28-8",
+      "url": "https://matthey.com/products-and-markets/pgms-and-circularity/pgm-chemicals-and-catalysts/catalysts/pd-177",
+      "as_of": "2026-12-26",
+      "form": "complex",
+      "details": "Supplier name [XantPhos Pd(allyl)]Cl. Chloride counterion.",
+      "ligand": "XantPhos",
+      "precursor": "Pd(allyl)Cl"
+    },
+    {
+      "supplier": "Johnson Matthey",
+      "code": "Pd-180",
+      "name": "BippyPhos Pd(allyl)OTf",
+      "cas": "1846558-62-0",
+      "url": "https://matthey.com/products-and-markets/pgms-and-circularity/pgm-chemicals-and-catalysts/catalysts/pd-180",
+      "as_of": "2026-12-26",
+      "form": "complex",
+      "details": "Supplier name [BippyPhos Pd(allyl)]OTf. Triflate counterion.",
+      "ligand": "BippyPhos",
+      "precursor": "Pd(allyl)OTf",
+      "conflict": "The registry alias BippyPhos Pd(allyl)OTf points to CAS 1798782-33-8, also a depositor synonym for PubChem CID 178188631. The supplier lists 1846558-62-0.",
+      "conflict_url": "https://pubchem.ncbi.nlm.nih.gov/compound/178188631"
+    },
+    {
+      "supplier": "Johnson Matthey",
+      "code": "Pd-191",
+      "name": "SPhos Pd(allyl)OTf",
+      "cas": "1846557-10-5",
+      "url": "https://matthey.com/products-and-markets/pgms-and-circularity/pgm-chemicals-and-catalysts/catalysts/pd-191",
+      "as_of": "2026-12-26",
+      "form": "complex",
+      "details": "Supplier name [SPhos Pd(allyl)]OTf. Triflate counterion.",
+      "ligand": "SPhos",
+      "precursor": "Pd(allyl)OTf"
+    },
+    {
+      "supplier": "Sigma-Aldrich",
+      "code": "741825",
+      "name": "XPhos Pd G2",
+      "cas": "1310584-14-5",
+      "url": "https://www.sigmaaldrich.com/US/en/product/aldrich/741825",
+      "as_of": "2026-12-26",
+      "form": "complex",
+      "details": "Second-generation XPhos palladacycle, solid.",
+      "ligand": "XPhos",
+      "precursor": "Pd G2"
+    },
+    {
+      "supplier": "Sigma-Aldrich",
+      "code": "763381",
+      "name": "XPhos Pd G3 (1:1 MTBE adduct)",
+      "cas": "1445085-55-1",
+      "url": "https://www.sigmaaldrich.com/US/en/product/aldrich/763381",
+      "as_of": "2026-12-26",
+      "form": "complex",
+      "details": "The supplier lists a 1:1 MTBE adduct of the methanesulfonate palladacycle. The displayed formula C46H62NO3PPdS covers the parent complex only.",
+      "ligand": "XPhos",
+      "precursor": "Pd G3",
+      "components": [
+        "XPhos Pd G3",
+        "MTBE"
+      ],
+      "conflict": "CAS 1445085-55-1 also identifies the parent complex. The listing specifies an MTBE adduct. The supplied form needs separate confirmation.",
+      "conflict_url": "https://pubchem.ncbi.nlm.nih.gov/compound/71540322"
+    },
+    {
+      "supplier": "Sigma-Aldrich",
+      "code": "762822",
+      "name": "meCgPPh Pd G3",
+      "cas": "2230788-58-4",
+      "url": "https://www.sigmaaldrich.com/US/en/product/aldrich/762822",
+      "as_of": "2026-12-26",
+      "form": "complex",
+      "details": "Solid palladium(II) methanesulfonate complex. The supplier lists meCgPPh Pd G3 as a synonym.",
+      "ligand": "meCgPPh",
+      "precursor": "Pd G3"
+    },
+    {
+      "supplier": "Sigma-Aldrich",
+      "code": "792357",
+      "name": "MorDalphos Pd G3",
+      "cas": "2222690-89-1",
+      "url": "https://www.sigmaaldrich.com/US/en/product/aldrich/792357",
+      "as_of": "2026-12-26",
+      "form": "complex",
+      "details": "Third-generation palladacycle with MorDalphos and methanesulfonate.",
+      "ligand": "MorDalphos",
+      "precursor": "Pd G3"
+    },
+    {
+      "supplier": "Combi-Blocks",
+      "code": "QN-6088",
+      "name": "rac-BINAP Pd G3",
+      "cas": "2151915-22-7",
+      "url": "https://www.combi-blocks.com/msds/QN-6088.pdf",
+      "as_of": "2026-12-26",
+      "form": "complex",
+      "details": "The supplier identifies the racemic complex as Rac-BINAP-Pd-G3 in section 1 of its safety data sheet.",
+      "ligand": "rac-BINAP",
+      "precursor": "Pd G3"
+    },
+    {
+      "supplier": "TCI",
+      "code": "D5038",
+      "name": "XPhos",
+      "cas": "564483-18-7",
+      "url": "https://www.tcichemicals.com/US/en/p/D5038",
+      "as_of": "2026-12-26",
+      "form": "substance",
+      "details": "Free ligand, 2-dicyclohexylphosphino-2',4',6'-triisopropylbiphenyl, >98.0% by GC."
+    },
+    {
+      "supplier": "TCI",
+      "code": "R0302",
+      "name": "XPhos",
+      "active": "XPhos",
+      "cas": "564483-18-7",
+      "url": "https://www.tcichemicals.com/US/en/p/R0302",
+      "as_of": "2026-12-26",
+      "form": "capsule",
+      "details": "Approximately 0.125 mmol of free XPhos per HPMC capsule.",
+      "components": [
+        "XPhos",
+        "HPMC"
+      ]
+    },
+    {
+      "supplier": "TCI",
+      "code": "F1202",
+      "name": "Formic Acid - Triethylamine (5:2) Azeotrope",
+      "cas": "15077-13-1",
+      "url": "https://www.tcichemicals.com/US/en/p/F1202",
+      "as_of": "2026-12-26",
+      "form": "premix",
+      "details": "The supplier reports a 5:2 formic acid to triethylamine ratio. The CAS identifies the azeotrope.",
+      "components": [
+        "Formic Acid",
+        "Triethylamine"
+      ]
+    },
+    {
+      "supplier": "Sigma-Aldrich",
+      "code": "215554",
+      "name": "CuI",
+      "cas": "7681-65-4",
+      "url": "https://www.sigmaaldrich.com/US/en/product/aldrich/215554",
+      "as_of": "2026-12-26",
+      "form": "substance",
+      "details": "Copper(I) iodide, 99.999% on a trace metals basis."
+    },
+    {
+      "supplier": "Sigma-Aldrich",
+      "code": "223387",
+      "name": "Nickel(II) chloride hexahydrate",
+      "cas": "7791-20-0",
+      "url": "https://www.sigmaaldrich.com/US/en/product/sigald/223387",
+      "as_of": "2026-12-26",
+      "form": "hydrate",
+      "details": "NiCl2·6H2O. The CAS identifies the hexahydrate."
+    },
+    {
+      "supplier": "Sigma-Aldrich",
+      "code": "205699",
+      "name": "Palladium on carbon",
+      "aliases": ["Pd/C"],
+      "url": "https://www.sigmaaldrich.com/US/en/product/aldrich/205699",
+      "as_of": "2026-12-26",
+      "form": "supported",
+      "details": "Powder with 10 wt.% palladium on activated carbon.",
+      "components": [
+        "Palladium",
+        "Activated carbon"
+      ]
+    },
+    {
+      "supplier": "Sigma-Aldrich",
+      "code": "RDD019",
+      "name": "K3PO4",
+      "cas": "7778-53-2",
+      "url": "https://www.sigmaaldrich.com/US/en/product/sigma/rdd019",
+      "as_of": "2026-12-26",
+      "form": "substance",
+      "details": "Potassium phosphate tribasic, anhydrous, free-flowing reagent grade."
+    },
+    {
+      "supplier": "Sigma-Aldrich",
+      "code": "202126",
+      "name": "Cs2CO3",
+      "cas": "534-17-8",
+      "url": "https://www.sigmaaldrich.com/US/en/product/aldrich/202126",
+      "as_of": "2026-12-26",
+      "form": "substance",
+      "details": "Cesium carbonate, 99.9% on a trace metals basis."
+    },
+    {
+      "supplier": "Sigma-Aldrich",
+      "code": "900501",
+      "name": "K2CO3",
+      "cas": "584-08-7",
+      "url": "https://www.sigmaaldrich.com/US/en/product/sigald/900501",
+      "as_of": "2026-12-26",
+      "form": "substance",
+      "details": "Potassium carbonate, anhydrous, free-flowing, 99%."
+    },
+    {
+      "supplier": "Sigma-Aldrich",
+      "code": "387649",
+      "name": "DIPEA",
+      "cas": "7087-68-5",
+      "url": "https://www.sigmaaldrich.com/US/en/product/sial/387649",
+      "as_of": "2026-12-26",
+      "form": "substance",
+      "details": "N,N-Diisopropylethylamine, redistilled liquid, 99.5%."
+    },
+    {
+      "supplier": "Sigma-Aldrich",
+      "code": "186171",
+      "name": "n-Butyllithium solution",
+      "aliases": ["n-Butyllithium (in hexanes)"],
+      "active": "n-Butyllithium",
+      "cas": "109-72-8",
+      "url": "https://www.sigmaaldrich.com/US/en/product/aldrich/186171",
+      "as_of": "2026-12-26",
+      "form": "solution",
+      "details": "1.6 M in hexanes. The CAS refers to n-butyllithium.",
+      "components": [
+        "n-Butyllithium",
+        "hexanes"
+      ]
+    },
+    {
+      "supplier": "Sigma-Aldrich",
+      "code": "T6508",
+      "name": "TFA",
+      "cas": "76-05-1",
+      "url": "https://www.sigmaaldrich.com/US/en/product/sigald/t6508",
+      "as_of": "2026-12-26",
+      "form": "substance",
+      "details": "ReagentPlus grade, 99% trifluoroacetic acid."
+    },
+    {
+      "supplier": "Sigma-Aldrich",
+      "code": "244511",
+      "name": "PhMe",
+      "cas": "108-88-3",
+      "url": "https://www.sigmaaldrich.com/US/en/product/sial/244511",
+      "as_of": "2026-12-26",
+      "form": "substance",
+      "details": "Toluene, anhydrous, 99.8%."
+    },
+    {
+      "supplier": "Sigma-Aldrich",
+      "code": "276855",
+      "name": "DMSO",
+      "cas": "67-68-5",
+      "url": "https://www.sigmaaldrich.com/US/en/product/sial/276855",
+      "as_of": "2026-12-26",
+      "form": "substance",
+      "details": "Dimethyl sulfoxide, anhydrous, at least 99.9%."
+    },
+    {
+      "supplier": "Sigma-Aldrich",
+      "code": "38370",
+      "name": "DIC",
+      "cas": "693-13-0",
+      "url": "https://www.sigmaaldrich.com/US/en/product/sial/38370",
+      "as_of": "2026-12-26",
+      "form": "substance",
+      "details": "N,N'-Diisopropylcarbodiimide for peptide synthesis, at least 98.0% by GC."
+    },
+    {
+      "supplier": "Sigma-Aldrich",
+      "code": "445460",
+      "name": "HATU",
+      "cas": "148893-10-1",
+      "url": "https://www.sigmaaldrich.com/US/en/product/aldrich/445460",
+      "as_of": "2026-12-26",
+      "form": "substance",
+      "details": "Hexafluorophosphate salt, 97%, for peptide synthesis."
+    },
+    {
+      "supplier": "Sigma-Aldrich",
+      "code": "213462",
+      "name": "Sodium borohydride",
+      "cas": "16940-66-2",
+      "url": "https://www.sigmaaldrich.com/US/en/product/aldrich/213462",
+      "as_of": "2026-12-26",
+      "form": "substance",
+      "details": "ReagentPlus grade, 99% sodium borohydride."
+    },
+    {
+      "supplier": "Sigma-Aldrich",
+      "code": "60489",
+      "name": "Potassium persulfate",
+      "cas": "7727-21-1",
+      "url": "https://www.sigmaaldrich.com/US/en/product/sigma/60489",
+      "as_of": "2026-12-26",
+      "form": "substance",
+      "details": "Potassium peroxodisulfate, ACS reagent grade."
+    },
+    {
+      "supplier": "Sigma-Aldrich",
+      "code": "KITALYSIS-48LG",
+      "name": "KitAlysis 48-Phosphine Ligand Screening Plate",
+      "url": "https://www.sigmaaldrich.com/DE/en/product/aldrich/kitalysis48lg",
+      "as_of": "2026-12-26",
+      "form": "kit",
+      "details": "96 wells with 48 phosphine ligands, two wells per ligand and 1 micromole per well. Individual well assignments are not included here."
+    }
+  ]
+}

@@ -1,12 +1,5 @@
 {
-  "version": "pd-ligands.1",
-  "products": [
-    {"catalyst":"XPhos Pd(crotyl)Cl","supplier":"Johnson Matthey","product":"Pd-170","cas":"1798782-02-1","url":"https://matthey.com/products-and-markets/pgms-and-circularity/pgm-chemicals-and-catalysts/catalysts/pd-170"},
-    {"catalyst":"SPhos Pd(crotyl)Cl","supplier":"Johnson Matthey","product":"Pd-172","cas":"1798781-99-3","url":"https://matthey.com/products-and-markets/pgms-and-circularity/pgm-chemicals-and-catalysts/catalysts/pd-172"},
-    {"catalyst":"RuPhos Pd(crotyl)Cl","supplier":"Johnson Matthey","product":"Pd-171","cas":"1798781-96-0","url":"https://matthey.com/products-and-markets/pgms-and-circularity/pgm-chemicals-and-catalysts/catalysts/pd-171"},
-    {"catalyst":"P(tBu)3 Pd(crotyl)Cl","supplier":"Johnson Matthey","product":"Pd-162","cas":"1334497-00-5","url":"https://matthey.com/products-and-markets/pgms-and-circularity/pgm-chemicals-and-catalysts/catalysts/pd-162"},
-    {"catalyst":"AmPhos Pd(crotyl)Cl","supplier":"Johnson Matthey","product":"Pd-161","cas":"1334497-06-1","url":"https://matthey.com/products-and-markets/pgms-and-circularity/pgm-chemicals-and-catalysts/catalysts/pd-161"}
-  ],
+  "version": "pd-ligands.2",
   "ligands": [
     {"name": "XPhos", "id": "cas:564483-18-7", "forms": {"Pd(crotyl)Cl": "XPhos Pd(crotyl)Cl", "Pd G2": "XPhos Pd G2", "Pd G3": "XPhos Pd G3", "Pd G4": "XPhos Pd G4"}},
     {"name": "SPhos", "id": "cas:657408-07-6", "forms": {"Pd(crotyl)Cl": "SPhos Pd(crotyl)Cl", "Pd G2": "SPhos Pd G2", "Pd G4": "SPhos Pd G4"}},

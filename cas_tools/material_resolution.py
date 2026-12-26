@@ -18,7 +18,7 @@ from typing import Any, Literal, Mapping
 from rdkit import Chem, rdBase
 
 from condition_registry import get_registry
-from condition_registry.normalization import normalize_cas
+from condition_registry.normalization import normalize_cas, normalize_chemical_name
 from reactive_taxonomy.chemistry.molecule_components import concrete_material_side
 from reactive_taxonomy.chemistry.rdkit_utils import parse_smiles
 
@@ -38,10 +38,6 @@ def _structure(text: str) -> tuple[str | None, str | None]:
     with rdBase.BlockLogs():
         identity, issue = stock_identity(text)
     return (identity.canonical_smiles if identity else None), issue
-
-
-def _name_key(text: str) -> str:
-    return " ".join(text.casefold().split())
 
 
 @dataclass(frozen=True)
@@ -133,7 +129,7 @@ def _local_records(path: Path) -> dict[tuple[str, str], list[MaterialCandidate]]
                 aliases.append(row.get("original_name", ""))
             for label in (name, *aliases):
                 if label:
-                    records["name", _name_key(label)].append(candidate)
+                    records["name", normalize_chemical_name(label)].append(candidate)
     return records
 
 
@@ -152,17 +148,12 @@ class MaterialResolver:
         self._registry = get_registry()
 
     def _lookup(self, value: str, kind: str) -> list[MaterialCandidate]:
-        key = _name_key(value) if kind == "name" else value
+        key = normalize_chemical_name(value) if kind == "name" else value
         claims = list(self._local.get((kind, key), ()))
         match = self._registry.resolve_identifier(value, identifier_type=kind)
         for sid in match.candidates or ((match.substance.substance_id,) if match.substance else ()):
             substance = self._registry.resolve_id(sid).substance
             if substance is None or substance.status != "active":
-                continue
-            if kind == "name" and not any(
-                _name_key(label) == key for label in (substance.canonical_name, *substance.aliases)
-            ):
-                # Registry punctuation folding can otherwise collapse a charge or stereo label.
                 continue
             smiles = _structure(substance.smiles)[0] if substance.smiles else None
             if kind == "smiles" and smiles != value:

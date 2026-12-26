@@ -1,5 +1,11 @@
 # Material evidence for conditions and retrosynthesis
 
+For source-specific abbreviations, co-reported identifiers, supplier codes and
+precatalyst relationships, use the [reagent library pilot](../../reagent_poc/README.md).
+It shares chemical IDs with the registry. In an investigation, call the
+library in a recorded Python script and pin the catalog and any local review
+file as artifacts. The pilot leaves route stopping policies unchanged.
+
 Use `w.precedents()` to retrieve a reported experiment. Use `w.materials()` to
 identify its ingredients, inspect stock records and check proposed starting
 materials. The two libraries share a workspace and cite saved calls. Neither

@@ -39,8 +39,9 @@ def _well(name="XPhos", coordinate="A1", area=0.0, **overrides):
 def test_structural_neighbors_use_registry_and_preserve_unknowns():
     catalog = load_catalog()
     assert catalog.get("cas:564483-18-7") == catalog.get("xphos")
-    assert catalog.product_for("XPhos Pd(crotyl)Cl").product == "Pd-170"
-    assert catalog.product_for("XPhos Pd G2") is None
+    assert catalog.product_for("XPhos Pd(crotyl)Cl").code == "Pd-170"
+    assert catalog.product_for("XPhos Pd G2").code == "741825"
+    assert catalog.product_for("XPhos Pd G3") is None
     neighbors = {r.name: r.tanimoto for r in structural_neighbors("XPhos")}
     assert 0 < neighbors["SPhos"] < 1
     assert neighbors["SPhos"] > neighbors["XantPhos"]

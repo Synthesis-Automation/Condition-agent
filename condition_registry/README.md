@@ -52,6 +52,24 @@ preferences are owned by `condition_recommender`.
 
 ## Resolution
 
+For several identifiers reported together, use the evidence-aware resolver.
+It preserves the claims, rejects contradictions and returns review-only
+suggestions separately from the selected identity.
+
+```python
+from condition_registry import IdentityResolver
+
+resolver = IdentityResolver()
+assert resolver.resolve("EtOH", cas="64-17-5", smiles="CCO").substance_id == "cas:64-17-5"
+assert resolver.resolve("EtOH", cas="108-88-3").status == "conflict"
+assert resolver.resolve("BINAP").status == "ambiguous"
+```
+
+Name profiles v2 retain formula case, primes, stereochemical signs and
+Unicode. Recheck previously normalized imports before using them with these
+definitions. For reviewed local shorthand, supplier forms and Roche label
+audits, see [the reagent library](../reagent_poc/README.md).
+
 Resolution is exact and conservative. CAS values require a valid checksum.
 Names resolve through canonical names and typed aliases. SMILES resolve through
 canonical isomeric structures. Shared names or structures return an ambiguous

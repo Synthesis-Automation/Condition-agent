@@ -12,6 +12,8 @@ from pathlib import Path
 
 from rdkit import rdBase
 
+from condition_registry.normalization import normalize_chemical_name
+
 from .commercial_stock import commercial_stock_rows
 from .molecule_index import MoleculeIndexBuildReport, build_canonical_molecule_index
 from .stock_check import stock_identity
@@ -72,7 +74,7 @@ def build_local_stock(
             original_name = row[name_column]
             name = " ".join(original_name.split())
             if form and name:
-                forms_by_name[name.casefold()].add(form)
+                forms_by_name[normalize_chemical_name(name)].add(form)
             rows.append(dict(
                 material_id=material_id, original_name=original_name, name=name,
                 specification=row[spec_column].strip(), cas=row[cas_column].strip(),
@@ -84,7 +86,7 @@ def build_local_stock(
 
     candidates: dict[tuple[str, str], dict[str, tuple[str, str]]] = defaultdict(dict)
     for row in rows:
-        name, form = row["name"].casefold(), row["canonical_smiles"]
+        name, form = normalize_chemical_name(row["name"]), row["canonical_smiles"]
         if not name:
             row["name_issue"] = "missing_name"
         elif name in _GENERIC_NAMES or re.fullmatch(r"[\d\s-]+", name):

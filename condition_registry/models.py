@@ -165,7 +165,7 @@ class Substance:
                     identifier_type="legacy_name",
                     value=alias,
                     source="Substance.aliases compatibility field",
-                    normalization_profile="chemical_name_v1",
+                    normalization_profile="chemical_name_v2",
                 )
             )
         object.__setattr__(self, "identifiers", tuple(identifiers))

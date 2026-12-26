@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from cas_tools.local_stock import build_local_stock
 from cas_tools.material_resolution import MaterialIdentity, MaterialResolver
 from cas_tools.molecule_index import build_canonical_molecule_index
 from condition_registry import ConditionRegistry, Substance
@@ -77,6 +78,24 @@ def test_competing_local_registry_and_graph_claims_abstain(resolver: MaterialRes
         assert MaterialIdentity.from_dict(ambiguous.to_dict()) == ambiguous
     assert resolver.resolve("CO", kind="smiles").smiles == "CO"
     assert resolver.resolve("cas:109-99-9", kind="substance_id").smiles == "C1CCOC1"
+
+
+def test_stock_audit_and_lookup_use_the_same_case_sensitive_formulas(tmp_path: Path) -> None:
+    source, db = tmp_path / "forms.csv", tmp_path / "local.sqlite"
+    with source.open("w", encoding="utf-8", newline="") as stream:
+        csv.writer(stream).writerows([
+            ("序号", "名称", "物料.规格型号", "CAS", "SMILES"),
+            ("1", "Co", "", "7440-48-4", "[Co]"),
+            ("2", "CO", "", "630-08-0", "[C-]#[O+]"),
+        ])
+    report = build_local_stock(source, db, tmp_path / "cleaned.csv")
+    assert report.name_status_counts == {"as_listed": 2}
+    resolver = MaterialResolver(db)
+    assert resolver.resolve("Co", kind="name").smiles == "[Co]"
+    assert resolver.resolve("CO", kind="name").smiles == "[C-]#[O+]"
+    assert resolver.resolve("CO", kind="smiles").smiles == "CO"
+    assert resolver.resolve("CO").status == "ambiguous"
+    assert resolver.resolve("N,N′-Dimethylethylenediamine", kind="name").cas == "110-70-3"
 
 
 def test_invalid_or_partial_identifiers_never_resolve_from_a_prefix(
