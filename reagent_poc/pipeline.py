@@ -11,10 +11,13 @@ from pathlib import Path
 from typing import Any
 
 from condition_registry import get_registry
+from condition_registry.ionic_groups import ION_GROUP_VERSION
 
 from .audit import ligand_observation
 from .graph_checks import identity_conflict
 from .library import ROCHE_SCOPE, ReagentLibrary, source_marker
+from .salt_demand import salt_recovery
+from .salts import PARTITION_VERSION
 from .suppliers import enrich_suppliers, product_proposals
 
 HOME = Path(__file__).resolve().parents[1] / "results/ai_native/reagent_v02"
@@ -53,6 +56,11 @@ def benchmark_panel(demand_sha256: str, size: int) -> dict | None:
     return None
 
 
+def reported_digest(demand: dict) -> str:
+    """Keep the original benchmark membership independent of auxiliary hypotheses."""
+    return digest({k: v for k, v in demand.items() if k != "ion_contexts"})
+
+
 def resolve_demand(row: dict, library: ReagentLibrary) -> dict:
     """Keep the original claims together. A source column is never a role assignment."""
     claims = row["identifiers"]
@@ -64,7 +72,9 @@ def resolve_demand(row: dict, library: ReagentLibrary) -> dict:
     unsupported = False
     for claim in claims:
         kind, value = claim["identifier_type"], claim["value"].strip()
-        key = {"name": "query", "cas": "cas", "smiles": "smiles"}.get(kind)
+        key = {"name": "query", "cas": "cas", "smiles": "smiles", "mfcd": "mfcd"}.get(
+            kind
+        )
         if not key or not value or args.get(key, value) != value:
             unsupported = True
         else:
@@ -95,6 +105,8 @@ def resolve_demand(row: dict, library: ReagentLibrary) -> dict:
             warnings=["REPEATED_OR_UNSUPPORTED_IDENTIFIER"],
         )
     report = library.lookup(**args, scope=scope)
+    if report.source_review:
+        result["source_review"] = asdict(report.source_review)
     identity = report.identity
     conflicts = [
         asdict(e.product)
@@ -131,6 +143,7 @@ def resolve_demand(row: dict, library: ReagentLibrary) -> dict:
         and not report.listings
         and not {
             "CHARGED_FRAGMENT_CHECK_WHOLE_FORM",
+            "SOURCE_GRAPH_REVIEW",
             "DISPUTED_REGISTRY_GRAPH",
             "INCOMPLETE_REGISTRY_GRAPH",
         }.intersection(report.warnings)
@@ -239,6 +252,7 @@ def compile_catalog(
         for scope, n in included.items()
     ):
         raise ValueError("Demand rows exceed source counts")
+    salts = salt_recovery(demand, rows)
     ranked = ranked_materials(rows)
     if panel is None:
         panel = freeze_panel(ranked, size)
@@ -273,6 +287,10 @@ def compile_catalog(
         "product_version": library.product_version,
         "definition_sha256": definition_digest(),
         "demand_sha256": digest(demand),
+        "reported_sha256": reported_digest(demand),
+        "salt_recovery": salts,
+        "salt_witnesses": demand["ion_contexts"]["matches"] if salts else {},
+        "salt_partitions": demand["ion_contexts"]["partitions"] if salts else {},
         "sources": demand["sources"],
         "rows": rows,
         "ranked": ranked,
@@ -285,8 +303,13 @@ def compile_catalog(
 def definition_digest() -> str:
     """Invalidate published evidence when a panel relationship or hold changes."""
     return digest(
-        [
+        [ION_GROUP_VERSION, PARTITION_VERSION]
+        + [
             json.loads(Path(__file__).with_name(filename).read_text("utf-8"))
-            for filename in ("graph_checks.v1.json", "pd_ligands.v1.json")
+            for filename in (
+                "graph_checks.v1.json",
+                "pd_ligands.v1.json",
+                "roche_labels.v1.json",
+            )
         ]
     )

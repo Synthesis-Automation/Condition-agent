@@ -5,6 +5,16 @@
 .rv-stat+.rv-stat {border-left:1px solid var(--line)}
 .rv-stat strong {font-weight:620; font-size:23px}
 .rv-stat:nth-child(2) strong {color:var(--accent)}
+.rv-identities {font-size:13px; line-height:1.55; color:var(--sub); font-variant-numeric:tabular-nums}
+.rv-identities strong {color:var(--accent)}
+.rv-inferred {color:var(--warn); background:var(--cream); border-style:dashed}
+.rv-salt-ref {font-size:13px; font-weight:400; overflow-wrap:anywhere}
+.rv-ion-list {margin:0; padding:0; list-style:none; overflow-wrap:anywhere}
+.rv-ion-list li {display:grid; grid-template-columns:minmax(0,1fr) minmax(0,0.65fr);
+  gap:5px 16px; padding:10px 0; border-top:1px solid var(--line); align-items:center}
+.rg-content .rv-ion-list details {margin-top:5px}
+.rv-originals .raw-ids {grid-template-columns:fit-content(53%) minmax(0,1fr)}
+.rv-salt-counts {font-variant-numeric:tabular-nums; text-align:right}
 .rv-grid {display:grid; grid-template-columns:minmax(0,1fr); font-size:13px}
 .rv-grid>.rg-row {padding:14px 0 7px}
 .rv-line {display:grid; grid-template-columns:minmax(0,1.4fr) repeat(4,minmax(0,1fr));
@@ -51,6 +61,8 @@
   .rv-line {gap:7px 10px}
 }
 @media (max-width:720px) {
+  .rv-ion-list li {grid-template-columns:minmax(0,1fr)}
+  .rv-salt-counts {text-align:left}
   .rv-columns {grid-template-columns:minmax(0,1fr); gap:10px}
   .rv-list {max-height:215px; overflow-y:auto; scrollbar-width:thin}
   .rv-detail {padding:12px}

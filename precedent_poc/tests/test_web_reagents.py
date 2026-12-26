@@ -141,7 +141,10 @@ def test_lookup_uses_resolved_identities_and_illustrates_registered_graphs(
         )
     salt = _post(client, "lookup", query="K2CO3")
     assert salt["svg"].count('class="molecule"') == 3
-    disputed = _post(client, "lookup", query="QPhos")
+    ligand = _post(client, "lookup", query="QPhos")
+    assert ligand["status"] == "resolved" and ligand["svg"]
+    assert ligand["substance"]["cas"] == "312959-24-3"
+    disputed = _post(client, "lookup", query="QPhos", cas="384347-21-1")
     assert disputed["status"] == "conflict" and disputed["svg"] == ""
     assert _post(client, "lookup", query="cas:312959-24-3")["panel_ligand"] == "QPhos"
     assert _post(client, "lookup", smiles="CCO")["substance"]["cas"] == "64-17-5"

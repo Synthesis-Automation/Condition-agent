@@ -27,6 +27,7 @@ if TYPE_CHECKING:
     from reagent_poc.catalog import StructuralNeighbor
     from reagent_poc.library import SearchHit
     from reagent_poc.products import Listing
+    from reagent_poc.salts import SaltContext
     from reagent_poc.screens import Context, LigandReport
     from reagent_poc.workbench import ReviewBoard
 
@@ -127,6 +128,12 @@ class _Reagents:
 
         return self._catalog.library if self._catalog else ReagentLibrary()
 
+    def salt_context(self, row: dict) -> SaltContext | None:
+        """Inspect the original patent agent field, preserving unconfirmed groupings."""
+        from reagent_poc.salts import assess_observation
+
+        return self._catalog.salt_context(row) if self._catalog else assess_observation(row)
+
     def supplier_leads(self, substance_id: str) -> tuple[dict, ...]:
         """Return dated supplier graph matches, independent of formulation evidence."""
         return tuple(self._catalog.offers(substance_id)) if self._catalog else ()
@@ -137,11 +144,11 @@ class _Reagents:
 
     def lookup(
         self, query: str = "", *, cas: str = "", smiles: str = "",
-        supplier: str = "", scope: str = "",
+        supplier: str = "", scope: str = "", mfcd: str = "",
     ) -> ReagentReport:
         """Check identifiers for one material, retaining conflicts and formulation evidence."""
         return self._library.lookup(
-            query, cas=cas, smiles=smiles, supplier=supplier, scope=scope
+            query, cas=cas, smiles=smiles, supplier=supplier, scope=scope, mfcd=mfcd
         )
 
     def search(
@@ -273,6 +280,13 @@ print(x.status, x.identity, x.warnings, x.listings, x.bound_forms, x.same_precur
 
 Check identifiers from one original component together, e.g. reagents.lookup("EtOH",
 cas="64-17-5", smiles="CCO"). Use scope="roche-v2.1" only for Roche v2.1 labels.
+Preserve co-reported MDL numbers via mfcd="MFCD00012453". A code alone cannot establish supplier form.
+For patent-route ions use reagents.salt_context(row.raw). State which ions were reported.
+For status "partitioned" inspect every member of .slots and cite .witness_id. Keep
+the original ion multiplicity. "intact_graph_only" has no same-reaction witness.
+Do not split other mixed fields by charge balance, common use or registry availability.
+Label a candidate as inferred, cite a matching whole slot if available, keep holds open,
+and never count the two data sources as separate experiments or infer amounts.
 Use reagents.lookup("Pd-170", supplier="Johnson Matthey") for a supplier code.
 reagents.search("Phos", role="ligand") and reagents.products(form="complex") are leads.
 Check each candidate's identity and listing.status. Cite supplier, code, form, as_of

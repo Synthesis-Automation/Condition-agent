@@ -1,0 +1,93 @@
+{
+  "schema_version": "roche_labels.v1",
+  "scope": "roche-v2.1",
+  "source": "https://pubs.acs.org/doi/10.1021/acscentsci.5c02031",
+  "labels": {
+    "HOPO": "cas:13161-30-3",
+    "CDT": "cas:41864-22-6",
+    "AlphosPd)2cod": "material:pd-alphos-cod",
+    "DiMeIHept Cl": "material:dimeihept-cl",
+    "IHept Cl": "material:ihept-cl",
+    "IPENT Cl": "material:ipent-cl"
+  },
+  "forms": [
+    {
+      "id": "cas:2703751-81-7",
+      "ligand": "CataCXiumA",
+      "ligand_id": "cas:321921-71-5",
+      "precursor": "Pd(allyl)Cl"
+    },
+    {
+      "id": "material:pd-alphos-cod",
+      "ligand": "AlPhos",
+      "ligand_id": "cas:1805783-60-1",
+      "precursor": "Pd(0) COD"
+    },
+    {
+      "id": "cas:2097600-15-0",
+      "ligand": "AlPhos",
+      "ligand_id": "cas:1805783-60-1",
+      "precursor": "Pd G6 Br"
+    },
+    {
+      "id": "cas:3031171-47-5",
+      "ligand": "Ad-BrettPhos",
+      "ligand_id": "cas:1160861-59-5",
+      "precursor": "Pd G6 Br"
+    },
+    {
+      "id": "material:rockphos-pd-g6-br",
+      "ligand": "RockPhos",
+      "ligand_id": "cas:1262046-34-3",
+      "precursor": "Pd G6 Br"
+    },
+    {
+      "id": "material:ephos-pd-g6-br",
+      "ligand": "EPhos",
+      "ligand_id": "cas:2118959-55-8",
+      "precursor": "Pd G6 Br"
+    },
+    {
+      "id": "cas:2489525-81-5",
+      "ligand": "GPhos",
+      "ligand_id": "cas:2489243-29-8",
+      "precursor": "Pd G6 TES"
+    },
+    {
+      "id": "cas:1820817-64-8",
+      "ligand": "APhos",
+      "ligand_id": "cas:932710-63-9",
+      "precursor": "Pd G3"
+    },
+    {
+      "id": "material:vphos-pd-g3",
+      "ligand": "VPhos",
+      "ligand_id": "cas:1848244-75-6",
+      "precursor": "Pd G3"
+    },
+    {
+      "id": "material:me3-ome-tbuxphos-pd-g3",
+      "ligand": "Me3(OMe)-tBuXPhos",
+      "ligand_id": null,
+      "precursor": "Pd G3"
+    },
+    {
+      "id": "material:dimeihept-cl-pd-cinnamyl-cl",
+      "ligand": "DiMeIHept Cl",
+      "ligand_id": "material:dimeihept-cl",
+      "precursor": "Pd(cinnamyl)Cl"
+    },
+    {
+      "id": "material:pd-peppsi-ipent-cl-2-methylpyridine",
+      "ligand": "IPENT Cl",
+      "ligand_id": "material:ipent-cl",
+      "precursor": "Pd-PEPPSI o-picoline"
+    },
+    {
+      "id": "material:pd-peppsi-ihept-cl-3-chloropyridine",
+      "ligand": "IHept Cl",
+      "ligand_id": "material:ihept-cl",
+      "precursor": "Pd-PEPPSI 3-chloropyridine"
+    }
+  ]
+}

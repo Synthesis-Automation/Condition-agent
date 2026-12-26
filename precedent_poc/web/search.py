@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import csv
+from dataclasses import asdict
 from functools import lru_cache
 import json
 from pathlib import Path
 import re
+import sqlite3
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -331,7 +333,30 @@ def _bonds(row: Observation, site: str) -> list[dict]:
     return bonds
 
 
-def record(db: Database, ref: str, site: str | None = None) -> dict:
+@lru_cache(maxsize=2)
+def _salt_store(home: Path | None):
+    from reagent_poc.enrich import HOME, CatalogStore
+
+    return CatalogStore(home or HOME)
+
+
+def _salt_evidence(raw: dict, home: Path | None) -> dict:
+    if raw["source"].get("adapter_id") != "higher_level_route_source.v1":
+        return {}
+    try:
+        from reagent_poc.salts import assess_observation
+
+        board = _salt_store(home).current()
+        context = board.salt_context(raw) if board else assess_observation(raw)
+    except (ImportError, KeyError, OSError, ValueError, sqlite3.Error):
+        # A stale optional catalog cannot remove an original observation.
+        return {}
+    return {"salt_context": asdict(context)} if context else {}
+
+
+def record(
+    db: Database, ref: str, site: str | None = None, *, review_home: Path | None = None
+) -> dict:
     """Fetch one verified observation with its reported evidence and caveats."""
     row = db.get(ref)
     raw = row.raw
@@ -339,6 +364,7 @@ def record(db: Database, ref: str, site: str | None = None) -> dict:
     conditions = raw["conditions"]
     return {
         **_row(row, raw),
+        **_salt_evidence(raw, review_home),
         **({"bonds": _bonds(row, site)} if site else {}),
         "identifiers": [
             {

@@ -114,11 +114,13 @@ def _illustrated(item: dict[str, Any]) -> dict[str, Any]:
     return {**item, "svg": svg}
 
 
-def _lookup(db: Database, ref: str, site: str | None = None) -> dict[str, Any]:
+def _lookup(
+    db: Database, ref: str, site: str | None = None, review_home: Path | None = None
+) -> dict[str, Any]:
     if not ref.strip() or len(ref) > 512:
         raise ValueError("Provide a short reference or a full observation ID.")
     try:
-        return record(db, ref.strip(), site)
+        return record(db, ref.strip(), site, review_home=review_home)
     except KeyError as exc:
         raise HTTPException(404, "Citation not found in this snapshot.") from exc
 
@@ -305,7 +307,7 @@ def create_app(
             raise ValueError("Inspect one observation at a time for a site query.")
 
         def lookup(db: Database) -> list:
-            return [_lookup(db, ref, payload.site) for ref in payload.refs]
+            return [_lookup(db, ref, payload.site, review_home) for ref in payload.refs]
 
         if payload.library:
             records = await asyncio.to_thread(named, payload.library, payload.sha256, lookup)
@@ -334,7 +336,7 @@ def create_app(
             if state["libraries"].get(name, {}).get("sha256") != checksum:
                 raise ValueError("Library unavailable or changed. Reload the workspace.")
         if payload.pins:
-            await read(lambda db: [_lookup(db, ref) for ref in payload.pins])
+            await read(lambda db: [_lookup(db, ref, review_home=review_home) for ref in payload.pins])
         if payload.evidence:
             await read(verify_sources, payload.evidence)
         try:

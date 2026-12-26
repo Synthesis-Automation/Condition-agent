@@ -9,7 +9,15 @@ from pathlib import Path
 import sqlite3
 from threading import RLock
 
-from .pipeline import HOME, PROPOSALS, benchmark_panel, compile_catalog, digest, encode
+from .pipeline import (
+    HOME,
+    PROPOSALS,
+    benchmark_panel,
+    compile_catalog,
+    digest,
+    encode,
+    reported_digest,
+)
 from .workbench import ReviewBoard
 
 
@@ -157,7 +165,7 @@ def build(
     data = json.loads(source.read_text("utf-8-sig"))
     panel = None
     if not refreeze:
-        panel = store.frozen_panel() or benchmark_panel(digest(data), size)
+        panel = store.frozen_panel() or benchmark_panel(reported_digest(data), size)
     snapshot = compile_catalog(
         data,
         panel=panel,

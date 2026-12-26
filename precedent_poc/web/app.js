@@ -1705,12 +1705,12 @@ function connect() {
 }
 
 function openLinkedRecord() {
-  if (['#reagents', '#coverage', '#review', '#proposals'].includes(location.hash)) {
+  if (['#reagents', '#coverage', '#review', '#proposals', '#gaps'].includes(location.hash)) {
     const tool = location.hash.slice(1);
     history.replaceState(null, '', location.pathname + location.search);
     if (compact.matches) sidebar(false);
     if (tool === 'reagents') openReagents();
-    else if (tool === 'proposals') openReagents({ kind: 'proposals' }, null, 'review');
+    else if (tool === 'proposals' || tool === 'gaps') openReagents({ kind: tool }, null, 'review');
     else openReagents({}, null, tool);
     return;
   }

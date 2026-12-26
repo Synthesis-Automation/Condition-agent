@@ -1,5 +1,37 @@
 {
   "version": "graph_checks.1",
+  "source_reviews": [
+    {
+      "smiles": "CN(C)C(On1nnc2cccnc21)=[N+](C)C.F[P-](F)(F)(F)(F)F",
+      "title": "O-linked HATU drawing",
+      "reason": "The reported structure has an O-linked uronium group. Commercial HATU has an N-linked guanidinium N-oxide structure. Both isomers exist. Check the original reagent before assigning a product.",
+      "sources": [
+        "https://doi.org/10.1007/BF00126274",
+        "https://onlinelibrary.wiley.com/doi/10.1002/1521-3773%2820020201%2941%3A3%3C441%3A%3AAID-ANIE441%3E3.0.CO%3B2-N",
+        "https://commonchemistry.cas.org/detail?cas_rn=148893-10-1"
+      ]
+    },
+    {
+      "smiles": "CN(C)C(On1nnc2ccccc21)=[N+](C)C.F[P-](F)(F)(F)(F)F",
+      "title": "O-linked HBTU drawing",
+      "reason": "The O-linked uronium graph and the N-linked HBTU N-oxide are distinct isomers. Some supplier drawings differ from the characterized product. Check the original reagent.",
+      "sources": [
+        "https://doi.org/10.1007/BF00126274",
+        "https://onlinelibrary.wiley.com/doi/10.1002/1521-3773%2820020201%2941%3A3%3C441%3A%3AAID-ANIE441%3E3.0.CO%3B2-N",
+        "https://www.sigmaaldrich.com/US/en/product/aldrich/12804"
+      ]
+    },
+    {
+      "smiles": "CN1CC[NH+](C)C1Cl.[Cl-]",
+      "title": "Saturated chlorodimethylimidazolidinium drawing",
+      "reason": "The reported graph has two more hydrogens and a different bond order from 2-chloro-1,3-dimethylimidazolinium chloride (CAS 37091-73-9). Check the original record before selecting the reagent.",
+      "sources": [
+        "https://pubchem.ncbi.nlm.nih.gov/compound/154013821",
+        "https://pubchem.ncbi.nlm.nih.gov/compound/10176306",
+        "https://patents.google.com/patent/US7122543B2/en"
+      ]
+    }
+  ],
   "identity_holds": [
     {
       "sid": "cas:14097-15-5",

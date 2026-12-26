@@ -28,6 +28,7 @@ except ImportError:
 
 from .audit import FIELDS
 from .library import ROCHE_SCOPE, source_marker
+from .salt_demand import IonContexts
 from .source import DEFAULT_SOURCE, SOURCE_SHA256, read_source
 
 
@@ -194,6 +195,7 @@ def _snapshot(
     limit: int,
     seen: set[str],
     progress: Progress | None,
+    contexts: IonContexts | None = None,
 ) -> tuple[dict, list[dict]]:
     with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
         db.execute("PRAGMA query_only=ON")
@@ -219,6 +221,8 @@ def _snapshot(
             # The final database enforces unique observation IDs itself.
             if scope != SCOPES[-1]:
                 seen.add(ref)
+            if contexts is not None:
+                contexts.observe(scope, row)
             source = row["source"]
             record = source.get("source_record_id") or ref
             basis, parent = _parent(source, record)
@@ -249,10 +253,11 @@ def build_demand(
         raise ValueError("Use a positive per-snapshot limit")
     stats, rows = _roche(roche)
     sources = {ROCHE_SCOPE: stats}
+    contexts = IonContexts()
     seen: set[str] = set()
     for scope in SCOPES:
         stats, groups = _snapshot(
-            data / scope / "precedents.sqlite", scope, limit, seen, progress
+            data / scope / "precedents.sqlite", scope, limit, seen, progress, contexts
         )
         sources[scope] = stats
         rows.extend(groups)
@@ -270,6 +275,7 @@ def build_demand(
             "examples": "Up to two distinct parents, in source order. Roche ELN:plate:coordinate or exact observation ID.",
         },
         "sources": sources,
+        "ion_contexts": contexts.export(sources),
         "rows": rows,
     }
 

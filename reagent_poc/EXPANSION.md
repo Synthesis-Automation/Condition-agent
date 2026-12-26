@@ -1,5 +1,8 @@
 # Commercial reagent workbench v0.2
 
+For the latest measurements using the same demand and panel, see
+[High-frequency chemical identities](FREQUENT_IDENTITIES.md).
+
 The workbench answers three questions. Which materials do the local precedents
 use most often? Where do the identifiers disagree? Which exact commercial
 forms have a dated supplier record?

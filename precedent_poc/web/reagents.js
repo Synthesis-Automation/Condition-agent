@@ -1,6 +1,6 @@
 // Shared resolver, product catalog, Pd panel and local review workspace.
 import { $, el, button, picture, components, loading, copyButton } from './ui.js';
-import { reviewWorkspace, supplierLeads } from './review.js';
+import { graphReview, reviewWorkspace, supplierLeads } from './review.js';
 
 const label = (value) => value.replaceAll('_', ' ').toLowerCase();
 const hint = (text) => el('p', 'hint', text);
@@ -43,7 +43,7 @@ export function ingredientButtons(record, open, library = '', scope = '') {
     const params = {}, choices = [];
     ids.forEach((value, i) => {
       const kind = claims[i]?.identifier_type;
-      const field = kind === 'smiles' || kind === 'cas' ? kind : 'query';
+      const field = ['smiles', 'cas', 'mfcd'].includes(kind) ? kind : 'query';
       if (params[field] === value) return;
       choices.push({ field, value });
       params[field] = value;
@@ -53,6 +53,52 @@ export function ingredientButtons(record, open, library = '', scope = '') {
       { ref, ids, choices: repeated ? choices : null }));
     trigger.title = 'Look up ' + ids.join(' / ');
     box.append(trigger);
+  }
+  const salt = record.salt_context;
+  if (salt?.status === 'partitioned' && salt.witness_id && salt.slots?.length > 1) {
+    const groups = fold('Possible salts · ' + salt.slots.length + ' matching fields',
+      hint('The same patent, reaction and agent structures match these complete USPTO-Condition fields. ' +
+        'The patent route itself reports separate ions. The materials may belong to different steps or workup.'));
+    groups.className = 'rv-salt-ref';
+    for (const item of salt.slots) {
+      const inspect = () => open({ query: item.substance_id },
+        { ref, inferredIons: item.smiles.split('.'), witness: salt.witness_id });
+      groups.append(row(chip(item.name, inspect), el('code', 'mono', item.smiles)));
+    }
+    groups.append(el('code', 'mono', salt.witness_id));
+    box.append(groups);
+  }
+  if (salt?.status === 'held' && salt.witness_id &&
+      ['conflicting_partition', 'unsupported_source_slots'].includes(salt.reason)) {
+    const held = fold('Ion grouping held for review',
+      hint(salt.reason === 'conflicting_partition' ? 'Matching source records disagree about the grouping.'
+        : 'At least one source field lacks a complete, verified identity.'),
+      el('code', 'mono', salt.witness_id));
+    held.className = 'rv-salt-ref';
+    box.append(held);
+  }
+  if (salt?.status === 'held' && salt.source_review) {
+    const review = fold('Salt identity held for review', graphReview(salt.source_review, source),
+      el('code', 'mono', salt.ions.join(' · ')));
+    if (salt.witness_id) review.append(hint('Matching whole field in USPTO-Condition'),
+      el('code', 'mono', salt.witness_id));
+    review.className = 'rv-salt-ref';
+    box.append(review);
+  }
+  if (salt?.status === 'candidate' && salt.substance_id && salt.ions?.length) {
+    const inspect = () => open({ query: salt.substance_id }, { ref, inferredIons: salt.ions, witness: salt.witness_id,
+      wholeGraphOnly: salt.reason === 'intact_graph_only' });
+    const trigger = button('Inferred salt candidate · ' + (salt.name || salt.substance_id), '', inspect,
+      'rg-chip rv-inferred');
+    trigger.title = 'Inspect a possible grouping of ' + salt.ions.join(' · ');
+    box.append(trigger);
+    if (salt.witness_id) {
+      const witness = fold('USPTO-Condition match',
+        hint('The same patent, reaction and agent structures match a record with the salt in one field.'),
+        el('code', 'mono', salt.witness_id));
+      witness.className = 'rv-salt-ref';
+      box.append(witness);
+    }
   }
   if (!box.childElementCount) box.append('No ingredients listed');
   return box;
@@ -148,12 +194,13 @@ export function reagentLibrary(api, { getDraftAction, filterPrecedents }) {
     if (lookup) {
       const more = fold('More identifiers and source', el('div', 'rg-fields',
         field('CAS number', input('cas', '64-17-5', params.cas)),
+        field('MDL number', input('mfcd', 'MFCD00012453', params.mfcd)),
         field('SMILES', input('smiles', 'CCO', params.smiles)),
         field('Supplier for product code', select('supplier', 'Unspecified', options.suppliers, params.supplier)),
         field('Co-reported ligand', input('ligand', 'Ligand name', params.ligand)),
         field('Name scope', select('scope', 'General',
           [...new Set([...nameScopes, params.scope].filter(Boolean))], params.scope))));
-      more.open = !!(params.smiles || params.supplier || params.ligand || params.scope || params.cas);
+      more.open = !!(params.smiles || params.supplier || params.ligand || params.scope || params.cas || params.mfcd);
       line.append(submit('Identify'));
       const examples = row(el('span', 'hint', 'Try'), ...['XPhos', 'XPhos Pd(crotyl)Cl', 'BINAP', 'Pd/C', 'HATU']
         .map(query => chip(query, () => visit('lookup', { query }))));
@@ -171,8 +218,8 @@ export function reagentLibrary(api, { getDraftAction, filterPrecedents }) {
     }
     function run(offset = 0, record = null) {
       const query = values(form);
-      if (lookup && !query.query && !query.cas && !query.smiles) {
-        result.replaceChildren(hint('Enter a material or provide a CAS number or SMILES.'));
+      if (lookup && !query.query && !query.cas && !query.smiles && !query.mfcd) {
+        result.replaceChildren(hint('Enter a material, CAS number, MDL number or SMILES.'));
       } else if (tool === 'search' && !query.text && !query.role) {
         result.replaceChildren(hint('Choose a possible role or enter part of a name to explore the registry.'));
       } else if (lookup) {
@@ -193,6 +240,11 @@ export function reagentLibrary(api, { getDraftAction, filterPrecedents }) {
 
   const actions = {
     visit, request, getDraftAction, filterPrecedents, renderInto, source, cautions, draft,
+    async original(library, sha256, ref) {
+      const [row] = await api('evidence', { library, sha256, refs: [ref] });
+      if (row?.id !== ref) throw new Error('The original ID does not match the requested observation.');
+      return row;
+    },
     lookup: query => visit('lookup', { query }),
     afterDecision() {
       // Older reports may contain outdated identities or a stale revision.
@@ -299,11 +351,13 @@ function identityEvidence(data, origin, actions) {
     if (c.aliases.length) details.append(hint('Also known as ' + c.aliases.join(' · ')));
     if (c.smiles) details.append(el('div', 'mono', c.smiles));
     if (c.sources.length) details.append(row(...c.sources.map(url => source(url))));
-    const ids = [...new Set([...(origin?.ids || []), c.cas, c.name, ...c.aliases, c.smiles].filter(Boolean))];
+    const supplied = data.identity.claims.filter(c => ['name', 'cas', 'smiles', 'mfcd'].includes(c.kind));
+    const ids = [...new Set([...(origin?.ids || []), ...supplied.map(c => c.value),
+      c.cas, c.name, ...c.aliases, c.smiles].filter(Boolean))];
     const choice = el('select');
     ids.forEach(value => choice.append(new Option(value, value)));
     details.append(
-      row(field('Exact recorded identifier', choice),
+      row(field(origin?.inferredIons ? 'Exact identifier to search' : 'Exact recorded identifier', choice),
         button('Filter precedents', 'filter', () => actions.filterPrecedents(choice.value), 'secondary')),
       hint('Edit the active filters before searching. Only the selected spelling will match.'));
   }
@@ -337,11 +391,16 @@ const cautions = {
 function reportView(data, params, origin, actions) {
   const { lookup, visit } = actions;
   const c = data.substance;
-  const title = c?.name || params.query || params.cas || params.smiles;
+  const title = c?.name || params.query || params.cas || params.smiles || params.mfcd;
   const warnings = [...new Set([...data.identity.warnings, ...data.warnings])];
   const held = warnings.some(code => ['INCOMPLETE_REGISTRY_GRAPH', 'DISPUTED_REGISTRY_GRAPH'].includes(code));
   const view = el('div', 'rg-report');
-  if (origin) view.append(hint('Recorded in ' + origin.ref + ' · ' + origin.ids.join(' / ')));
+  if (origin?.inferredIons) {
+    view.append(warning('Inferred salt candidate for ' + origin.ref + ' · ' + origin.inferredIons.join(' · ') +
+      '. The source reports separate ions. The salt identity remains unconfirmed.'));
+    if (origin.witness) view.append(hint('Corroborating USPTO-Condition record · ' + origin.witness));
+    if (origin.wholeGraphOnly) view.append(hint('The complete graph appears in other records. No matching reaction confirms this grouping.'));
+  } else if (origin) view.append(hint('Recorded in ' + origin.ref + ' · ' + origin.ids.join(' / ')));
   const activeOnly = c && params.supplier && data.listings.some(e => e.status === 'active_ingredient');
   const main = el('div', 'rg-main', row(el('h2', '', title),
     tag(activeOnly ? 'Active ingredient only' : label(data.status), activeOnly || data.status !== 'resolved')));
@@ -366,13 +425,17 @@ function reportView(data, params, origin, actions) {
     controls.append(copyButton(c.substance_id, 'Copy ID'));
     const material = [c.name, c.substance_id, params.supplier && (params.supplier + ' ' + params.query)]
       .filter(Boolean).join(' · ');
-    controls.append(draft('Check ' + material + (origin ? ' from ' + origin.ref : '') +
+    const context = origin?.inferredIons ? ' as an unconfirmed salt candidate for ' + origin.ref
+      : origin ? ' from ' + origin.ref : '';
+    controls.append(draft('Check ' + material + context +
       ' in the reagent library. Suggest alternatives for an optimization screen and distinguish reported evidence from proposals.', actions));
     main.append(controls, stock.target);
   }
   main.append(identityEvidence(data, origin, actions));
   view.append(el('div', 'rg-profile', main, data.svg && !held ? picture(data.svg, title) : ''));
+  if (data.source_review) view.append(graphReview(data.source_review, source));
   for (const key of warnings) {
+    if (data.source_review && key === 'SOURCE_GRAPH_REVIEW') continue;
     // These are explained beside their associated products and forms below.
     if (['BOUND_LIGAND_IS_NOT_AN_EXTRA_ADDITION', 'FORM_MATCH_ONLY_COMPATIBILITY_UNTESTED',
       'FORMULATION_DISTINCT_FROM_ACTIVE_INGREDIENT'].includes(key)) continue;

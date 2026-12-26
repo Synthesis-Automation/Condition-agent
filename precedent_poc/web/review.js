@@ -68,8 +68,165 @@ function fraction(label, n, total) {
     el('span', '', el('b', '', text), ' · ' + count(n)), bar);
 }
 
+function identitySummary(fields) {
+  const sum = key => fields.reduce((n, item) => n + item[key], 0);
+  const uses = sum('occurrences'), single = sum('resolved'), lists = sum('components');
+  if (!uses) return hint('No recorded uses in this selection.');
+  return el('p', 'rv-identities',
+    el('strong', '', (100 * single / uses).toFixed(1) + '% single identity'),
+    ' · ' + count(single) + ' of ' + count(uses) + ' uses · ' +
+    count(lists) + ' component lists · ' + count(uses - single - lists) + ' unresolved uses');
+}
+
+function saltExamples(candidate, snapshots, { original, renderInto }) {
+  const preview = el('div', 'rv-originals');
+  preview.setAttribute('aria-live', 'polite');
+  function fields(title, record) {
+    const ids = el('dl', 'raw-ids');
+    for (const claim of record.identifiers) {
+      ids.append(el('dt', '', claim.source_field), el('dd', 'mono', claim.value));
+    }
+    return el('div', '', el('strong', '', title + ' · ' + record.ref), ids);
+  }
+  function show(route, witness) {
+    const requests = () => Promise.all([
+      original('patents', snapshots['patent-routes'], route),
+      witness && original('expanded', snapshots['expanded-conditions'], witness),
+    ]);
+    renderInto(preview, requests, ([patent, other]) => el('div', '',
+      hint(patent.reference || patent.citation || 'Original fields'),
+      fields('Patent route', patent), other ? fields('USPTO-Condition', other) : ''));
+  }
+  const controls = row(), refs = fold('Observation IDs');
+  for (const [i, pair] of (candidate.witness_examples || []).entries()) {
+    const label = 'Compare pair ' + (i + 1);
+    controls.append(button(label, '', () => show(pair.route_id, pair.witness_id), 'rg-chip'));
+    refs.append(hint(label + ' · Patent route → USPTO-Condition'),
+      el('p', 'mono', pair.route_id + ' → ' + pair.witness_id));
+  }
+  for (const [i, id] of candidate.examples.entries()) {
+    const label = 'Patent route ' + (i + 1);
+    controls.append(button(label, '', () => show(id), 'rg-chip'));
+    refs.append(hint(label), el('p', 'mono', id));
+  }
+  return controls.childElementCount ? el('div', '', controls, preview, refs) : '';
+}
+
+export function graphReview(review, source) {
+  const links = review.sources.map((url, i) => source(url, 'Reference ' + (i + 1)));
+  return el('div', 'rg-warning', el('strong', '', review.title), el('p', '', review.reason), row(...links));
+}
+
+function mixedFields(report, snapshots, actions) {
+  const mixed = report.mixed_ions;
+  const supported = mixed.corroborated_uses + mixed.whole_graph_uses;
+  const counts = group => el('div', 'rv-salt-counts', el('strong', '', count(group.observations) +
+    (group.observations === 1 ? ' observation' : ' observations')), hint(count(group.fragment_uses) + ' ion uses'));
+  const review = fold('Mixed ion fields · ' + count(mixed.fragment_uses) + ' uses',
+    el('p', 'rv-identities', el('strong', '', count(supported) + ' uses with candidates'),
+      ' · ' + count(mixed.fragment_uses - supported) + ' held for review'),
+    hint(count(mixed.corroborated_uses) + ' uses match the same patent, reaction and complete agent list. ' +
+      count(mixed.whole_graph_uses) + ' more match one intact registry graph seen in other records. ' +
+      'Only matching records can split a field into multiple materials. Each original ion use counts once. ' +
+      'Separate fields do not establish reagent roles, addition order or compatibility.'));
+  const unmatched = mixed.unmatched_preview;
+  if (unmatched?.length) {
+    const uses = unmatched.reduce((total, g) => total + g.fragment_uses, 0);
+    const pending = el('ul', 'rv-ion-list rv-unmatched');
+    for (const group of unmatched) {
+      pending.append(el('li', '', el('div', '', el('code', 'mono', group.ions.join(' · ')),
+        saltExamples(group, snapshots, actions)), counts(group)));
+    }
+    review.append(fold('Frequent ungrouped ion lists · ' + count(unmatched.length) + ' of ' +
+      count(mixed.unmatched_count), hint(count(uses) + ' ion uses held for review. ' +
+      'These records lack a matching reaction or a supported whole graph. Repeated ions are shown in full.'), pending));
+  }
+  const list = el('ul', 'rv-ion-list rv-mixed');
+  for (const group of mixed.groups) {
+    const whole = group.reason === 'intact_graph_only';
+    const title = row();
+    for (const material of group.materials) {
+      const inspect = () => actions.visit('lookup', { query: material.substance_id },
+        { ref: report.scope, inferredIons: material.smiles.split('.'), wholeGraphOnly: whole });
+      title.append(button(material.name, '', inspect, 'rg-chip'));
+    }
+    if (!group.materials.length) title.append(tag('Held for review', true));
+    const explanation = {
+      matching_source_slots: 'Matching fields in the same patent',
+      intact_graph_only: 'Whole graph only · no matching reaction',
+      unsupported_source_slots: 'At least one field lacks a complete, verified identity',
+      conflicting_partition: 'Conflicting source groupings',
+    }[group.reason];
+    const details = fold('Structure and evidence',
+      hint('All reported ions'), el('code', 'mono', group.ions.join(' · ')));
+    if (whole) details.append(hint(count(group.intact_uses) +
+      ' intact uses of this graph in USPTO-Condition. The grouping here is inferred.'));
+    if (group.source_slots.length) {
+      details.append(hint('Original USPTO-Condition fields containing ions'),
+        ...group.source_slots.map(parts => el('p', 'mono', parts.join('.'))));
+    }
+    if (group.materials.length > 1) {
+      details.append(hint('These fields may describe different steps or workup. Addition order is unknown.'));
+    }
+    details.append(saltExamples(group, snapshots, actions));
+    list.append(el('li', '', el('div', '', title, hint(explanation), details), counts(group)));
+  }
+  review.append(list);
+  return review;
+}
+
+function saltRecovery(report, sources, actions) {
+  const snapshots = Object.fromEntries(sources.map(s => [s.scope, s.sha256]));
+  const candidates = [...report.candidates].sort((a, b) =>
+    b.observations - a.observations || a.substance_id.localeCompare(b.substance_id));
+  const corroborated = report.corroborated_observations;
+  const block = section(row(el('h3', '', 'Inferred salt candidates'), tag(report.scope)),
+    el('p', 'rv-identities', el('strong', '', count(report.candidate_uses) + ' of ' +
+      count(report.fragment_uses) + ' retained ion uses'),
+      ' have a candidate across ' + count(report.candidate_observations) + ' observations',
+      corroborated == null ? '.' : ', including ' + count(corroborated) + ' corroborated by USPTO-Condition.'),
+    hint('The patent records list separate ions. These possible salts are excluded from resolved identity counts.'));
+  if (report.mixed_ions?.fragment_uses) block.append(mixedFields(report, snapshots, actions));
+  if (candidates.length) {
+    const list = el('ul', 'rv-ion-list rv-salts');
+    for (const c of candidates) {
+      const inspect = () => actions.visit('lookup', { query: c.substance_id }, { ref: report.scope, inferredIons: c.ions });
+      const evidence = fold('Structure and evidence', el('code', 'mono', c.smiles),
+        saltExamples(c, snapshots, actions));
+      const title = row(button(c.name || c.substance_id, '', inspect, 'rg-chip'),
+        el('code', 'mono', c.ions.join(' · ')));
+      const observed = count(c.observations) + (c.observations === 1 ? ' observation' : ' observations');
+      const confirmed = c.corroborated_observations;
+      const uses = el('div', 'rv-salt-counts',
+        el('strong', '', observed, confirmed == null ? '' : ' · ' + count(confirmed) + ' corroborated'),
+        hint(count(c.fragment_uses) + ' ion uses'));
+      list.append(el('li', '', el('div', '', title, evidence), uses));
+    }
+    block.append(fold('Binary salt candidates · ' + count(candidates.length),
+      corroborated == null ? '' : hint('One cation species and one anion species. Corroborated observations match the same patent, reaction and all agent ' +
+        'structures in USPTO-Condition, which lists the salt in one field.'), list));
+  }
+  const held = Object.entries(report.held_uses).sort((a, b) => b[1] - a[1]);
+  if (held.length) block.append(fold('Why ion uses were held',
+    ...held.map(([reason, n]) => row(el('strong', '', count(n)), human(reason).toLowerCase()))));
+  if (report.source_reviews?.length) {
+    const reviews = fold('Structures held for review · ' + count(report.source_reviews.length),
+      hint('Matching source fields show how the ions were grouped. The commercial identity is still uncertain.'));
+    for (const review of report.source_reviews) {
+      reviews.append(graphReview(review, actions.source),
+        hint(count(review.observations) + ' observations · ' + count(review.corroborated_observations) +
+          ' matching whole fields · ' + count(review.fragment_uses) + ' ion uses'),
+        fold('Structure and evidence', el('code', 'mono', review.smiles),
+          saltExamples(review, snapshots, actions)));
+    }
+    block.append(reviews);
+  }
+  return block;
+}
+
 function coverage({ sources, fields, totals, panel, catalog_size, stale_decisions,
-  panel_sha256, proposals = 0, supplier_summary }, { visit }) {
+  panel_sha256, proposals = 0, supplier_summary, salt_recovery }, actions) {
+  const { visit } = actions;
   const open = options => visit('review', options);
   const scope = menu('scope', 'All sources', sources.map(s => s.scope));
   const data = el('div', 'rv-grid');
@@ -81,11 +238,12 @@ function coverage({ sources, fields, totals, panel, catalog_size, stale_decision
       ' source occurrences included. Percentages use each field’s included occurrences. Categories can overlap.';
     data.replaceChildren();
     for (const dataset of relevant) {
-      data.append(row(el('h3', '', dataset.scope), hint(count(dataset.included) + ' included'),
-        dataset.sha256 ? fold('Source details', hint(count(dataset.returned_groups) + ' of ' +
-          count(dataset.groups) + ' identifier groups included.'), el('p', 'mono', dataset.sha256)) : ''));
       const entries = fields.filter(f => f.scope === dataset.scope);
-      if (!entries.length) data.append(hint('No fields included.'));
+      data.append(row(el('h3', '', dataset.scope),
+        button('Identity gaps', '', () => open({ scope: dataset.scope, kind: 'gaps' }), 'rg-chip'),
+        dataset.sha256 ? fold('Source details', hint(count(dataset.returned_groups) + ' of ' +
+          count(dataset.groups) + ' identifier groups included.'), el('p', 'mono', dataset.sha256)) : ''),
+        identitySummary(entries));
       for (const f of entries) {
         const line = button('', '', () => open({ scope: f.scope, role: f.role }), 'rv-line');
         line.title = 'Open pending reviews for ' + human(f.role) + ' in ' + f.scope;
@@ -127,15 +285,18 @@ function coverage({ sources, fields, totals, panel, catalog_size, stale_decision
       hint(count(totals.with_any_evidence) + ' panel materials have at least one source. ' +
         'Structure matches can overlap with products and proposals. Only exact product links count toward commercial coverage.'),
       row(button('Source field report', '', () => { scope.focus(); fieldsView.scrollIntoView({ block: 'start' }); }, 'rg-chip'),
+        button('Review identity gaps', '', () => open({ kind: 'gaps' }), 'rg-chip'),
         button('Review names', '', () => open({ kind: 'name' }), 'rg-chip'),
         button('Review product gaps', '', () => open({ kind: 'product' }), 'rg-chip'))),
     section(row(el('h3', '', 'All sources'),
       button('Supplier leads' + (supplier_summary ? ' · ' + count(supplier_summary.matched_ids) : ''),
         '', () => open({ kind: 'leads', state: '' }), 'rg-chip'),
       button('Product proposals · ' + count(proposals), '', () => open({ kind: 'proposals', state: '' }), 'rg-chip')),
+      identitySummary(fields),
       hint((supplier_summary ? count(supplier_summary.matched_ids) + ' of ' + count(supplier_summary.distinct_ids) +
         ' materials matched a supplier structure. ' : '') +
         'Leads and proposals need a product check. Current availability is unknown.')),
+    salt_recovery ? saltRecovery(salt_recovery, sources, actions) : '',
     section(row(el('h3', '', 'Frozen panel'), button('Browse materials', '', () => viewPanel(), 'rg-chip'),
       panel_sha256 ? fold('Panel SHA-256', el('p', 'mono', panel_sha256)) : ''),
       hint('Materials were selected before supplier matching. ' + count(totals.missing_graph) +
@@ -148,7 +309,7 @@ function queue(data, params, actions) {
   const scope = menu('scope', 'All sources', data.sources.map(s => s.scope), params.scope);
   const role = el('select');
   role.name = 'role';
-  const kind = choose('kind', { '': 'All tasks', name: 'Names', product: 'Product gaps',
+  const kind = choose('kind', { '': 'All tasks', gaps: 'Identity gaps', name: 'Names', product: 'Product gaps',
     leads: 'Supplier leads', proposals: 'Proposals', identifier: 'Identifiers',
     conflict: 'Conflicts', panel: 'Frozen panel' }, params.kind);
   const state = choose('state', { pending: 'Pending', accepted: 'Accepted', corrected: 'Corrected',
@@ -159,6 +320,8 @@ function queue(data, params, actions) {
   const controls = el('form', 'rv-filters', field('Search', text), field('Source', scope), roleField,
     field('Review type', kind), field('Decision', state), submit('Find', 'search'));
   const result = el('div', 'rv-results');
+  const gapHint = hint('Unresolved, ambiguous, partial and held identities, most frequent first. ' +
+    'Excludes fragments with a net charge and product-only gaps.');
   const message = el('p', 'rv-message');
   message.setAttribute('role', 'status');
   const reviewCount = hint('');
@@ -180,6 +343,7 @@ function queue(data, params, actions) {
   function run(offset = 0) {
     const filters = { scope: scope.value, role: role.value, kind: kind.value, state: state.value,
       text: text.value.trim(), offset, limit: pageSize };
+    gapHint.hidden = filters.kind !== 'gaps';
     actions.renderInto(result, () => actions.request('queue', filters), ({ revision, total, items }) => {
       if (!items.length) return section(hint('No reviews match these filters.'),
         row(button('Show all tasks', '', () => {
@@ -215,10 +379,11 @@ function queue(data, params, actions) {
       };
       for (const item of items) {
         const trigger = button('', '', () => select(item, trigger, true), 'rv-choice');
-        trigger.append(row(tag(item.kind === 'name' ? human(item.status) : taskTitle(item),
+        const title = item.name || item.source_review?.title || item.label;
+        trigger.append(row(tag(filters.kind === 'gaps' || item.kind === 'name' ? human(item.status) : taskTitle(item),
           item.kind === 'conflict' || item.status === 'ambiguous'), hint(human(item.role))),
-          el('strong', '', item.name || item.label),
-          item.name && item.label !== item.name ? el('span', 'rv-raw', item.label) : '',
+          el('strong', '', title),
+          item.label !== title ? el('span', 'rv-raw', item.label) : '',
           hint((item.mapping_scope || item.scope) + ' · ' + count(item.occurrences) + ' uses'));
         list.append(trigger);
       }
@@ -235,7 +400,7 @@ function queue(data, params, actions) {
   };
   run();
   return section(row(el('h2', '', 'Review queue'), reviewCount),
-    controls, message, result);
+    controls, gapHint, message, result);
 }
 
 function taskTitle(item) {
@@ -247,18 +412,31 @@ function itemView(item, revision, actions, saved, reload) {
   const { lookup, source, visit } = actions;
   const scope = item.mapping_scope || item.scope;
   const heading = Object.assign(el('h3', '', item.kind === 'product' && item.name ? item.name : item.label), { tabIndex: -1 });
-  const info = section(row(tag(taskTitle(item)), tag(human(item.status), item.kind === 'conflict'),
+  const task = taskTitle(item);
+  const info = section(row(task.toLowerCase() === human(item.status) ? '' : tag(task),
+    tag(human(item.status), item.kind === 'conflict'),
     item.in_panel ? tag('Frozen panel') : '', tag(item.state)),
     heading, hint([scope, human(item.role), count(item.occurrences) + ' uses',
       count(item.parents) + ' parent records'].join(' · ')));
-  const lookupName = () => visit('lookup', { query: item.label, scope });
+  const claims = { scope };
+  const canCheck = item.identifiers.length && item.identifiers.every(({ identifier_type, value }) => {
+    const key = identifier_type === 'name' ? 'query' : identifier_type;
+    if (!['query', 'cas', 'smiles', 'mfcd'].includes(key) || !value.trim()
+        || (claims[key] && claims[key] !== value)) return false;
+    claims[key] = value;
+    return true;
+  });
   if (item.substance_id) info.append(row(button(item.name || item.substance_id, '', () =>
     lookup(item.substance_id), 'rg-chip'), el('code', 'mono', item.substance_id)));
   for (const { identifier_type, value } of item.identifiers)
     info.append(el('div', 'rv-claim', el('b', '', identifier_type), el('code', 'mono', value)));
   if (item.examples.length) info.append(fold('Source examples · ' + item.examples.length,
     ...item.examples.map(example => el('p', 'mono', example))));
-  for (const note of item.warnings) info.append(el('p', 'rg-warning', actions.cautions[note] || human(note)));
+  if (item.source_review) info.append(graphReview(item.source_review, actions.source));
+  for (const note of item.warnings) {
+    if (item.source_review && note === 'SOURCE_GRAPH_REVIEW') continue;
+    info.append(el('p', 'rg-warning', actions.cautions[note] || human(note)));
+  }
   if (item.bound_examples?.length) {
     info.append(el('strong', '', 'Bound ligands in co-reported complexes'),
       hint('Each assignment applies only to its complex. A separate free-ligand addition is unconfirmed.'));
@@ -277,7 +455,8 @@ function itemView(item, revision, actions, saved, reload) {
     el('strong', '', proposal.name), hint([proposal.cas, proposal.form, proposal.as_of].join(' · ')),
     hint(proposal.details)));
   const view = el('div', 'rg-report', info);
-  if (item.kind === 'name') info.append(row(button('Check name in source', '', lookupName, 'secondary')));
+  if (canCheck && ['name', 'conflict', 'identifier'].includes(item.kind))
+    info.append(row(button('Check recorded identifiers', '', () => visit('lookup', claims), 'secondary')));
   if (item.state === 'pending') {
     const data = { label: item.label, source: scope,
       identifiers: item.identifiers.map(({ identifier_type, value }) => [identifier_type, value]),

@@ -70,9 +70,9 @@ def _batch(library: ReagentLibrary, path: str) -> None:
             try:
                 data = json.loads(line)
                 if not isinstance(data, dict) or not any(
-                    key in data for key in ("query", "cas", "smiles")
+                    key in data for key in ("query", "cas", "smiles", "mfcd")
                 ):
-                    raise ValueError("Expected an object with query, cas or smiles")
+                    raise ValueError("Expected an object with query, cas, smiles or mfcd")
                 for key, value in data.items():
                     if not isinstance(value, bool if key == "stock" else str):
                         raise ValueError(f"Invalid value for {key}")
@@ -132,6 +132,7 @@ def main() -> None:
     )
     lookup.add_argument("--cas", default="")
     lookup.add_argument("--smiles", default="")
+    lookup.add_argument("--mfcd", default="", help="Exact MDL identifier, e.g. MFCD00012453")
     lookup.add_argument("--ligand", help="Co-reported ligand label for a catalyst")
     lookup.add_argument(
         "--stock", action="store_true", help="Check offline graph indexes"
@@ -229,6 +230,7 @@ def main() -> None:
                     scope=args.scope,
                     cas=args.cas,
                     smiles=args.smiles,
+                    mfcd=args.mfcd,
                     supplier=args.supplier,
                     stock=args.stock,
                 )

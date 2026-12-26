@@ -11,6 +11,7 @@ import pytest
 
 from reagent_poc import ReagentLibrary
 from reagent_poc.enrich import CatalogStore, StaleReview, build
+from reagent_poc.graph_checks import graph_warning, identity_conflict
 from reagent_poc.pipeline import BENCHMARK, benchmark_panel, compile_catalog, digest
 from reagent_poc.workbench import ReviewBoard
 
@@ -248,24 +249,38 @@ def test_store_without_data_is_read_only_until_built(tmp_path: Path) -> None:
     assert not store.path.exists()
 
 
-def test_catalog_marks_disputed_names_and_incomplete_graphs_for_review() -> None:
+def test_catalog_retains_holds_on_the_exact_disputed_names_and_graphs() -> None:
     library = ReagentLibrary()
-    for label in ("IPr", "NMI", "QPhos", "HOPO"):
-        report = library.lookup(label)
-        assert not report.substance and report.status == "conflict"
-        assert "DISPUTED_REGISTRY_IDENTITY" in report.warnings
-        assert report.alternatives[0].caution and report.alternatives[0].sources
     definitions = json.loads(
         BENCHMARK.with_name("graph_checks.v1.json").read_text("utf-8")
     )
+    for hold in definitions["identity_holds"]:
+        assert identity_conflict(hold["sid"], hold["name"]) == hold
+        corrected = library.lookup(hold["sid"])
+        assert corrected.substance.name != hold["name"] and corrected.substance.sources
+        assert (
+            library.lookup(hold["name"], scope="roche-v2.1").identity.substance_id
+            != hold["sid"]
+        )
     for entry in definitions["checks"]:
+        assert (
+            graph_warning(entry["sid"], entry["held_smiles"])
+            == "DISPUTED_REGISTRY_GRAPH"
+        )
         cas = entry["sid"].removeprefix("cas:")
         report = library.lookup(cas, stock=True)
-        assert report.substance.cas == cas and not report.substance.smiles
-        assert report.stock is None and "DISPUTED_REGISTRY_GRAPH" in report.warnings
-        assert report.substance.caution == entry["reason"]
-        assert entry["source"] in report.substance.sources
-    assert "INCOMPLETE_REGISTRY_GRAPH" in library.lookup("HBTU").warnings
+        assert report.substance.cas == cas
+        if "DISPUTED_REGISTRY_GRAPH" in report.warnings:
+            assert report.substance.caution == entry["reason"]
+            assert entry["source"] in report.substance.sources
+        if report.substance.smiles:
+            assert report.substance.sources
+            assert not graph_warning(entry["sid"], report.substance.smiles)
+        else:
+            assert report.stock is None
+    hbtu = library.lookup("HBTU")
+    assert "INCOMPLETE_REGISTRY_GRAPH" not in hbtu.warnings
+    assert hbtu.substance.smiles and hbtu.substance.sources
     assert library.lookup("NaOtBu").substance.smiles
     assert (
         library.lookup("QPhos Pd(crotyl)Cl").bound_forms[0].ligand_id

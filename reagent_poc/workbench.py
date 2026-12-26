@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from dataclasses import asdict, replace
 from datetime import date
+from functools import lru_cache
 import re
 from typing import Any
 
@@ -13,12 +14,24 @@ from condition_registry.identity import NameDecision
 from rdkit import Chem
 
 from .graph_checks import graph_warning, identity_conflict
-from .library import ReagentLibrary
+from .library import ReagentLibrary, source_marker
 from .pipeline import SCHEMA, definition_digest, digest, resolve_demand
+from .salts import SaltContext, assess_observation
 from .products import Product, link_product
 
 _STATES = {"accept": "accepted", "reject": "rejected", "correct": "corrected"}
 _FIELDS = {"supplier", "code", "form", "name", "cas", "details", "url", "as_of"}
+
+
+@lru_cache(maxsize=8192)
+def _net_charged(smiles: str) -> bool:
+    """Check one reported graph without joining separate claims into a salt."""
+    mol = Chem.MolFromSmiles(smiles.strip())
+    return mol is not None and Chem.GetFormalCharge(mol) != 0
+
+
+def _by_usage(row: dict) -> tuple[int, int, str]:
+    return -row["occurrences"], -row["parents"], row["id"]
 
 
 def _chemical(sid: str) -> dict:
@@ -84,6 +97,12 @@ class ReviewBoard:
                 "The registry or product definitions changed. Rebuild the demand catalog."
             )
         self.snapshot = snapshot
+        mixed = (snapshot.get("salt_recovery") or {}).get("mixed_ions", {})
+        self._whole_graphs = {
+            entry["materials"][0]["smiles"]: entry["materials"][0]["substance_id"]
+            for entry in mixed.get("groups", [])
+            if entry["reason"] == "intact_graph_only"
+        }
         self.revision = revision
         self.panel = snapshot["panel"]["members"]
         self.materials = {m["substance_id"]: m for m in snapshot["suppliers"]["rows"]}
@@ -296,6 +315,24 @@ class ReviewBoard:
             return []
         return self.proposals.get(sid, [])
 
+    def _identity_gap(self, row: dict) -> bool:
+        """Return source identity work, excluding product and fragment reviews."""
+        status, sid = self._effective(row)
+        if (
+            sid
+            or row["kind"] in {"product", "covered"}
+            or row.get("supplemental")
+            or status in {"resolved", "components", "missing", "control"}
+            or source_marker(row["scope"], row["label"])
+            or "CHARGED_FRAGMENT_CHECK_WHOLE_FORM" in row["warnings"]
+        ):
+            return False
+        # Conflicting or repeated identifiers can bypass the lookup charge warning.
+        return not any(
+            claim["identifier_type"] == "smiles" and _net_charged(claim["value"])
+            for claim in row["identifiers"]
+        )
+
     def queue(
         self,
         *,
@@ -313,9 +350,14 @@ class ReviewBoard:
         needle = text.casefold().strip()
         selected, seen = [], set()
         for group in self.tasks.values():
+            if kind == "gaps" and len(group) > 1:
+                group = sorted(group, key=_by_usage)
             for row in group:
                 sid = row.get("panel_id", row["substance_id"])
-                if kind in {"panel", "leads", "proposals"}:
+                if kind == "gaps":
+                    if (role and role != row["role"]) or not self._identity_gap(row):
+                        continue
+                elif kind in {"panel", "leads", "proposals"}:
                     if not sid or sid in seen:
                         continue
                     if kind == "panel" and sid not in self.panel:
@@ -345,6 +387,8 @@ class ReviewBoard:
                         sid,
                         self.materials.get(sid, {}).get("name") or "",
                     ]
+                    if review := row.get("source_review"):
+                        terms.append(review["title"])
                     terms.extend(i["value"] for i in row["identifiers"])
                     terms.extend(e["supplier_record_id"] for e in self.offers(sid))
                     terms.extend(e["code"] for e in self.proposals.get(sid, []))
@@ -367,12 +411,21 @@ class ReviewBoard:
                 row["id"],
             )
 
-        selected.sort(key=priority)
+        selected.sort(key=_by_usage if kind == "gaps" else priority)
         return {
             "revision": self.revision,
             "total": len(selected),
             "items": [self._item(row) for row in selected[offset : offset + limit]],
         }
+
+    def salt_context(self, row: dict) -> SaltContext | None:
+        """Check the original row and any linked, same-reaction slot evidence."""
+        return assess_observation(
+            row,
+            witnesses=self.snapshot.get("salt_witnesses"),
+            partitions=self.snapshot.get("salt_partitions"),
+            whole_graphs=self._whole_graphs,
+        )
 
     def coverage(self) -> dict[str, Any]:
         """Count retained occurrences, distinct review items and frozen IDs separately."""
@@ -451,6 +504,7 @@ class ReviewBoard:
             "catalog_size": len(self.library.listings),
             "stale_decisions": self.stale,
             "supplier_summary": self.snapshot["suppliers"]["summary"],
+            "salt_recovery": self.snapshot.get("salt_recovery"),
             "panel_sha256": digest(self.snapshot["panel"]),
             "proposals": sum(map(len, self.proposals.values())),
             "proposal_inputs": len(self.snapshot["proposals"]),

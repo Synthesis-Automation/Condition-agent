@@ -9,8 +9,21 @@ well comparisons and demand extraction use the separate dataset.
 ## Review commercial coverage in Precedent Lab
 
 Open [Coverage](http://127.0.0.1:8017/#coverage) to inspect the 300-material
-panel and the source fields. Start with [pending products](http://127.0.0.1:8017/#proposals)
-or use [Review](http://127.0.0.1:8017/#review) to filter by source and review type.
+panel and the source fields. Open [Identity gaps](http://127.0.0.1:8017/#gaps)
+to review the most frequent unresolved chemicals, or
+[pending products](http://127.0.0.1:8017/#proposals) for supplier checks.
+The [identity coverage report](FREQUENT_IDENTITIES.md) explains the counts,
+source-specific aliases and the remaining uncertainties.
+
+The [patent salt audit](SALT_RECOVERY.md) shows how to inspect a possible
+whole salt behind separated ions. Open **Coverage → Inferred salt candidates**
+to see which candidates have a matching whole reagent in USPTO-Condition.
+**Mixed ion fields** separates exact reaction matches from complete graphs
+seen elsewhere. Only the matching reaction can support multiple materials.
+**Structures held for review** explains cases where the source grouping
+is clear but the commercial identity is uncertain. An intact graph lookup
+returns the same evidence in `source_review` when available.
+Rerun extraction and the build once to include original field relationships.
 Identity resolution, supplier structure matches, proposed listings and exact
 commercial forms have separate counts.
 
@@ -22,7 +35,7 @@ and limitations. Skip extraction when only the product proposals have changed.
 python -m reagent_poc.demand
 python -m reagent_poc.enrich build
 python -m reagent_poc.enrich coverage
-python -m reagent_poc.enrich queue --kind name --limit 5
+python -m reagent_poc.enrich queue --kind gaps --limit 5
 python -m reagent_poc lookup XantPhos --published
 python -m precedent_poc.web --port 8017
 ```
@@ -40,6 +53,8 @@ python -m reagent_poc lookup Pd-170 --supplier 'Johnson Matthey'
 python -m reagent_poc lookup 'rac-BINAP Pd G3' --ligand BINAP
 python -m reagent_poc lookup 'Octanoic acid, TMEDA' --scope roche-v2.1
 python -m reagent_poc lookup EtOH --cas 64-17-5 --smiles CCO
+python -m reagent_poc lookup --mfcd MFCD00012453
+python -m reagent_poc lookup HOPO --scope roche-v2.1
 ```
 
 Free XPhos has two TCI listings, a conventional ligand and a capsule. The
@@ -48,7 +63,9 @@ with the same precursor form. These are candidates for a controlled ligand
 change. Check reaction compatibility and supplier evidence for each. An
 already bound ligand does not imply a second addition.
 
-Use the literal name, a registry ID, a CAS number or an explicit `--smiles`.
+Use the literal name, a registry ID, a CAS number, an MDL number (`MFCD` and
+eight digits) or an explicit `--smiles`. Keep co-reported identifiers together.
+Batch JSON and Python lookups accept the same `mfcd` field.
 Use `--supplier` only with a product code. `CO` as a chemical name and `CO` as
 SMILES represent different materials. Supplying disagreeing identifiers
 returns the conflicting claims without choosing one.

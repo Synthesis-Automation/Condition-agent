@@ -23,7 +23,13 @@ from condition_registry.identity import (
 from condition_registry.normalization import normalize_chemical_name
 
 from .catalog import load_catalog
-from .graph_checks import graph_warning, hold_evidence, identity_conflict
+from .graph_checks import (
+    SourceGraphReview,
+    graph_warning,
+    hold_evidence,
+    identity_conflict,
+    source_graph_review,
+)
 from .products import PRODUCTS_PATH, Listing, Product, link_product, load_products
 
 ROCHE_SCOPE = "roche-v2.1"
@@ -124,6 +130,7 @@ class ReagentReport:
     product_version: str
     reviews_version: str
     schema_version: str = "reagent_lookup.v1"
+    source_review: SourceGraphReview | None = None
 
 
 def _chemical(identity: str) -> Chemical:
@@ -156,6 +163,49 @@ def _identifier(query: str) -> str | None:
     return result.substance.substance_id if result.substance else None
 
 
+@lru_cache(maxsize=1)
+def _roche_definitions() -> tuple[dict[tuple[str, str], str], tuple[CatalystForm, ...]]:
+    data = json.loads(
+        Path(__file__).with_name("roche_labels.v1.json").read_text("utf-8")
+    )
+    if (
+        data["schema_version"] != "roche_labels.v1"
+        or data["scope"] != ROCHE_SCOPE
+        or not data["source"].startswith("https://")
+    ):
+        raise ValueError("Invalid Roche source definitions")
+    names = {}
+    for label, sid in data["labels"].items():
+        if source_marker(ROCHE_SCOPE, label) or not _sources().get(sid):
+            raise ValueError(f"Invalid or uncited Roche label {label!r}")
+        names[ROCHE_SCOPE, label] = sid
+    resolver = IdentityResolver(source_names=names)
+    forms = []
+    for row in data["forms"]:
+        sid = row["id"]
+        catalyst = _chemical(sid)
+        ligand = resolver.resolve(row["ligand"], scope=ROCHE_SCOPE, suggest=False)
+        if (
+            not catalyst.sources
+            or not row["precursor"].strip()
+            or not row["ligand"].strip()
+            or sid == row["ligand_id"]
+            or ligand.substance_id != row["ligand_id"]
+        ):
+            raise ValueError(f"Inconsistent Roche catalyst form {sid!r}")
+        forms.append(
+            CatalystForm(
+                catalyst.name,
+                sid,
+                row["ligand"],
+                row["ligand_id"],
+                row["precursor"],
+                data["source"],
+            )
+        )
+    return names, tuple(forms)
+
+
 def _forms(listings: tuple[Listing, ...]) -> tuple[CatalystForm, ...]:
     panel = load_catalog()
     panel_ids = {item.name: item.substance_id for item in panel.ligands}
@@ -170,6 +220,12 @@ def _forms(listings: tuple[Listing, ...]) -> tuple[CatalystForm, ...]:
                 precursor,
                 panel.version,
             )
+    for form in _roche_definitions()[1]:
+        if form.name in forms or any(
+            f.substance_id == form.substance_id for f in forms.values()
+        ):
+            raise ValueError(f"Repeated Roche catalyst form {form.name}")
+        forms[form.name] = form
     for entry in listings:
         p = entry.product
         if not (p.ligand and p.precursor and entry.status == "linked"):
@@ -220,7 +276,9 @@ class ReagentLibrary:
             decisions += read_name_decisions(reviews)
         if any(source_marker(row.scope, row.label) for row in decisions):
             raise ValueError("A source control or missing label cannot become an alias")
-        self.resolver = IdentityResolver(decisions)
+        self.resolver = IdentityResolver(
+            decisions, source_names=_roche_definitions()[0]
+        )
         self.listings = load_products(products)
         keys = {(e.product.supplier.casefold(), e.product.code) for e in self.listings}
         for product in additions:
@@ -241,7 +299,8 @@ class ReagentLibrary:
         self.reviews_version = (
             "sha256:"
             + hashlib.sha256(
-                json.dumps([asdict(d) for d in decisions], sort_keys=True).encode()
+                Path(__file__).with_name("roche_labels.v1.json").read_bytes()
+                + json.dumps([asdict(d) for d in decisions], sort_keys=True).encode()
             ).hexdigest()
         )
 
@@ -313,6 +372,7 @@ class ReagentLibrary:
         supplier: str = "",
         cas: str = "",
         smiles: str = "",
+        mfcd: str = "",
     ) -> tuple[MaterialIdentity, tuple[Listing, ...], list[str]]:
         raw = query.strip()
         if supplier and not raw:
@@ -324,10 +384,10 @@ class ReagentLibrary:
             and (not supplier or supplier.casefold() == e.product.supplier.casefold())
         )
         warnings = []
-        params = dict(scope=scope, cas=cas, smiles=smiles)
+        params = dict(scope=scope, cas=cas, smiles=smiles, mfcd=mfcd)
         marker = (
             source_marker(scope, raw)
-            if not supplier and (raw or not (cas or smiles))
+            if not supplier and (raw or not (cas or smiles or mfcd))
             else None
         )
         if marker:
@@ -373,7 +433,15 @@ class ReagentLibrary:
         elif re.fullmatch(r"[0-9]{2,7}-[0-9]{2}-[0-9]", raw):
             if cas and raw != cas.strip():
                 raise ValueError("Provide one CAS number per query")
-            identity = self.resolver.resolve(cas=raw, scope=scope, smiles=smiles)
+            identity = self.resolver.resolve(
+                cas=raw, scope=scope, smiles=smiles, mfcd=mfcd
+            )
+        elif re.fullmatch(r"MFCD[0-9]{8}", raw, re.IGNORECASE):
+            if mfcd and mfcd.strip().upper() != raw.upper():
+                raise ValueError("Provide one MFCD number per query")
+            identity = self.resolver.resolve(
+                cas=cas, scope=scope, smiles=smiles, mfcd=raw
+            )
         elif raw and get_registry().resolve_id(raw).substance:
             identity = self.resolver.resolve(substance_id=raw, **params)
         else:
@@ -451,12 +519,18 @@ class ReagentLibrary:
         supplier: str = "",
         cas: str = "",
         smiles: str = "",
+        mfcd: str = "",
         stock: bool = False,
     ) -> ReagentReport:
         """Resolve a literal, ID or supplier code with optional independent evidence."""
         identity, listings, warnings = self._identity(
-            query, scope=scope, supplier=supplier, cas=cas, smiles=smiles
+            query, scope=scope, supplier=supplier, cas=cas, smiles=smiles, mfcd=mfcd
         )
+        review = source_graph_review(smiles) if smiles else None
+        if review:
+            warnings.append("SOURCE_GRAPH_REVIEW")
+            if identity.status not in {"conflict", "invalid_identifier"}:
+                identity = replace(identity, status="review", substance_id=None)
         sid = identity.substance_id
         substance = _chemical(sid) if sid else None
         status = identity.status
@@ -467,7 +541,7 @@ class ReagentLibrary:
         if any(e.status == "active_ingredient" for e in listings):
             warnings.append("FORMULATION_DISTINCT_FROM_ACTIVE_INGREDIENT")
         components = ()
-        literal = "" if supplier or smiles or cas else query.strip()
+        literal = "" if supplier or smiles or cas or mfcd else query.strip()
         if scope == ROCHE_SCOPE and status == "unresolved" and literal:
             components = tuple(
                 self.lookup(part, scope=scope, stock=stock)
@@ -517,4 +591,5 @@ class ReagentLibrary:
             self.registry_version,
             self.product_version,
             self.reviews_version,
+            source_review=review,
         )

@@ -38,6 +38,7 @@ class _Lookup(_Body):
     scope: str = ""
     cas: str = ""
     smiles: str = Field(default="", max_length=12000)
+    mfcd: str = ""
     supplier: str = ""
     stock: bool = False
     ligand: str = ""
@@ -249,8 +250,13 @@ def reagent_router(review_home: Path | None = None) -> APIRouter:
 
     @router.post("/lookup")
     def lookup(payload: _Lookup) -> dict:
-        if not any(v.strip() for v in (payload.query, payload.cas, payload.smiles)):
-            raise ValueError("Provide a reagent name, supplier code, CAS or SMILES.")
+        if not any(
+            v.strip()
+            for v in (payload.query, payload.cas, payload.smiles, payload.mfcd)
+        ):
+            raise ValueError(
+                "Provide a reagent name, supplier code, CAS, MFCD or SMILES."
+            )
         data = session()
         board = data.board()
         library = board.library if board else data.library

@@ -70,9 +70,11 @@ that record. The library works locally with `--no-agent` and uses the
 [reagent PoC](../../reagent_poc/README.md) independently of the selected
 precedent database.
 
-- **Identify** accepts a name, abbreviation, registry ID or CAS number.
+- **Identify** accepts a name, abbreviation, registry ID, CAS number or
+  MDL number such as `MFCD00012453`.
   Expand **More identifiers and source** for explicit SMILES, additional
-  CAS evidence, supplier codes, co-reported ligands or Roche v2.1 scope.
+  CAS and MDL evidence, supplier codes, co-reported ligands or Roche v2.1 scope.
+  The lookup endpoint accepts `mfcd` alone or with other identifiers.
   Try `BINAP` to see why some names need review. In **Identity evidence**,
   choose **Filter precedents** to prefill the current search with one exact
   recorded identifier. Check the spelling and other filters before submitting.
@@ -95,6 +97,30 @@ precedent database.
   pending proposals and supplier structure matches on the fixed panel. Select
   a role to see its materials. **Source field report** shows identity outcomes
   by source, with distinct identifier groups and occurrence counts.
+  **Inferred salt candidates** reports possible whole salts from patent-route
+  ions, with matching USPTO-Condition references where available. Under
+  **Structure and evidence**, use **Compare pair** to inspect both sets of
+  original fields, or **Patent route** to open an individual example.
+  **Mixed ion fields** separates matching reactions, whole graphs seen in
+  other records and incomplete fields. Open each material separately.
+  **Frequent ungrouped ion lists** shows the top 20 unresolved lists by
+  ion uses with original patent examples for review.
+  Each read uses the source snapshot recorded in the coverage report.
+  **Structures held for review** shows structural discrepancies, evidence
+  links and examples. The lookup and record views show the same rationale.
+  The coverage API includes an optional `salt_recovery` report. The evidence
+  API supplies `salt_context` when a patent record contains charged fragments.
+  See `salt_recovery.mixed_ions` for counts. A `partitioned` context lists
+  the inferred materials in `slots` and cites the matching `witness_id`.
+  The optional `source_review` on lookups and salt contexts describes a
+  hold. The `source_reviews` list in coverage is a subset of held uses.
+  See [salt recovery](../../reagent_poc/SALT_RECOVERY.md) for interpretation.
+- [**Identity gaps**](http://127.0.0.1:8017/#gaps) lists unresolved identities
+  in order of reported use. Choose a source or field to focus the queue.
+  Searching by a review title such as `O-linked HATU` also finds entries
+  that contain only a structure. The original identifiers remain visible.
+  The queue endpoint accepts `kind="gaps"`. Charged fragments and product-only
+  tasks remain available in the broader review queue.
 - [**Review**](http://127.0.0.1:8017/#review) filters names, conflicts,
   identifiers and [pending product proposals](http://127.0.0.1:8017/#proposals).
   Check the source, then accept, correct or reject with your name and evidence.

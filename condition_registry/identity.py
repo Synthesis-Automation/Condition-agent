@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from dataclasses import asdict, dataclass
 from datetime import date
 from pathlib import Path
-from typing import Iterable
+from typing import Iterable, Mapping
 
 from .api import get_registry
 from .models import Substance
@@ -136,8 +137,14 @@ class IdentityResolver:
         decisions: Iterable[NameDecision] = (),
         *,
         registry: ConditionRegistry | None = None,
+        source_names: Mapping[tuple[str, str], str] | None = None,
     ) -> None:
         self.registry = registry or get_registry()
+        self._source_names = dict(source_names or {})
+        for (scope, label), target in self._source_names.items():
+            if not scope.strip() or not label.strip() or label != label.strip():
+                raise ValueError("Source names need a scope and an exact trimmed label")
+            _require_substance(self.registry, target)
         self._by_label: dict[tuple[str, str], list[NameDecision]] = {}
         for row in decisions:
             _require_substance(self.registry, row.substance_id)
@@ -153,7 +160,13 @@ class IdentityResolver:
             records.append(row)
 
     def _claim(self, kind: str, raw: str) -> IdentityClaim:
-        result = self.registry.resolve_identifier(raw, identifier_type=kind)
+        if kind == "mfcd" and not re.fullmatch(
+            r"MFCD[0-9]{8}", raw.strip(), re.IGNORECASE
+        ):
+            return IdentityClaim(kind, raw, "invalid_identifier", ())
+        result = self.registry.resolve_identifier(
+            raw, identifier_type="database_id" if kind == "mfcd" else kind
+        )
         ids = (
             (result.substance.substance_id,) if result.substance else result.candidates
         )
@@ -173,6 +186,7 @@ class IdentityResolver:
         scope: str = "",
         cas: str = "",
         smiles: str = "",
+        mfcd: str = "",
         substance_id: str = "",
         suggest: bool = True,
     ) -> MaterialIdentity:
@@ -181,12 +195,20 @@ class IdentityResolver:
             ("name", name),
             ("cas", cas),
             ("smiles", smiles),
+            ("mfcd", mfcd),
             ("substance_id", substance_id),
         )
         claims = tuple(self._claim(k, v) for k, v in inputs if v.strip())
         if not claims:
             return MaterialIdentity("empty_query", None, ())
-        decisions = tuple(self._by_label.get((scope, name.strip()), ()))
+        key = scope, name.strip()
+        # A published source definition contributes evidence alongside independent
+        # identifiers. It cannot override a contradictory graph or curator veto.
+        if target_id := self._source_names.get(key):
+            claims += (
+                IdentityClaim("source_name", name, "resolved", (target_id,), scope),
+            )
+        decisions = tuple(self._by_label.get(key, ()))
         rejected = set()
         stale = False
         for decision in decisions:

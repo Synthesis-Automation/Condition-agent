@@ -2,15 +2,31 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from functools import lru_cache
 import json
 from pathlib import Path
 
 from rdkit import Chem
 
+from condition_registry.normalization import normalize_smiles
+
+
+@dataclass(frozen=True)
+class SourceGraphReview:
+    """Why a reported structure cannot establish a commercial identity."""
+
+    title: str
+    reason: str
+    sources: tuple[str, ...]
+
 
 @lru_cache(maxsize=1)
-def _holds() -> tuple[dict[tuple[str, str], dict], dict[tuple[str, str], dict]]:
+def _holds() -> tuple[
+    dict[tuple[str, str], dict],
+    dict[tuple[str, str], dict],
+    dict[str, SourceGraphReview],
+]:
     data = json.loads(
         Path(__file__).with_name("graph_checks.v1.json").read_text("utf-8")
     )
@@ -35,7 +51,29 @@ def _holds() -> tuple[dict[tuple[str, str], dict], dict[tuple[str, str], dict]]:
         if key in names or not row["conflict"] or not row["url"].startswith("https://"):
             raise ValueError("Invalid identity hold")
         names[key] = row
-    return holds, names
+    reviews = {}
+    for row in data["source_reviews"]:
+        graph = normalize_smiles(row["smiles"])
+        if (
+            not graph
+            or graph in reviews
+            or not row["title"].strip()
+            or not row["reason"].strip()
+            or not row["sources"]
+            or not all(url.startswith("https://") for url in row["sources"])
+        ):
+            raise ValueError("Invalid or repeated source graph review")
+        reviews[graph] = SourceGraphReview(
+            row["title"], row["reason"], tuple(row["sources"])
+        )
+    return holds, names, reviews
+
+
+@lru_cache(maxsize=16384)
+def source_graph_review(smiles: str) -> SourceGraphReview | None:
+    """Match only the entire reported graph, preserving connectivity and ions."""
+    graph = normalize_smiles(smiles)
+    return _holds()[2].get(graph) if graph else None
 
 
 def identity_conflict(sid: str, name: str) -> dict | None:

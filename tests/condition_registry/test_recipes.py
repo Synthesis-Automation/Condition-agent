@@ -68,15 +68,28 @@ def test_recipe_identity_is_input_order_invariant() -> None:
     assert first.recipe_id == reordered.recipe_id
 
 
-def test_unresolved_identity_is_retained_in_other_components() -> None:
+def test_platinum_identity_does_not_infer_a_role_from_the_source_column() -> None:
     recipe = build_resolved_recipe(
         {"catalyst_cas": ("7440-06-4",)},
         preferred_roles=("metal_catalyst", "ligand", "base"),
     )
 
+    component, = recipe.other_components
+    assert component.identity_status == "resolved"
+    assert component.cas == "7440-06-4"
+    assert component.role_status == "unassigned" and component.primary_role is None
+    assert "REGISTRY_IDENTITY_WITHOUT_ROLE" in recipe.warnings
+
+
+def test_unresolved_identity_is_retained_in_other_components() -> None:
+    recipe = build_resolved_recipe(
+        {"catalyst_cas": ("9999999-99-5",)},
+        preferred_roles=("metal_catalyst", "ligand", "base"),
+    )
+
     assert len(recipe.other_components) == 1
     component = recipe.other_components[0]
-    assert component.raw_identifier == "7440-06-4"
+    assert component.raw_identifier == "9999999-99-5"
     assert component.identity_status == "unresolved"
     assert component.role_status == "unassigned"
     assert component.primary_role is None

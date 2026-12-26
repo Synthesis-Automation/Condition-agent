@@ -35,10 +35,10 @@ async function run(browser) {
     const { ingredientButtons } = await import('/assets/reagents.js');
     const lookups = [];
     const box = ingredientButtons({
-      ref: 'ref', ids: [[], ['EtOH', '64-17-5', 'CO'], ['first', 'second']],
-      labels: ['Ethanol', 'First display label'],
-      identifiers: ['name', 'cas', 'smiles', 'name', 'name'].map((identifier_type, i) =>
-        ({ identifier_type, value: ['EtOH', '64-17-5', 'CO', 'first', 'second'][i] })),
+      ref: 'ref', ids: [[], ['EtOH', '64-17-5', 'CO'], ['first', 'second'], ['Pd(OAc)2', 'MFCD00012453']],
+      labels: ['Ethanol', 'First display label', 'Palladium acetate'],
+      identifiers: ['name', 'cas', 'smiles', 'name', 'name', 'name', 'mfcd'].map((identifier_type, i) =>
+        ({ identifier_type, value: ['EtOH', '64-17-5', 'CO', 'first', 'second', 'Pd(OAc)2', 'MFCD00012453'][i] })),
     }, (params, origin) => lookups.push({ params, origin }), 'expanded');
     box.querySelectorAll('button').forEach(button => button.click());
     return lookups;
@@ -47,6 +47,62 @@ async function run(browser) {
   assert.equal(grouped[0].origin.ref, 'expanded:ref');
   assert.deepEqual(grouped[1].params, {});
   assert.deepEqual(grouped[1].origin.choices.map(c => c.value), ['first', 'second']);
+  assert.deepEqual(grouped[2].params, { query: 'Pd(OAc)2', mfcd: 'MFCD00012453' });
+  // Only an explicit candidate from the server may add a salt lookup.
+  const salt = await page.evaluate(async () => {
+    const { ingredientButtons } = await import('/assets/reagents.js');
+    const ions = ['O=C([O-])[O-]', '[K+]', '[K+]'];
+    const record = { ref: 'ref', ids: ions.map(ion => [ion]), labels: ions,
+      identifiers: ions.map(value => ({ identifier_type: 'smiles', value })) };
+    const context = { status: 'candidate', name: 'Potassium carbonate', substance_id: 'cas:584-08-7',
+      ions, positions: [1, 2, 3], smiles: ions.join('.'), witness_id: 'DEMO:witness' };
+    const lookups = [];
+    const render = salt_context => ingredientButtons({ ...record, salt_context },
+      (params, origin) => lookups.push({ params, origin }), 'patents', 'patent-routes');
+    const candidate = render(context);
+    const buttons = [...candidate.querySelectorAll('button')];
+    buttons.forEach(b => b.click());
+    const held = render({ ...context, status: 'held' });
+    const reviewed = render({ status: 'held', ions, witness_id: 'DEMO:held',
+      source_review: { title: 'Review required', reason: 'Different graph', sources: ['https://example.com/ref'] } });
+    return { titles: buttons.map(b => b.textContent), lookups,
+      reviewed: reviewed.querySelector('.rv-salt-ref').textContent,
+      reviewedButtons: reviewed.querySelectorAll('button').length,
+      witness: candidate.querySelector('.rv-salt-ref').textContent,
+      held: held.querySelectorAll('button').length, heldWitness: held.querySelector('.rv-salt-ref'),
+      absent: render().querySelectorAll('button').length };
+  });
+  assert.deepEqual(salt.titles, ['O=C([O-])[O-]', '[K+]', '[K+]', 'Inferred salt candidate · Potassium carbonate']);
+  assert.equal(salt.held, 3);
+  assert.equal(salt.absent, 3);
+  assert.equal(salt.heldWitness, null);
+  assert.equal(salt.reviewedButtons, 3);
+  assert.match(salt.reviewed, /Different graph.*DEMO:held/);
+  assert.match(salt.witness, /USPTO-Condition match.*DEMO:witness/);
+  assert.deepEqual(salt.lookups.slice(0, 3).map(x => x.params.smiles), salt.titles.slice(0, 3));
+  assert.deepEqual(salt.lookups[3].params, { query: 'cas:584-08-7' });
+  assert.equal(salt.lookups[3].origin.ref, 'patents:ref');
+  assert.equal(salt.lookups[3].origin.witness, 'DEMO:witness');
+  assert.deepEqual(salt.lookups[3].origin.inferredIons, salt.titles.slice(0, 3));
+  const groupedSlots = await page.evaluate(async () => {
+    const { ingredientButtons } = await import('/assets/reagents.js');
+    const ions = ['[Cl-]', '[Na+]', '[K+]', '[OH-]'];
+    const slots = [{ name: 'Sodium chloride', substance_id: 'cas:7647-14-5', smiles: '[Cl-].[Na+]' },
+      { name: 'Potassium hydroxide', substance_id: 'cas:1310-58-3', smiles: '[K+].[OH-]' }];
+    const requests = [];
+    const display = witness_id => ingredientButtons({
+      ref: 'ref', ids: ions.map(ion => [ion]), labels: ions,
+      identifiers: ions.map(value => ({ value, identifier_type: 'smiles' })),
+      salt_context: { status: 'partitioned', ions, slots, witness_id },
+    }, (params, origin) => requests.push({ params, origin }));
+    const box = display('DEMO:partition');
+    box.querySelectorAll('details button').forEach(button => button.click());
+    return { requests, absent: display('').querySelectorAll('details button').length };
+  });
+  assert.equal(groupedSlots.absent, 0);
+  assert.deepEqual(groupedSlots.requests.map(r => r.params.query), ['cas:7647-14-5', 'cas:1310-58-3']);
+  assert.deepEqual(groupedSlots.requests[0].origin.inferredIons, ['[Cl-]', '[Na+]']);
+  assert.equal(groupedSlots.requests[1].origin.witness, 'DEMO:partition');
   if (config.agent) await at('#question').fill('Keep this question.');
   await at('#reagents').click();
   await expect(at('.rg-main h2')).toHaveText('XPhos', { timeout: 45000 });
@@ -101,10 +157,23 @@ async function run(browser) {
   await expect(action('Check stock')).toHaveCount(0);
   await input('query').fill('');
   await input('cas').fill('');
+  await input('smiles').fill('CN(C)C(On1nnc2ccccc21)=[N+](C)C.F[P-](F)(F)(F)(F)F');
+  await input('smiles').press('Enter');
+  await expect(results).toContainText('O-linked HBTU drawing');
+  await expect(results).toContainText('distinct isomers');
+  await expect(at('.rg-warning a')).toHaveCount(3);
+  await expect(action('Check stock')).toHaveCount(0);
   await input('smiles').fill('CCO');
   await input('smiles').press('Enter');
   await expect(at('.rg-main')).toContainText('64-17-5');
   await input('smiles').fill('');
+  await input('mfcd').fill('MFCD00012453');
+  await input('mfcd').press('Enter');
+  await expect(at('.rg-main')).toContainText('3375-31-3');
+  await input('mfcd').fill('');
+  await input('query').fill('QPhos');
+  await input('query').press('Enter');
+  await expect(at('.rg-main')).toContainText('312959-24-3');
   await input('query').fill('Octanoic acid, TMEDA');
   await input('scope').selectOption('roche-v2.1');
   await input('query').press('Enter');
