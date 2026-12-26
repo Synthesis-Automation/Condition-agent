@@ -115,6 +115,11 @@ def main() -> None:
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--reviews", type=Path, help="Source-specific decisions JSONL")
     common.add_argument("--catalog", type=Path, default=PRODUCTS_PATH)
+    common.add_argument(
+        "--published",
+        action="store_true",
+        help="Use locally reviewed mappings and products",
+    )
     lookup = commands.add_parser(
         "lookup", parents=[common], help="Inspect chemical and supplier evidence"
     )
@@ -202,7 +207,22 @@ def main() -> None:
         elif args.command == "changes":
             result = [asdict(c) for c in product_changes(args.previous, args.current)]
         elif args.command in ("lookup", "batch", "products", "search", "audit"):
-            library = ReagentLibrary(products=args.catalog, reviews=args.reviews)
+            board = None
+            if args.published:
+                from .enrich import CatalogStore
+
+                if args.reviews or args.catalog != PRODUCTS_PATH:
+                    raise ValueError(
+                        "Choose either --published or explicit catalog and decision files"
+                    )
+                board = CatalogStore().current()
+                if board is None:
+                    raise ValueError("Run python -m reagent_poc.enrich build first.")
+            library = (
+                board.library
+                if board
+                else ReagentLibrary(products=args.catalog, reviews=args.reviews)
+            )
             if args.command == "lookup":
                 report = library.lookup(
                     args.query,
@@ -213,6 +233,13 @@ def main() -> None:
                     stock=args.stock,
                 )
                 result = asdict(report)
+                if board and report.identity.substance_id:
+                    result["supplier_leads"] = board.offers(
+                        report.identity.substance_id
+                    )
+                    result["pending_products"] = board.pending_products(
+                        report.identity.substance_id
+                    )
                 if args.ligand:
                     ligand = library.lookup(args.ligand, scope=args.scope)
                     result["ligand_observation"] = asdict(

@@ -3,8 +3,33 @@
 Resolve a reported chemical, check supplier products and identify substitutions
 that keep a precursor form fixed. Use the same library to review a batch of ELN
 names or explore a Pd ligand screen. The Python API and JSON CLI work offline
-from the repository root with RDKit and PyArrow installed. Only the Roche audit
-and well comparisons need the separate dataset.
+from the repository root with RDKit and PyArrow installed. The Roche audit,
+well comparisons and demand extraction use the separate dataset.
+
+## Review commercial coverage in Precedent Lab
+
+Open [Coverage](http://127.0.0.1:8017/#coverage) to inspect the 300-material
+panel and the source fields. Start with [pending products](http://127.0.0.1:8017/#proposals)
+or use [Review](http://127.0.0.1:8017/#review) to filter by source and review type.
+Identity resolution, supplier structure matches, proposed listings and exact
+commercial forms have separate counts.
+
+From the repository root, prepare the local data once with the following commands.
+The [v0.2 guide](EXPANSION.md) covers the inputs, scoring, update process
+and limitations. Skip extraction when only the product proposals have changed.
+
+```powershell
+python -m reagent_poc.demand
+python -m reagent_poc.enrich build
+python -m reagent_poc.enrich coverage
+python -m reagent_poc.enrich queue --kind name --limit 5
+python -m reagent_poc lookup XantPhos --published
+python -m precedent_poc.web --port 8017
+```
+
+Precedent Lab uses the current local review results. Pass `--published` to
+lookup, search, products, batch or audit for the same decisions in the CLI.
+Omit it to use the versioned base library in isolation.
 
 ## Look up a precedent
 
@@ -169,10 +194,10 @@ comparisons for three alternatives. Counts refer to matched backgrounds. An
 individual well may serve as the control for several alternatives.
 
 | Alternative | Free-ligand Tanimoto | Matched backgrounds | Plates | Higher / lower / tied vs XPhos | Median absolute difference¹ |
-| --- | ---: | ---: | ---: | --- | ---: |
-| SPhos | 0.543 | 74 | 11 | 37 / 33 / 4 | 7.22 |
-| P(tBu)3 | 0.071 | 66 | 10 | 34 / 26 / 6 | 9.02 |
-| RuPhos | 0.574 | 4 | 1 | 0 / 4 / 0 | 1.29 |
+| ----------- | -------------------: | ------------------: | -----: | ------------------------------ | ---------------------------: |
+| SPhos       |                0.543 |                  74 |     11 | 37 / 33 / 4                    |                         7.22 |
+| P(tBu)3     |                0.071 |                  66 |     10 | 34 / 26 / 6                    |                         9.02 |
+| RuPhos      |                0.574 |                   4 |      1 | 0 / 4 / 0                      |                         1.29 |
 
 ¹ In reduced LC area points. The median across plates gives each plate equal
 weight. The absolute difference measures how far apart the two results were.
@@ -188,11 +213,14 @@ and [Pd-172](https://matthey.com/products-and-markets/pgms-and-circularity/pgm-c
 
 ## How the two views work
 
-- **Chemical structure.** The seed panel contains 13 ligands. Eleven have a
+- **Chemical structure.** The seed panel contains 13 ligands. Twelve have a
   free-ligand structure in the current condition registry. Each is compared
   using a chiral 2,048-bit Morgan fingerprint of radius 2 and Tanimoto
-  similarity. Missing comparisons appear as JSON `null`. AmPhos and QPhos
-  still contribute matched wells. The score measures 2D structural overlap.
+  similarity. AmPhos still contributes matched wells with a `null` structural
+  score. The panel uses [ferrocenyl QPhos](https://www.sigmaaldrich.com/US/en/product/aldrich/675784)
+  (CAS 312959-24-3). The general registry name points to an
+  [unrelated salt](https://pubchem.ncbi.nlm.nih.gov/compound/2734245) and
+  remains flagged. The score measures 2D structural overlap.
   Steric and electronic descriptors are candidates for a future pilot.
 - **Observed behavior.** Discover contexts from source reaction and functional
   group labels with `contexts`. The query accepts either partner order.

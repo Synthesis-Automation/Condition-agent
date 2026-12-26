@@ -65,6 +65,12 @@ async function run(browser) {
   await expect(panels.first()).toContainText(first.citation);
   await expect(panels.last()).toContainText(second.citation);
   await expect(panels.first()).toContainText('Highlighted');
+  await panels.first().locator('.source-names button').first().click();
+  await expect(at('#reagent-page')).toContainText(first.ref, { timeout: 30000 });
+  await page.keyboard.press('Escape');
+  await expect(at('#reagent-dialog')).toBeHidden();
+  await expect(at('#modal-title')).toHaveText('Compare sources');
+  await expect(at('.source-panel .reference')).toHaveText([first.ref, second.ref]);
   await expect(panels.last()).toContainText('Highlighted');
   if (first.stages !== 1) await expect(panels.first()).toContainText('reported step');
   // Capture the link inside the test page without touching the system clipboard.

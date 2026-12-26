@@ -1,5 +1,5 @@
 {
-  "version": "pd-ligands.2",
+  "version": "pd-ligands.3",
   "ligands": [
     {"name": "XPhos", "id": "cas:564483-18-7", "forms": {"Pd(crotyl)Cl": "XPhos Pd(crotyl)Cl", "Pd G2": "XPhos Pd G2", "Pd G3": "XPhos Pd G3", "Pd G4": "XPhos Pd G4"}},
     {"name": "SPhos", "id": "cas:657408-07-6", "forms": {"Pd(crotyl)Cl": "SPhos Pd(crotyl)Cl", "Pd G2": "SPhos Pd G2", "Pd G4": "SPhos Pd G4"}},
@@ -12,7 +12,7 @@
     {"name": "XantPhos", "id": "cas:161265-03-8", "forms": {"Pd G2": "XantPhos Pd G2"}},
     {"name": "dppf", "id": "cas:12150-46-8", "forms": {"Pd G3": "dppf Pd G3"}},
     {"name": "P(tBu)3", "id": "cas:13716-12-6", "forms": {"Pd(crotyl)Cl": "P(tBu)3 Pd(crotyl)Cl", "Pd G2": "P(tBu)3 Pd G2"}},
-    {"name": "QPhos", "id": "cas:384347-21-1", "forms": {"Pd(crotyl)Cl": "QPhos Pd(crotyl)Cl"}},
+    {"name": "QPhos", "id": "cas:312959-24-3", "forms": {"Pd(crotyl)Cl": "QPhos Pd(crotyl)Cl"}},
     {"name": "AmPhos", "id": "cas:932710-63-9", "forms": {"Pd(crotyl)Cl": "AmPhos Pd(crotyl)Cl"}}
   ]
 }

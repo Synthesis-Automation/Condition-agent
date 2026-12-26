@@ -173,7 +173,7 @@ export function stage(value) {
 }
 
 // Labels skip unidentified components. Keep the original groups and their order.
-function components(row) {
+export function components(row) {
   const groups = row.ids ?? row.ingredients.map((id) => [id]);
   let index = 0;
   return groups.map((ids) => {

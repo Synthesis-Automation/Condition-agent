@@ -1,0 +1,564 @@
+"""Local curation over immutable demand observations and reviewed product links."""
+
+from __future__ import annotations
+
+from collections import Counter, defaultdict
+from dataclasses import asdict, replace
+from datetime import date
+import re
+from typing import Any
+
+from condition_registry import get_registry, make_name_decision
+from condition_registry.identity import NameDecision
+from rdkit import Chem
+
+from .graph_checks import graph_warning, identity_conflict
+from .library import ReagentLibrary
+from .pipeline import SCHEMA, definition_digest, digest, resolve_demand
+from .products import Product, link_product
+
+_STATES = {"accept": "accepted", "reject": "rejected", "correct": "corrected"}
+_FIELDS = {"supplier", "code", "form", "name", "cas", "details", "url", "as_of"}
+
+
+def _chemical(sid: str) -> dict:
+    item = get_registry().resolve_id(sid).substance
+    if item is None:
+        raise ValueError(f"Unknown substance ID {sid}")
+    return {
+        "substance_id": sid,
+        "name": item.canonical_name,
+        "cas": item.cas,
+        "smiles": None if graph_warning(sid, item.smiles) else item.smiles,
+    }
+
+
+def _product(fields: dict, sid: str) -> Product:
+    """Only exact, evidenced product links qualify for interactive publication."""
+    if set(fields) != _FIELDS or any(
+        not isinstance(s, str) or not s.strip() for s in fields.values()
+    ):
+        raise ValueError(
+            "Provide the complete supplier record, including name, CAS, form and dated source."
+        )
+    if fields["form"] not in {"substance", "complex", "hydrate"}:
+        raise ValueError("A formulation or composition needs separate review.")
+    product = Product(**fields)
+    if identity_conflict(sid, _chemical(sid)["name"]):
+        raise ValueError("The registry identity is disputed.")
+    graph = _chemical(sid)["smiles"]
+    if graph:
+        parts = Chem.MolToSmiles(Chem.MolFromSmiles(graph)).split(".")
+        if (len(parts) > 1 and "O" in parts) != (product.form == "hydrate"):
+            raise ValueError(
+                "Check the hydrate form against the registered water components."
+            )
+    if date.fromisoformat(product.as_of) > date.today():
+        raise ValueError("The observation date cannot be in the future.")
+    identity = get_registry().resolve_identifier(product.name, identifier_type="name")
+    if (
+        not identity.substance
+        or identity.substance.substance_id != sid
+        or link_product(product).substance_id != sid
+    ):
+        raise ValueError(
+            "The supplier name and CAS must independently resolve to this material."
+        )
+    return product
+
+
+class ReviewBoard:
+    """Reconcile a frozen catalog with the latest applicable local decisions."""
+
+    def __init__(
+        self, snapshot: dict, revision: str, decisions: dict[str, dict]
+    ) -> None:
+        base = ReagentLibrary()
+        if (
+            snapshot["schema_version"] != SCHEMA
+            or snapshot.get("definition_sha256") != definition_digest()
+            or snapshot["registry_version"] != base.registry_version
+            or snapshot["product_version"] != base.product_version
+        ):
+            raise ValueError(
+                "The registry or product definitions changed. Rebuild the demand catalog."
+            )
+        self.snapshot = snapshot
+        self.revision = revision
+        self.panel = snapshot["panel"]["members"]
+        self.materials = {m["substance_id"]: m for m in snapshot["suppliers"]["rows"]}
+        self.proposals: dict[str, list[dict]] = defaultdict(list)
+        for proposal in snapshot["proposals"]:
+            if (
+                not proposal["collision"]
+                and proposal["status"] == "linked"
+                and proposal["product"]["form"] in {"substance", "complex", "hydrate"}
+            ):
+                self.proposals[proposal["substance_id"]].append(proposal["product"])
+        self.original = {e.substance_id for e in base.listings if e.status == "linked"}
+        self.tasks: dict[str, list[dict]] = defaultdict(list)
+        self._product_tasks: dict[str, str] = {}
+        self._index(snapshot["rows"])
+        names = []
+        valid = {}
+        for key, event in decisions.items():
+            if not event.get("mapping") or key not in self.tasks:
+                continue
+            mapping = NameDecision(**event["mapping"])
+            try:
+                current = make_name_decision(
+                    scope=mapping.scope,
+                    label=mapping.label,
+                    substance_id=mapping.substance_id,
+                    verdict="accept",
+                    reviewer=mapping.reviewer,
+                    reviewed_on=mapping.reviewed_on,
+                    evidence=mapping.evidence,
+                )
+            except ValueError:
+                continue
+            if current == mapping:
+                names.append(mapping)
+                valid[key] = mapping
+        # A reviewed single name can complete a mixture or create a new product
+        # task. Neither should inflate the source occurrence denominator.
+        observed = {r["substance_id"] for r in snapshot["rows"]}
+        supplemental = (set(self.panel) | set(self.proposals)) - observed
+        if names or supplemental:
+            library = ReagentLibrary(decisions=tuple(names))
+            refreshed = [
+                resolve_demand(r, library)
+                if r["component_ids"]
+                and any(
+                    n.scope == r["mapping_scope"] and n.label in r["label"]
+                    for n in names
+                )
+                else r
+                for r in snapshot["rows"]
+            ]
+            supplemental.update(
+                n.substance_id
+                for n in names
+                if n.substance_id not in self._product_tasks
+            )
+            for sid in sorted(supplemental):
+                material = self.materials.setdefault(
+                    sid, {"offers": [], "status": "not_checked"}
+                )
+                if material["status"] == "unknown_id":
+                    continue
+                row = resolve_demand(
+                    dict(
+                        scope="supplemental",
+                        corpus="supplemental",
+                        role=self.panel.get(sid, "Unspecified"),
+                        identifiers=[{"identifier_type": "name", "value": sid}],
+                        occurrences=1,
+                        parents=0,
+                        examples=[],
+                    ),
+                    library,
+                )
+                refreshed.append(
+                    dict(row, occurrences=0, supplemental=True, panel_id=sid)
+                )
+            self.tasks.clear()
+            self._product_tasks.clear()
+            self._index(refreshed)
+        self.decisions = {
+            k: v
+            for k, v in decisions.items()
+            if k in self.tasks and (not v.get("mapping") or k in valid)
+        }
+        self.stale = len(decisions) - len(self.decisions)
+        products = []
+        for record in self.decisions.values():
+            if record.get("product"):
+                fields, sid = record["product"], record["substance_id"]
+                product = _product(fields, sid)
+                for proposal in self.proposals.get(sid, []):
+                    if all(proposal[key] == fields[key] for key in _FIELDS):
+                        # Keep sourced precursor relations only for the exact
+                        # proposal the reviewer checked, never a corrected SKU.
+                        product = replace(
+                            product,
+                            ligand=proposal.get("ligand"),
+                            precursor=proposal.get("precursor"),
+                        )
+                        break
+                products.append(product)
+        self.library = ReagentLibrary(decisions=tuple(names), additions=tuple(products))
+        self.linked = {
+            e.substance_id for e in self.library.listings if e.status == "linked"
+        }
+
+    def _index(self, rows: list[dict]) -> None:
+        """Deduplicate product tasks across aliases, retaining every demand group."""
+        groups = defaultdict(list)
+        for row in rows:
+            if row["params"].get("query"):
+                groups[row["mapping_scope"], row["label"]].append(row)
+        name_keys: dict[tuple[str, str], str] = {}
+        products = self._product_tasks
+        for row in sorted(
+            rows, key=lambda x: (-x["parents"], -x["occurrences"], x["label"])
+        ):
+            sid, kind = row["substance_id"], row["kind"]
+            if kind == "product":
+                if sid in self.original:
+                    kind = "covered"
+                if sid not in products:
+                    m = self.materials[sid]
+                    # Volume, ordering and other materials' changes never reopen a decision.
+                    leads = sorted(
+                        (e["supplier"], e["supplier_record_id"]) for e in m["offers"]
+                    )
+                    proposals = sorted(
+                        digest({k: v for k, v in p.items() if k != "as_of"})
+                        for p in self.proposals.get(sid, [])
+                    )
+                    products[sid] = digest([kind, _chemical(sid), leads, proposals])
+                key = products[sid]
+            elif kind == "name":
+                identity = row["mapping_scope"], row["label"]
+                if identity not in name_keys:
+                    claims = sorted(
+                        {
+                            digest(
+                                [
+                                    r["identifiers"],
+                                    r["corpus"],
+                                    r["status"],
+                                    r["candidate_ids"],
+                                    r["substance_id"],
+                                    r["warnings"],
+                                    r.get("bound_examples", []),
+                                ]
+                            )
+                            for r in groups[identity]
+                        }
+                    )
+                    name_keys[identity] = digest([kind, identity, claims])
+                key = name_keys[identity]
+            else:
+                key = digest(
+                    [
+                        kind,
+                        row["mapping_scope"],
+                        row["corpus"],
+                        row["identifiers"],
+                        row["candidate_ids"],
+                        row["warnings"],
+                        row["conflicts"],
+                        row.get("bound_examples", []),
+                    ]
+                )
+            self.tasks[key].append(dict(row, id=key, kind=kind))
+        self._name_groups = groups
+
+    def _effective(self, row: dict) -> tuple[str, str]:
+        decision = self.decisions.get(row["id"])
+        if decision and decision.get("mapping"):
+            return "resolved", decision["substance_id"]
+        return row["status"], row["substance_id"]
+
+    def _state(self, row: dict) -> str:
+        decision = self.decisions.get(row["id"])
+        if decision:
+            return _STATES[decision["verdict"]]
+        return "covered" if row["kind"] == "covered" else "pending"
+
+    def _item(self, row: dict) -> dict:
+        status, sid = self._effective(row)
+        out = {k: v for k, v in row.items() if k not in {"params", "candidate_ids"}}
+        proposed = self.proposals.get(sid, [])
+        return dict(
+            out,
+            status=status,
+            state=self._state(row),
+            substance_id=sid,
+            name=_chemical(sid)["name"] if sid else "",
+            candidates=[_chemical(i) for i in row["candidate_ids"]],
+            in_panel=row.get("panel_id", sid) in self.panel,
+            offers=self.offers(sid),
+            proposed_product=proposed[0] if proposed else None,
+            decision=self.decisions.get(row["id"]),
+        )
+
+    def offers(self, sid: str) -> list[dict]:
+        """Return graph leads separately from reviewed supplier forms."""
+        return self.materials.get(sid, {}).get("offers", [])
+
+    def pending_products(self, sid: str) -> list[dict]:
+        """Return imported listings only while the material is still awaiting review."""
+        key = self._product_tasks.get(sid)
+        if not key or sid in self.linked or key in self.decisions:
+            return []
+        return self.proposals.get(sid, [])
+
+    def queue(
+        self,
+        *,
+        scope: str = "",
+        role: str = "",
+        kind: str = "",
+        state: str = "pending",
+        text: str = "",
+        offset: int = 0,
+        limit: int = 30,
+    ) -> dict:
+        """Page distinct tasks, selecting representative rows after applying filters."""
+        if offset < 0 or not 1 <= limit <= 100:
+            raise ValueError("Invalid review page")
+        needle = text.casefold().strip()
+        selected, seen = [], set()
+        for group in self.tasks.values():
+            for row in group:
+                sid = row.get("panel_id", row["substance_id"])
+                if kind in {"panel", "leads", "proposals"}:
+                    if not sid or sid in seen:
+                        continue
+                    if kind == "panel" and sid not in self.panel:
+                        continue
+                    if kind == "leads" and not self.offers(sid):
+                        continue
+                    if kind == "proposals" and not self.proposals.get(sid):
+                        continue
+                    if (
+                        role
+                        and (self.panel[sid] if kind == "panel" else row["role"])
+                        != role
+                    ):
+                        continue
+                elif (kind and kind != row["kind"]) or (role and role != row["role"]):
+                    continue
+                if (
+                    scope
+                    and scope != row["scope"]
+                    or state
+                    and state != self._state(row)
+                ):
+                    continue
+                if needle:
+                    terms = [
+                        row["label"],
+                        sid,
+                        self.materials.get(sid, {}).get("name") or "",
+                    ]
+                    terms.extend(i["value"] for i in row["identifiers"])
+                    terms.extend(e["supplier_record_id"] for e in self.offers(sid))
+                    terms.extend(e["code"] for e in self.proposals.get(sid, []))
+                    if not any(needle in s.casefold() for s in terms):
+                        continue
+                selected.append(row)
+                seen.add(sid)
+                break
+
+        # Put actionable evidence first, keeping large patent fragment counts
+        # from displacing source-name and supplier review.
+        def priority(row: dict) -> tuple:
+            sid = row["substance_id"]
+            return (
+                row["kind"] == "identifier",
+                not bool(self.proposals.get(sid)),
+                sid not in self.panel and row["kind"] == "product",
+                -row["parents"],
+                -row["occurrences"],
+                row["id"],
+            )
+
+        selected.sort(key=priority)
+        return {
+            "revision": self.revision,
+            "total": len(selected),
+            "items": [self._item(row) for row in selected[offset : offset + limit]],
+        }
+
+    def coverage(self) -> dict[str, Any]:
+        """Count retained occurrences, distinct review items and frozen IDs separately."""
+        fields = defaultdict(Counter)
+        by_status = defaultdict(Counter)
+        by_group = defaultdict(Counter)
+        totals = Counter(
+            dict.fromkeys(("pending", "accepted", "rejected", "corrected"), 0)
+        )
+        for group in self.tasks.values():
+            totals[self._state(group[0])] += 1
+            for row in group:
+                if row.get("supplemental"):
+                    continue
+                status, sid = self._effective(row)
+                field = fields[row["scope"], row["role"]]
+                n = row["occurrences"]
+                field["labels"] += 1
+                field["occurrences"] += n
+                by_status[row["scope"], row["role"]][status] += n
+                by_group[row["scope"], row["role"]][status] += 1
+                field["resolved"] += n * (status == "resolved")
+                field["components"] += n * (status == "components")
+                field["linked"] += n * (sid in self.linked)
+                field["review"] += n * (
+                    status not in {"resolved", "components"} or bool(row["conflicts"])
+                )
+        panel = defaultdict(Counter)
+        for sid, role in self.panel.items():
+            status = self.materials[sid]["status"]
+            stats = panel[role]
+            stats["materials"] += 1
+            stats["matched"] += int(bool(self.offers(sid)))
+            stats["linked"] += int(sid in self.linked)
+            stats["proposed"] += int(bool(self.pending_products(sid)))
+            stats["with_any_evidence"] += int(
+                bool(
+                    self.pending_products(sid) or self.offers(sid) or sid in self.linked
+                )
+            )
+            stats["missing_graph"] += int(
+                status
+                in {
+                    "missing_graph",
+                    "unknown_id",
+                    "invalid_graph",
+                    "disputed_graph",
+                    "incomplete_graph",
+                }
+            )
+        for counts in panel.values():
+            totals.update(counts)
+        sources = []
+        for scope, meta in self.snapshot["sources"].items():
+            included = sum(
+                v["occurrences"] for (s, _), v in fields.items() if scope == s
+            )
+            sources.append(dict(scope=scope, included=included, **meta))
+        return {
+            "ready": True,
+            "message": "",
+            "revision": self.revision,
+            "totals": dict(totals),
+            "fields": [
+                dict(
+                    scope=s,
+                    role=r,
+                    **v,
+                    status_counts=dict(sorted(by_status[s, r].items())),
+                    group_status_counts=dict(sorted(by_group[s, r].items())),
+                )
+                for (s, r), v in sorted(fields.items())
+            ],
+            "sources": sources,
+            "panel": [dict(role=r, **v) for r, v in sorted(panel.items())],
+            "catalog_size": len(self.library.listings),
+            "stale_decisions": self.stale,
+            "supplier_summary": self.snapshot["suppliers"]["summary"],
+            "panel_sha256": digest(self.snapshot["panel"]),
+            "proposals": sum(map(len, self.proposals.values())),
+            "proposal_inputs": len(self.snapshot["proposals"]),
+        }
+
+    def validate(
+        self,
+        *,
+        id: str,
+        verdict: str,
+        reviewer: str,
+        evidence: str,
+        substance_id: str = "",
+        product: dict | None = None,
+    ) -> dict:
+        """Validate a human decision without allowing it to overrule contradictory chemistry."""
+        if id not in self.tasks or verdict not in _STATES:
+            raise ValueError("Unknown task or verdict")
+        row = self.tasks[id][0]
+        if not reviewer.strip() or not evidence.strip() or row["kind"] == "covered":
+            raise ValueError(
+                "Review needs an open task, reviewer and supporting evidence."
+            )
+        sid = substance_id.strip() or row["substance_id"]
+        reviewed_on = date.today().isoformat()
+        result = dict(
+            id=id,
+            verdict=verdict,
+            reviewer=reviewer.strip(),
+            evidence=evidence.strip(),
+            reviewed_on=reviewed_on,
+            substance_id=sid,
+            schema_version="reagent_decision.v1",
+        )
+        if verdict == "reject":
+            if (
+                product
+                or (row["substance_id"] and sid != row["substance_id"])
+                or (sid and not get_registry().resolve_id(sid).substance)
+            ):
+                raise ValueError("Invalid rejection evidence")
+            return result
+        if row["kind"] == "name":
+            if product or not sid:
+                raise ValueError("Select an exact registry identity for this label.")
+            if verdict == "accept" and not any(
+                sid in r["candidate_ids"] for r in self.tasks[id]
+            ):
+                raise ValueError("Use Correct to supply a different registry identity.")
+            mapping = make_name_decision(
+                scope=row["mapping_scope"],
+                label=row["label"],
+                substance_id=sid,
+                verdict="accept",
+                reviewer=reviewer.strip(),
+                reviewed_on=reviewed_on,
+                evidence=evidence.strip(),
+            )
+            previous = [
+                NameDecision(**v["mapping"])
+                for k, v in self.decisions.items()
+                if k != id and v.get("mapping")
+            ]
+            test = ReagentLibrary(decisions=(*previous, mapping))
+            for sibling in self._name_groups[row["mapping_scope"], row["label"]]:
+                if any(
+                    p["bound_ligand_id"] != sid
+                    for p in sibling.get("bound_examples", [])
+                ):
+                    raise ValueError("This identity contradicts a co-reported complex.")
+                if sibling["kind"] in {"identifier", "conflict", "covered"}:
+                    raise ValueError(
+                        "Other source claims for this label require independent review."
+                    )
+                report = test.lookup(**sibling["params"], scope=row["mapping_scope"])
+                if report.status != "resolved" or report.identity.substance_id != sid:
+                    raise ValueError(
+                        "The supplied identity contradicts the recorded claims."
+                    )
+            result["mapping"] = asdict(mapping)
+        elif row["kind"] == "product" and sid == row["substance_id"] and product:
+            entry = _product(product, sid)
+            code = entry.code
+            by_name = get_registry().resolve_identifier(code)
+            if (
+                get_registry().resolve_id(code).substance
+                or by_name.substance
+                or by_name.candidates
+                or re.fullmatch(r"[0-9]{2,7}-[0-9]{2}-[0-9]", code)
+                or any(name == code for _, name in self._name_groups)
+            ):
+                raise ValueError(
+                    "The supplier code would mask a chemical name or identifier."
+                )
+            key = entry.supplier.casefold(), entry.code
+            previous = self.decisions.get(id, {}).get("product")
+            for listing in self.library.listings:
+                current = listing.product
+                if (current.supplier.casefold(), current.code) == key and not (
+                    previous
+                    and (previous["supplier"].casefold(), previous["code"]) == key
+                ):
+                    raise ValueError(
+                        "This supplier code already exists. Review the source catalog."
+                    )
+            result["product"] = product
+        else:
+            raise ValueError(
+                "This task requires exact product evidence or upstream identifier review."
+            )
+        return result

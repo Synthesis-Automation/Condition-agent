@@ -21,6 +21,7 @@ from .agent import Agent, Turn
 from .draw import draw, product, target
 from .evidence import verify_sources
 from .jobs import Jobs
+from .reagents import reagent_router
 from .routes import diagrams
 from .search import (
     Search,
@@ -44,6 +45,10 @@ ASSETS = {
     "index.html": "text/html",
     "app.js": "text/javascript",
     "evidence.js": "text/javascript",
+    "reagents.js": "text/javascript",
+    "reagents.css": "text/css",
+    "review.js": "text/javascript",
+    "review.css": "text/css",
     "routes.js": "text/javascript",
     "ui.js": "text/javascript",
     "style.css": "text/css",
@@ -124,6 +129,7 @@ def create_app(
     enable_agent: bool = True,
     agent_factory: Callable[[Path], Agent] = Agent,
     runs: Path = RUNS,
+    review_home: Path | None = None,
 ) -> FastAPI:
     """Open one read-only database on its owning thread for this local session."""
     token = secrets.token_urlsafe(32)
@@ -161,6 +167,7 @@ def create_app(
                     products=product_examples(),
                     site_evidence=True,
                     dataset=dict(
+                        reagent_scope="full" if dataset.resolve() == (HERE.parent / "data/full/precedents.sqlite").resolve() else "",
                         rows=int(meta["rows"]),
                         literature=literature == int(meta["rows"]),
                         sha256=meta["sample_sha256"],
@@ -191,6 +198,7 @@ def create_app(
                 await loop.run_in_executor(executor, db.close)
 
     app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+    app.include_router(reagent_router(review_home))
 
     @app.middleware("http")
     async def local_only(request: Request, call_next: Callable) -> Response:

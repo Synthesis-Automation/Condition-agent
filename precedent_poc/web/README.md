@@ -57,10 +57,66 @@ with each message. Conditions and Retrosynthesis add the task name to the
 question sent to the agent. General sends the question as written.
 
 Open **Precedents** for local searches and **Shortlist** for saved
-records. The sidebar holds recent chats and **Examples**. **Model and
+records. The sidebar holds recent chats, **Examples** and **Reagents**. **Model and
 sources** (sliders beside Send) controls the model, thinking level and
 optional joint library access. **Web search** resets after each send.
 With `--no-agent`, submit a structure to open the local search and checks.
+
+## Identify reagents and compare ligands
+
+Open [Reagents](http://127.0.0.1:8017/#reagents) or click an ingredient in
+a source record or a two-source comparison. Closing the library returns to
+that record. The library works locally with `--no-agent` and uses the
+[reagent PoC](../../reagent_poc/README.md) independently of the selected
+precedent database.
+
+- **Identify** accepts a name, abbreviation, registry ID or CAS number.
+  Expand **More identifiers and source** for explicit SMILES, additional
+  CAS evidence, supplier codes, co-reported ligands or Roche v2.1 scope.
+  Try `BINAP` to see why some names need review. In **Identity evidence**,
+  choose **Filter precedents** to prefill the current search with one exact
+  recorded identifier. Check the spelling and other filters before submitting.
+- **Registry** searches partial names and aliases and filters by possible
+  role. Check the role in the experiment before transferring a condition.
+- **Products** browses the dated supplier snapshot by supplier, form or role.
+  Select a supplier code to check its identity. An active ingredient link
+  covers only the chemical in a formulation. **Check stock** separately
+  checks offline structure matches. Live availability and quantity remain unknown.
+- **Compare ligands** opens the Pd panel for a supported free ligand or
+  complex. Try `XPhos Pd(crotyl)Cl`, select the Suzuki-Miyaura context with
+  `ArB(OH)2` and `ArBr`, then open **Matched wells** under SPhos. The
+  structural scores compare free ligands. The Roche comparisons hold
+  precursor form and reported background fixed within a plate. Each row
+  summarizes all matched backgrounds and shows up to three examples.
+  The measured response is reduced LC peak area. The source omits exact
+  substrate structures. Use `python -m reagent_poc fetch` once if the
+  verified screen is missing. Structure comparisons work without that file.
+- [**Coverage**](http://127.0.0.1:8017/#coverage) shows exact product links,
+  pending proposals and supplier structure matches on the fixed panel. Select
+  a role to see its materials. **Source field report** shows identity outcomes
+  by source, with distinct identifier groups and occurrence counts.
+- [**Review**](http://127.0.0.1:8017/#review) filters names, conflicts,
+  identifiers and [pending product proposals](http://127.0.0.1:8017/#proposals).
+  Check the source, then accept, correct or reject with your name and evidence.
+  To change a previous decision, filter by decision state and open **Revise
+  decision**. The history remains local. **Research in chat** prepares a draft
+  for inspection. You choose whether to send it.
+
+See the [local build and review guide](../../reagent_poc/EXPANSION.md) for
+required snapshots. Without the build, the base library still works.
+
+With the agent enabled, **Add to chat draft** appends an editable question
+to the current chat. You decide when to send it. Select a CAS number labeled
+`CAS 564483-18-7` or `cas:564483-18-7` in an answer to check it locally.
+All three chat modes can consult the local registry, catalog and Roche data
+via `from access import reagents`. The helper omits private stock checks. Supplier links and Roche
+well references stay separate from saved precedent citations.
+
+The local session token protects every POST under `/api/reagents/`.
+`lookup`, `search`, `products`, `ligand`, `compare`, `coverage` and `queue`
+are read-only. Only `decide` appends to the local review ledger. Stale
+submissions receive HTTP 409. No endpoint accepts custom file paths or
+modifies precedent databases, registry definitions or supplier snapshots.
 
 ## Try retrosynthesis
 
@@ -310,6 +366,8 @@ python -m pytest -q precedent_poc/tests
 node precedent_poc/tests/web_chat.cjs
 node precedent_poc/tests/web_smoke.cjs
 node precedent_poc/tests/web_compare.cjs
+node precedent_poc/tests/web_reagents.cjs
+node precedent_poc/tests/web_review.cjs
 node precedent_poc/tests/web_evidence.cjs
 node precedent_poc/tests/web_retro.cjs
 ```

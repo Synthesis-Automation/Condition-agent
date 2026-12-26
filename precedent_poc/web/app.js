@@ -14,7 +14,6 @@ import {
   copyButton,
   stage,
   compactRecord,
-  ingredients,
   identifiers,
   sourceNotes,
   outcomes,
@@ -22,6 +21,7 @@ import {
 } from './ui.js';
 import { retained, togglePreference } from './evidence.js';
 import { displayRoutes, manualRoutes, routeExport } from './routes.js';
+import { reagentLibrary, ingredientButtons } from './reagents.js';
 
 const limit = 8;
 const compact = matchMedia('(max-width: 1000px)');
@@ -41,6 +41,10 @@ let version = 0,
   pinVersion = 0,
   evidenceVersion = 0;
 const api = (url, body, method) => request(url, config?.token, body, method);
+const openReagents = reagentLibrary(api, {
+  getDraftAction: () => config.agent ? addReagentDraft : null,
+  filterPrecedents,
+});
 const example = (id) => config.examples.find((item) => item.id === id);
 const defaults = (e) => ({ formed_bond: e.formed_bond, site: e.site });
 const activeExample = () => example(current.example);
@@ -50,6 +54,8 @@ const libraryNames = { expanded: 'Expanded conditions', patents: 'Patent routes'
 const activeLibrary = () => Object.keys(config.libraries).find(
   (key) => config.libraries[key].sha256 === config.dataset.sha256,
 );
+const reagentScope = (row, library = activeLibrary()) =>
+  ({ expanded: 'expanded-conditions/' + row.source, patents: 'patent-routes' })[library] || config.dataset.reagent_scope;
 const targetName = () => current.product ? 'Target product' : 'Target reaction';
 const hasBoth = () => !!(config.libraries.expanded && config.libraries.patents);
 const canAttach = i => !i.product && !i.smiles && !i.job && i !== running;
@@ -871,7 +877,7 @@ function comparisonPanel(row, site, returnToPair) {
     cautions,
     el('div', 'source-ingredients',
       el('h3', '', 'Recorded ingredients'),
-      el('p', 'source-names', ingredients(row)),
+      ingredientButtons(row, openReagents, '', reagentScope(row)),
       el('details', 'original-ids', el('summary', '', 'Original IDs'), identifiers(row))),
     publication,
     context,
@@ -995,7 +1001,8 @@ async function inspect(ref, site, returnToPair, library, checksum) {
           'Check step attribution. The recorded ingredients may apply to different stages.',
         ),
       );
-    body.append(el('h3', '', 'Recorded ingredients'), el('p', '', ingredients(row)),
+    body.append(el('h3', '', 'Recorded ingredients'),
+      ingredientButtons(row, openReagents, secondary ? library : '', reagentScope(row, library)),
       el('details', 'original-ids', el('summary', '', 'Original IDs'), identifiers(row)),
       sourceNotes(row));
     if (row.procedure) body.append(el('h3', '', 'Reported procedure'), el('p', '', row.procedure));
@@ -1230,7 +1237,7 @@ function shareInfo() {
     el(
       'p',
       '',
-      'Sending a message starts a Codex turn using your local CLI and configured provider. It can run Python in a temporary working directory and read the pilot database.',
+      'Sending a message starts a Codex turn using your local CLI and configured provider. It can run Python in a temporary working directory and consult the pilot database, reagent library and local Roche screens.',
     ),
     el(
       'p',
@@ -1295,11 +1302,17 @@ async function showMessage(node, entry, product) {
     const nodes = [];
     while (walker.nextNode()) nodes.push(walker.currentNode);
     for (const n of nodes) {
-      const chunks = n.data.split(/\b((?:(?:expanded|patents):)?r[1-9]\d{0,17}\.[a-f0-9]{10})\b/g);
+      const chunks = n.data.split(/\b((?:(?:expanded|patents):)?r[1-9]\d{0,17}\.[a-f0-9]{10}|(?:CAS |CAS: ?|cas:)\d{2,7}-\d{2}-\d)\b/g);
       if (chunks.length > 1)
         n.replaceWith(
           ...chunks.map((s, k) => {
             if (k % 2 === 0) return s;
+            // Treat a model-supplied CAS as a lookup request, never as verified evidence.
+            if (/^cas/i.test(s)) {
+              if (n.parentElement?.closest('pre')) return s;
+              const cas = s.replace(/^cas:?\s*/i, '');
+              return button(s, '', () => openReagents({ cas }), 'rg-cas', 'Look up CAS ' + cas);
+            }
             if (s.includes(':')) {
               const [name, ref] = s.split(':');
               const sha = entry.libraries?.[name];
@@ -1571,6 +1584,28 @@ async function stop() {
   }
 }
 
+function filterPrecedents(identifier) {
+  $('reagent-dialog').close();
+  if (current.tab !== 'search') selectTab('search');
+  showFilters();
+  $('more-filters').open = true;
+  const field = $('filters').elements.ingredient;
+  field.value = identifier;
+  field.focus();
+}
+
+function addReagentDraft(text) {
+  const input = $('question');
+  const next = [input.value, text].filter(Boolean).join('\n\n');
+  if (next.length > input.maxLength) throw new Error('Shorten the chat draft before adding this question.');
+  $('reagent-dialog').close();
+  close();
+  selectTab('agent');
+  input.value = next;
+  input.dispatchEvent(new Event('input'));
+  input.focus();
+}
+
 function connect() {
   $('compare-open').onclick = () => compareSources();
   $('new').onclick = () => {
@@ -1608,6 +1643,10 @@ function connect() {
   $('dataset').onclick = dataInfo;
   $('info').onclick = shareInfo;
   $('all').onclick = allExamples;
+  $('reagents').onclick = () => {
+    if (compact.matches) sidebar(false);
+    openReagents();
+  };
   $('toggle').onclick = () => sidebar($('toggle').getAttribute('aria-expanded') !== 'true');
   $('veil').onclick = () => sidebar(false);
   $('theme').onclick = () => {
@@ -1666,6 +1705,15 @@ function connect() {
 }
 
 function openLinkedRecord() {
+  if (['#reagents', '#coverage', '#review', '#proposals'].includes(location.hash)) {
+    const tool = location.hash.slice(1);
+    history.replaceState(null, '', location.pathname + location.search);
+    if (compact.matches) sidebar(false);
+    if (tool === 'reagents') openReagents();
+    else if (tool === 'proposals') openReagents({ kind: 'proposals' }, null, 'review');
+    else openReagents({}, null, tool);
+    return;
+  }
   if (location.hash === '#chat') {
     history.replaceState(null, '', location.pathname + location.search);
     $('new').click();

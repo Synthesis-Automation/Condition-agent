@@ -10,6 +10,8 @@ from dataclasses import asdict, dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 
+from rdkit import Chem
+
 from cas_tools.stock_check import StockChecker, StockSourceCheck, StockSources
 from condition_registry import condition_registry_definition_versions, get_registry
 from condition_registry.identity import (
@@ -21,7 +23,8 @@ from condition_registry.identity import (
 from condition_registry.normalization import normalize_chemical_name
 
 from .catalog import load_catalog
-from .products import PRODUCTS_PATH, Listing, load_products
+from .graph_checks import graph_warning, hold_evidence, identity_conflict
+from .products import PRODUCTS_PATH, Listing, Product, link_product, load_products
 
 ROCHE_SCOPE = "roche-v2.1"
 
@@ -55,6 +58,7 @@ class Chemical:
     possible_roles: tuple[str, ...]
     sources: tuple[str, ...]
     aliases: tuple[str, ...]
+    caution: str = ""
 
 
 @dataclass(frozen=True)
@@ -126,13 +130,16 @@ def _chemical(identity: str) -> Chemical:
     substance = get_registry().resolve_id(identity).substance
     if not substance:
         raise ValueError(f"Unknown substance ID {identity}")
+    caution, evidence = hold_evidence(
+        identity, substance.canonical_name, substance.smiles
+    )
     return Chemical(
         identity,
         substance.canonical_name,
         substance.cas,
-        substance.smiles,
+        None if graph_warning(identity, substance.smiles) else substance.smiles,
         tuple(role.role_id for role in substance.roles),
-        _sources().get(identity, ()),
+        _sources().get(identity, ()) + evidence,
         tuple(
             identifier.value
             for identifier in substance.identifiers
@@ -140,6 +147,7 @@ def _chemical(identity: str) -> Chemical:
             in ("abbreviation", "trade_name", "legacy_name", "common_name")
             and identifier.value != substance.canonical_name
         ),
+        caution,
     )
 
 
@@ -150,6 +158,7 @@ def _identifier(query: str) -> str | None:
 
 def _forms(listings: tuple[Listing, ...]) -> tuple[CatalystForm, ...]:
     panel = load_catalog()
+    panel_ids = {item.name: item.substance_id for item in panel.ligands}
     forms = {}
     for ligand in panel.ligands:
         for precursor, name in ligand.forms:
@@ -165,7 +174,7 @@ def _forms(listings: tuple[Listing, ...]) -> tuple[CatalystForm, ...]:
         p = entry.product
         if not (p.ligand and p.precursor and entry.status == "linked"):
             continue
-        ligand_id = _identifier(p.ligand)
+        ligand_id = panel_ids.get(p.ligand) or _identifier(p.ligand)
         known = forms.get(p.name)
         if known and (known.ligand_id != ligand_id or known.precursor != p.precursor):
             raise ValueError(f"Conflicting precursor definition for {p.name}")
@@ -205,6 +214,7 @@ class ReagentLibrary:
         products: Path = PRODUCTS_PATH,
         reviews: Path | None = None,
         decisions: tuple[NameDecision, ...] = (),
+        additions: tuple[Product, ...] = (),
     ) -> None:
         if reviews is not None:
             decisions += read_name_decisions(reviews)
@@ -212,13 +222,22 @@ class ReagentLibrary:
             raise ValueError("A source control or missing label cannot become an alias")
         self.resolver = IdentityResolver(decisions)
         self.listings = load_products(products)
+        keys = {(e.product.supplier.casefold(), e.product.code) for e in self.listings}
+        for product in additions:
+            key = product.supplier.casefold(), product.code
+            entry = link_product(product)
+            if key in keys or entry.status != "linked":
+                raise ValueError(f"Unverified or duplicate product {key}")
+            self.listings += (entry,)
+            keys.add(key)
         self.forms = _forms(self.listings)
         self.registry_version = condition_registry_definition_versions()[
             "substances.v2.jsonl"
         ]
-        self.product_version = (
-            "sha256:" + hashlib.sha256(products.read_bytes()).hexdigest()
-        )
+        digest = hashlib.sha256(products.read_bytes())
+        for product in additions:
+            digest.update(json.dumps(asdict(product), sort_keys=True).encode())
+        self.product_version = "sha256:" + digest.hexdigest()
         self.reviews_version = (
             "sha256:"
             + hashlib.sha256(
@@ -359,6 +378,23 @@ class ReagentLibrary:
             identity = self.resolver.resolve(substance_id=raw, **params)
         else:
             identity = self.resolver.resolve(query, **params)
+        # A disconnected source often records one ion per component. Even a
+        # unique graph alias for an ion cannot establish the commercial salt.
+        if smiles and identity.status not in {"conflict", "invalid_identifier"}:
+            mol = Chem.MolFromSmiles(smiles.strip())
+            if mol is not None and Chem.GetFormalCharge(mol) != 0:
+                warnings.append("CHARGED_FRAGMENT_CHECK_WHOLE_FORM")
+                identity = replace(identity, status="review", substance_id=None)
+        if identity.substance_id:
+            record = get_registry().resolve_id(identity.substance_id).substance
+            problem = graph_warning(identity.substance_id, record.smiles)
+            if identity_conflict(identity.substance_id, record.canonical_name):
+                warnings.append("DISPUTED_REGISTRY_IDENTITY")
+                identity = replace(identity, status="conflict", substance_id=None)
+            elif problem:
+                warnings.append(problem)
+                if smiles:
+                    identity = replace(identity, status="review", substance_id=None)
         key = normalize_chemical_name(raw)
         if supplier or codes:
             listings = codes

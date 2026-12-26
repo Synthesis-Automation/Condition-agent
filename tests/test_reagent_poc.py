@@ -45,7 +45,11 @@ def test_structural_neighbors_use_registry_and_preserve_unknowns():
     neighbors = {r.name: r.tanimoto for r in structural_neighbors("XPhos")}
     assert 0 < neighbors["SPhos"] < 1
     assert neighbors["SPhos"] > neighbors["XantPhos"]
-    assert neighbors["QPhos"] is None
+    assert catalog.get("QPhos").substance_id == "cas:312959-24-3"
+    assert 0 < neighbors["QPhos"] < 1
+    assert neighbors["AmPhos"] is None
+    with pytest.raises(ValueError, match="Unknown panel ligand"):
+        catalog.get("cas:384347-21-1")
     assert "XPhos" not in neighbors
     with pytest.raises(ValueError, match="Unknown panel ligand"):
         catalog.get("XPhos Pd G2")

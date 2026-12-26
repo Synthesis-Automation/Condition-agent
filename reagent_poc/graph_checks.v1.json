@@ -1,0 +1,143 @@
+{
+  "version": "graph_checks.1",
+  "identity_holds": [
+    {
+      "sid": "cas:14097-15-5",
+      "name": "HOPO",
+      "supplier": "AAPPTec",
+      "code": "CXZ032",
+      "url": "https://www.peptide.com/product/hopo-13161-30-3/",
+      "conflict_url": "https://webbook.nist.gov/cgi/inchi?ID=C14097155&Mask=800",
+      "conflict": "The registry links HOPO to inorganic HO2P. The peptide coupling additive also called HOPO has CAS 13161-30-3. Check the original source."
+    },
+    {
+      "sid": "cas:384347-21-1",
+      "name": "QPhos",
+      "supplier": "Sigma-Aldrich",
+      "code": "675784",
+      "url": "https://www.sigmaaldrich.com/US/en/product/aldrich/675784",
+      "conflict_url": "https://pubchem.ncbi.nlm.nih.gov/compound/2734245",
+      "conflict": "The QPhos ligand has CAS 312959-24-3. The CAS on this name record identifies an imidazolium tetrafluoroborate."
+    },
+    {
+      "sid": "cas:246047-72-3",
+      "name": "IPr",
+      "supplier": "Sigma-Aldrich",
+      "code": "919764",
+      "url": "https://www.sigmaaldrich.com/US/en/product/sial/919764",
+      "conflict": "The supplier identifies a ruthenium catalyst for this CAS. The registry assigns a ligand abbreviation with no supporting structure."
+    },
+    {
+      "sid": "cas:7479-20-1",
+      "name": "NMI",
+      "supplier": "Fluorochem",
+      "code": "FLUH99C7B417",
+      "url": "https://www.sigmaaldrich.com/FR/en/product/fluorochempreferredpartner/fluh99c7b417",
+      "conflict": "The supplier identifies an indole propionic acid for this CAS. The registry uses a solvent abbreviation with no supporting structure."
+    }
+  ],
+  "checks": [
+    {
+      "sid": "cas:1317-39-1",
+      "held_smiles": "[Cu].[Cu]",
+      "reason": "The copper(I) oxide graph lacks the oxygen in Cu2O.",
+      "source": "https://www.sigmaaldrich.com/specification-sheets/406/328/208825-BULK_______SIGALD_____.pdf"
+    },
+    {
+      "sid": "cas:7487-94-7",
+      "held_smiles": "[Hg]",
+      "reason": "The mercury(II) chloride graph lacks both chlorine atoms.",
+      "source": "https://www.sigmaaldrich.com/specification-sheets/264/355/215465-BULK.pdf"
+    },
+    {
+      "sid": "cas:52522-40-4",
+      "held_smiles": "C1=CC=C(C=C1)C=CC(=O)C=CC2=CC=CC=C2.C1=CC=C(C=C1)C=CC(=O)C=CC2=CC=CC=C2.C1=CC=C(C=C1)C=CC(=O)C=CC2=CC=CC=C2.[Pd].[Pd]",
+      "reason": "The registered Pd2(dba)3 structure lacks the chloroform of the specified adduct.",
+      "source": "https://www.sigmaaldrich.com/US/en/product/aldrich/366315"
+    },
+    {
+      "sid": "cas:594-09-2",
+      "held_smiles": "C#CC(CCC(=O)O)N",
+      "reason": "The graph is an amino acid without phosphorus. The supplier identifies trimethylphosphine.",
+      "source": "https://www.sigmaaldrich.com/US/en/product/aldrich/901443"
+    },
+    {
+      "sid": "cas:330645-87-9",
+      "held_smiles": "CN(C)C(=[N+](C)C)ON1C2=C(C=CC(=C2)Cl)N=N1.[F-].FP(F)(F)(F)F",
+      "reason": "The registry represents the HCTU counterion as separate fluoride and PF5. Resolve the hexafluorophosphate representation before graph matching.",
+      "source": "https://www.sigmaaldrich.com/US/en/product/sial/04936"
+    },
+    {
+      "sid": "cas:24057-28-1",
+      "held_smiles": "CC1=CC=C(C=C1)S(=O)(=O)O",
+      "reason": "The recorded structure lacks the pyridinium component of pyridinium p-toluenesulfonate.",
+      "source": "https://www.sigmaaldrich.com/US/en/product/sial/82815"
+    },
+    {
+      "sid": "cas:7727-54-0",
+      "held_smiles": "O=S(=O)(O)OOS(=O)(=O)O",
+      "reason": "The recorded peroxydisulfuric acid structure lacks both ammonium ions.",
+      "source": "https://www.sigmaaldrich.com/US/en/product/sigald/248614"
+    },
+    {
+      "sid": "cas:79-37-8",
+      "held_smiles": "C1=CC=C2C(=C1)C(=CN2)CC(=O)N",
+      "reason": "The recorded structure is an indole amide. Oxalyl chloride requires two chlorine atoms.",
+      "source": "https://www.sigmaaldrich.com/US/en/product/aldrich/75760"
+    },
+    {
+      "sid": "cas:941-37-7",
+      "held_smiles": "CC1=CC=CC=C1S(=O)(=O)O",
+      "reason": "The recorded structure is a sulfonic acid. The supplier identifies 1-bromo-3,5-dimethyladamantane.",
+      "source": "https://www.sigmaaldrich.com/US/en/product/aldrich/187844"
+    },
+    {
+      "sid": "cas:108-10-1",
+      "held_smiles": "C(C(=O)O)(C(=O)O)O",
+      "reason": "The supplier identifies methyl isobutyl ketone as 4-methyl-2-pentanone. The recorded structure contains two carboxylic acids.",
+      "source": "https://www.sigmaaldrich.com/US/en/product/vetec/v800015"
+    },
+    {
+      "sid": "cas:865-49-6",
+      "held_smiles": "ClC(Cl)Cl",
+      "reason": "The chloroform-d record requires deuterium. The registry structure has no isotope label.",
+      "source": "https://www.sigmaaldrich.com/US/en/product/aldrich/151831"
+    },
+    {
+      "sid": "cas:25322-68-3",
+      "held_smiles": "OCCO",
+      "reason": "A single ethylene glycol molecule cannot establish the chain length distribution of PEG 400.",
+      "source": "https://b2b.sigmaaldrich.com/US/en/product/aldrich/202398"
+    },
+    {
+      "sid": "cas:1330-20-7",
+      "held_smiles": "Cc1ccccc1C",
+      "reason": "A single ortho isomer cannot identify the commercial xylene isomer mixture.",
+      "source": "https://www.sigmaaldrich.com/US/en/product/aldrich/214736"
+    },
+    {
+      "sid": "cas:50-81-7",
+      "held_smiles": "CC(C)NC1=NC(=NC(=N1)NC2CC2)SC(F)F",
+      "reason": "The supplier formula for ascorbic acid is C6H8O6. The recorded structure contains nitrogen, sulfur and fluorine.",
+      "source": "https://www.sigmaaldrich.com/US/en/product/sigma/a0278"
+    },
+    {
+      "sid": "cas:25952-53-8",
+      "held_smiles": "CCN=C=NCCCN(C)C",
+      "reason": "The hydrochloride listing requires a chloride component. The registry graph represents only the free carbodiimide.",
+      "source": "https://www.sigmaaldrich.com/US/en/product/mm/800907"
+    },
+    {
+      "sid": "cas:22739-76-0",
+      "held_smiles": "CC(C)O",
+      "reason": "The supplier specifies 2-propanol-d8. The recorded structure contains no deuterium.",
+      "source": "https://www.sigmaaldrich.com/CH/en/product/aldrich/175897"
+    },
+    {
+      "sid": "cas:4452-61-3",
+      "held_smiles": "CC(C)O",
+      "reason": "The supplier identifies gallium(III) isopropoxide. The recorded structure contains no gallium.",
+      "source": "https://assets.thermofisher.com/DirectWebViewer/private/document.aspx?prd=ALFAA36583~~PDF~~MTR~~CGV4~~EN~~2026-07-31+19%3A00%3A13~~Gallium%28III"
+    }
+  ]
+}

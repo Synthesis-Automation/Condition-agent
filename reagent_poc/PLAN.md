@@ -2,7 +2,7 @@
 
 Phase 1 plan · 26 December 2026 · Commercial materials and systems for synthetic chemistry, starting with pharmaceutical HTE.
 
-**Implementation status.** [The CLI and Python library](README.md) provide the first usable slice of 1A, with 37 dated listings and a repeatable [name audit](NAME_RESOLUTION.md). The counts in the motivation below describe the pre-implementation baseline. Broader commercial coverage, blind review and the acceptance targets remain open.
+**Implementation status.** The [v0.2 workbench](EXPANSION.md) adds four-source demand analysis, a fixed 300-material panel, supplier enrichment, local human review and a coverage dashboard to the [base library](README.md). The [name audit](NAME_RESOLUTION.md) and figures below describe earlier baselines. Commercial verification, blind review and acceptance targets remain open.
 
 **Build a catalog of what chemists can actually source and combine.** Reuse the [condition registry](../condition_registry/README.md) for identity. Maintain a small set of sourced relationships between substances, commercial forms, catalyst systems and kits. Generate search groups and similarity views from those records. This lets a chemist add a supplier, ligand or base without editing a reaction taxonomy.
 

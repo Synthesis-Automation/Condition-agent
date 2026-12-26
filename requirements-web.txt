@@ -6,4 +6,5 @@ markdown-it-py>=4,<5
 tomli>=2,<3; python_version < "3.11"
 pypdf>=5,<7
 Pillow>=10,<13
+pyarrow>=15
 -r requirements-processing.txt

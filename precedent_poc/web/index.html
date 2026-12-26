@@ -6,6 +6,8 @@
   <title>Precedent Lab</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 3 28 10v12l-12 7-12-7V10Z' fill='none' stroke='%2308796e' stroke-width='3'/%3E%3Ccircle cx='27' cy='10' r='5' fill='%2308796e'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="/assets/style.css">
+  <link rel="stylesheet" href="/assets/reagents.css">
+  <link rel="stylesheet" href="/assets/review.css">
   <script src="/assets/app.js" type="module"></script>
 </head>
 <body>
@@ -21,6 +23,7 @@
       </div>
       <button id="new" class="primary" data-icon="edit">New chat</button>
       <button id="all" class="side-link" data-icon="grid">Examples</button>
+      <button id="reagents" class="side-link" data-icon="flask" aria-haspopup="dialog">Reagents</button>
       <div class="side-scroll">
         <section>
           <div class="eyebrow">Recent chats</div>
@@ -123,6 +126,21 @@
     <p class="hint" id="source-note"></p>
     <button type="button" class="soft" id="info" data-icon="info">What is shared with Codex?</button>
   </div>
+  <dialog id="reagent-dialog" aria-labelledby="reagent-title">
+    <header>
+      <button id="reagent-back" class="icon" data-icon="back" aria-label="Back to previous results" hidden></button>
+      <h2 id="reagent-title">Reagent library</h2>
+      <nav class="segmented" aria-label="Reagent tools">
+        <button data-tool="lookup">Identify</button>
+        <button data-tool="search">Registry</button>
+        <button data-tool="products">Products</button>
+        <button data-tool="coverage">Coverage</button>
+        <button data-tool="review">Review</button>
+      </nav>
+      <button id="reagent-close" class="icon right" data-icon="close" aria-label="Close reagent library"></button>
+    </header>
+    <div id="reagent-page"></div>
+  </dialog>
   <dialog id="modal" aria-labelledby="modal-title">
     <header><h2 id="modal-title"></h2><button class="icon right" id="close" data-icon="close" aria-label="Close"></button></header>
     <div id="body"></div>

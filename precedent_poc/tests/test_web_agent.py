@@ -1,5 +1,6 @@
 """Offline agent integration checks with a synthetic snapshot and no model calls."""
 
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -64,6 +65,9 @@ def test_missing_cli_leaves_request_validation_available(
         {"smiles": "C" * 12_001},
         {"executable": "untrusted"},
         {"path": "another.db"},
+        {"catalog": "untrusted.json"},
+        {"reviews": "private.jsonl"},
+        {"stock": True},
         {"web_search": "live"},
         {"live_literature": "true"},
         {"libraries": {"patents": "a" * 64}},
@@ -148,6 +152,8 @@ def test_pilot_turn_uses_real_helper_and_isolated_runtime(
         prompt = (logs / "prompt.txt").read_text("utf-8")
         context = json.loads(prompt.splitlines()[-1])
         assert sample[:12] in prompt
+        assert "from access import reagents" in prompt
+        assert "No external searches." in prompt
         if len(folders) == 1:
             assert any(
                 line.startswith("Matching reactant and product structures")
@@ -195,6 +201,102 @@ def test_pilot_turn_uses_real_helper_and_isolated_runtime(
     assert "Running a local command" in progress and "private" not in str(progress)
 
 
+def test_scratch_reagents_check_identifiers_and_keep_product_claims_separate(
+    snapshot: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Exercise the generated helper with a real observation and offline catalog."""
+    import reagent_poc
+
+    monkeypatch.setattr(sys, "path", list(sys.path))
+    payload = Turn(question="Compare Pd-170'); raise RuntimeError('untrusted')")
+    prompt = pilot_agent._prepare(tmp_path, snapshot, payload)
+    assert "reagents.lookup" in prompt and "reagents.compare_ligands" in prompt
+    assert "reagents.pending_products" in prompt and "pending human review" in prompt
+    assert "substance.cas" in prompt
+    assert "conflicts" in prompt and "live availability" in prompt
+    assert json.loads(prompt.splitlines()[-1])["question"] == payload.question
+    helper = tmp_path / "access.py"
+    assert "untrusted" not in helper.read_text("utf-8")
+    # Importing access.py must not incur registry work on unrelated turns.
+    with monkeypatch.context() as lazy:
+        lazy.setattr(reagent_poc, "ReagentLibrary", lambda: pytest.fail("eager reagent load"))
+        handles = runpy.run_path(str(helper))
+    with handles["db"] as db:
+        reagents = handles["reagents"]
+        row = db.get("a")
+        component = row.raw["conditions"]["components"][0]
+        ids = {x["identifier_type"]: x["value"] for x in component["identifiers"]}
+        alcohol = reagents.lookup(ids["name"], cas=ids["cas"], smiles="CCO")
+        assert alcohol.substance.cas == "64-17-5" and alcohol.stock is None
+        assert reagents.lookup(ids["name"], smiles="CO").status == "conflict"
+        assert reagents.search("PhMe", role="solvent", limit=1)[0].stock is None
+        assert reagents.lookup("Pd-170").status == "review"
+        catalyst = reagents.lookup("Pd-170", supplier="Johnson Matthey")
+        assert catalyst.listings == reagents.products("Pd-170", supplier="Johnson Matthey")
+        assert catalyst.listings[0].status == "linked"
+        assert any(form.ligand == "SPhos" for form in catalyst.same_precursor)
+        assert reagents.ligand_observation(catalyst, reagents.lookup("XPhos")).status == "bound"
+        held = reagents.lookup("Pd-161", supplier="Johnson Matthey")
+        assert held.status == "conflict" and held.substance is None
+        assert held.listings[0].product.conflict_url
+        assert reagents.lookup("BINAP").status == "ambiguous"
+        assert reagents.pending_products("unknown-test-id") == ()
+        assert reagents.supplier_leads("unknown-test-id") == ()
+        assert reagents.lookup("no ligand", scope="roche-v2.1").status == "control"
+        assert reagents.lookup("no ligand").status == "unresolved"
+        with pytest.raises(TypeError):
+            reagents.lookup("EtOH", stock=True)
+        with pytest.raises(TypeError):
+            reagents.available_contexts("XPhos", path=tmp_path)
+        assert not handles["evidence"]
+        assert pilot_agent.collect(db, tmp_path, set()) == ([], False)
+
+
+def test_scratch_screen_is_optional_offline_and_checksum_checked(
+    snapshot: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Exercise the real paired-screen functions against a tiny synthetic snapshot."""
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+    from reagent_poc import screens, source
+
+    monkeypatch.setattr(sys, "path", list(sys.path))
+    local = tmp_path / "tiny.parquet"
+    monkeypatch.setattr(source, "DEFAULT_SOURCE", local)
+    monkeypatch.setattr(source, "urlopen", lambda *a, **k: pytest.fail("network"))
+    pilot_agent._prepare(tmp_path, snapshot, Turn(question="Ligand alternatives?"))
+    handles = runpy.run_path(str(tmp_path / "access.py"))
+    with handles["db"]:
+        reagents = handles["reagents"]
+        assert any(x.name == "SPhos" for x in reagents.structural_neighbors("XPhos"))
+        with pytest.raises(RuntimeError, match="screen is unavailable"):
+            reagents.available_contexts("XPhos")
+        assert not local.exists()
+        background = dict.fromkeys(screens.BACKGROUND_FIELDS)
+        background.update({"FG A": "ArCl", "FG B": "ArNH2", "Reaction Type": "C-N"})
+        rows = [
+            dict(background, ELN_ID="demo", PLATENUMBER=1, Coordinate=well,
+                 AREA_TOTAL_REDUCED=area, Ligand=name, Catalyst=f"{name} Pd(crotyl)Cl")
+            for name, well, area in [("XPhos", "A1", 0.0), ("SPhos", "A2", 7.0)]
+        ]
+        pq.write_table(pa.Table.from_pylist(rows), local)
+        digest = sha256(local.read_bytes()).hexdigest()
+        for module in (source, screens):
+            monkeypatch.setattr(module, "SOURCE_SHA256", digest)
+        (ctx,) = reagents.available_contexts("XPhos")
+        report = reagents.compare_ligands(
+            "XPhos", reaction=ctx.reaction, partners=ctx.partners, form="Pd(crotyl)Cl"
+        )
+        assert report.source_sha256 == digest
+        (comparison,) = report.comparisons
+        (pair,) = comparison.evidence
+        assert (pair.experiment, pair.plate, pair.anchor[0].area) == ("demo", 1, 0)
+        assert (comparison.candidate, pair.candidate[0].coordinate) == ("SPhos", "A2")
+        local.write_bytes(b"changed")
+        with pytest.raises(ValueError, match="checksum"):
+            reagents.available_contexts("XPhos")
+
+
 def test_joint_search_and_live_access_are_per_turn(
     agent: Agent, snapshot: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -220,6 +322,7 @@ def test_joint_search_and_live_access_are_per_turn(
         command = self.command(scratch, logs, None)
         prompt = (logs / "prompt.txt").read_text("utf-8")
         handles = runpy.run_path(str(scratch / "access.py"))
+        assert "from access import reagents" in prompt and "reagents" in handles
         with handles["db"] as primary:
             if not calls:
                 assert 'web_search="live"' in command
@@ -294,17 +397,28 @@ def test_native_sandbox_can_read_turn_sample(snapshot: Path) -> None:
     """Launch a real isolated Python command without sending a model request."""
     from tempfile import TemporaryDirectory
 
+    from reagent_poc.source import DEFAULT_SOURCE
+
     executable, _ = agent_runtime.find_codex()
     with TemporaryDirectory(prefix="precedent-pilot-") as tmp:
         scratch = Path(tmp)
         pilot_agent._prepare(scratch, snapshot, Turn(question="Q", smiles=_CN))
+        screen_probe = ""
+        if DEFAULT_SOURCE.is_file():
+            screen_probe = (
+                "report = reagents.compare_ligands('XPhos', reaction='Suzuki-Miyaura', "
+                "partners=('ArBr', 'ArB(OH)2'), form='Pd(crotyl)Cl')\n"
+                "assert any(c.candidate == 'SPhos' and c.evidence for c in report.comparisons)\n"
+            )
         (scratch / "probe.py").write_text(
-            "from access import db, evidence\n"
+            "from access import db, evidence, reagents\n"
             "with db:\n"
             "    row = db.reactions(formed_bond='C-N')[0]\n"
             "    assert db.get(row.ref).observation_id == 'a'\n"
+            "    assert reagents.lookup('EtOH').substance.cas == '64-17-5'\n"
+            "    assert reagents.lookup('Pd-170', supplier='Johnson Matthey').listings\n"
             "    evidence.keep(row.ref, 'Inspect the recorded conditions')\n"
-            "    print('sample readable')\n",
+            "    print('sample readable')\n" + screen_probe,
             encoding="utf-8",
         )
         result = subprocess.run(

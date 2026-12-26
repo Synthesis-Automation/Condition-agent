@@ -24,7 +24,9 @@ async function run(browser) {
       calls.push(route.request().postDataJSON());
       return route.fulfill({ status: 202, json: { job: 'job-' + calls.length } });
     }
-    const answer = calls.length === 1 ? 'Example only\nCC>>CCO' : 'Follow-up complete.';
+    const answer = calls.length === 1
+      ? 'Example only\nCC>>CCO\nEthanol (CAS 64-17-5). XPhos (cas:564483-18-7).'
+      : 'Follow-up complete.';
     await route.fulfill({ json: { status: 'complete', answer, sources: {}, unresolved: 0 } });
   });
   async function shot(name) {
@@ -73,6 +75,12 @@ async function run(browser) {
   assert.deepEqual(general.libraries, {});
   await expect(at('#welcome')).toBeHidden();
   await expect(at('#crumb')).toHaveText(question.slice(0, 45));
+  await expect(at('.message .rg-cas')).toHaveText(['CAS 64-17-5', 'cas:564483-18-7']);
+  await page.getByRole('button', { name: 'Look up CAS 564483-18-7' }).click();
+  await expect(at('.rg-main h2')).toHaveText('XPhos');
+  await at('#reagent-close').click();
+  await expect(at('.message .citations')).toHaveCount(0);
+  assert.equal(calls.length, 1);
 
   await mode('retro').click();
   await input.fill('CC(=O)O\nCompare plausible precursors.');

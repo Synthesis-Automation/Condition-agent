@@ -94,7 +94,8 @@ class Listing:
     candidates: tuple[str, ...] = ()
 
 
-def _link(product: Product) -> Listing:
+def link_product(product: Product) -> Listing:
+    """Reconcile the product name, active component and CAS against one registry."""
     registry = get_registry()
     name = registry.resolve_identifier(product.name, identifier_type="name")
     named = (name.substance.substance_id,) if name.substance else name.candidates
@@ -148,7 +149,7 @@ def load_products(path: Path = PRODUCTS_PATH) -> tuple[Listing, ...]:
         if key in keys:
             raise ValueError(f"Duplicate supplier product {key}")
         keys.add(key)
-        entries.append(_link(row))
+        entries.append(link_product(row))
     return tuple(entries)
 
 

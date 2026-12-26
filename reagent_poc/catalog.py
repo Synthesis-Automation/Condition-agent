@@ -10,6 +10,7 @@ from rdkit.Chem import rdFingerprintGenerator
 
 from condition_registry import resolve_identifier, resolve_substance_id
 
+from .graph_checks import graph_warning, identity_conflict
 from .products import Product, load_products
 
 
@@ -40,8 +41,13 @@ class Catalog:
         """Resolve a panel name or stable ID."""
         found = resolve_identifier(query)
         for item in self.ligands:
-            if query.strip() == item.substance_id or (
-                found.substance and found.substance.substance_id == item.substance_id
+            if (
+                query.strip().casefold() == item.name.casefold()
+                or query.strip() == item.substance_id
+                or (
+                    found.substance
+                    and found.substance.substance_id == item.substance_id
+                )
             ):
                 return item
         raise ValueError(
@@ -60,6 +66,10 @@ def load_catalog() -> Catalog:
         substance = resolve_substance_id(identity).substance
         if substance is None or name.casefold() in names or identity in identities:
             raise ValueError(f"Unresolved or repeated ligand definition: {name}")
+        if identity_conflict(identity, substance.canonical_name) or graph_warning(
+            identity, substance.smiles
+        ):
+            raise ValueError(f"Disputed ligand definition: {name}")
         forms = tuple(row["forms"].items())
         for form, label in forms:
             if not form or not label or label in catalysts:
