@@ -19,6 +19,7 @@ from .pipeline import (
     reported_digest,
 )
 from .workbench import ReviewBoard
+from .verification import EVIDENCE
 
 
 class StaleReview(ValueError):
@@ -154,6 +155,7 @@ def build(
     demand: Path | None = None,
     portfolio: Path | None = None,
     proposals: Path | None = PROPOSALS,
+    evidence: Path = EVIDENCE,
     size: int = 300,
     refreeze: bool = False,
 ) -> ReviewBoard:
@@ -172,6 +174,7 @@ def build(
         size=size,
         portfolio=portfolio,
         proposals=proposals,
+        evidence=evidence,
         supplemental_ids=store.mapped_ids(),
     )
     return store.publish(snapshot)
@@ -186,6 +189,7 @@ def main() -> None:
     rebuild.add_argument("--demand", type=Path)
     rebuild.add_argument("--portfolio", type=Path)
     rebuild.add_argument("--proposals", type=Path, default=PROPOSALS)
+    rebuild.add_argument("--evidence", type=Path, default=EVIDENCE)
     rebuild.add_argument("--size", type=int, default=300)
     rebuild.add_argument(
         "--refreeze", action="store_true", help="Replace the existing evaluation panel"

@@ -45,6 +45,35 @@ def test_malformed_mfcd_blocks_even_a_valid_cas(value: str) -> None:
     assert result.substance_id is None
 
 
+@pytest.mark.parametrize(
+    "label,cas,code,smiles",
+    [
+        ("AmPhos", "932710-63-9", "MFCD09265102", "CN(C)c1ccc(P(C(C)(C)C)C(C)(C)C)cc1"),
+        ("TrixiePhos", "255836-67-0", "MFCD03094576", "CC(C)(C)P(c1ccc2ccccc2c1-c1cccc2ccccc12)C(C)(C)C"),
+        ("Isopropyl acetate", "108-21-4", "MFCD00008877", "CC(C)OC(C)=O"),
+        ("Isopropenyl acetate", "108-22-5", "MFCD00008709", "CC(=C)OC(C)=O"),
+        ("CH3CN", "75-05-8", "MFCD00001878", "CC#N"),
+        ("NaOtBu", "865-48-5", "MFCD00040575", "[Na+].CC(C)(C)[O-]"),
+    ],
+)
+def test_supplied_mdl_number_and_complete_graph_agree(
+    library: ReagentLibrary, label: str, cas: str, code: str, smiles: str
+) -> None:
+    report = library.lookup(label, cas=cas, mfcd=code, smiles=smiles)
+    assert report.status == "resolved" and report.substance.cas == cas
+    assert library.lookup(mfcd=code).substance.cas == cas
+    assert library.lookup(smiles=smiles).substance.cas == cas
+
+
+def test_acetate_ester_bond_order_distinguishes_the_catalog_numbers(
+    library: ReagentLibrary,
+) -> None:
+    assert library.lookup("Isopropenylacetate").substance.cas == "108-22-5"
+    for cas, wrong in [("108-21-4", "CC(=C)OC(C)=O"), ("108-22-5", "CC(C)OC(C)=O")]:
+        conflict = library.lookup(cas=cas, smiles=wrong)
+        assert conflict.status == "conflict" and not conflict.substance
+
+
 def test_library_accepts_literal_and_field_but_retains_disagreement(
     library: ReagentLibrary,
 ) -> None:

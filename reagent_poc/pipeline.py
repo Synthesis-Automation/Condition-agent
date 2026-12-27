@@ -19,6 +19,7 @@ from .library import ROCHE_SCOPE, ReagentLibrary, source_marker
 from .salt_demand import salt_recovery
 from .salts import PARTITION_VERSION
 from .suppliers import enrich_suppliers, product_proposals
+from .verification import CHECK_VERSION, EVIDENCE, supplier_checks
 
 HOME = Path(__file__).resolve().parents[1] / "results/ai_native/reagent_v02"
 PROPOSALS = Path(__file__).with_name("proposals.v1.json")
@@ -237,6 +238,7 @@ def compile_catalog(
     size: int = 300,
     portfolio: Path | None = None,
     proposals: Path | None = None,
+    evidence: Path = EVIDENCE,
     supplemental_ids: tuple[str, ...] = (),
 ) -> dict[str, Any]:
     """Resolve grouped claims, freeze evaluation membership, then join supplier leads."""
@@ -297,19 +299,23 @@ def compile_catalog(
         "panel": panel,
         "suppliers": suppliers,
         "proposals": proposed,
+        "supplier_checks": supplier_checks(proposed, suppliers["rows"], evidence)
+        if proposed
+        else [],
     }
 
 
 def definition_digest() -> str:
     """Invalidate published evidence when a panel relationship or hold changes."""
     return digest(
-        [ION_GROUP_VERSION, PARTITION_VERSION]
+        [ION_GROUP_VERSION, PARTITION_VERSION, CHECK_VERSION]
         + [
             json.loads(Path(__file__).with_name(filename).read_text("utf-8"))
             for filename in (
                 "graph_checks.v1.json",
                 "pd_ligands.v1.json",
                 "roche_labels.v1.json",
+                "supplier_evidence.v1.json",
             )
         ]
     )

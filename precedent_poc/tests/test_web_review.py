@@ -54,7 +54,24 @@ def prepared(tmp_path: Path) -> tuple[Path, Path]:
     }
     proposals = home / "candidates.json"
     proposals.write_text(json.dumps({"version": "products.1", "products": [proposal]}))
-    build(home, portfolio=home / "absent", proposals=proposals)
+    evidence = home / "evidence.json"
+    evidence.write_text(
+        json.dumps(
+            dict(
+                version="supplier_evidence.v1",
+                records=[
+                    dict(
+                        proposal,
+                        source_url=proposal["url"],
+                        smiles="OCC",
+                        inchikey="",
+                        issues=[],
+                    )
+                ],
+            )
+        )
+    )
+    build(home, portfolio=home / "absent", proposals=proposals, evidence=evidence)
     return pilot, home
 
 
@@ -113,6 +130,15 @@ def test_decisions_are_token_protected_validated_and_scoped(
 
         result = post("lookup", query="EtOH")
         assert result["pending_products"][0]["code"] == "U-1"
+        assert result["supplier_checks"][0]["status"] == "corroborated"
+        assert result["supplier_checks"][0]["supplier_svg"].startswith("<svg")
+        assert not result["supplier_checks"][0]["registry_svg"]
+        assert (
+            post("queue", kind="supplier_matches")["items"][0]["supplier_check"][
+                "source"
+            ]["smiles"]
+            == "OCC"
+        )
         assert not post("products", supplier="Fixture")["listings"]
         batch = post("queue", kind="proposals", state="")
         proposal = batch["items"][0]

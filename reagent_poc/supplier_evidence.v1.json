@@ -1,0 +1,613 @@
+{
+  "version": "supplier_evidence.v1",
+  "records": [
+    {
+      "supplier": "Ambeed via Sigma-Aldrich",
+      "code": "AMBH97F11212",
+      "url": "https://www.sigmaaldrich.com/US/en/product/ambeedinc/ambh97f11212",
+      "source_url": "https://www.sigmaaldrich.com/US/en/product/ambeedinc/ambh97f11212",
+      "as_of": "2026-12-27",
+      "name": "Di-tert-butyl(1-methyl-2,2-diphenylcyclopropyl)phosphine",
+      "cas": "742103-27-1",
+      "smiles": "",
+      "inchikey": "QMLPJDVGNRHGJQ-UHFFFAOYSA-N",
+      "form": "substance",
+      "details": "Ambeed solid phosphine, 98% purity. Formula C24H33P.",
+      "issues": [
+        "The listing supplies InChI and InChIKey but no SMILES."
+      ],
+      "inchi": "InChI=1S/C24H33P/c1-21(2,3)25(22(4,5)6)23(7)18-24(23,19-14-10-8-11-15-19)20-16-12-9-13-17-20/h8-17H,18H2,1-7H3"
+    },
+    {
+      "supplier": "Sigma-Aldrich",
+      "code": "100990",
+      "url": "https://www.sigmaaldrich.com/US/en/product/mm/100990",
+      "source_url": "https://www.sigmaaldrich.com/US/en/product/mm/100990",
+      "as_of": "2026-12-27",
+      "name": "Ethanol",
+      "cas": "64-17-5",
+      "smiles": "CCO",
+      "inchikey": "LFQSCWFLJHTTHZ-UHFFFAOYSA-N",
+      "form": "substance",
+      "details": "Dried ethanol with at most 0.01% water and a GC assay of at least 99.9%.",
+      "issues": [
+        "Page code 1.00990 differs in punctuation from the URL identifier 100990."
+      ],
+      "source_code": "1.00990"
+    },
+    {
+      "supplier": "Sigma-Aldrich",
+      "code": "139009",
+      "url": "https://www.sigmaaldrich.com/US/en/product/aldrich/139009",
+      "source_url": "https://www.sigmaaldrich.com/US/en/product/aldrich/139009",
+      "as_of": "2026-12-27",
+      "name": "1,8-Diazabicyclo[5.4.0]undec-7-ene",
+      "cas": "6674-22-2",
+      "smiles": "C1CCN2CCCN=C2CC1",
+      "inchikey": "GQHTUMJGOHRCHB-UHFFFAOYSA-N",
+      "form": "substance",
+      "details": "DBU liquid with a 98% assay. The listed concentration is ≥98%.",
+      "issues": [
+        "CAS appears in the product page title, outside the displayed properties table."
+      ]
+    },
+    {
+      "supplier": "Sigma-Aldrich",
+      "code": "177261",
+      "url": "https://www.sigmaaldrich.com/US/en/product/aldrich/177261",
+      "source_url": "https://www.sigmaaldrich.com/US/en/product/aldrich/177261",
+      "as_of": "2026-12-27",
+      "name": "DPPF",
+      "cas": "12150-46-8",
+      "smiles": "[Fe].[CH]1[CH][CH][C]([CH]1)P(c2ccccc2)c3ccccc3.[CH]4[CH][CH][C]([CH]4)P(c5ccccc5)c6ccccc6",
+      "inchikey": "HPXNTHKXCYMIJL-UHFFFAOYSA-N",
+      "form": "substance",
+      "details": "Ferrocene diphosphine powder with a 97% assay.",
+      "issues": [
+        "The disconnected ferrocene drawing omits coordination."
+      ]
+    },
+    {
+      "supplier": "Sigma-Aldrich",
+      "code": "227056",
+      "url": "https://www.sigmaaldrich.com/US/en/product/sial/227056",
+      "source_url": "https://www.sigmaaldrich.com/US/en/product/sial/227056",
+      "as_of": "2026-12-27",
+      "name": "N,N-Dimethylformamide",
+      "cas": "68-12-2",
+      "smiles": "[H]C(=O)N(C)C",
+      "inchikey": "ZMXDDKWLCZADIW-UHFFFAOYSA-N",
+      "form": "substance",
+      "details": "Anhydrous liquid, 99.8%, with less than 0.005% water.",
+      "issues": []
+    },
+    {
+      "supplier": "Sigma-Aldrich",
+      "code": "240486",
+      "url": "https://www.sigmaaldrich.com/US/en/product/sial/240486",
+      "source_url": "https://www.sigmaaldrich.com/US/en/product/sial/240486",
+      "as_of": "2026-12-27",
+      "name": "2-Methyl-2-butanol",
+      "cas": "75-85-4",
+      "smiles": "CCC(C)(C)O",
+      "inchikey": "MSXVEPNJUHWQHW-UHFFFAOYSA-N",
+      "form": "substance",
+      "details": "ReagentPlus liquid for synthesis, assay ≥99%.",
+      "issues": []
+    },
+    {
+      "supplier": "Sigma-Aldrich",
+      "code": "270733",
+      "url": "https://www.sigmaaldrich.com/US/en/product/sigald/270733",
+      "source_url": "https://www.sigmaaldrich.com/US/en/product/sigald/270733",
+      "as_of": "2026-12-27",
+      "name": "Water",
+      "cas": "7732-18-5",
+      "smiles": "O",
+      "inchikey": "XLYOFNOQVPJJNP-UHFFFAOYSA-N",
+      "form": "substance",
+      "details": "HPLC-grade liquid with evaporation residue <0.0003% and pH 6.0–8.0 at 25 °C.",
+      "issues": [
+        "The page does not specify a numerical purity assay."
+      ]
+    },
+    {
+      "supplier": "Sigma-Aldrich",
+      "code": "271004",
+      "url": "https://www.sigmaaldrich.com/US/en/product/sial/271004",
+      "source_url": "https://www.sigmaaldrich.com/US/en/product/sial/271004",
+      "as_of": "2026-12-27",
+      "name": "Acetonitrile",
+      "cas": "75-05-8",
+      "smiles": "CC#N",
+      "inchikey": "WEVYAHXRMPXWCK-UHFFFAOYSA-N",
+      "form": "substance",
+      "details": "Anhydrous 99.8% liquid suitable for solid-phase extraction. Water <0.001% generally and <0.005% for the 100 mL package.",
+      "issues": [
+        "Water specification depends on package size."
+      ],
+      "mfcd": "MFCD00001878"
+    },
+    {
+      "supplier": "Sigma-Aldrich",
+      "code": "296295",
+      "url": "https://www.sigmaaldrich.com/US/en/product/sial/296295",
+      "source_url": "https://www.sigmaaldrich.com/US/en/product/sial/296295",
+      "as_of": "2026-12-27",
+      "name": "Anisole",
+      "cas": "100-66-3",
+      "smiles": "COc1ccccc1",
+      "inchikey": "RDOXTESZEPMUJZ-UHFFFAOYSA-N",
+      "form": "substance",
+      "details": "Anhydrous liquid, assay 99.7%. Water <0.002% generally and <0.005% for the 100 mL package.",
+      "issues": [
+        "Water specification depends on package size."
+      ]
+    },
+    {
+      "supplier": "Sigma-Aldrich",
+      "code": "324620",
+      "url": "https://www.sigmaaldrich.com/US/en/product/aldrich/324620",
+      "source_url": "https://www.sigmaaldrich.com/US/en/product/aldrich/324620",
+      "as_of": "2026-12-27",
+      "name": "Lithium bis(trimethylsilyl)amide",
+      "cas": "4039-32-1",
+      "smiles": "[Li]N([Si](C)(C)C)[Si](C)(C)C",
+      "inchikey": "YNESATAKKCNGOF-UHFFFAOYSA-N",
+      "form": "substance",
+      "details": "Solid lithium salt with a 97% assay.",
+      "issues": [
+        "The supplier depicts a bonded lithium atom."
+      ]
+    },
+    {
+      "supplier": "Sigma-Aldrich",
+      "code": "324671",
+      "url": "https://www.sigmaaldrich.com/US/en/product/aldrich/324671",
+      "source_url": "https://www.sigmaaldrich.com/US/en/product/aldrich/324671",
+      "as_of": "2026-12-27",
+      "name": "Potassium bis(trimethylsilyl)amide",
+      "cas": "40949-94-8",
+      "smiles": "C[Si](C)(C)N([K])[Si](C)(C)C",
+      "inchikey": "IUBQJLUDMLPAGT-UHFFFAOYSA-N",
+      "form": "substance",
+      "details": "Solid potassium salt with a 95% assay.",
+      "issues": [
+        "The supplier depicts a bonded potassium atom."
+      ]
+    },
+    {
+      "supplier": "Sigma-Aldrich",
+      "code": "34857",
+      "url": "https://www.sigmaaldrich.com/US/en/product/sigald/34857",
+      "source_url": "https://www.sigmaaldrich.com/US/en/product/sigald/34857",
+      "as_of": "2026-12-27",
+      "name": "1,4-Dioxane",
+      "cas": "123-91-1",
+      "smiles": "C1COCCO1",
+      "inchikey": "RYHBNJHYFVUHQT-UHFFFAOYSA-N",
+      "form": "substance",
+      "details": "HPLC-grade liquid, assay ≥99.5%. Limits are 0.05% for water and 0.01% for peroxides as H2O2.",
+      "issues": [
+        "BHT appears only for another SKU in the comparison table. Stabilizer status for 34857 is unspecified."
+      ]
+    },
+    {
+      "supplier": "Sigma-Aldrich",
+      "code": "359270",
+      "url": "https://www.sigmaaldrich.com/US/en/product/aldrich/359270",
+      "source_url": "https://www.sigmaaldrich.com/US/en/product/aldrich/359270",
+      "as_of": "2026-12-27",
+      "name": "Sodium tert-butoxide",
+      "cas": "865-48-5",
+      "smiles": "[Na+].CC(C)(C)[O-]",
+      "inchikey": "MFRIHAYPQRLWNB-UHFFFAOYSA-N",
+      "form": "substance",
+      "details": "97% sodium tert-butoxide supplied in solid form as powder, crystals or chunks.",
+      "issues": [],
+      "mfcd": "MFCD00040575"
+    },
+    {
+      "supplier": "Sigma-Aldrich",
+      "code": "40727",
+      "url": "https://www.sigmaaldrich.com/US/en/product/aldrich/40727",
+      "source_url": "https://www.sigmaaldrich.com/US/en/product/aldrich/40727",
+      "as_of": "2026-12-27",
+      "name": "1,3-Dimethyl-2-imidazolidinone",
+      "cas": "80-73-9",
+      "smiles": "CN1CCN(C)C1=O",
+      "inchikey": "CYSGHNMQYZDMIA-UHFFFAOYSA-N",
+      "form": "substance",
+      "details": "Liquid for headspace chromatography. GC assay at least 99%.",
+      "issues": []
+    },
+    {
+      "supplier": "Sigma-Aldrich",
+      "code": "526460",
+      "url": "https://www.sigmaaldrich.com/US/en/product/aldrich/526460",
+      "source_url": "https://www.sigmaaldrich.com/US/en/product/aldrich/526460",
+      "as_of": "2026-12-27",
+      "name": "Xantphos",
+      "cas": "161265-03-8",
+      "smiles": "CC1(c2c(Oc3c1cccc3P(c4ccccc4)c5ccccc5)c(P(c6ccccc6)c7ccccc7)ccc2)C",
+      "inchikey": "CXNIUSPIQKWYAI-UHFFFAOYSA-N",
+      "form": "substance",
+      "details": "97% free phosphine ligand with a literature melting range of 224–228 °C.",
+      "issues": [
+        "ChemBeads and the palladium complex in the comparison table are different SKUs."
+      ]
+    },
+    {
+      "supplier": "Sigma-Aldrich",
+      "code": "537462",
+      "url": "https://www.sigmaaldrich.com/US/en/product/sigald/537462",
+      "source_url": "https://www.sigmaaldrich.com/US/en/product/sigald/537462",
+      "as_of": "2026-12-27",
+      "name": "Isopropyl acetate",
+      "cas": "108-21-4",
+      "smiles": "CC(C)OC(C)=O",
+      "inchikey": "JMMWKPVZQRWMSS-UHFFFAOYSA-N",
+      "form": "substance",
+      "details": "Solvent with an assay of at least 99.6%. Impurity limits are 0.1% water, 0.2% 2-propanol and 0.005% acetic acid.",
+      "issues": [],
+      "mfcd": "MFCD00008877"
+    },
+    {
+      "supplier": "Sigma-Aldrich",
+      "code": "565881",
+      "url": "https://www.sigmaaldrich.com/US/en/product/aldrich/565881",
+      "source_url": "https://www.sigmaaldrich.com/US/en/product/aldrich/565881",
+      "as_of": "2026-12-27",
+      "name": "2,8,9-Triisobutyl-2,5,8,9-tetraaza-1-phosphabicyclo[3.3.3]undecane",
+      "cas": "331465-71-5",
+      "smiles": "CC(C)CN1CCN2CCN(CC(C)C)P1N(CC2)CC(C)C",
+      "inchikey": "WFHPXSHLCFHEIA-UHFFFAOYSA-N",
+      "form": "substance",
+      "details": "Phosphatrane ligand with a 97% assay. Palladium is listed separately in the application example.",
+      "issues": []
+    },
+    {
+      "supplier": "Sigma-Aldrich",
+      "code": "570958",
+      "url": "https://www.sigmaaldrich.com/US/en/product/aldrich/570958",
+      "source_url": "https://www.sigmaaldrich.com/US/en/product/aldrich/570958",
+      "as_of": "2026-12-27",
+      "name": "Tri-tert-butylphosphine",
+      "cas": "13716-12-6",
+      "smiles": "CC(C)(C)P(C(C)(C)C)C(C)(C)C",
+      "inchikey": "BWHDROKFUHTORW-UHFFFAOYSA-N",
+      "form": "substance",
+      "details": "Free phosphine ligand with a 98% assay and a literature melting range of 30–35 °C.",
+      "issues": []
+    },
+    {
+      "supplier": "Sigma-Aldrich",
+      "code": "638080",
+      "url": "https://www.sigmaaldrich.com/US/en/product/aldrich/638080",
+      "source_url": "https://www.sigmaaldrich.com/US/en/product/aldrich/638080",
+      "as_of": "2026-12-27",
+      "name": "tBuXPhos",
+      "cas": "564483-19-8",
+      "smiles": "CC(P(C(C=CC=C1)=C1C(C(C(C)C)=CC(C(C)C)=C2)=C2C(C)C)C(C)(C)C)(C)C",
+      "inchikey": "SACNIGZYDTUHKB-UHFFFAOYSA-N",
+      "form": "substance",
+      "details": "Solid free ligand with a 98% assay.",
+      "issues": []
+    },
+    {
+      "supplier": "Sigma-Aldrich",
+      "code": "671479",
+      "url": "https://www.sigmaaldrich.com/US/en/product/aldrich/671479",
+      "source_url": "https://www.sigmaaldrich.com/US/en/product/aldrich/671479",
+      "as_of": "2026-12-27",
+      "name": "cataCXium A",
+      "cas": "321921-71-5",
+      "smiles": "CCCCP([C@]12C[C@H]3C[C@H](C[C@H](C3)C1)C2)[C@@]45C[C@@H]6C[C@@H](C[C@@H](C6)C4)C5",
+      "inchikey": "HTJWUNNIRKDDIV-FECFBMJZSA-N",
+      "form": "substance",
+      "details": "Phosphine with a 95% assay.",
+      "issues": []
+    },
+    {
+      "supplier": "Sigma-Aldrich",
+      "code": "673277",
+      "url": "https://www.sigmaaldrich.com/US/en/product/sial/673277",
+      "source_url": "https://www.sigmaaldrich.com/US/en/product/sial/673277",
+      "as_of": "2026-12-27",
+      "name": "2-Methyltetrahydrofuran",
+      "cas": "96-47-9",
+      "smiles": "CC1CCCO1",
+      "inchikey": "JWUJQDFVADABEY-UHFFFAOYSA-N",
+      "form": "substance",
+      "details": "BioRenewable anhydrous liquid, inhibitor-free, assay ≥99%. Water ≤0.002% generally and ≤0.005% for the 100 mL package.",
+      "issues": [
+        "Package-specific water limits. BHT-stabilized variants in the comparison table are different SKUs."
+      ]
+    },
+    {
+      "supplier": "Sigma-Aldrich",
+      "code": "676632",
+      "url": "https://www.sigmaaldrich.com/US/en/product/aldrich/676632",
+      "source_url": "https://www.sigmaaldrich.com/US/en/product/aldrich/676632",
+      "as_of": "2026-12-27",
+      "name": "5-(Di-tert-butylphosphino)-1′, 3′, 5′-triphenyl-1′H-[1,4′]bipyrazole",
+      "cas": "894086-00-1",
+      "smiles": "CC(C)(C)P(c1ccnn1-c2c(nn(-c3ccccc3)c2-c4ccccc4)-c5ccccc5)C(C)(C)C",
+      "inchikey": "PTXJGGGNGMPMBG-UHFFFAOYSA-N",
+      "form": "substance",
+      "details": "Free bipyrazole phosphine ligand, solid with a 97% assay.",
+      "issues": []
+    },
+    {
+      "supplier": "Sigma-Aldrich",
+      "code": "677264",
+      "url": "https://www.sigmaaldrich.com/US/en/product/aldrich/677264",
+      "source_url": "https://www.sigmaaldrich.com/US/en/product/aldrich/677264",
+      "as_of": "2026-12-27",
+      "name": "APhos",
+      "cas": "932710-63-9",
+      "smiles": "CN(C)c1ccc(cc1)P(C(C)(C)C)C(C)(C)C",
+      "inchikey": "IQTHEAQKKVAXGV-UHFFFAOYSA-N",
+      "form": "substance",
+      "details": "Solid phosphine ligand with a 95% assay and a reported melting range of 57–61 °C.",
+      "issues": [],
+      "mfcd": "MFCD09265102"
+    },
+    {
+      "supplier": "Sigma-Aldrich",
+      "code": "695149",
+      "url": "https://www.sigmaaldrich.com/US/en/product/aldrich/695149",
+      "source_url": "https://www.sigmaaldrich.com/US/en/product/aldrich/695149",
+      "as_of": "2026-12-27",
+      "name": "DTBPF",
+      "cas": "84680-95-5",
+      "smiles": "[Fe].CC(C)(C)P([C]1[CH][CH][CH][CH]1)C(C)(C)C.CC(C)(C)P([C]2[CH][CH][CH][CH]2)C(C)(C)C",
+      "inchikey": "FPLSJBJGQLJLSV-UHFFFAOYSA-N",
+      "form": "substance",
+      "details": "Solid ferrocenyl diphosphine ligand with a reported melting range of 73–75 °C.",
+      "issues": [
+        "No assay is specified on this listing.",
+        "Supplier SMILES omits iron coordination and RDKit reads ten radical electrons."
+      ]
+    },
+    {
+      "supplier": "Sigma-Aldrich",
+      "code": "695459",
+      "url": "https://www.sigmaaldrich.com/US/en/product/aldrich/695459",
+      "source_url": "https://www.sigmaaldrich.com/US/en/product/aldrich/695459",
+      "as_of": "2026-12-27",
+      "name": "1,3,5,7-Tetramethyl-6-phenyl-2,4,8-trioxa-6-phosphaadamantane",
+      "cas": "97739-46-3",
+      "smiles": "CC12CC3(C)OC(C)(CC(C)(O1)P3c4ccccc4)O2",
+      "inchikey": "AVVSJWUWBATQBX-UHFFFAOYSA-N",
+      "form": "substance",
+      "details": "Free phosphaadamantane ligand, solid with a 97% assay.",
+      "issues": []
+    },
+    {
+      "supplier": "Sigma-Aldrich",
+      "code": "701602",
+      "url": "https://www.sigmaaldrich.com/US/en/product/aldrich/701602",
+      "source_url": "https://www.sigmaaldrich.com/US/en/product/aldrich/701602",
+      "as_of": "2026-12-27",
+      "name": "[1,1′-Bis(di-tert-butylphosphino)ferrocene]dichloropalladium(II)",
+      "cas": "95408-45-0",
+      "smiles": "[Fe].Cl[Pd]Cl.CC(C)(C)P([C]1[CH][CH][CH][CH]1)C(C)(C)C.CC(C)(C)P([C]2[CH][CH][CH][CH]2)C(C)(C)C",
+      "inchikey": "JQZFOBWXNREQLO-UHFFFAOYSA-L",
+      "form": "complex",
+      "details": "Preformed PdCl2(dtbpf) catalyst supplied as powder with a 98% assay.",
+      "issues": [
+        "Supplier SMILES omits iron and palladium–phosphine coordination and RDKit reads ten radical electrons."
+      ]
+    },
+    {
+      "supplier": "Sigma-Aldrich",
+      "code": "710342",
+      "url": "https://www.sigmaaldrich.com/US/en/product/aldrich/710342",
+      "source_url": "https://www.sigmaaldrich.com/US/en/product/aldrich/710342",
+      "as_of": "2026-12-27",
+      "name": "TrixiePhos",
+      "cas": "255836-67-0",
+      "smiles": "CC(C)(C)P(c1ccc2ccccc2c1-c3cccc4ccccc34)C(C)(C)C",
+      "inchikey": "QGBQGMHXBSLYLZ-UHFFFAOYSA-N",
+      "form": "substance",
+      "details": "Free phosphine ligand, powder with a 97% assay.",
+      "issues": [],
+      "mfcd": "MFCD03094576"
+    },
+    {
+      "supplier": "Sigma-Aldrich",
+      "code": "730998",
+      "url": "https://www.sigmaaldrich.com/US/en/product/aldrich/730998",
+      "source_url": "https://www.sigmaaldrich.com/US/en/product/aldrich/730998",
+      "as_of": "2026-12-27",
+      "name": "tBuBrettPhos",
+      "cas": "1160861-53-9",
+      "smiles": "COc1ccc(OC)c(c1P(C(C)(C)C)C(C)(C)C)-c2c(cc(cc2C(C)C)C(C)C)C(C)C",
+      "inchikey": "REWLCYPYZCHYSS-UHFFFAOYSA-N",
+      "form": "substance",
+      "details": "Solid phosphine in the Buchwald Ligand line with a 97% assay.",
+      "issues": []
+    },
+    {
+      "supplier": "Sigma-Aldrich",
+      "code": "731013",
+      "url": "https://www.sigmaaldrich.com/US/en/product/aldrich/731013",
+      "source_url": "https://www.sigmaaldrich.com/US/en/product/aldrich/731013",
+      "as_of": "2026-12-27",
+      "name": "JackiePhos",
+      "cas": "1160861-60-8",
+      "smiles": "COc1ccc(OC)c(c1P(c2cc(cc(c2)C(F)(F)F)C(F)(F)F)c3cc(cc(c3)C(F)(F)F)C(F)(F)F)-c4c(cc(cc4C(C)C)C(C)C)C(C)C",
+      "inchikey": "KYTUFIMHJNRPLC-UHFFFAOYSA-N",
+      "form": "substance",
+      "details": "Free biaryl phosphine ligand supplied as a solid with a 95% assay.",
+      "issues": []
+    },
+    {
+      "supplier": "Sigma-Aldrich",
+      "code": "751618",
+      "url": "https://www.sigmaaldrich.com/US/en/product/aldrich/751618",
+      "source_url": "https://www.sigmaaldrich.com/US/en/product/aldrich/751618",
+      "as_of": "2026-12-27",
+      "name": "MorDalphos",
+      "cas": "1237588-12-3",
+      "smiles": "C1CN(CCO1)c2ccccc2P([C@@]34C[C@@H]5C[C@@H](C[C@@H](C5)C3)C4)[C@@]67C[C@@H]8C[C@@H](C[C@@H](C8)C6)C7",
+      "inchikey": "CCBRRSUORFMQCZ-BVIFAWIJSA-N",
+      "form": "substance",
+      "details": "Free morpholine-containing phosphine, 97% solid.",
+      "issues": []
+    },
+    {
+      "supplier": "Sigma-Aldrich",
+      "code": "768154",
+      "url": "https://www.sigmaaldrich.com/US/en/product/aldrich/768154",
+      "source_url": "https://www.sigmaaldrich.com/US/en/product/aldrich/768154",
+      "as_of": "2026-12-27",
+      "name": "AdBrettPhos",
+      "cas": "1160861-59-5",
+      "smiles": "COc1ccc(OC)c(c1P(C23CC4CC(CC(C4)C2)C3)C56CC7CC(CC(C7)C5)C6)-c8c(cc(cc8C(C)C)C(C)C)C(C)C",
+      "inchikey": "NMGHOZQCYNKWBG-UHFFFAOYSA-N",
+      "form": "substance",
+      "details": "Free biaryl phosphine ligand supplied as a solid with a 95% assay.",
+      "issues": []
+    },
+    {
+      "supplier": "Sigma-Aldrich",
+      "code": "799718",
+      "url": "https://www.sigmaaldrich.com/US/en/product/aldrich/799718",
+      "source_url": "https://www.sigmaaldrich.com/US/en/product/aldrich/799718",
+      "as_of": "2026-12-27",
+      "name": "AlPhos",
+      "cas": "1805783-60-1",
+      "smiles": "",
+      "inchikey": "ALWIRDZSIXWCBO-VABCSHEKSA-N",
+      "form": "substance",
+      "details": "Phosphine powder with an assay of at least 95%.",
+      "issues": [
+        "Only the InChI and InChIKey are available for the source graph."
+      ],
+      "inchi": "InChI=1S/C52H67F4OP/c1-9-10-12-38-46(53)48(55)45(49(56)47(38)54)44-40(29(4)5)21-39(28(2)3)43(42(44)30(6)7)37-13-11-14-41(57-8)50(37)58(51-22-31-15-32(23-51)17-33(16-31)24-51)52-25-34-18-35(26-52)20-36(19-34)27-52/h11,13-14,21,28-36H,9-10,12,15-20,22-27H2,1-8H3/t31-,32+,33?,34-,35+,36?,51+,52?,58?"
+    },
+    {
+      "supplier": "Sigma-Aldrich",
+      "code": "88733",
+      "url": "https://www.sigmaaldrich.com/US/en/product/aldrich/88733",
+      "source_url": "https://www.sigmaaldrich.com/US/en/product/aldrich/88733",
+      "as_of": "2026-12-27",
+      "name": "(R)-1-[(S_P)-2-(Dicyclohexylphosphino)ferrocenyl]ethyldi-tert-butylphosphine",
+      "cas": "158923-11-6",
+      "smiles": "[Fe].[CH]1[CH][CH][CH][CH]1.C[C@H]([C]2[CH][CH][CH][C]2P(C3CCCCC3)C4CCCCC4)P(C(C)(C)C)C(C)(C)C",
+      "inchikey": "FFFWTQLOUUWUJJ-GHVWMZMZSA-N",
+      "form": "substance",
+      "details": "Josiphos SL-J009-1, ferrocenyl diphosphine powder with ≥97% assay and ≥99% enantiomeric excess.",
+      "issues": [
+        "Supplier SMILES separates Fe and the two rings, omitting Fe coordination and the planar stereochemistry in the product name.",
+        "RDKit reads ten radical electrons in this disconnected representation despite a matching InChIKey."
+      ]
+    },
+    {
+      "supplier": "Sigma-Aldrich",
+      "code": "900636",
+      "url": "https://www.sigmaaldrich.com/US/en/product/sial/900636",
+      "source_url": "https://www.sigmaaldrich.com/US/en/product/sial/900636",
+      "as_of": "2026-12-27",
+      "name": "Tetrahydrofuran",
+      "cas": "109-99-9",
+      "smiles": "C1CCOC1",
+      "inchikey": "WYURNTSHIVDZCO-UHFFFAOYSA-N",
+      "form": "substance",
+      "details": "ZerO2 anhydrous liquid, inhibitor-free, assay ≥99.9% and water ≤0.002%.",
+      "issues": []
+    },
+    {
+      "supplier": "Sigma-Aldrich",
+      "code": "901906",
+      "url": "https://www.sigmaaldrich.com/US/en/product/aldrich/901906",
+      "source_url": "https://www.sigmaaldrich.com/US/en/product/aldrich/901906",
+      "as_of": "2026-12-27",
+      "name": "SPhos",
+      "cas": "657408-07-6",
+      "smiles": "COc1cccc(OC)c1-c2ccccc2P(C3CCCCC3)C4CCCCC4",
+      "inchikey": "VNFWTIYUKDMAOP-UHFFFAOYSA-N",
+      "form": "substance",
+      "details": "Biaryl phosphine ligand supplied as powder or crystals with a 95% assay.",
+      "issues": []
+    },
+    {
+      "supplier": "Sigma-Aldrich",
+      "code": "918008",
+      "url": "https://www.sigmaaldrich.com/US/en/product/aldrich/918008",
+      "source_url": "https://www.sigmaaldrich.com/US/en/product/aldrich/918008",
+      "as_of": "2026-12-27",
+      "name": "GPhos",
+      "cas": "2489243-29-8",
+      "smiles": "",
+      "inchikey": "",
+      "form": "substance",
+      "details": "Buchwald phosphine ligand, powder with a ≥95% assay. Formula C35H53O2P.",
+      "issues": [
+        "The product page lists neither SMILES nor InChIKey."
+      ]
+    },
+    {
+      "supplier": "Sigma-Aldrich",
+      "code": "P5958",
+      "url": "https://www.sigmaaldrich.com/US/en/product/sigald/p5958",
+      "source_url": "https://www.sigmaaldrich.com/US/en/product/sigald/p5958",
+      "as_of": "2026-12-27",
+      "name": "Potassium hydroxide",
+      "cas": "1310-58-3",
+      "smiles": "[OH-].[K+]",
+      "inchikey": "KWYUFKZDYYNOTN-UHFFFAOYSA-M",
+      "form": "substance",
+      "details": "BioXtra pellets with at least 85% KOH. The carbonate impurity limit is 2.0% K2CO3.",
+      "issues": []
+    },
+    {
+      "supplier": "Sigma-Aldrich",
+      "code": "S2127",
+      "url": "https://www.sigmaaldrich.com/US/en/product/sigald/s2127",
+      "source_url": "https://www.sigmaaldrich.com/US/en/product/sigald/s2127",
+      "as_of": "2026-12-27",
+      "name": "Sodium carbonate",
+      "cas": "497-19-8",
+      "smiles": "O=C(O[Na])O[Na]",
+      "inchikey": "CDBYLPFSWZWCQE-UHFFFAOYSA-L",
+      "form": "substance",
+      "details": "ReagentPlus granular powder with an assay of at least 99.5%.",
+      "issues": [
+        "Supplier SMILES encodes both sodium atoms with O–Na bonds."
+      ]
+    },
+    {
+      "supplier": "Sigma-Aldrich",
+      "code": "T0886",
+      "url": "https://www.sigmaaldrich.com/US/en/product/sial/t0886",
+      "source_url": "https://www.sigmaaldrich.com/US/en/product/sial/t0886",
+      "as_of": "2026-12-27",
+      "name": "Triethylamine",
+      "cas": "121-44-8",
+      "smiles": "CCN(CC)CC",
+      "inchikey": "ZMANZCXQSJIPKH-UHFFFAOYSA-N",
+      "form": "substance",
+      "details": "Triethylamine with at least 99% assay and at most 0.5% water.",
+      "issues": []
+    },
+    {
+      "supplier": "TCI",
+      "code": "E0121",
+      "url": "https://www.tcichemicals.com/US/en/p/E0121",
+      "source_url": "https://www.tcichemicals.com/US/en/p/E0121",
+      "as_of": "2026-12-27",
+      "name": "Potassium 2-Ethylhexanoate",
+      "cas": "3164-85-0",
+      "smiles": "",
+      "inchikey": "",
+      "form": "substance",
+      "details": "Hygroscopic solid at 20 °C. Listed purity exceeds 95.0% by nonaqueous titration, with a 5.0% water limit.",
+      "issues": [
+        "The page gives no text SMILES or InChIKey."
+      ]
+    }
+  ]
+}

@@ -90,8 +90,16 @@ async function run(browser) {
       totals: { pending: 10 - decisions.length, accepted: 0, rejected: 0, corrected: 0, materials: 2,
         linked: 1, proposed: 1, matched: 2, missing_graph: 0, with_any_evidence: 2 },
       panel: [{ role, materials: 2, linked: 1, proposed: 1, matched: 2, missing_graph: 0 }], catalog_size: 37,
-      supplier_summary: { matched_ids: 1, distinct_ids: 5 }, proposals: 1, salt_recovery: saltRecovery });
+      supplier_summary: { matched_ids: 1, distinct_ids: 5 }, proposals: 1, salt_recovery: saltRecovery,
+      supplier_verification: { panel_pending: {
+        corroborated: { materials: 0, roche_uses: 0 }, hold: { materials: 1, roche_uses: 22 },
+        incomplete: { materials: 0, roche_uses: 0 }, unchecked: { materials: 0, roche_uses: 0 },
+      } } });
     if (tool === 'queue') {
+      if (body.kind === 'supplier_holds') return send({ revision: revision(), total: 1,
+        items: [{ ...items.find(i => i.proposed_product), roche_uses: 22, supplier_check: {
+          ...proposal, status: 'hold', findings: ['Graph conflict'], registry_smiles: 'CCO',
+          source: { ...proposal, source_url: proposal.url, issues: ['Demo caution'], smiles: 'CO' } } }] });
       const matches = items.filter(i => (!body.state || body.state === i.state)
         && (!body.kind || (body.kind === 'panel' ? i.in_panel : body.kind === 'leads' ? i.offers.length
           : body.kind === 'proposals' ? i.proposed_product
@@ -158,6 +166,18 @@ async function run(browser) {
   await expect(root).toContainText('72.7% single identity · 80 of 110 uses · 2 component lists · 28 unresolved uses');
   await expect(root.getByText('Inferred salt candidates')).toHaveCount(0);
   await expect(root).toContainText('1 of 5 materials');
+  await action('On hold · 1').click();
+  await expect(input('kind')).toHaveValue('supplier_holds');
+  await expect(input('state')).toBeDisabled();
+  await expect(at('.rv-choice')).toContainText('22 Roche field uses');
+  await expect(at('.rv-detail')).toContainText('Graph conflict');
+  await expect(input('verdict').locator('option[value=accept]')).toHaveCount(0);
+  await root.getByText('Compare supplier and registry').click();
+  await expect(at('.rv-source-check')).toContainText('Demo caution');
+  await expect(at('.rv-source-check code')).toHaveText(['CO', 'CCO']);
+  await fits(320);
+  await fits(1366);
+  await at('#reagent-back').click();
   await action('Review identity gaps').click();
   await checkGaps();
   await at('#reagent-back').click();

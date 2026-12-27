@@ -122,7 +122,7 @@ async function run(browser) {
   await expect(results).toContainText('SPhos Pd(crotyl)Cl');
   await click('Compare ligands');
   await expect(results).toContainText('SPhos · 0.543', { timeout: 30000 });
-  await expect(results).toContainText('AmPhos · unavailable');
+  await expect(results).toContainText('AmPhos · 0.094');
   if (await input('context').count()) {
     await expect(input('form')).toHaveValue('Pd(crotyl)Cl');
     const chosen = input('context').locator('option').filter({ hasText: 'Suzuki-Miyaura · ArB(OH)2 + ArBr ·' });

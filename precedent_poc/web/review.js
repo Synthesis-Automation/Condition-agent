@@ -1,5 +1,5 @@
 // Review is scoped to a local snapshot. Supplier matches are leads until verified.
-import { button, el } from './ui.js';
+import { button, el, picture } from './ui.js';
 
 const hint = text => el('p', 'hint', text);
 const row = (...children) => el('div', 'rg-row', ...children);
@@ -16,6 +16,12 @@ const textbox = (name, placeholder, maxLength = 512) => Object.assign(el('input'
 const kinds = {
   name: 'Name', product: 'Product gap', identifier: 'Identifier', conflict: 'Conflict',
   covered: 'Covered', panel: 'Frozen panel',
+};
+const supplierFilters = {
+  corroborated: ['supplier_matches', 'Source matches'],
+  hold: ['supplier_holds', 'On hold'],
+  incomplete: ['supplier_incomplete', 'Incomplete evidence'],
+  unchecked: ['supplier_unchecked', 'Unchecked'],
 };
 const pageSize = 8;
 
@@ -224,8 +230,57 @@ function saltRecovery(report, sources, actions) {
   return block;
 }
 
+function supplierOverview(summary, open) {
+  const checks = el('div', 'rv-checks');
+  for (const [status, [kind, label]] of Object.entries(supplierFilters)) {
+    const data = summary.panel_pending[status];
+    const link = button(label + ' · ' + count(data.materials), '', () => open({ kind }), 'rg-chip');
+    link.disabled = !data.materials;
+    checks.append(el('div', '', link, hint(count(data.roche_uses) + ' Roche field uses')));
+  }
+  return section(el('h3', '', 'Supplier checks · pending panel materials'),
+    hint('A source match requires agreement on the catalog number, name, CAS, form and complete structure. ' +
+      'Every proposal still needs review.'), checks,
+    hint('Ranked by Roche field uses across aliases. A ligand label may describe a bound ligand.'));
+}
+
+export function supplierEvidence(check, source) {
+  const record = check.source;
+  const heading = {
+    corroborated: 'Supplier identity and structure match',
+    hold: 'Supplier listing on hold',
+    incomplete: 'Incomplete supplier evidence',
+    unchecked: 'Supplier page not checked',
+  }[check.status];
+  const block = el('div', 'rv-source-check',
+    row(tag(heading, check.status !== 'corroborated'), hint(check.supplier + ' · ' + check.code)));
+  if (!record) return block;
+  if (check.status === 'hold') block.append(hint('This SKU cannot be approved while the discrepancy is open.'));
+  for (const text of check.findings) block.append(el('p', 'rv-finding', text));
+  const drawings = el('div', 'rv-graphs');
+  if (check.supplier_svg) {
+    const same = check.source_smiles === check.registry_smiles;
+    drawings.append(el('div', '', hint(same ? 'Same molecular graph' : 'Supplier drawing'),
+      picture(check.supplier_svg, 'Supplier structure')));
+  }
+  if (check.registry_svg) {
+    drawings.append(el('div', '', hint('Registry drawing'), picture(check.registry_svg, 'Registry structure')));
+  }
+  const details = fold('Compare supplier and registry',
+    row(source(record.source_url, 'Supplier page ↗'), hint(record.as_of)),
+    el('strong', '', record.name),
+    hint([record.source_code || record.code, record.cas || 'CAS unavailable', record.form].join(' · ')),
+    record.mfcd ? hint('MDL ' + record.mfcd) : '',
+    hint(record.details), ...record.issues.map(hint), drawings,
+    hint('Supplier structure'), el('code', 'mono', record.smiles || record.inchi || 'Unavailable'),
+    hint('Registry structure'), el('code', 'mono', check.registry_smiles || 'Unavailable'));
+  if (record.inchikey) details.append(hint('Supplier InChIKey'), el('code', 'mono', record.inchikey));
+  block.append(details);
+  return block;
+}
+
 function coverage({ sources, fields, totals, panel, catalog_size, stale_decisions,
-  panel_sha256, proposals = 0, supplier_summary, salt_recovery }, actions) {
+  panel_sha256, proposals = 0, supplier_summary, supplier_verification, salt_recovery }, actions) {
   const { visit } = actions;
   const open = options => visit('review', options);
   const scope = menu('scope', 'All sources', sources.map(s => s.scope));
@@ -288,6 +343,7 @@ function coverage({ sources, fields, totals, panel, catalog_size, stale_decision
         button('Review identity gaps', '', () => open({ kind: 'gaps' }), 'rg-chip'),
         button('Review names', '', () => open({ kind: 'name' }), 'rg-chip'),
         button('Review product gaps', '', () => open({ kind: 'product' }), 'rg-chip'))),
+    supplier_verification && totals.proposed ? supplierOverview(supplier_verification, open) : '',
     section(row(el('h3', '', 'All sources'),
       button('Supplier leads' + (supplier_summary ? ' · ' + count(supplier_summary.matched_ids) : ''),
         '', () => open({ kind: 'leads', state: '' }), 'rg-chip'),
@@ -310,6 +366,7 @@ function queue(data, params, actions) {
   const role = el('select');
   role.name = 'role';
   const kind = choose('kind', { '': 'All tasks', gaps: 'Identity gaps', name: 'Names', product: 'Product gaps',
+    ...Object.fromEntries(Object.values(supplierFilters)),
     leads: 'Supplier leads', proposals: 'Proposals', identifier: 'Identifiers',
     conflict: 'Conflicts', panel: 'Frozen panel' }, params.kind);
   const state = choose('state', { pending: 'Pending', accepted: 'Accepted', corrected: 'Corrected',
@@ -341,6 +398,8 @@ function queue(data, params, actions) {
   }
   showFields(params.role);
   function run(offset = 0) {
+    state.disabled = kind.value.startsWith('supplier_');
+    if (state.disabled) state.value = 'pending';
     const filters = { scope: scope.value, role: role.value, kind: kind.value, state: state.value,
       text: text.value.trim(), offset, limit: pageSize };
     gapHint.hidden = filters.kind !== 'gaps';
@@ -385,6 +444,9 @@ function queue(data, params, actions) {
           el('strong', '', title),
           item.label !== title ? el('span', 'rv-raw', item.label) : '',
           hint((item.mapping_scope || item.scope) + ' · ' + count(item.occurrences) + ' uses'));
+        if (item.supplier_check && (filters.kind.startsWith('supplier_') || filters.kind === 'proposals')) {
+          trigger.append(hint(count(item.roche_uses) + ' Roche field uses · ' + item.supplier_check.code));
+        }
         list.append(trigger);
       }
       select(items[0], list.firstChild);
@@ -454,6 +516,9 @@ function itemView(item, revision, actions, saved, reload) {
     source(proposal.url, proposal.supplier + ' · ' + proposal.code + ' ↗')),
     el('strong', '', proposal.name), hint([proposal.cas, proposal.form, proposal.as_of].join(' · ')),
     hint(proposal.details)));
+  if (item.supplier_check && item.state === 'pending') {
+    info.append(supplierEvidence(item.supplier_check, source));
+  }
   const view = el('div', 'rg-report', info);
   if (canCheck && ['name', 'conflict', 'identifier'].includes(item.kind))
     info.append(row(button('Check recorded identifiers', '', () => visit('lookup', claims), 'secondary')));
@@ -559,7 +624,8 @@ function decisionForm(item, revision, actions, saved, reload) {
   const node = el('form', 'rv-decision');
   const editor = item.kind === 'name' ? registryPicker(item, actions)
     : item.kind === 'product' ? productEditor(item) : null;
-  const canAccept = item.kind === 'product' || item.candidates.length > 0;
+  const canAccept = item.kind === 'product'
+    ? item.supplier_check?.status !== 'hold' : item.candidates.length > 0;
   const verdict = choose('verdict', { '': 'Choose a decision',
     ...(editor && canAccept ? { accept: 'Accept' } : {}),
     ...(editor ? { correct: 'Correct' } : {}), reject: 'Reject' });

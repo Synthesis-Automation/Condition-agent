@@ -139,6 +139,19 @@ def _illustration(smiles: str | None) -> str:
     )
 
 
+def _display_check(check: dict) -> dict:
+    """Illustrate both complete graphs without changing the saved evidence."""
+    if not check.get("source"):
+        return check
+    supplier = check["source_smiles"]
+    registry = check["registry_smiles"]
+    return dict(
+        check,
+        supplier_svg=_illustration(supplier),
+        registry_svg=_illustration(registry) if supplier != registry else "",
+    )
+
+
 class _Workspace:
     """Defer optional imports and all snapshot reads until the first request."""
 
@@ -232,7 +245,11 @@ def reagent_router(review_home: Path | None = None) -> APIRouter:
 
     @router.post("/queue")
     def queue(payload: _Queue) -> dict:
-        return session().board(required=True).queue(**payload.model_dump())
+        page = session().board(required=True).queue(**payload.model_dump())
+        for item in page["items"]:
+            if item.get("supplier_check"):
+                item["supplier_check"] = _display_check(item["supplier_check"])
+        return page
 
     @router.post("/decide")
     def decide(payload: _Decision) -> dict:
@@ -266,6 +283,9 @@ def reagent_router(review_home: Path | None = None) -> APIRouter:
         result["supplier_leads"] = board.offers(sid) if board and sid else []
         result["pending_products"] = (
             board.pending_products(sid) if board and sid else []
+        )
+        result["supplier_checks"] = (
+            [_display_check(c) for c in board.supplier_checks(sid)] if board and sid else []
         )
         result["svg"] = _illustration(
             report.substance.smiles if report.substance else None

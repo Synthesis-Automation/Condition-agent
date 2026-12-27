@@ -1,6 +1,6 @@
 // Shared resolver, product catalog, Pd panel and local review workspace.
 import { $, el, button, picture, components, loading, copyButton } from './ui.js';
-import { graphReview, reviewWorkspace, supplierLeads } from './review.js';
+import { graphReview, reviewWorkspace, supplierEvidence, supplierLeads } from './review.js';
 
 const label = (value) => value.replaceAll('_', ' ').toLowerCase();
 const hint = (text) => el('p', 'hint', text);
@@ -482,6 +482,7 @@ function reportView(data, params, origin, actions) {
       hint('These supplier records await review of the exact material and formulation.'),
       ...data.pending_products.map(p => row(source(p.url, p.supplier + ' · ' + p.code + ' ↗'),
         hint(p.name + ' · ' + p.form + ' · ' + p.as_of))),
+      ...(data.supplier_checks || []).filter(c => c.source).map(c => supplierEvidence(c, source)),
       row(button('Review proposed products', '', () =>
         visit('review', { kind: 'proposals', text: c.substance_id, state: '' }), 'rg-chip'))));
   }

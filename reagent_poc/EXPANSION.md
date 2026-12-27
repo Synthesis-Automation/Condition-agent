@@ -47,6 +47,9 @@ isolated trial. Only the default location feeds the local web app.
 
 ## How to review
 
+The [v0.7 supplier checks](SUPPLIER_CHECKS.md) add dated listing evidence
+and structure comparisons. The measurements below describe the v0.2 baseline.
+
 1. **Start with a source and field.** In Coverage, choose the source field
    report and click a row. Its raw identifier groups keep the reported role,
    source examples and counts. A source field can suggest what to inspect.

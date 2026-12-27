@@ -203,7 +203,7 @@ def test_structure_fallback_with_no_roche_source(
     report = _post(client, "ligand", ligand="XPhos")
     assert "Pd G3" in report["forms"] and report["warning"] and not report["contexts"]
     scores = {n["name"]: n["tanimoto"] for n in report["neighbors"]}
-    assert scores["SPhos"] > 0 and scores["QPhos"] > 0 and scores["AmPhos"] is None
+    assert scores["SPhos"] > scores["AmPhos"] > 0 and scores["QPhos"] > 0
     assert client.post(_PREFIX + "compare", json=_CONTEXT).status_code == 503
     assert not path.exists()
     assert client.post(_PREFIX + "ligand", json={"ligand": "BINAP"}).status_code == 422

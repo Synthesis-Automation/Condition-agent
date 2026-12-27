@@ -1,5 +1,9 @@
 # Commercial reagent and catalyst knowledge base
 
+The [v0.7 supplier checks](SUPPLIER_CHECKS.md) now cover the first 40
+pending listings. Use the fixed panel to compare graph coverage and
+keep human approvals separate from source matches.
+
 Phase 1 plan · 26 December 2026 · Commercial materials and systems for synthetic chemistry, starting with pharmaceutical HTE.
 
 **Implementation status.** The [v0.2 workbench](EXPANSION.md) adds four-source demand analysis, a fixed 300-material panel, supplier enrichment, local human review and a coverage dashboard to the [base library](README.md). The [name audit](NAME_RESOLUTION.md) and figures below describe earlier baselines. Commercial verification, blind review and acceptance targets remain open.

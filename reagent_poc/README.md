@@ -15,6 +15,12 @@ to review the most frequent unresolved chemicals, or
 The [identity coverage report](FREQUENT_IDENTITIES.md) explains the counts,
 source-specific aliases and the remaining uncertainties.
 
+Open **Supplier checks** on Coverage to inspect the pending panel materials
+in order of Roche field use. Choose **Compare supplier and registry** to
+see the drawings, source identifiers, form and any discrepancies.
+The [verification guide](SUPPLIER_CHECKS.md) covers the evidence import,
+review rules and the v0.7 measurements.
+
 The [patent salt audit](SALT_RECOVERY.md) shows how to inspect a possible
 whole salt behind separated ions. Open **Coverage → Inferred salt candidates**
 to see which candidates have a matching whole reagent in USPTO-Condition.
@@ -230,11 +236,11 @@ and [Pd-172](https://matthey.com/products-and-markets/pgms-and-circularity/pgm-c
 
 ## How the two views work
 
-- **Chemical structure.** The seed panel contains 13 ligands. Twelve have a
+- **Chemical structure.** All 13 ligands in the seed panel have a
   free-ligand structure in the current condition registry. Each is compared
   using a chiral 2,048-bit Morgan fingerprint of radius 2 and Tanimoto
-  similarity. AmPhos still contributes matched wells with a `null` structural
-  score. The panel uses [ferrocenyl QPhos](https://www.sigmaaldrich.com/US/en/product/aldrich/675784)
+  similarity. The verified [AmPhos structure](https://www.sigmaaldrich.com/US/en/product/aldrich/677264)
+  gives a score of 0.094 against XPhos. The panel uses [ferrocenyl QPhos](https://www.sigmaaldrich.com/US/en/product/aldrich/675784)
   (CAS 312959-24-3). The general registry name points to an
   [unrelated salt](https://pubchem.ncbi.nlm.nih.gov/compound/2734245) and
   remains flagged. The score measures 2D structural overlap.

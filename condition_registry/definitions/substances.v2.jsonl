@@ -109,7 +109,7 @@
 {"aliases":[{"type":"abbreviation","value":"NaHCO3"},{"type":"database_id","value":"MFCD00003528"}],"cas":"144-55-8","id":"cas:144-55-8","name":"Sodium hydrogen carbonate","roles":["base"],"smiles":"O=C([O-])O.[Na+]"}
 {"aliases":[{"type":"abbreviation","value":"NaOH"},{"type":"database_id","value":"MFCD00003548"}],"cas":"1310-73-2","id":"cas:1310-73-2","name":"Sodium hydroxide","roles":["base"],"smiles":"[Na+].[OH-]"}
 {"aliases":[{"type":"abbreviation","value":"NaOMe"},{"type":"abbreviation","value":"MeONa"}],"cas":"124-41-4","id":"cas:124-41-4","name":"Sodium methoxide","roles":["base"],"smiles":"C[O-].[Na+]"}
-{"aliases":[{"type":"abbreviation","value":"NaOtBu"}],"cas":"865-48-5","id":"cas:865-48-5","name":"Sodium tert-butoxide","roles":["base"],"smiles":"CC(C)(C)[O-].[Na+]"}
+{"aliases":[{"type":"abbreviation","value":"NaOtBu"},{"type":"database_id","value":"MFCD00040575"}],"cas":"865-48-5","id":"cas:865-48-5","name":"Sodium tert-butoxide","roles":["base"],"smiles":"CC(C)(C)[O-].[Na+]"}
 {"aliases":[{"type":"abbreviation","value":"TMSONa"}],"cas":"18027-10-6","id":"cas:18027-10-6","name":"Sodium trimethylsilanolate","roles":["base"]}
 {"aliases":[{"type":"abbreviation","value":"TMEDA"}],"cas":"110-18-9","id":"cas:110-18-9","name":"TMEDA","roles":["base","ligand"],"smiles":"CN(C)CCN(C)C"}
 {"aliases":[{"type":"abbreviation","value":"TMCD"},{"type":"legacy_name","value":"trans-NN-Dimethylcyclohexane-12-diamine"}],"cas":"67579-81-1","id":"cas:67579-81-1","name":"trans-N,N'-dimethyl-1,2-cyclohexanediamine","roles":["base"]}
@@ -152,7 +152,7 @@
 {"cas":"9001-22-3","id":"cas:9001-22-3","name":"Alcohol dehydrogenase","roles":["enzyme"]}
 {"aliases":[{"type":"abbreviation","value":"NaN3"}],"cas":"26628-22-8","id":"cas:26628-22-8","name":"NaN3","roles":["additive"],"smiles":"[Na+].[N-]=[N+]=[N-]"}
 {"aliases":[{"type":"abbreviation","value":"(3aR,3a'R,8aS,8a'S)-2,2'-(Cyclopropane-1,1-diyl)bis(8,8a-dihydro-3aH-indeno[1,2-d]oxazole)"}],"cas":"229184-98-9","id":"cas:229184-98-9","name":"(3aR,3a'R,8aS,8a'S)-2,2'-(Cyclopropane-1,1-diyl)bis(8,8a-dihydro-3aH-indeno[1,2-d]oxazole)","roles":["ligand"]}
-{"aliases":[{"type":"abbreviation","value":"APhos"},{"language":"en","type":"common_name","value":"AmPhos"}],"cas":"932710-63-9","id":"cas:932710-63-9","name":"(4-(N,N-Dimethylamino)phenyl)di-tert-butyl phosphine","roles":["ligand"]}
+{"aliases":[{"type":"abbreviation","value":"APhos"},{"language":"en","type":"common_name","value":"AmPhos"},{"type":"database_id","value":"MFCD09265102"}],"cas":"932710-63-9","id":"cas:932710-63-9","name":"(4-(N,N-Dimethylamino)phenyl)di-tert-butyl phosphine","roles":["ligand"],"smiles":"CN(C)c1ccc(P(C(C)(C)C)C(C)(C)C)cc1"}
 {"aliases":[{"type":"abbreviation","value":"phen"}],"cas":"66-71-7","id":"cas:66-71-7","name":"1,10-Phenanthroline","roles":["ligand"],"smiles":"c1cnc2c(c1)ccc1cccnc12"}
 {"aliases":[{"shared":true,"type":"abbreviation","value":"1,2-Diaminocyclohexane"}],"cas":"694-83-7","id":"cas:694-83-7","name":"1,2-Diaminocyclohexane","roles":["ligand"],"smiles":"NC1CCCCC1N"}
 {"aliases":[{"type":"abbreviation","value":"rac-1,2-Diaminocyclohexane"}],"cas":"21436-03-3","id":"cas:21436-03-3","name":"1,2-Diaminocyclohexane, (+)-","roles":["ligand"],"smiles":"NC1CCCCC1N"}
@@ -178,12 +178,12 @@
 {"aliases":[{"type":"abbreviation","value":"6-DPPon"}],"cas":"64741-28-2","id":"cas:64741-28-2","name":"6-DPPon","roles":["ligand"]}
 {"aliases":[{"type":"legacy_name","value":"8-Quinolol"}],"cas":"148-24-3","id":"cas:148-24-3","name":"8-Hydroxyquinoline","roles":["ligand"],"smiles":"Oc1cccc2cccnc12"}
 {"aliases":[{"type":"abbreviation","value":"8-HQNO"}],"cas":"1127-45-3","id":"cas:1127-45-3","name":"8-Quinolinol N-oxide","roles":["ligand"]}
-{"aliases":[{"type":"abbreviation","value":"AdBrettPhos"},{"type":"legacy_name","value":"Ad-BrettPhos"}],"cas":"1160861-59-5","id":"cas:1160861-59-5","name":"AdBrettPhos","roles":["ligand"]}
-{"aliases":[{"type":"abbreviation","value":"AlPhos"}],"cas":"1805783-60-1","id":"cas:1805783-60-1","name":"AlPhos","roles":["ligand"]}
+{"aliases":[{"type":"abbreviation","value":"AdBrettPhos"},{"type":"legacy_name","value":"Ad-BrettPhos"}],"cas":"1160861-59-5","id":"cas:1160861-59-5","name":"AdBrettPhos","roles":["ligand"],"smiles":"COc1ccc(OC)c(P(C23CC4CC(CC(C4)C2)C3)C23CC4CC(CC(C4)C2)C3)c1-c1c(C(C)C)cc(C(C)C)cc1C(C)C"}
+{"aliases":[{"type":"abbreviation","value":"AlPhos"}],"cas":"1805783-60-1","id":"cas:1805783-60-1","name":"AlPhos","roles":["ligand"],"smiles":"CCCCc1c(F)c(F)c(-c2c(C(C)C)cc(C(C)C)c(-c3cccc(OC)c3P(C34CC5CC(CC(C5)C3)C4)C34CC5CC(CC(C5)C3)C4)c2C(C)C)c(F)c1F"}
 {"aliases":[{"type":"abbreviation","value":"batho-phen"},{"language":"en","type":"legacy_name","value":"bphen"}],"cas":"1662-01-7","id":"cas:1662-01-7","name":"Bathophenanthroline","roles":["ligand"],"smiles":"c1ccc(-c2ccnc3c2ccc2c(-c4ccccc4)ccnc23)cc1"}
 {"aliases":[{"type":"abbreviation","value":"BFMO"}],"cas":"69010-90-8","id":"cas:69010-90-8","name":"BFMO","roles":["ligand"]}
 {"aliases":[{"type":"abbreviation","value":"BIPHEP"}],"cas":"84783-64-2","id":"cas:84783-64-2","name":"BIPHEP","roles":["ligand"],"smiles":"C1=CC=C(C=C1)P(C2=CC=CC=C2)C3=CC=CC=C3C4=CC=CC=C4P(C5=CC=CC=C5)C6=CC=CC=C6"}
-{"aliases":[{"type":"abbreviation","value":"BippyPhos"},{"type":"database_id","value":"MFCD09038440"}],"cas":"894086-00-1","id":"cas:894086-00-1","name":"BippyPhos","roles":["ligand"]}
+{"aliases":[{"type":"abbreviation","value":"BippyPhos"},{"type":"database_id","value":"MFCD09038440"}],"cas":"894086-00-1","id":"cas:894086-00-1","name":"BippyPhos","roles":["ligand"],"smiles":"CC(C)(C)P(c1ccnn1-c1c(-c2ccccc2)nn(-c2ccccc2)c1-c1ccccc1)C(C)(C)C"}
 {"aliases":[{"type":"abbreviation","value":"DPPM"}],"cas":"2071-20-7","id":"cas:2071-20-7","name":"Bis(diphenylphosphino)methane","roles":["ligand"],"smiles":"C1=CC=C(C=C1)P(CP(C2=CC=CC=C2)C3=CC=CC=C3)C4=CC=CC=C4"}
 {"aliases":[{"type":"abbreviation","value":"BSPP"}],"cas":"151888-20-9","id":"cas:151888-20-9","name":"Bis(p-sulfonatophenyl)phenylphosphine dipotassium dihydrate","roles":["ligand"]}
 {"aliases":[{"type":"abbreviation","value":"BrettPhos"}],"cas":"1070663-78-3","id":"cas:1070663-78-3","name":"BrettPhos","roles":["ligand"],"smiles":"COc1ccc(OC)c(P(C2CCCCC2)C2CCCCC2)c1-c1c(C(C)C)cc(C(C)C)cc1C(C)C"}
@@ -198,7 +198,7 @@
 {"aliases":[{"type":"abbreviation","value":"CyJohnPhos"}],"cas":"247940-06-3","id":"cas:247940-06-3","name":"Cyclohexyl JohnPhos","roles":["ligand"],"smiles":"C1CCC(CC1)P(C2CCCCC2)C3=CC=CC=C3C4=CC=CC=C4"}
 {"aliases":[{"type":"abbreviation","value":"Ad2P-pip-Ph"}],"cas":"1237588-13-4","id":"cas:1237588-13-4","name":"Di(1-adamantyl)-1-piperidinylphenylphosphine","roles":["ligand"]}
 {"aliases":[{"type":"abbreviation","value":"DiAdPhos"}],"cas":"224311-55-1","id":"cas:224311-55-1","name":"Di-1-adamantylphosphino biphenyl","roles":["ligand"]}
-{"aliases":[{"type":"abbreviation","value":"Di-tert-butyl(1-methyl-2,2-diphenylcyclopropyl)phosphane"},{"language":"en","type":"common_name","value":"cBRIDP ligand"},{"language":"en","type":"legacy_name","value":"cBridP"}],"cas":"742103-27-1","id":"cas:742103-27-1","name":"Di-tert-butyl(1-methyl-2,2-diphenylcyclopropyl)phosphane","roles":["ligand"]}
+{"aliases":[{"type":"abbreviation","value":"Di-tert-butyl(1-methyl-2,2-diphenylcyclopropyl)phosphane"},{"language":"en","type":"common_name","value":"cBRIDP ligand"},{"language":"en","type":"legacy_name","value":"cBridP"}],"cas":"742103-27-1","id":"cas:742103-27-1","name":"Di-tert-butyl(1-methyl-2,2-diphenylcyclopropyl)phosphane","roles":["ligand"],"smiles":"CC(C)(C)P(C(C)(C)C)C1(C)CC1(c1ccccc1)c1ccccc1"}
 {"aliases":[{"type":"abbreviation","value":"HP(t-Bu)2"}],"cas":"819-19-2","id":"cas:819-19-2","name":"Di-tert-butylphosphine","roles":["ligand"]}
 {"aliases":[{"type":"abbreviation","value":"P(tBu)2Ph"},{"language":"en","type":"common_name","value":"Bis(di-tert-butylphenylphosphine)palladium(II) dichloride"},{"language":"en","type":"legacy_name","value":"P(tBu)2Ph)2PdCl2"}],"cas":"34409-44-4","id":"cas:34409-44-4","name":"Dichlorobis((di-tert-butyl)phenylphosphine)palladium(II)","roles":["ligand"],"smiles":"CC(C)(C)P(c1ccccc1)C(C)(C)C.CC(C)(C)P(c1ccccc1)C(C)(C)C.[Pd+2]"}
 {"aliases":[{"type":"abbreviation","value":"PCypCy2"},{"language":"en","type":"common_name","value":"1,1\u2032-Bis(dicyclohexylphosphino)ferrocene"},{"language":"en","type":"legacy_name","value":"dcypf"}],"cas":"146960-90-9","id":"cas:146960-90-9","name":"Dicyclohexyl(cyclopentyl)phosphane;iron","roles":["ligand"],"smiles":"C1CCC(P(C2CCCCC2)C2CCCC2)CC1.C1CCC(P(C2CCCCC2)C2CCCC2)CC1.[Fe]"}
@@ -216,20 +216,20 @@
 {"aliases":[{"type":"abbreviation","value":"DTBM-SEGPHOS"}],"cas":"243984-11-4","id":"cas:243984-11-4","name":"DTBM-SEGPHOS","roles":["ligand"]}
 {"aliases":[{"type":"abbreviation","value":"dtbpf"}],"cas":"84680-95-5","id":"cas:84680-95-5","name":"dtbpf","roles":["ligand"],"smiles":"CC(C)(C)P(c1cc[cH-]c1)C(C)(C)C.CC(C)(C)P(c1cc[cH-]c1)C(C)(C)C.[Fe+2]"}
 {"aliases":[{"type":"abbreviation","value":"EPhos"}],"cas":"2118959-55-8","id":"cas:2118959-55-8","name":"EPhos","roles":["ligand"]}
-{"aliases":[{"type":"abbreviation","value":"GPhos"}],"cas":"2489243-29-8","id":"cas:2489243-29-8","name":"GPhos","roles":["ligand"]}
+{"aliases":[{"type":"abbreviation","value":"GPhos"}],"cas":"2489243-29-8","id":"cas:2489243-29-8","name":"GPhos","roles":["ligand"],"smiles":"COc1ccc(OC(C)(C)C)c(P(C2CCCCC2)C2CCCCC2)c1-c1c(C(C)C)cccc1C(C)C"}
 {"aliases":[{"type":"abbreviation","value":"IMes"}],"cas":"141556-45-8","id":"cas:141556-45-8","name":"IMes","roles":["ligand"],"smiles":"CC1=CC(=C(C(=C1)C)N2C=C[N+](=C2)C3=C(C=C(C=C3C)C)C)C.[Cl-]"}
 {"aliases":[{"type":"abbreviation","value":"Grubbs II"}],"cas":"246047-72-3","id":"cas:246047-72-3","name":"Grubbs catalyst, second generation","roles":["metal_catalyst"]}
 {"aliases":[{"type":"abbreviation","value":"IPrCl"}],"cas":"250285-32-6","id":"cas:250285-32-6","name":"IPrCl","roles":["ligand"],"smiles":"CC(C)c1cccc(C(C)C)c1-n1cc[n+](-c2c(C(C)C)cccc2C(C)C)c1"}
-{"aliases":[{"type":"abbreviation","value":"JackiePhos"}],"cas":"1160861-60-8","id":"cas:1160861-60-8","name":"JackiePhos","roles":["ligand"]}
+{"aliases":[{"type":"abbreviation","value":"JackiePhos"}],"cas":"1160861-60-8","id":"cas:1160861-60-8","name":"JackiePhos","roles":["ligand"],"smiles":"COc1ccc(OC)c(P(c2cc(C(F)(F)F)cc(C(F)(F)F)c2)c2cc(C(F)(F)F)cc(C(F)(F)F)c2)c1-c1c(C(C)C)cc(C(C)C)cc1C(C)C"}
 {"aliases":[{"type":"abbreviation","value":"JohnPhos"}],"cas":"224311-51-7","id":"cas:224311-51-7","name":"JohnPhos","roles":["ligand"],"smiles":"CC(C)(C)P(c1ccccc1-c1ccccc1)C(C)(C)C"}
 {"aliases":[{"type":"abbreviation","value":"L-Proline"}],"cas":"147-85-3","id":"cas:147-85-3","name":"L-Proline","roles":["ligand"],"smiles":"O=C(O)C1CCCN1"}
 {"aliases":[{"type":"abbreviation","value":"Me-DalPhos"}],"cas":"1219080-77-9","id":"cas:1219080-77-9","name":"Me-DalPhos","roles":["ligand"]}
 {"aliases":[{"type":"abbreviation","value":"Me4tBuXPhos"}],"cas":"857356-94-6","id":"cas:857356-94-6","name":"Me4tBuXPhos","roles":["ligand"],"smiles":"CC1=C(C(=C(C(=C1C)C2=C(C=C(C=C2C(C)C)C(C)C)C(C)C)P(C(C)(C)C)C(C)(C)C)C)C"}
-{"aliases":[{"type":"abbreviation","value":"meCgPhos"}],"cas":"97739-46-3","id":"cas:97739-46-3","name":"meCgPPh","roles":["ligand"]}
+{"aliases":[{"type":"abbreviation","value":"meCgPhos"}],"cas":"97739-46-3","id":"cas:97739-46-3","name":"meCgPPh","roles":["ligand"],"smiles":"CC12CC3(C)OC(C)(CC(C)(O1)P3c1ccccc1)O2"}
 {"aliases":[{"type":"abbreviation","value":"MeO-BIPHEP"}],"cas":"52364-71-3","id":"cas:52364-71-3","name":"MeO-BIPHEP","roles":["ligand"],"smiles":"CCCCCOc1ccc(-c2ccc(C#N)cc2)cc1"}
 {"aliases":[{"type":"abbreviation","value":"MePhos"}],"cas":"251320-86-2","id":"cas:251320-86-2","name":"MePhos","roles":["ligand"],"smiles":"Cc1ccccc1-c1ccccc1P(C1CCCCC1)C1CCCCC1"}
 {"aliases":[{"type":"abbreviation","value":"PMePh2"}],"cas":"1486-28-8","id":"cas:1486-28-8","name":"Methyldiphenylphosphine","roles":["ligand"],"smiles":"CP(C1=CC=CC=C1)C2=CC=CC=C2"}
-{"aliases":[{"type":"abbreviation","value":"MorDalPhos"}],"cas":"1237588-12-3","id":"cas:1237588-12-3","name":"Mor-DalPhos","roles":["ligand"]}
+{"aliases":[{"type":"abbreviation","value":"MorDalPhos"}],"cas":"1237588-12-3","id":"cas:1237588-12-3","name":"Mor-DalPhos","roles":["ligand"],"smiles":"c1ccc(P(C23CC4CC(CC(C4)C2)C3)C23CC4CC(CC(C4)C2)C3)c(N2CCOCC2)c1"}
 {"aliases":[{"type":"abbreviation","value":"BTMPO"}],"cas":"957476-07-2","id":"cas:957476-07-2","name":"N,N'-bis(2,4,6-trimethoxyphenyl)ethanediamide","roles":["ligand"]}
 {"cas":"1809288-95-6","id":"cas:1809288-95-6","name":"N,N'-bis(4-hydroxy-2,6-dimethylphenyl)ethanediamide","roles":["ligand"]}
 {"aliases":[{"type":"abbreviation","value":"DBOA"},{"type":"legacy_name","value":"NN-Dibenzyloxamide"}],"cas":"3551-78-8","id":"cas:3551-78-8","name":"N,N'-Dibenzyloxamide","roles":["ligand"]}
@@ -270,7 +270,7 @@
 {"aliases":[{"type":"abbreviation","value":"PCy3"},{"type":"legacy_name","value":"P(Cy)3"},{"type":"database_id","value":"MFCD00003853"}],"cas":"2622-14-2","id":"cas:2622-14-2","name":"Tricyclohexylphosphine","roles":["ligand"],"smiles":"C1CCC(P(C2CCCCC2)C2CCCCC2)CC1"}
 {"aliases":[{"type":"abbreviation","value":"PCy3-HBF4"}],"cas":"58656-04-5","id":"cas:58656-04-5","name":"Tricyclohexylphosphine tetrafluoroborate","roles":["ligand"],"smiles":"C1CCC([PH+](C2CCCCC2)C2CCCCC2)CC1.F[B-](F)(F)F"}
 {"aliases":[{"type":"abbreviation","value":"PEt3"}],"cas":"554-70-1","id":"cas:554-70-1","name":"Triethylphosphine","roles":["ligand"],"smiles":"CCP(CC)CC"}
-{"aliases":[{"type":"abbreviation","value":"TIBP"}],"cas":"331465-71-5","id":"cas:331465-71-5","name":"triisobutylphosphatrane","roles":["ligand"]}
+{"aliases":[{"type":"abbreviation","value":"TIBP"}],"cas":"331465-71-5","id":"cas:331465-71-5","name":"triisobutylphosphatrane","roles":["ligand"],"smiles":"CC(C)CN1CCN2CCN(CC(C)C)P1N(CC(C)C)CC2"}
 {"aliases":[{"type":"abbreviation","value":"P(OiPr)3"}],"cas":"116-17-6","id":"cas:116-17-6","name":"Triisopropyl phosphite","roles":["ligand"],"smiles":"CC(C)OP(OC(C)C)OC(C)C"}
 {"aliases":[{"type":"abbreviation","value":"P(iPr)3"}],"cas":"6476-36-4","id":"cas:6476-36-4","name":"Triisopropylphosphine","roles":["ligand"],"smiles":"CC(C)P(C(C)C)C(C)C"}
 {"aliases":[{"type":"abbreviation","value":"P(OMe)3"}],"cas":"121-45-9","id":"cas:121-45-9","name":"Trimethyl phosphite","roles":["ligand"],"smiles":"COP(OC)OC"}
@@ -291,7 +291,7 @@
 {"aliases":[{"type":"abbreviation","value":"P(p-CF3-Ph)3"}],"cas":"13406-29-6","id":"cas:13406-29-6","name":"Tris(p-trifluoromethylphenyl)phosphine","roles":["ligand"],"smiles":"FC(F)(F)c1ccc(P(c2ccc(C(F)(F)F)cc2)c2ccc(C(F)(F)F)cc2)cc1"}
 {"aliases":[{"type":"abbreviation","value":"P(C6F5)3"}],"cas":"1259-35-4","id":"cas:1259-35-4","name":"Tris(pentafluorophenyl)phosphine","roles":["ligand"],"smiles":"Fc1c(F)c(F)c(P(c2c(F)c(F)c(F)c(F)c2F)c2c(F)c(F)c(F)c(F)c2F)c(F)c1F"}
 {"aliases":[{"type":"abbreviation","value":"TPPTS"}],"cas":"63995-70-0","id":"cas:63995-70-0","name":"Trisodium 3,3',3''-phosphinetriyltris(benzene-1-sulphonate)","roles":["ligand"],"smiles":"O=S(=O)([O-])c1cccc(P(c2cccc(S(=O)(=O)[O-])c2)c2cccc(S(=O)(=O)[O-])c2)c1.[Na+].[Na+].[Na+]"}
-{"aliases":[{"type":"abbreviation","value":"TrixiePhos"}],"cas":"255836-67-0","id":"cas:255836-67-0","name":"TrixiePhos","roles":["ligand"]}
+{"aliases":[{"type":"abbreviation","value":"TrixiePhos"},{"type":"database_id","value":"MFCD03094576"}],"cas":"255836-67-0","id":"cas:255836-67-0","name":"TrixiePhos","roles":["ligand"],"smiles":"CC(C)(C)P(c1ccc2ccccc2c1-c1cccc2ccccc12)C(C)(C)C"}
 {"aliases":[{"type":"abbreviation","value":"VPhos"}],"cas":"1848244-75-6","id":"cas:1848244-75-6","name":"VPhos","roles":["ligand"]}
 {"aliases":[{"type":"abbreviation","value":"XantPhos"},{"type":"database_id","value":"MFCD00233866"}],"cas":"161265-03-8","id":"cas:161265-03-8","name":"Xantphos","roles":["ligand"],"smiles":"CC1(C)c2cccc(P(c3ccccc3)c3ccccc3)c2Oc2c(P(c3ccccc3)c3ccccc3)cccc21"}
 {"aliases":[{"type":"abbreviation","value":"XPhos"},{"type":"database_id","value":"MFCD04117682"}],"cas":"564483-18-7","id":"cas:564483-18-7","name":"XPhos","roles":["ligand"],"smiles":"CC(C)c1cc(C(C)C)c(-c2ccccc2P(C2CCCCC2)C2CCCCC2)c(C(C)C)c1"}
@@ -20735,7 +20735,7 @@
 {"cas":"78-79-5","id":"cas:78-79-5","name":"Isoprene","smiles":"C=CC(=C)C"}
 {"cas":"22739-76-0","id":"cas:22739-76-0","name":"Isopropanol-d8"}
 {"cas":"52099-72-6","id":"cas:52099-72-6","name":"Isopropenyl-2-benzimidazolidinone","smiles":"CCNC(=O)C1(CCCCCC1C)C(C)C"}
-{"cas":"108-22-5","id":"cas:108-22-5","name":"Isopropenylacetate","smiles":"CC(C)OC(=O)C"}
+{"aliases":[{"type":"legacy_name","value":"Isopropenylacetate"},{"type":"database_id","value":"MFCD00008709"}],"cas":"108-22-5","id":"cas:108-22-5","name":"Isopropenyl acetate","smiles":"CC(=C)OC(C)=O"}
 {"cas":"13291-18-4","id":"cas:13291-18-4","name":"Isopropenylmagnesium bromide","smiles":"C=CC"}
 {"cas":"129034-70-4","id":"cas:129034-70-4","name":"Isopropoxy-4-(tri-n-butylstannyl)-3-cyclobutene-1,2-dione","smiles":"CCCC[Sn](CCCC)(CCCC)C1=C(C(=O)C1=O)OC(C)C"}
 {"cas":"22921-58-0","id":"cas:22921-58-0","name":"Isopropoxybenzaldehyde","smiles":"CC(C)OC1=CC=CC=C1C=O"}
@@ -27330,7 +27330,7 @@
 {"aliases":[{"type":"abbreviation","value":"MeTHF"}],"cas":"96-47-9","id":"cas:96-47-9","name":"2-Methyltetrahydrofuran","roles":["solvent"],"smiles":"CC1CCCO1"}
 {"aliases":[{"type":"abbreviation","value":"Ac2O"}],"cas":"108-24-7","id":"cas:108-24-7","name":"Acetic anhydride","roles":["solvent"],"smiles":"CC(=O)OC(C)=O"}
 {"aliases":[{"type":"abbreviation","value":"Me2CO"}],"cas":"67-64-1","id":"cas:67-64-1","name":"Acetone","roles":["solvent"],"smiles":"CC(C)=O"}
-{"aliases":[{"type":"abbreviation","value":"MeCN"}],"cas":"75-05-8","id":"cas:75-05-8","name":"Acetonitrile","roles":["solvent"],"smiles":"CC#N"}
+{"aliases":[{"type":"abbreviation","value":"MeCN"},{"type":"abbreviation","value":"CH3CN"},{"type":"database_id","value":"MFCD00001878"}],"cas":"75-05-8","id":"cas:75-05-8","name":"Acetonitrile","roles":["solvent"],"smiles":"CC#N"}
 {"aliases":[{"type":"abbreviation","value":"PhOMe"}],"cas":"100-66-3","id":"cas:100-66-3","name":"anisole","roles":["solvent"],"smiles":"COC1=CC=CC=C1"}
 {"aliases":[{"type":"abbreviation","value":"PhH"}],"cas":"71-43-2","id":"cas:71-43-2","name":"Benzene","roles":["solvent"],"smiles":"c1ccccc1"}
 {"aliases":[{"type":"abbreviation","value":"C6D6"}],"cas":"1076-43-3","id":"cas:1076-43-3","name":"Benzene-d6","roles":["solvent"],"smiles":"[2H]c1c([2H])c([2H])c([2H])c([2H])c1[2H]"}
@@ -27353,7 +27353,7 @@
 {"aliases":[{"type":"abbreviation","value":"EtOAc"}],"cas":"141-78-6","id":"cas:141-78-6","name":"Ethyl acetate","roles":["solvent"],"smiles":"CCOC(C)=O"}
 {"cas":"107-21-1","id":"cas:107-21-1","name":"Ethylene glycol","roles":["solvent"],"smiles":"OCCO"}
 {"aliases":[{"type":"abbreviation","value":"i-BuOH"}],"cas":"78-83-1","id":"cas:78-83-1","name":"Isobutanol","roles":["solvent"],"smiles":"CC(C)CO"}
-{"aliases":[{"type":"abbreviation","value":"iPrOAc"}],"cas":"108-21-4","id":"cas:108-21-4","name":"Isopropyl acetate","roles":["solvent"],"smiles":"CC(=O)OC(C)C"}
+{"aliases":[{"type":"abbreviation","value":"iPrOAc"},{"type":"database_id","value":"MFCD00008877"}],"cas":"108-21-4","id":"cas:108-21-4","name":"Isopropyl acetate","roles":["solvent"],"smiles":"CC(=O)OC(C)C"}
 {"cas":"108-38-3","id":"cas:108-38-3","name":"m-Xylene","roles":["solvent"],"smiles":"Cc1cccc(C)c1"}
 {"cas":"108-67-8","id":"cas:108-67-8","name":"Mesitylene","roles":["solvent"],"smiles":"Cc1cc(C)cc(C)c1"}
 {"aliases":[{"type":"abbreviation","value":"MeOH"}],"cas":"67-56-1","id":"cas:67-56-1","name":"Methanol","roles":["solvent"],"smiles":"CO"}

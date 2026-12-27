@@ -4,6 +4,15 @@
 .rv-stat {padding:0 16px}
 .rv-stat+.rv-stat {border-left:1px solid var(--line)}
 .rv-stat strong {font-weight:620; font-size:23px}
+.rv-checks {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(185px,100%),1fr)); gap:10px; margin-block:8px}
+.rv-checks .hint {margin:4px 0 0 3px; font-variant-numeric:tabular-nums}
+.rv-source-check {min-width:0; overflow-wrap:anywhere; padding-block:8px}
+.rv-source-check details {margin-top:6px}
+.rv-source-check code {white-space:normal; overflow-wrap:anywhere}
+.rv-graphs {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(195px,100%),1fr)); gap:10px}
+.rv-graphs img {width:100%; height:130px; object-fit:contain; padding:8px;
+  background:var(--plate); border:1px solid var(--line); border-radius:9px}
+.rv-finding {margin:4px 0; color:var(--warn); font-size:13px}
 .rv-stat:nth-child(2) strong {color:var(--accent)}
 .rv-identities {font-size:13px; line-height:1.55; color:var(--sub); font-variant-numeric:tabular-nums}
 .rv-identities strong {color:var(--accent)}

@@ -14,13 +14,20 @@ from condition_registry.identity import NameDecision
 from rdkit import Chem
 
 from .graph_checks import graph_warning, identity_conflict
-from .library import ReagentLibrary, source_marker
+from .library import ROCHE_SCOPE, ReagentLibrary, source_marker
 from .pipeline import SCHEMA, definition_digest, digest, resolve_demand
 from .salts import SaltContext, assess_observation
 from .products import Product, link_product
+from .verification import CHECK_VERSION
 
 _STATES = {"accept": "accepted", "reject": "rejected", "correct": "corrected"}
 _FIELDS = {"supplier", "code", "form", "name", "cas", "details", "url", "as_of"}
+_CHECK_FILTERS = {
+    "supplier_matches": "corroborated",
+    "supplier_holds": "hold",
+    "supplier_incomplete": "incomplete",
+    "supplier_unchecked": "unchecked",
+}
 
 
 @lru_cache(maxsize=8192)
@@ -106,6 +113,14 @@ class ReviewBoard:
         self.revision = revision
         self.panel = snapshot["panel"]["members"]
         self.materials = {m["substance_id"]: m for m in snapshot["suppliers"]["rows"]}
+        self._checks = {
+            (check["supplier"].casefold(), check["code"]): check
+            for check in snapshot["supplier_checks"]
+        }
+        self._roche_uses: Counter[str] = Counter()
+        for row in snapshot["rows"]:
+            if row["scope"] == ROCHE_SCOPE and row["status"] == "resolved":
+                self._roche_uses[row["substance_id"]] += row["occurrences"]
         self.proposals: dict[str, list[dict]] = defaultdict(list)
         for proposal in snapshot["proposals"]:
             if (
@@ -236,7 +251,17 @@ class ReviewBoard:
                         digest({k: v for k, v in p.items() if k != "as_of"})
                         for p in self.proposals.get(sid, [])
                     )
-                    products[sid] = digest([kind, _chemical(sid), leads, proposals])
+                    # A substantive change in supplier evidence reopens this SKU.
+                    # A date-only refresh with the same findings preserves review.
+                    evidence = []
+                    for check in self.supplier_checks(sid):
+                        if check["source"]:
+                            source = dict(check["source"])
+                            source.pop("as_of")
+                            evidence.append(digest(dict(check, source=source)))
+                    products[sid] = digest(
+                        [kind, _chemical(sid), leads, proposals, *sorted(evidence)]
+                    )
                 key = products[sid]
             elif kind == "name":
                 identity = row["mapping_scope"], row["label"]
@@ -287,10 +312,21 @@ class ReviewBoard:
             return _STATES[decision["verdict"]]
         return "covered" if row["kind"] == "covered" else "pending"
 
-    def _item(self, row: dict) -> dict:
+    def _item(self, row: dict, check_filter: str = "") -> dict:
         status, sid = self._effective(row)
         out = {k: v for k, v in row.items() if k not in {"params", "candidate_ids"}}
         proposed = self.proposals.get(sid, [])
+        if check_filter:
+            proposed = [
+                p
+                for p in proposed
+                if self._checks[p["supplier"].casefold(), p["code"]]["status"]
+                == check_filter
+            ]
+        check = None
+        if proposed:
+            first = proposed[0]
+            check = self._checks[first["supplier"].casefold(), first["code"]]
         return dict(
             out,
             status=status,
@@ -301,6 +337,8 @@ class ReviewBoard:
             in_panel=row.get("panel_id", sid) in self.panel,
             offers=self.offers(sid),
             proposed_product=proposed[0] if proposed else None,
+            supplier_check=check,
+            roche_uses=self._roche_uses[sid],
             decision=self.decisions.get(row["id"]),
         )
 
@@ -314,6 +352,35 @@ class ReviewBoard:
         if not key or sid in self.linked or key in self.decisions:
             return []
         return self.proposals.get(sid, [])
+
+    def supplier_checks(self, sid: str) -> list[dict]:
+        """Return dated SKU checks independently of any human review decision."""
+        return [
+            self._checks[p["supplier"].casefold(), p["code"]]
+            for p in self.proposals.get(sid, [])
+        ]
+
+    def _panel_status(self, sid: str) -> str:
+        if sid not in self.panel or not self.pending_products(sid):
+            return ""
+        statuses = {c["status"] for c in self.supplier_checks(sid)}
+        return next(status for status in _CHECK_FILTERS.values() if status in statuses)
+
+    def _supplier_summary(self) -> dict:
+        """Count each pending panel material once, even with multiple SKUs."""
+        groups = {
+            status: Counter(materials=0, roche_uses=0)
+            for status in _CHECK_FILTERS.values()
+        }
+        for sid in self.panel:
+            # At least one corroborated SKU suffices for material-level coverage.
+            if best := self._panel_status(sid):
+                groups[best].update(materials=1, roche_uses=self._roche_uses[sid])
+        return dict(
+            schema_version=CHECK_VERSION,
+            panel_pending=groups,
+            by_sku=dict(Counter(c["status"] for c in self._checks.values())),
+        )
 
     def _identity_gap(self, row: dict) -> bool:
         """Return source identity work, excluding product and fragment reviews."""
@@ -348,6 +415,7 @@ class ReviewBoard:
         if offset < 0 or not 1 <= limit <= 100:
             raise ValueError("Invalid review page")
         needle = text.casefold().strip()
+        check_filter = _CHECK_FILTERS.get(kind, "")
         selected, seen = [], set()
         for group in self.tasks.values():
             if kind == "gaps" and len(group) > 1:
@@ -357,7 +425,7 @@ class ReviewBoard:
                 if kind == "gaps":
                     if (role and role != row["role"]) or not self._identity_gap(row):
                         continue
-                elif kind in {"panel", "leads", "proposals"}:
+                elif check_filter or kind in {"panel", "leads", "proposals"}:
                     if not sid or sid in seen:
                         continue
                     if kind == "panel" and sid not in self.panel:
@@ -365,6 +433,8 @@ class ReviewBoard:
                     if kind == "leads" and not self.offers(sid):
                         continue
                     if kind == "proposals" and not self.proposals.get(sid):
+                        continue
+                    if check_filter and self._panel_status(sid) != check_filter:
                         continue
                     if (
                         role
@@ -392,6 +462,11 @@ class ReviewBoard:
                     terms.extend(i["value"] for i in row["identifiers"])
                     terms.extend(e["supplier_record_id"] for e in self.offers(sid))
                     terms.extend(e["code"] for e in self.proposals.get(sid, []))
+                    terms.extend(
+                        c["source"]["name"]
+                        for c in self.supplier_checks(sid)
+                        if c["source"]
+                    )
                     if not any(needle in s.casefold() for s in terms):
                         continue
                 selected.append(row)
@@ -402,6 +477,13 @@ class ReviewBoard:
         # from displacing source-name and supplier review.
         def priority(row: dict) -> tuple:
             sid = row["substance_id"]
+            if check_filter or kind == "proposals":
+                return (
+                    sid not in self.panel,
+                    -self._roche_uses[sid],
+                    -row["parents"],
+                    sid,
+                )
             return (
                 row["kind"] == "identifier",
                 not bool(self.proposals.get(sid)),
@@ -415,7 +497,10 @@ class ReviewBoard:
         return {
             "revision": self.revision,
             "total": len(selected),
-            "items": [self._item(row) for row in selected[offset : offset + limit]],
+            "items": [
+                self._item(row, check_filter)
+                for row in selected[offset : offset + limit]
+            ],
         }
 
     def salt_context(self, row: dict) -> SaltContext | None:
@@ -504,6 +589,7 @@ class ReviewBoard:
             "catalog_size": len(self.library.listings),
             "stale_decisions": self.stale,
             "supplier_summary": self.snapshot["suppliers"]["summary"],
+            "supplier_verification": self._supplier_summary(),
             "salt_recovery": self.snapshot.get("salt_recovery"),
             "panel_sha256": digest(self.snapshot["panel"]),
             "proposals": sum(map(len, self.proposals.values())),
@@ -600,6 +686,21 @@ class ReviewBoard:
                     "The supplier code would mask a chemical name or identifier."
                 )
             key = entry.supplier.casefold(), entry.code
+            for check in self._checks.values():
+                if (check["supplier"].casefold(), check["code"].casefold()) != (
+                    key[0],
+                    code.casefold(),
+                ):
+                    continue
+                if check["substance_id"] != sid or check["status"] == "hold":
+                    raise ValueError(
+                        "Supplier evidence conflicts with this SKU. Recheck the listing before approval."
+                    )
+                source = check["source"]
+                if source and source["form"] not in {"unknown", entry.form}:
+                    raise ValueError(
+                        "The submitted form differs from the supplier evidence."
+                    )
             previous = self.decisions.get(id, {}).get("product")
             for listing in self.library.listings:
                 current = listing.product

@@ -241,6 +241,7 @@ def test_scratch_reagents_check_identifiers_and_keep_product_claims_separate(
         assert held.listings[0].product.conflict_url
         assert reagents.lookup("BINAP").status == "ambiguous"
         assert reagents.pending_products("unknown-test-id") == ()
+        assert reagents.supplier_checks("unknown-test-id") == ()
         assert reagents.supplier_leads("unknown-test-id") == ()
         assert reagents.lookup("no ligand", scope="roche-v2.1").status == "control"
         assert reagents.lookup("no ligand").status == "unresolved"

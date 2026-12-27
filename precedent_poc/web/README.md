@@ -97,6 +97,13 @@ precedent database.
   pending proposals and supplier structure matches on the fixed panel. Select
   a role to see its materials. **Source field report** shows identity outcomes
   by source, with distinct identifier groups and occurrence counts.
+  **Supplier checks** ranks the pending panel by Roche field uses across
+  aliases. Select a status and open **Compare supplier and registry** to
+  inspect the original identifiers, drawings and listing date. The lookup
+  API supplies `supplier_checks`, the queue includes `supplier_check` and
+  `roche_uses`, and coverage includes `supplier_verification`.
+  The agent can inspect `reagents.supplier_checks(substance_id)`.
+  See the [verification guide](../../reagent_poc/SUPPLIER_CHECKS.md).
   **Inferred salt candidates** reports possible whole salts from patent-route
   ions, with matching USPTO-Condition references where available. Under
   **Structure and evidence**, use **Compare pair** to inspect both sets of
