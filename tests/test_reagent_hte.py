@@ -106,6 +106,8 @@ def test_exclude_complex_or_bound_ligand_by_resolved_identity(offline):
         ("THF", dict(exclude=("THF",))),
         ("XPhos Pd G2", dict(exclude=("XPhos",))),
         ("THF", dict(sourcing="in_stock")),
+        ("THF", dict(objective="yield")),
+        ("THF", dict(objective=None)),
         ("THF", dict(budget=0)),
         ("THF", dict(budget=97)),
         ("THF", dict(budget=True)),
@@ -222,6 +224,8 @@ def test_cli_review_export_cannot_overwrite(tmp_path: Path, monkeypatch, capsys)
             "THF",
             "--budget",
             "4",
+            "--objective",
+            "exploration",
             "--no-screen",
             "--csv",
             str(path),
@@ -232,6 +236,9 @@ def test_cli_review_export_cannot_overwrite(tmp_path: Path, monkeypatch, capsys)
     assert report["role"] == "solvent" and len(report["wells"]) == 4
     assert report["schema_version"] == "reagent_hte.v1"
     rows = list(csv.DictReader(StringIO(path.read_text(encoding="utf-8-sig"))))
+    assert report["objective"] == "exploration"
+    assert {row["Objective"] for row in rows} == {"exploration"}
+    assert {row["Strategy"] for row in rows[1:]} == {"diverse"}
     assert [r["Substance ID"] for r in rows] == [
         w["material"]["substance_id"] for w in report["wells"]
     ]
@@ -241,11 +248,48 @@ def test_cli_review_export_cannot_overwrite(tmp_path: Path, monkeypatch, capsys)
     assert path.read_text("utf8") == "existing work"
 
 
+@pytest.mark.parametrize("query", ["XPhos", "XPhos Pd(crotyl)Cl", "THF"])
+def test_performance_without_observations_is_explicitly_structural(offline, query):
+    p = design_panel(query, engine=offline, objective="performance", budget=4)
+    alternatives = p.wells[1:]
+    assert p.objective == "performance" and p.source_sha256 is None
+    assert alternatives and all(w.strategy == "nearest" for w in alternatives)
+    assert all(w.behavior is None for w in alternatives)
+    assert all("fallback" in w.reason.lower() for w in alternatives)
+    assert any("Fallback" in warning for warning in p.warnings)
+    scores = [w.structure for w in alternatives]
+    assert scores == sorted(scores, reverse=True)
+
+
+@pytest.mark.parametrize("objective", ["balanced", "exploration", "performance"])
+def test_objective_never_relaxes_precursor_sourcing_or_exclusions(offline, objective):
+    p = design_panel(
+        "XPhos",
+        engine=offline,
+        budget=8,
+        precursor="Pd(crotyl)Cl",
+        objective=objective,
+        sourcing="linked",
+        exclude=("SPhos",),
+    )
+    assert p.objective == objective and p.unfilled == 5
+    assert {w.material.products[0].code for w in p.wells} == {
+        "Pd-170",
+        "Pd-171",
+        "Pd-152",
+    }
+    assert all(w.ligand and w.ligand.name != "SPhos" for w in p.wells)
+
+
 @pytest.mark.skipif(not DEFAULT_SOURCE.is_file(), reason="Local Roche snapshot absent")
 def test_matched_picks_are_form_specific_and_support_threshold_is_strict():
     engine = SimilarityEngine()
     p = design_panel("XPhos Pd(crotyl)Cl", engine=engine, budget=4, sourcing="linked")
     assert p.source_sha256 == SOURCE_SHA256 and not p.unfilled
+    assert p.objective == "balanced"
+    assert p == design_panel(
+        p.query, engine=engine, budget=4, sourcing="linked", objective="balanced"
+    )
     assert [w.strategy for w in p.wells] == ["reference", "close", "matched", "diverse"]
     assert p.wells[2].ligand.name == "SPhos"
     assert p.wells[2].behavior.experiments == 46
@@ -257,3 +301,24 @@ def test_matched_picks_are_form_specific_and_support_threshold_is_strict():
     assert all(w.strategy != "matched" for w in strict.wells)
     free = design_panel("XPhos", engine=engine)
     assert all(w.behavior is None for w in free.wells)
+    perf = design_panel(
+        p.query, engine=engine, objective="performance", minimum_experiments=1000
+    )
+    assert {w.strategy for w in perf.wells[1:]} == {"frequent"}
+    counts = [w.behavior.candidate_wells for w in perf.wells[1:]]
+    assert counts == sorted(counts, reverse=True)
+    assert all(w.behavior.forms == (p.precursor,) for w in perf.wells[1:])
+    solvent = design_panel("THF", engine=engine, objective="performance", budget=96)
+    higher = [w for w in solvent.wells if w.strategy == "higher_area"]
+    assert higher and higher == list(solvent.wells[1 : len(higher) + 1])
+    assert all(
+        w.behavior.plate_median_delta > 0 and w.behavior.experiments >= 3
+        for w in higher
+    )
+    deltas = [w.behavior.plate_median_delta for w in higher]
+    assert deltas == sorted(deltas, reverse=True)
+    rows = list(csv.DictReader(StringIO(panel_csv(solvent))))
+    for well, row in zip(solvent.wells[1:], rows[1:], strict=True):
+        assert row["Objective"] == "performance"
+        assert int(row["Roche wells for candidate"]) == well.behavior.candidate_wells
+        assert int(row["Matched plates"]) == well.behavior.plates

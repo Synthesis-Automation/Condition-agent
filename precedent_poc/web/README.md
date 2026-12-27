@@ -95,6 +95,11 @@ precedent database.
 - **Design HTE panel** starts from a supported lookup or its alternatives.
   Vary a ligand, base or primary solvent and set the total well budget
   including the reference. A preformed complex locks the precursor.
+  **Balanced** mixes close, matched and diverse candidates. **Performance**
+  uses historical LC area gains first, falling back to well frequency and
+  then structural similarity. **Exploration** maximizes structural diversity.
+  Changing the objective keeps the current exclusions. The API accepts
+  `objective` values `balanced` (default), `performance` or `exploration`.
   Review the evidence behind each well, exclude or restore candidates,
   and download the current proposal as a CSV. Open the
   [HTE guide](../../reagent_poc/HTE.md) for the selection rules, supplier

@@ -38,6 +38,8 @@ async function run(browser) {
     const response = await pending;
     assert.equal(response.status(), 200);
     const data = await response.json();
+    assert.equal(data.objective, response.request().postDataJSON().objective);
+    await expect(control('objective')).toHaveValue(data.objective);
     assert.equal(data.wells[0].strategy, 'reference');
     assert.equal(new Set(ids(data)).size + data.unfilled, data.budget);
     await expect(results.locator('.rg-hte-results h3')).toHaveText(data.wells.length + ' of ' + data.budget + ' wells');
@@ -48,6 +50,17 @@ async function run(browser) {
     return data;
   };
   const select = (name, value) => build(() => control(name).selectOption(value));
+  const downloadPanel = async data => {
+    const download = page.waitForEvent('download');
+    await action('Download CSV').click();
+    const file = await download;
+    assert.equal(file.suggestedFilename(), 'hte-' + data.role + '-' + data.objective + '-review.csv');
+    const csv = await fs.readFile(await file.path(), 'utf8');
+    assert.equal(csv, data.csv);
+    assert.ok(csv.split('\n')[0].includes('Objective'));
+    assert.ok(csv.includes(',' + data.objective + ','));
+    return csv;
+  };
   const workspace = page.waitForResponse('**/api/workspace');
   await page.goto(base + '/#chat');
   const config = await (await workspace).json();
@@ -55,6 +68,7 @@ async function run(browser) {
   if (config.agent) await page.locator('#question').fill('Keep this question.');
   await page.locator('#reagents').click();
   const free = await build();
+  assert.equal(free.objective, 'balanced');
   assert.equal(free.role, 'ligand');
   assert.equal(free.budget, 8);
   assert.equal(free.precursor, '');
@@ -64,6 +78,19 @@ async function run(browser) {
   const excluded = free.wells[1].material;
   const edited = await build(() => cards.nth(1).getByRole('button', { name: 'Exclude' }).click());
   assert.ok(!ids(edited).includes(excluded.substance_id));
+  const diverse = await select('objective', 'exploration');
+  assert.deepEqual(diverse.exclude, [excluded.substance_id]);
+  assert.ok(!ids(diverse).includes(excluded.substance_id));
+  assert.ok(diverse.wells.slice(1).every(w => w.strategy === 'diverse'));
+  await expect(cards.nth(1)).toContainText('Diverse');
+  await downloadPanel(diverse);
+  const nearby = await select('objective', 'performance');
+  assert.deepEqual(nearby.exclude, [excluded.substance_id]);
+  assert.ok(!ids(nearby).includes(excluded.substance_id));
+  assert.ok(nearby.wells.slice(1).every(w => w.strategy === 'nearest'));
+  await expect(cards.nth(1)).toContainText('Nearest structure');
+  await expect(control('minimum_experiments')).toBeHidden();
+  await select('objective', 'balanced');
   const restored = await build(() => action('Restore ' + excluded.name).click());
   assert.deepEqual(ids(restored), ids(free));
   const bound = await select('precursor', 'Pd(crotyl)Cl');
@@ -83,12 +110,7 @@ async function run(browser) {
   await expect(cards.first()).toContainText('Pd-170');
   await expect(cards.first()).not.toContainText('D5038');
   await shot('complex');
-  const download = page.waitForEvent('download');
-  await action('Download CSV').click();
-  const file = await download;
-  assert.ok(file.suggestedFilename().endsWith('.csv'));
-  const csv = await fs.readFile(await file.path(), 'utf8');
-  assert.equal(csv, bound.csv);
+  const csv = await downloadPanel(bound);
   assert.match(csv, /Fixed precursor,Bound ligand \(information only\)/);
   assert.ok(csv.includes('Pd-170') && !csv.includes('D5038'));
   await page.setViewportSize({ width: 320, height: 800 });
@@ -151,6 +173,22 @@ async function run(browser) {
   const solvents = await build();
   assert.equal(solvents.role, 'solvent');
   await select('minimum_experiments', '5');
+  const exploration = await select('objective', 'exploration');
+  assert.ok(exploration.wells.slice(1).every(w => w.strategy === 'diverse'));
+  await expect(control('minimum_experiments')).toBeHidden();
+  const performance = await select('objective', 'performance');
+  assert.equal(performance.minimum_experiments, 5);
+  await expect(results.getByLabel('Min. experiments for LC gains')).toHaveValue('5');
+  await expect(results.locator('.rg-method')).toContainText('Historical LC area');
+  await expect(results.locator('.rg-method')).toContainText('fallback');
+  const choices = performance.wells.slice(1);
+  assert.ok(choices.every(w => ['higher_area', 'frequent', 'nearest'].includes(w.strategy)));
+  for (const w of choices.filter(w => w.strategy === 'higher_area')) {
+    assert.ok(w.behavior.experiments >= 5 && w.behavior.plate_median_delta > 0);
+    await expect(cards.nth(w.number - 1)).toContainText('Higher LC area');
+  }
+  await downloadPanel(performance);
+  await shot('performance');
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 800 });
     await results.evaluate(n => { n.scrollTop = 0; });
@@ -161,9 +199,10 @@ async function run(browser) {
   if (config.agent) {
     await action('Add to chat draft').click();
     await expect(page.locator('#question')).toHaveValue(/^Keep this question\.\n\nReview the proposed solvent HTE panel for Tetrahydrofuran/);
+    await expect(page.locator('#question')).toHaveValue(/Use the performance objective\..*Require 5 or more experiments/);
   } else await expect(action('Add to chat draft')).toHaveCount(0);
   assert.deepEqual(errors, []);
-  console.log('Passed HTE panel, identity, precursor, sourcing, budget, exclusions, CSV and mobile checks.',
+  console.log('Passed HTE objectives, identity, precursor, sourcing, budget, exclusions, CSV and mobile checks.',
     draftFixture ? 'Draft editing tested with a fixture.' : 'Agent enabled = ' + config.agent);
 }
 

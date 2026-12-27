@@ -64,6 +64,85 @@ def test_matched_support_precedes_supply_then_stable_id():
     assert pick.substance_id == "z"
 
 
+def test_performance_exhausts_supported_gains_then_usage_then_nearest():
+    pool = (
+        PanelCandidate("weak", "CCCO", 2, 20, 2, 99, 55),
+        PanelCandidate("higher", "C", 3, 5, 0, 5, 8),
+        PanelCandidate("more_support", "O", 4, 5, 0, 5, 4),
+        PanelCandidate("less_support", "CCl", 3, 5, 2, 7, 4),
+        PanelCandidate("negative", "Cl", 7, 12, 1, 21, -19),
+        PanelCandidate("zero", "CC(C)O", 3, 10, 0, 18, 0),
+        PanelCandidate("unpaired", "N", candidate_wells=23),
+        PanelCandidate("near", "CCCCO"),
+        PanelCandidate("far", "c1ccccc1"),
+    )
+    picks = select_alternatives("CCO", pool, budget=96, objective="performance")
+    assert [(p.substance_id, p.strategy) for p in picks] == [
+        ("higher", "higher_area"),
+        ("more_support", "higher_area"),
+        ("less_support", "higher_area"),
+        ("weak", "frequent"),
+        ("unpaired", "frequent"),
+        ("negative", "frequent"),
+        ("zero", "frequent"),
+        ("near", "nearest"),
+        ("far", "nearest"),
+    ]
+    assert (
+        select_alternatives("CCO", pool[::-1], budget=3, objective="performance")
+        == picks[:2]
+    )
+    assert (
+        select_alternatives(
+            "CCO", pool, budget=2, objective="performance", minimum_experiments=2
+        )[0].substance_id
+        == "weak"
+    )
+
+
+def test_exploration_maximizes_distance_even_when_support_favors_neighbors():
+    pool = (
+        PanelCandidate("near", "CCCO", 10, 31, 2, 90, 50),
+        PanelCandidate("aromatic", "c1ccccc1", supply_rank=1),
+        PanelCandidate("similar", "c1ccncc1"),
+        PanelCandidate("ionic", "[K+].[Cl-]"),
+    )
+    picks = select_alternatives("CCO", pool, budget=4, objective="exploration")
+    assert all(p.strategy == "diverse" for p in picks)
+    assert [p.substance_id for p in picks[:2]] == ["aromatic", "ionic"]
+    remaining = {c.substance_id: c.smiles for c in pool}
+    previous = ["CCO"]
+    for pick in picks:
+        assert pick.min_distance == max(
+            min(1 - morgan_tanimoto(s, g) for s in previous) for g in remaining.values()
+        )
+        previous.append(remaining.pop(pick.substance_id))
+    assert select_alternatives("CCO", pool, budget=4) == select_alternatives(
+        "CCO", pool, budget=4, objective="balanced"
+    )
+
+
+@pytest.mark.parametrize("objective", ["", "close", "Performance", False, None, []])
+def test_invalid_objective_fails_even_for_an_empty_pool(objective):
+    with pytest.raises(ValueError, match="objective"):
+        select_alternatives("CCO", (), budget=1, objective=objective)
+
+
+@pytest.mark.parametrize("delta", [float("nan"), -101, float("inf"), True, "4"])
+def test_invalid_historical_delta_rejected(delta):
+    with pytest.raises(ValueError, match="LC area"):
+        PanelCandidate("candidate", "CCO", 3, 3, 0, 3, delta)
+
+
+def test_unsubstantiated_or_invalid_evidence_rejected():
+    with pytest.raises(ValueError, match="LC area"):
+        PanelCandidate("candidate", "CCO", plate_median_delta=10)
+    with pytest.raises(ValueError, match="LC area"):
+        PanelCandidate("candidate", "CCO", 3, 5, 0, 4, 10)
+    with pytest.raises(ValueError, match="support"):
+        PanelCandidate("candidate", "CCO", candidate_wells=True)
+
+
 @pytest.mark.parametrize(
     "left,right",
     [
@@ -72,7 +151,10 @@ def test_matched_support_precedes_supply_then_stable_id():
         ("CCN", "NCC"),
     ],
 )
-def test_fingerprint_collisions_and_unknowns_never_fill_spare_slots(left, right):
+@pytest.mark.parametrize("objective", hte.OBJECTIVES)
+def test_fingerprint_collisions_and_unknowns_never_fill_spare_slots(
+    left, right, objective
+):
     assert morgan_tanimoto(left, right) == 1
     pool = (
         PanelCandidate("first", left),
@@ -81,9 +163,9 @@ def test_fingerprint_collisions_and_unknowns_never_fill_spare_slots(left, right)
         PanelCandidate("reference", "OCC"),
         PanelCandidate("ion", "[K+]"),
     )
-    (pick,) = select_alternatives("CCO", pool, budget=96)
+    (pick,) = select_alternatives("CCO", pool, budget=96, objective=objective)
     assert pick.substance_id == "preferred"
-    assert select_alternatives(left, pool[:2], budget=3) == ()
+    assert select_alternatives(left, pool[:2], budget=3, objective=objective) == ()
 
 
 def test_selected_graph_uses_chirality():
@@ -114,9 +196,19 @@ def test_invalid_budgets_and_support_counts(budget, minimum):
 
 def test_invalid_definition_fails_closed(tmp_path):
     data = json.loads(hte._PATH.read_text("utf-8"))
+    modes = data["objectives"]
     path = tmp_path / "panel.json"
     for invalid in (
-        {"cycle": ["close", "close", "matched"]},
+        {"objectives": {**modes, "balanced": ["close", "close", "matched"]}},
+        {
+            "objectives": {
+                **modes,
+                "performance": ["frequent", "higher_area", "nearest"],
+            }
+        },
+        {"objectives": {**modes, "exploration": []}},
+        {"objectives": {**modes, "invalid": ["close"]}},
+        {"objectives": None},
         {"minimum_close": -0.5},
         {"maximum_budget": 0},
         {"minimum_experiments": True},

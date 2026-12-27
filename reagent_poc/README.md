@@ -10,16 +10,18 @@ well comparisons and demand extraction use the separate dataset.
 
 Open **Reagents → Identify** in Precedent Lab, look up **XPhos Pd(crotyl)Cl**,
 and choose **Design HTE panel**. Set a well budget including the reference.
-The designer selects close, experimentally matched and structurally diverse
-candidates. A precatalyst keeps its precursor fixed. Review supplier evidence,
-exclude unwanted entries and download the proposed tests as CSV.
+Choose **Balanced** for a mix of close, matched and diverse candidates.
+Choose **Performance** to prioritize historical LC area gains or
+**Exploration** for structural diversity. The designer keeps the precursor
+fixed for a precatalyst. Review supplier evidence, exclude unwanted entries
+and download the proposed tests as CSV.
 
 ```powershell
 python -m reagent_poc hte 'XPhos Pd(crotyl)Cl' --budget 8 --sourcing linked
-python -m reagent_poc hte THF --published --sourcing supported --budget 8 --csv thf-review.csv
+python -m reagent_poc hte THF --published --objective performance --sourcing supported --budget 8 --csv thf-review.csv
 ```
 
-The [v0.9 HTE guide](HTE.md) covers the filters, examples, API and limitations.
+The [v0.10 HTE guide](HTE.md) covers objectives, fallbacks, API and limitations.
 Review reaction compatibility before using a proposal in the lab.
 
 ## Find alternatives for a ligand, base or solvent

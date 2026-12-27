@@ -9,7 +9,7 @@ from pathlib import Path
 import sqlite3
 from statistics import median
 from threading import Lock
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
@@ -67,6 +67,7 @@ class _Hte(_Body):
     role: str = ""
     precursor: str = ""
     budget: int = Field(default=8, ge=1, le=96)
+    objective: Literal["balanced", "performance", "exploration"] = "balanced"
     sourcing: str = "all"
     minimum_experiments: int = Field(default=3, ge=1)
     exclude: list[str] = Field(default_factory=list, max_length=200)

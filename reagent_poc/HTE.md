@@ -1,17 +1,52 @@
 # Designing a one-factor HTE panel
 
-Use the v0.9 designer to choose alternatives for a ligand, base or primary
+Use the v0.10 designer to choose alternatives for a ligand, base or primary
 solvent. One reference and up to 95 alternatives share a total well budget.
 Keep every other condition fixed. Each row is a proposal for chemist review.
 The tool does not specify amounts, create a robot procedure, check stock or
 verify compatibility with a particular reaction.
+
+## Choose an objective
+
+| Objective | When to use it | Selection |
+| --- | --- | --- |
+| **Balanced** (default) | Start a first screen | Alternate between a close structure, an experimentally matched option and a diverse structure. Skip unavailable strategies. |
+| **Performance** | Follow up historical improvements over a reference | Rank positive matched LC area changes first. Then use Roche well counts, then structural similarity. Each fallback has its own label. |
+| **Exploration** | Cover more structural space | At each step choose the alternative farthest from its nearest earlier pick, including the reference. |
+
+Switching objectives keeps the budget, exclusions, precursor and supplier
+filter. Try **THF** with four wells to see the differences. With a small
+eligible pool two objectives can choose the same materials in a different
+order. The objective affects selection after all chemistry and sourcing
+filters pass.
+
+**Performance** refers to historical LC area. The data do not establish which
+condition will give the highest yield in a new reaction. Inspect the signed
+change and experiment count on each card. A frequently used alternative may
+have a negative measured change. For free ligands and unavailable Roche data,
+this mode can only suggest structurally similar alternatives.
+
+For example, choose **THF**, **Linked or corroborated**, four wells and the
+default minimum of three experiments. The local catalog gives these first
+three alternatives after THF.
+
+| Objective | Well 2 | Well 3 | Well 4 |
+| --- | --- | --- | --- |
+| Balanced | 1,4-Dioxane | Acetonitrile | Anisole |
+| Performance | 1,4-Dioxane | Anisole | Toluene |
+| Exploration | Toluene | Isopropyl acetate | Dimethyl sulfoxide |
+
+In Performance, the first two alternatives had positive historical medians
+of +0.66 and +0.28 LC area points, respectively. Toluene entered on frequency
+despite a median change of −0.91 points. A supplier proposal still needs
+review even if Roche reported many measurements.
 
 ## Try a Pd screen
 
 1. Open **Reagents → Identify** in Precedent Lab. Look up **XPhos Pd(crotyl)Cl**
    and select **Design HTE panel**. Starting from the free ligand **XPhos**
    and selecting **Pd(crotyl)Cl** gives the same set of complexes.
-2. Keep the eight-well budget and select **Linked products only**.
+2. Keep **Balanced** and the eight-well budget. Select **Linked products only**.
    The current local catalog gives four wells including the reference.
 3. Open **Evidence** to see dated products, matching Roche plates, the
    reference and candidate wells, and the unchanged background. A picture
@@ -41,7 +76,8 @@ python -m reagent_poc hte 'XPhos Pd(crotyl)Cl' --sourcing linked --budget 8
 python -m reagent_poc hte XPhos --precursor 'Pd(crotyl)Cl' --exclude SPhos
 python -m reagent_poc hte XPhos --published --sourcing supported --csv xphos-review.csv
 python -m reagent_poc hte K2CO3 --role base --budget 4
-python -m reagent_poc hte THF --role solvent --minimum-experiments 5 --budget 8
+python -m reagent_poc hte THF --objective performance --minimum-experiments 5 --budget 4
+python -m reagent_poc hte THF --objective exploration --budget 4
 ```
 
 The existing `panel` subcommand still lists the small Pd seed catalog.
@@ -57,7 +93,7 @@ from reagent_poc import SimilarityEngine, design_panel, panel_csv
 from reagent_poc.enrich import CatalogStore
 
 engine = SimilarityEngine(board=CatalogStore().current())
-plan = design_panel("XPhos", engine=engine, role="ligand", budget=8,
+plan = design_panel("XPhos", engine=engine, role="ligand", budget=8, objective="balanced",
                     precursor="Pd(crotyl)Cl", sourcing="linked")
 print(plan.warnings)
 for well in plan.wells:
@@ -69,7 +105,9 @@ The read-only chat helper `reagents.design_panel(...)` uses the session library.
 Resolve a scoped label or supplier code first and pass its confirmed substance ID.
 The helper accepts no filesystem, stock or publication settings.
 
-`POST /api/reagents/lookup` returns `hte_options` for a usable reference.
+`POST /api/reagents/lookup` returns `hte_options.objectives` for a usable
+reference. Use `balanced`, `performance` or `exploration` in the same
+`objective` argument in Python, in chat or in the web request.
 The session-protected `POST /api/reagents/hte` accepts a JSON request such as
 
 ```json
@@ -77,6 +115,7 @@ The session-protected `POST /api/reagents/hte` accepts a JSON request such as
   "query": "cas:564483-18-7",
   "role": "ligand",
   "budget": 8,
+  "objective": "performance",
   "precursor": "Pd(crotyl)Cl",
   "sourcing": "linked",
   "minimum_experiments": 3,
@@ -85,8 +124,11 @@ The session-protected `POST /api/reagents/hte` accepts a JSON request such as
 ```
 
 The `reagent_hte.v1` response includes the original query and identity, role,
-actual precursor, budget, exclusions, evidence versions, warnings and ordered
-wells. The web service also supplies `csv`, `svg` and `svg_kind`.
+actual precursor, objective, budget, exclusions, evidence versions, warnings
+and ordered wells. The web service also supplies `csv`, `svg` and `svg_kind`.
+CSV rows include the objective, actual strategy, Roche candidate well count,
+paired plate count, signed median change and review notes. Missing evidence
+stays blank.
 `well.material` is the proposed input. `well.ligand` describes a bound ligand
 only. `eligible` counts alternatives after hard filters and before removing
 redundant fingerprints. `unfilled` counts unused budget. Each exclusion count
@@ -123,19 +165,32 @@ a complex listing. The reference stays visible with a warning if it falls
 short of the requested sourcing level.
 
 **Fill the budget.** The [versioned selector](../condition_recommender/definitions/hte_selection.v1.json)
-cycles through the following strategies and skips unsupported slots.
+uses the strategies below. Balanced cycles through the first three.
+Exploration repeats Diverse. Performance exhausts Higher LC area, then
+Frequent use, then Nearest structure.
 
 | Strategy | Decision |
 | --- | --- |
 | Close | Highest remaining chiral Morgan Tanimoto to the reference, with an exploratory floor of 0.20 |
 | Matched | Most distinct matched ELNs, then most paired backgrounds, using a default minimum of three ELNs |
 | Diverse | Maximize the minimum fingerprint distance to all earlier selections, including the reference |
+| Higher LC area | Largest positive median LC area change versus the reference, with at least the requested number of matched ELNs. Break ties by more ELNs and then more backgrounds. |
+| Frequent use | Most remaining Roche wells for this role and form, including wells with no explicit readout. Requires at least one well. |
+| Nearest structure | Highest remaining structural similarity with no minimum threshold |
 
 Distance is one minus Tanimoto. Exact links, then corroborated proposals,
 break strategy ties before stable substance ID. Identical fingerprints cannot
-occupy two wells. The minimum ELN count applies only to matched picks.
-A close or diverse pick may have fewer experiments. The observed response
-does not determine selection. Similar responses can include shared failures.
+occupy two wells. The minimum experiment count applies only to Matched and
+Higher LC area. It defaults to three distinct ELNs. A small positive median
+can pass this test. The threshold is a support count, with no test of
+statistical significance.
+
+For Higher LC area, take the median of replicate wells for each material
+in a matched background, subtract the reference from the candidate, then
+take the median change within each plate and finally across plates. Only
+this strategy ranks by signed outcome. Matched counts co-measurements and
+can include shared failures. Frequent use and Nearest structure keep their
+own labels when a comparison is absent or has too few experiments.
 
 The [Roche matching rules](SIMILARITY.md) require the same experiment,
 plate, explicit readout and background. Ligand support is additionally
@@ -146,8 +201,8 @@ of the 20,782 zero-area wells. This selection bias limits interpretation.
 
 ## Development audit
 
-The local catalog audit exercised all three sourcing policies for each of
-220 eligible reference and role combinations. The 660 panels passed checks
+The local catalog audit exercised three objectives and three sourcing policies
+for each of 220 eligible reference and role combinations. The 1,980 panels passed checks
 for distinct selections, exact precursor and supplier links, support thresholds,
 pairwise fingerprint distances, CSV agreement and budget accounting.
 The counts below refer to references with **at least one eligible alternative**
@@ -164,6 +219,11 @@ No linked-only panel filled all eight wells with distinct materials. Allowing
 corroborated proposals filled eight wells for 48 free-ligand and 44 solvent
 references. These counts describe the local catalog. Live availability and
 experimental success remain unknown.
+
+With all supplier statuses allowed, **Performance** found at least one
+eligible positive matched change for 14 of 29 complex references, 18 of 51
+base references and 32 of 59 solvent references. For all 81 free-ligand
+references, the Roche data could support no free-ligand outcome comparisons.
 
 The [review holds](graph_checks.v1.json) apply to the exact disputed registry
 records. The [CAS entry for 52364-71-3](https://echa.europa.eu/substance-information/-/substanceinfo/100.052.597)
@@ -182,23 +242,34 @@ eligible materials already tested on a Roche plate? For solvents, 207 of
 536 backgrounds with at least five measured choices retained at least five
 eligible choices. These came from 56 experiments.
 
-| Selection after the common reference | Included a best result | Mean shortfall in LC area points | Mean pairwise distance |
-| --- | ---: | ---: | ---: |
-| Close, matched, diverse | 82.8% | 0.88 | 0.939 |
-| Three most frequent | 87.4% | 0.69 | 0.929 |
-| Three closest structures | 69.5% | 1.95 | 0.909 |
+| Selection after the common reference | Included a best result | Beat reference | Mean shortfall in LC area points | Mean pairwise distance |
+| --- | ---: | ---: | ---: | ---: |
+| Balanced | 82.8% | 68.6% | 0.88 | 0.939 |
+| Performance | 82.6% | 66.9% | 1.10 | 0.938 |
+| Exploration | 74.2% | 66.3% | 1.56 | 0.958 |
+| Three most frequent | 87.4% | 68.7% | 0.69 | 0.929 |
+| Three closest structures | 69.5% | 61.9% | 1.95 | 0.909 |
 
 The replay held out entire experiments in five folds. For each fold it
 recomputed well frequencies and paired evidence from the other four folds.
 All methods used the same tested choices, the same chemistry filters and
 the most frequent eligible reference in the training data. After selection,
 replicates were summarized by median LC area and ties for best counted as
-hits. The table averages backgrounds within each experiment, then weights
+hits. The reference itself achieved a best result 28.6% of the time.
+**Beat reference** requires at least one of the three alternatives to have
+a strictly higher measured LC area than the reference. The table averages
+backgrounds within each experiment, then weights
 experiments equally. Pairwise distance averages all six pairs in a panel.
 
-Frequency recovered a best measured result most often. The mixed strategy
-gave the greatest mean structural diversity. Only five base experiments and
-one ligand experiment qualified, so those comparisons are inconclusive.
+The Balanced selections reproduced the previous version's choices, order
+and distances for all 227 eligible backgrounds across roles. In the 207
+solvent backgrounds, 348 of the 621 Performance alternatives had a supported
+positive change. The remaining 273 used frequency. Frequency alone recovered
+a best measured result most often. Exploration gave the greatest mean
+structural diversity. Comparing the best selected area averaged within
+each experiment, Performance beat Balanced in 7 experiments, tied in 38
+and fell short in 11. Only five base experiments and one ligand experiment
+qualified, so those comparisons are inconclusive.
 This development check uses known tested menus and inherits the missing
 readout bias above. It cannot establish prospective performance, product
 yield or transfer to a new reaction.

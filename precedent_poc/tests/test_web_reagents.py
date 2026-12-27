@@ -90,6 +90,9 @@ def test_request_validation_and_no_filesystem_controls(client: TestClient) -> No
         ("hte", {"query": "THF", "budget": True}),
         ("hte", {"query": "THF", "exclude": ["THF"]}),
         ("hte", {"query": "THF", "sourcing": "in_stock"}),
+        ("hte", {"query": "THF", "objective": "maximize_yield"}),
+        ("hte", {"query": "THF", "objective": None}),
+        ("hte", {"query": "THF", "objective": True}),
         ("hte", {"query": "XPhos Pd G2", "precursor": "Pd G3"}),
     ):
         assert client.post(_PREFIX + endpoint, json=body).status_code == 422
@@ -135,6 +138,7 @@ def test_lookup_uses_resolved_identities_and_illustrates_registered_graphs(
     assert free["substance"]["name"] == free["panel_ligand"] == "XPhos"
     assert free["similarity_roles"] == ["ligand"]
     assert "Pd(crotyl)Cl" in free["hte_options"]["precursors"]
+    assert set(free["hte_options"]["objectives"]) == {"balanced", "exploration", "performance"}
     assert not free["hte_options"]["locked_precursor"]
     assert free["svg"].startswith("<svg")
     complex_ = _post(
@@ -263,17 +267,31 @@ def test_hte_returns_only_actual_materials_and_labels_ligand_drawings(
 
     monkeypatch.setattr(source, "DEFAULT_SOURCE", tmp_path / "absent.parquet")
     data = _post(client, "hte", query="XPhos Pd(crotyl)Cl", budget=8, sourcing="linked")
+    assert data["objective"] == "balanced" and data["schema_version"] == "reagent_hte.v1"
     assert not data["source_sha256"]
     assert data["unfilled"] == 4 and len(data["wells"]) == 4
     assert data["wells"][0]["svg_kind"] == "ligand"
     assert all(w["svg"].startswith("<svg") for w in data["wells"])
     rows = list(csv.DictReader(io.StringIO(data["csv"])))
+    assert {row["Objective"] for row in rows} == {"balanced"}
     assert [r["Substance ID"] for r in rows] == [w["material"]["substance_id"] for w in data["wells"]]
     assert "Pd-170" in data["csv"] and "D5038" not in data["csv"]
     base = _post(client, "hte", query="K2CO3", exclude=["Cs2CO3"])
     assert base["wells"][0]["svg_kind"] == "material"
     assert base["exclude"] == ["cas:534-17-8"]
     assert all(w["material"]["substance_id"] not in base["exclude"] for w in base["wells"])
+    for objective, strategy in (("exploration", "diverse"), ("performance", "nearest")):
+        panel = _post(
+            client, "hte", query="XPhos Pd(crotyl)Cl", budget=8,
+            sourcing="linked", objective=objective,
+        )
+        assert panel["objective"] == objective and panel["unfilled"] == data["unfilled"]
+        assert panel["precursor"] == data["precursor"] and not panel["source_sha256"]
+        assert [w["strategy"] for w in panel["wells"]] == ["reference", *([strategy] * 3)]
+        assert all(w["material"]["products"] and not w["behavior"] for w in panel["wells"])
+        exported = list(csv.DictReader(io.StringIO(panel["csv"])))
+        assert {row["Objective"] for row in exported} == {objective}
+        assert [r["Strategy"] for r in exported] == [w["strategy"] for w in panel["wells"]]
 
 
 def test_matched_comparison_counts_all_wells_and_caps_examples(

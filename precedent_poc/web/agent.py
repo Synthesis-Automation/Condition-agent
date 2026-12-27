@@ -194,13 +194,15 @@ class _Reagents:
     def design_panel(
         self, query: str, *, role: str = "", budget: int = 8, precursor: str = "",
         sourcing: str = "all", minimum_experiments: int = 3, exclude: tuple[str, ...] = (),
+        objective: str = "balanced",
     ) -> HtePanel:
-        """Design a single-variable HTE proposal without modifying inventory or reviews."""
+        """Propose one HTE factor with a balanced, performance or exploration objective."""
         from reagent_poc import design_panel
 
         return design_panel(
             query, engine=self._similarity, role=role, budget=budget, precursor=precursor,
             sourcing=sourcing, minimum_experiments=minimum_experiments, exclude=exclude,
+            objective=objective,
         )
 
     @staticmethod
@@ -347,12 +349,21 @@ labels exclude most zero wells. Higher similarity does not mean improved yield.
 Use linked_only=True for exact product links. Check compatibility before proposing
 a screen. Keep proposed experiments separate from reported results.
 For a one-factor HTE proposal use p = reagents.design_panel("XPhos Pd(crotyl)Cl",
-role="ligand", budget=8, sourcing="linked"). Check p.warnings, p.unfilled and p.wells.
+role="ligand", budget=8, sourcing="linked", objective="balanced"). Check p.objective,
+p.warnings, p.unfilled and p.wells. The default "balanced" cycles through close
+structures, matched evidence and diversity. Use objective="exploration" to maximize
+the minimum structural distance to earlier picks. Use objective="performance" to
+prioritize the largest positive plate-median LC area changes against the reference
+across at least minimum_experiments matched ELNs ("higher_area"). The fallback
+"frequent" ranks by Roche well count, then "nearest" uses structural similarity
+when observations run out, including for free ligands or an unavailable screen.
+Frequency and structural proximity alone cannot establish benefit. No strategy
+predicts a yield gain.
 The reference counts toward the budget. Preserve any specified precursor. Use each
 well.material once. well.ligand only describes the bound ligand. "supported" adds
 corroborated proposals awaiting review and "all" allows sourcing gaps. Use exclude
-for explicitly ruled-out materials. A matched pick indicates experimental support,
-not improvement. Cite well.behavior.examples when available. Do not invent amounts
+for explicitly ruled-out materials. Cite well.behavior.examples when available.
+Report the matched ELN count and signed LC area change for gains. Do not invent amounts
 or fill unused wells. Confirm compatibility against the specific reaction separately.
 Use reagents.ligand_observation(catalyst_report, ligand_report) for one reported pair.
 A bound ligand does not imply a separate addition. Same-precursor candidates and

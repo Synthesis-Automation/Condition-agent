@@ -81,6 +81,7 @@
 .rg-fixed {font-size:13px; color:var(--accent)}
 .rg-hte-controls [name=budget] {width:100%}
 .rg-hte-controls label:has([name=budget]) {width:122px}
+.rg-method {font-size:13px}
 .rg-hte-results h3+.hint {margin-right:auto}
 .rg-wells {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; align-items:start}
 .rg-well>.rg-row {justify-content:space-between; min-height:28px}
@@ -125,6 +126,7 @@
   .rg-order label {flex-grow:1}
   .rg-order .check {min-height:28px}
   .rg-hte-controls label:has([name=sourcing]) {order:1}
+  .rg-hte-controls label:has([name=minimum_experiments]) {flex-basis:135px}
   .rg-hte-results>.rg-section>.hint {font-size:12px}
   .rg-wells {grid-template-columns:minmax(0,1fr)}
   .rg-neighbors>.rg-section {gap:7px}

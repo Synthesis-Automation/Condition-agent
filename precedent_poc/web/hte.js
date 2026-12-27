@@ -5,7 +5,15 @@ import { screenEvidence } from './neighbors.js';
 const row = (...children) => el('div', 'rg-row', ...children);
 const hint = text => el('p', 'hint', text);
 const warning = text => el('p', 'rg-warning', text);
-const strategy = { reference: 'Reference', close: 'Close', matched: 'Matched', diverse: 'Diverse' };
+const strategy = {
+  reference: 'Reference', close: 'Close', matched: 'Matched', diverse: 'Diverse',
+  higher_area: 'Higher LC area', frequent: 'Frequent use', nearest: 'Nearest structure',
+};
+const methods = {
+  balanced: 'Mix close structures, candidates with matched measurements and diverse alternatives.',
+  performance: 'Historical LC area gains come first. Frequent use and structural similarity are fallback criteria with no proven benefit.',
+  exploration: 'Maximize structural diversity by choosing the material farthest from its nearest earlier pick.',
+};
 const sources = { all: 'All eligible materials', supported: 'Linked or corroborated', linked: 'Linked products only' };
 
 function select(name, choices, value) {
@@ -21,15 +29,19 @@ export function hteView({ name, options, qualifier, role, sourcing = 'all', mini
   const axis = select('role', Object.fromEntries(roles.map(r => [r, r])), role || roles[0]);
   if (roles.length > 1 && !role) axis.add(new Option('Choose role', '', true, true), 0);
   const precursor = select('precursor', { '': 'Free ligand', ...Object.fromEntries(precursors.map(p => [p, p])) }, locked);
+  const choices = options.objectives.map(key => [key, key[0].toUpperCase() + key.slice(1)]);
+  const objective = select('objective', Object.fromEntries(choices), 'balanced');
   const budget = Object.assign(el('input'), { name: 'budget', type: 'number', required: true, min: 1, max: 96, value: 8 });
   const supplier = select('sourcing', sources, sourcing);
   const support = select('minimum_experiments', { 1: 1, 2: 2, 3: 3, 5: 5, 10: 10 }, minimum);
+  const threshold = el('label', '', el('span'), support);
   const controls = el('div', 'rg-order rg-hte-controls',
     roles.length > 1 ? el('label', '', 'Vary', axis) : '',
+    el('label', '', 'Objective', objective),
     el('label', '', 'Precursor', precursor),
     el('label', '', 'Wells incl. reference', budget),
     el('label', '', 'Supplier evidence for alternatives', supplier),
-    el('label', '', 'Min. experiments for matched picks', support));
+    threshold);
   const title = row(el('h2', '', 'HTE panel · ' + name),
     roles.length === 1 ? el('span', 'tag', roles[0]) : '',
     locked ? el('strong', 'rg-fixed', 'Fixed precursor · ' + locked) : '');
@@ -56,7 +68,9 @@ export function hteView({ name, options, qualifier, role, sourcing = 'all', mini
     }
     const form = axis.value === 'ligand' ? locked || precursor.value : '';
     precursor.parentNode.hidden = axis.value !== 'ligand' || !!locked || !precursors.length;
-    support.parentNode.hidden = !axis.value || (axis.value === 'ligand' && !form);
+    threshold.hidden = !axis.value || objective.value === 'exploration' || (axis.value === 'ligand' && !form);
+    threshold.firstChild.textContent = objective.value === 'performance'
+      ? 'Min. experiments for LC gains' : 'Min. experiments for matched picks';
     if (!axis.value) {
       results.replaceChildren(hint('Choose which role to vary in the proposed panel.'));
       return;
@@ -67,8 +81,9 @@ export function hteView({ name, options, qualifier, role, sourcing = 'all', mini
     }
     const payload = {
       query, role: axis.value, budget: budget.valueAsNumber, precursor: form, sourcing: supplier.value,
-      minimum_experiments: Number(support.value), exclude: [...excluded.keys()],
+      objective: objective.value, exclude: [...excluded.keys()],
     };
+    if (!threshold.hidden) payload.minimum_experiments = Number(support.value);
     const scroll = changed ? 0 : $('reagent-page').scrollTop;
     const run = () => actions.renderInto(results, () => actions.request('hte', payload), data => {
       const report = panel(data, payload, name, qualifier, actions, exclude);
@@ -91,7 +106,7 @@ function download(data) {
   const url = URL.createObjectURL(new Blob([data.csv], { type: 'text/csv;charset=utf-8' }));
   const link = el('a');
   link.href = url;
-  link.download = 'hte-' + data.role + '-review.csv';
+  link.download = 'hte-' + data.role + '-' + data.objective + '-review.csv';
   document.body.append(link);
   link.click();
   link.remove();
@@ -99,24 +114,28 @@ function download(data) {
 }
 
 function panel(data, payload, name, qualifier, actions, exclude) {
-  const { budget, role, precursor, sourcing, eligible, unfilled, wells } = data;
+  const { budget, role, precursor, sourcing, objective, eligible, unfilled, wells } = data;
   const filled = wells.length + ' of ' + budget + ' wells';
+  const requirement = objective === 'performance' ? 'higher LC area picks' : 'matched picks';
   const draft = 'Review the proposed ' + role + ' HTE panel for ' + name + ' (' + payload.query + ') in the reagent library. ' +
+    'Use the ' + objective + ' objective. ' + methods[objective] + ' ' +
     (qualifier ? qualifier + ' ' : '') +
     (precursor ? 'Keep the ' + precursor + ' precursor fixed and use preformed complexes only. '
       : role === 'ligand' ? 'Use free ligands only. ' : '') +
     filled + ' assigned, including the reference. Supplier filter · ' + sources[sourcing] + '. ' +
-    (!precursor && role === 'ligand' ? '' : 'Require ' + payload.minimum_experiments + ' or more experiments for matched picks. ') +
+    (payload.minimum_experiments ? 'Require ' + payload.minimum_experiments + ' or more experiments for ' + requirement + '. ' : '') +
     'Proposed materials in order · ' + wells.map(w => w.material.substance_id).join(', ') + '. ' +
     (payload.exclude.length ? 'Keep these materials excluded · ' + payload.exclude.join(', ') + '. ' : '') +
     'Check compatibility, supplier evidence and uncertainties. Distinguish reported wells from proposed tests.';
   const summary = row(el('h3', '', filled), hint(eligible + (eligible === 1 ? ' eligible alternative' : ' eligible alternatives')),
     unfilled ? el('span', 'tag rg-caution', unfilled + ' unfilled') : '',
     button('Download CSV', 'download', () => download(data), 'secondary'), actions.draft(draft, actions));
-  const result = el('div', 'rg-section', summary);
+  const result = el('div', 'rg-section', el('p', 'rg-method', methods[objective]), summary);
   const screening = el('details', '', el('summary', '', 'Selection and exclusions'),
-    hint('Close picks resemble the reference. Matched picks favor more shared experiments, regardless of outcome. ' +
-      'Diverse picks maximize their distance to the nearest earlier selection.'),
+    objective === 'performance' ? hint('Rank positive median LC area changes against the reference across matched plates. ' +
+      'Then use Roche well counts, followed by structural proximity when no observed alternatives remain.')
+      : objective === 'balanced' ? hint('Close picks resemble the reference. Matched picks favor more shared experiments, regardless of outcome. ' +
+        'Diverse picks maximize their distance to the nearest earlier selection.') : '',
     hint('Corroborated proposals still need review. Supplier filters apply to alternatives only.'));
   for (const [key, count] of Object.entries(data.exclusions)) {
     if (count) screening.append(hint(count + ' · ' + key.replaceAll('_', ' ')));

@@ -213,6 +213,9 @@ def test_scratch_reagents_check_identifiers_and_keep_product_claims_separate(
     assert "reagents.lookup" in prompt and "reagents.compare_ligands" in prompt
     assert "reagents.neighbors" in prompt and "Missing readout" in prompt
     assert "reagents.design_panel" in prompt and "p.unfilled" in prompt
+    for objective in ("balanced", "exploration", "performance"):
+        assert f'objective="{objective}"' in prompt
+    assert all(name in prompt for name in ("higher_area", "frequent", "nearest"))
     assert "reagents.pending_products" in prompt and "pending human review" in prompt
     assert "substance.cas" in prompt
     assert "conflicts" in prompt and "live availability" in prompt
@@ -261,7 +264,7 @@ def test_scratch_screen_is_optional_offline_and_checksum_checked(
     """Exercise the real paired-screen functions against a tiny synthetic snapshot."""
     import pyarrow as pa
     import pyarrow.parquet as pq
-    from reagent_poc import screens, source
+    from reagent_poc import behavior, screens, source
 
     monkeypatch.setattr(sys, "path", list(sys.path))
     local = tmp_path / "tiny.parquet"
@@ -278,14 +281,23 @@ def test_scratch_screen_is_optional_offline_and_checksum_checked(
         assert not reagents.neighbors("THF", sort="outcome").neighbors
         panel = reagents.design_panel("XPhos Pd(crotyl)Cl", budget=6, sourcing="linked")
         assert panel.precursor == "Pd(crotyl)Cl" and panel.unfilled == 2
+        assert panel.objective == "balanced"
         assert all(w.ligand and not w.behavior for w in panel.wells)
+        exploratory = reagents.design_panel("THF", budget=3, objective="exploration")
+        assert exploratory.objective == "exploration"
+        assert [w.strategy for w in exploratory.wells] == ["reference", "diverse", "diverse"]
+        with pytest.raises(ValueError):
+            reagents.design_panel("THF", objective="other")
         with pytest.raises(TypeError):
             reagents.design_panel("THF", source=local)
         with pytest.raises(RuntimeError, match="screen is unavailable"):
             reagents.available_contexts("XPhos")
         assert not local.exists()
         background = dict.fromkeys(screens.BACKGROUND_FIELDS)
-        background.update({"FG A": "ArCl", "FG B": "ArNH2", "Reaction Type": "C-N"})
+        background.update({
+            "FG A": "ArCl", "FG B": "ArNH2", "Reaction Type": "C-N",
+            "output_column": "2 h at 60 C",
+        })
         rows = [
             dict(background, ELN_ID="demo", PLATENUMBER=1, Coordinate=well,
                  AREA_TOTAL_REDUCED=area, Ligand=name, Catalyst=f"{name} Pd(crotyl)Cl")
@@ -293,7 +305,7 @@ def test_scratch_screen_is_optional_offline_and_checksum_checked(
         ]
         pq.write_table(pa.Table.from_pylist(rows), local)
         digest = sha256(local.read_bytes()).hexdigest()
-        for module in (source, screens):
+        for module in (source, screens, behavior):
             monkeypatch.setattr(module, "SOURCE_SHA256", digest)
         (ctx,) = reagents.available_contexts("XPhos")
         report = reagents.compare_ligands(
@@ -304,6 +316,19 @@ def test_scratch_screen_is_optional_offline_and_checksum_checked(
         (pair,) = comparison.evidence
         assert (pair.experiment, pair.plate, pair.anchor[0].area) == ("demo", 1, 0)
         assert (comparison.candidate, pair.candidate[0].coordinate) == ("SPhos", "A2")
+        params = dict(query="XPhos Pd(crotyl)Cl", budget=2, objective="performance")
+        supported = reagents.design_panel(**params, minimum_experiments=1)
+        assert supported.objective == "performance" and supported.source_sha256 == digest
+        gain = supported.wells[1]
+        assert gain.strategy == "higher_area" and gain.ligand.name == "SPhos"
+        assert gain.behavior.plate_median_delta == 7 and gain.behavior.experiments == 1
+        assert gain.behavior.examples[0].experiment == "demo"
+        frequent = reagents.design_panel(**params)
+        assert frequent.wells[1].strategy == "frequent"
+        assert frequent.wells[1].behavior.candidate_wells == 1
+        free = reagents.design_panel("XPhos", budget=2, objective="performance")
+        assert free.wells[1].strategy == "nearest" and not free.wells[1].behavior
+        assert free.source_sha256 is None
         local.write_bytes(b"changed")
         with pytest.raises(ValueError, match="checksum"):
             reagents.available_contexts("XPhos")

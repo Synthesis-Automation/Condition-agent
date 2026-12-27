@@ -12,7 +12,7 @@ from condition_registry import IdentityResolver, make_name_decision, read_name_d
 
 from .audit import audit_roche, ligand_observation
 from .catalog import load_catalog
-from .hte import DEFAULT_MINIMUM_EXPERIMENTS, SOURCING, design_panel
+from .hte import DEFAULT_MINIMUM_EXPERIMENTS, OBJECTIVES, SOURCING, design_panel
 from .hte_csv import panel_csv
 from .library import ReagentLibrary, source_marker
 from .products import FORMS, PRODUCTS_PATH, product_changes
@@ -222,7 +222,16 @@ def main() -> None:
     hte.add_argument("--precursor", default="", help="Exact mapped form for a ligand")
     hte.add_argument("--sourcing", choices=SOURCING, default="all")
     hte.add_argument(
-        "--minimum-experiments", type=int, default=DEFAULT_MINIMUM_EXPERIMENTS
+        "--objective",
+        choices=OBJECTIVES,
+        default="balanced",
+        help="Balance the panel (default), favor historical LC area gains, or maximize diversity",
+    )
+    hte.add_argument(
+        "--minimum-experiments",
+        type=int,
+        default=DEFAULT_MINIMUM_EXPERIMENTS,
+        help="Minimum matched experiments for matched or higher-area picks only",
     )
     hte.add_argument("--no-screen", action="store_true", help="Skip the Roche index")
     hte.add_argument(
@@ -295,6 +304,7 @@ def main() -> None:
                     role=args.role,
                     scope=args.scope,
                     budget=args.budget,
+                    objective=args.objective,
                     precursor=args.precursor,
                     sourcing=args.sourcing,
                     minimum_experiments=args.minimum_experiments,

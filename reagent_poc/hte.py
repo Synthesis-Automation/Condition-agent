@@ -17,10 +17,12 @@ from condition_registry.similarity import SubstanceProfile, substance_profile
 from condition_recommender.hte_selection import (
     DEFINITION_VERSION as SELECTION_VERSION,
     DEFAULT_MINIMUM_EXPERIMENTS,
+    OBJECTIVES,
     PanelCandidate,
     PanelPick,
     select_alternatives,
     validate_budget,
+    validate_objective,
 )
 
 from .behavior import BehaviorEvidence
@@ -39,6 +41,7 @@ class HteOptions:
     roles: tuple[str, ...]
     precursors: tuple[str, ...]
     locked_precursor: str
+    objectives: tuple[str, ...] = OBJECTIVES
 
 
 @dataclass(frozen=True)
@@ -96,6 +99,7 @@ class HtePanel:
     role: str
     precursor: str
     budget: int
+    objective: str
     sourcing: str
     minimum_experiments: int
     exclude: tuple[str, ...]
@@ -305,8 +309,34 @@ def _well(
         )
     elif strategy == "close":
         reason = f"Closest remaining structure to the reference (Tanimoto {pick.structure:.3f})."
-    else:
+    elif strategy == "diverse":
         reason = f"Farthest from its nearest earlier selection (distance {pick.min_distance:.3f})."
+    elif strategy == "higher_area":
+        plates = "plate" if evidence.plates == 1 else "plates"
+        experiments = "experiment" if evidence.experiments == 1 else "experiments"
+        reason = (
+            f"Median LC area change vs reference {evidence.plate_median_delta:+.3g} "
+            f"points across {evidence.plates} matched {plates} "
+            f"from {evidence.experiments} {experiments}."
+        )
+    elif strategy == "frequent":
+        noun = "well" if evidence.candidate_wells == 1 else "wells"
+        reason = (
+            f"Frequency fallback based on {evidence.candidate_wells:,} Roche {noun}."
+        )
+        if evidence.plate_median_delta is not None:
+            experiments = "experiment" if evidence.experiments == 1 else "experiments"
+            reason += (
+                f" Matched median LC area change {evidence.plate_median_delta:+.3g} "
+                f"points across {evidence.experiments} {experiments}."
+            )
+    elif strategy == "nearest":
+        reason = (
+            "Structural fallback without available Roche evidence for this form "
+            f"(Tanimoto {pick.structure:.3f})."
+        )
+    else:
+        raise ValueError(f"Unknown HTE strategy {strategy!r}")
     return PanelWell(
         number,
         strategy,
@@ -346,6 +376,7 @@ def design_panel(
     role: str = "",
     scope: str = "",
     budget: int = 8,
+    objective: str = "balanced",
     precursor: str = "",
     sourcing: str = "all",
     minimum_experiments: int = DEFAULT_MINIMUM_EXPERIMENTS,
@@ -357,6 +388,7 @@ def design_panel(
     its own supply status. No quantities or reaction compatibility are inferred.
     """
     validate_budget(budget, minimum_experiments)
+    validate_objective(objective)
     if sourcing not in SOURCING:
         raise ValueError("Choose all, supported or linked supplier evidence.")
     engine = engine or SimilarityEngine()
@@ -413,17 +445,20 @@ def design_panel(
         evidence[sid] = pair
         choices.append(
             PanelCandidate(
-                sid,
-                entry.axis.smiles,
-                pair.experiments if pair else 0,
-                pair.matched_groups if pair else 0,
-                entry.material.supply_rank,
+                substance_id=sid,
+                smiles=entry.axis.smiles,
+                experiments=pair.experiments if pair else 0,
+                matched_groups=pair.matched_groups if pair else 0,
+                supply_rank=entry.material.supply_rank,
+                candidate_wells=pair.candidate_wells if pair else 0,
+                plate_median_delta=pair.plate_median_delta if pair else None,
             )
         )
     picks = select_alternatives(
         profile.smiles,
         tuple(choices),
         budget=budget,
+        objective=objective,
         minimum_experiments=minimum_experiments,
     )
     wells = [_well(1, reference)]
@@ -450,6 +485,14 @@ def design_panel(
         warnings.append(
             "Roche data are unavailable or disabled. Only structural selections were possible."
         )
+    if objective == "performance" and picks:
+        higher = sum(p.strategy == "higher_area" for p in picks)
+        if higher < len(picks):
+            warnings.append(
+                f"{higher} of {len(picks)} alternatives have higher matched median LC "
+                f"area with at least {minimum_experiments} experiments. "
+                "Fallback picks may perform worse than the reference."
+            )
     if reference.material.supply_rank < SOURCING.index(sourcing):
         warnings.append(
             "The reference lacks the requested supplier evidence. The filter applies to alternatives."
@@ -465,6 +508,7 @@ def design_panel(
         role=role,
         precursor=precursor,
         budget=budget,
+        objective=objective,
         sourcing=sourcing,
         minimum_experiments=minimum_experiments,
         exclude=tuple(sorted(excluded)),
