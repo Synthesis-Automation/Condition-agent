@@ -172,6 +172,14 @@ export function reagentLibrary(api, { getDraftAction, filterPrecedents }) {
       reviewWorkspace(node, params, actions);
       return;
     }
+    if (tool === 'neighbors') {
+      renderInto(node, () => import('./neighbors.js'), mod => mod.neighborView(params, actions));
+      return;
+    }
+    if (tool === 'hte') {
+      renderInto(node, () => import('./hte.js'), mod => mod.hteView(params, actions));
+      return;
+    }
     if (tool === 'ligand') {
       renderInto(node, () => request('ligand', { ligand: params.ligand }),
         data => screenView(data, params, actions));
@@ -202,7 +210,7 @@ export function reagentLibrary(api, { getDraftAction, filterPrecedents }) {
           [...new Set([...nameScopes, params.scope].filter(Boolean))], params.scope))));
       more.open = !!(params.smiles || params.supplier || params.ligand || params.scope || params.cas || params.mfcd);
       line.append(submit('Identify'));
-      const examples = row(el('span', 'hint', 'Try'), ...['XPhos', 'XPhos Pd(crotyl)Cl', 'BINAP', 'Pd/C', 'HATU']
+      const examples = row(el('span', 'hint', 'Try'), ...['XPhos', 'K2CO3', 'EtOH', 'XPhos Pd(crotyl)Cl', 'BINAP', 'Pd/C', 'HATU']
         .map(query => chip(query, () => visit('lookup', { query }))));
       form.append(line, more, examples);
     } else {
@@ -414,10 +422,20 @@ function reportView(data, params, origin, actions) {
       () => visit('search', { text: params.query }), 'secondary'));
   }
   const controls = row();
+  const qualifier = origin?.inferredIons ? 'The proposed salt grouping in ' + origin.ref + ' remains unconfirmed.'
+    : activeOnly ? 'Compare the active ingredient alone. Check the original formulation separately.' : '';
+  const panel = data.hte_options && { options: data.hte_options, name: c.name, qualifier };
+  if (data.similarity_roles?.length) {
+    const find = () => visit('neighbors', {
+      anchor: c, svg: data.svg, roles: data.similarity_roles, qualifier, panel,
+    });
+    controls.append(button('Find alternatives', 'branch', find, 'primary'));
+  }
+  if (panel) controls.append(button('Design HTE panel', 'grid', () => visit('hte', panel), 'secondary'));
   if (data.panel_ligand) {
     const anchor = data.bound_forms.find(f => f.substance_id === c.substance_id);
-    controls.append(button('Compare ligands', 'compare', () =>
-      visit('ligand', { ligand: data.panel_ligand, form: anchor?.precursor }), 'primary'));
+    const compare = () => visit('ligand', { ligand: data.panel_ligand, form: anchor?.precursor });
+    controls.append(button('Compare ligands', 'compare', compare, data.similarity_roles?.length ? 'secondary' : 'primary'));
   }
   if (c) {
     const stock = checkStock(params, actions);

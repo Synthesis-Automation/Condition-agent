@@ -70,6 +70,18 @@
   ],
   "checks": [
     {
+      "sid": "cas:52364-71-3",
+      "held_smiles": "CCCCCOc1ccc(-c2ccc(C#N)cc2)cc1",
+      "reason": "The MeO-BIPHEP label conflicts with this CAS and graph. Both describe a pentyloxybiphenyl carbonitrile with no phosphorus. Verify the ligand and stereochemistry in the source.",
+      "source": "https://echa.europa.eu/substance-information/-/substanceinfo/100.052.597"
+    },
+    {
+      "sid": "cas:109-05-7",
+      "held_smiles": "C(CC(=O)O)CC(=O)O",
+      "reason": "The supplier identifies 2-methylpiperidine for this CAS. The registered graph is a diacid with no nitrogen. Check the original material.",
+      "source": "https://www.sigmaaldrich.com/US/en/product/aldrich/m72803"
+    },
+    {
       "sid": "cas:1317-39-1",
       "held_smiles": "[Cu].[Cu]",
       "reason": "The copper(I) oxide graph lacks the oxygen in Cu2O.",

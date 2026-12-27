@@ -84,6 +84,21 @@ precedent database.
   Select a supplier code to check its identity. An active ingredient link
   covers only the chemical in a formulation. **Check stock** separately
   checks offline structure matches. Live availability and quantity remain unknown.
+- **Find alternatives** on a resolved ligand, base or solvent compares that
+  substance with other registry entries in the same role. Change **Order by**
+  to explore molecular structures, local donor environments, calculated
+  properties, Roche usage or matched LC areas. Open **Compare details**
+  for calculations, experiment counts and example wells. The default outcome
+  filter requires three experiments. **Linked products only** excludes
+  proposals, ingredient-only matches and unverified graph leads.
+  See [comparison methods and limitations](../../reagent_poc/SIMILARITY.md).
+- **Design HTE panel** starts from a supported lookup or its alternatives.
+  Vary a ligand, base or primary solvent and set the total well budget
+  including the reference. A preformed complex locks the precursor.
+  Review the evidence behind each well, exclude or restore candidates,
+  and download the current proposal as a CSV. Open the
+  [HTE guide](../../reagent_poc/HTE.md) for the selection rules, supplier
+  filters and limitations. The chat helper offers `reagents.design_panel(...)`.
 - **Compare ligands** opens the Pd panel for a supported free ligand or
   complex. Try `XPhos Pd(crotyl)Cl`, select the Suzuki-Miyaura context with
   `ArB(OH)2` and `ArBr`, then open **Matched wells** under SPhos. The
@@ -146,7 +161,7 @@ via `from access import reagents`. The helper omits private stock checks. Suppli
 well references stay separate from saved precedent citations.
 
 The local session token protects every POST under `/api/reagents/`.
-`lookup`, `search`, `products`, `ligand`, `compare`, `coverage` and `queue`
+`lookup`, `search`, `products`, `neighbors`, `hte`, `ligand`, `compare`, `coverage` and `queue`
 are read-only. Only `decide` appends to the local review ledger. Stale
 submissions receive HTTP 409. No endpoint accepts custom file paths or
 modifies precedent databases, registry definitions or supplier snapshots.
@@ -400,6 +415,8 @@ node precedent_poc/tests/web_chat.cjs
 node precedent_poc/tests/web_smoke.cjs
 node precedent_poc/tests/web_compare.cjs
 node precedent_poc/tests/web_reagents.cjs
+node precedent_poc/tests/web_neighbors.cjs
+node precedent_poc/tests/web_hte.cjs
 node precedent_poc/tests/web_review.cjs
 node precedent_poc/tests/web_evidence.cjs
 node precedent_poc/tests/web_retro.cjs

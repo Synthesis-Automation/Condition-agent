@@ -1,0 +1,18 @@
+{
+  "schema_version": "substance_similarity.v1",
+  "definition_version": "substance_similarity.v1@1.0",
+  "morgan": {"radius": 2, "fpSize": 2048, "includeChirality": true},
+  "donor_max_valence": {"N": 3, "O": 2, "P": 3, "S": 2},
+  "molecular_elements": ["H", "B", "C", "N", "O", "F", "Si", "P", "S", "Cl", "Br", "I"],
+  "isolated_cations": ["Li", "Na", "K", "Rb", "Cs", "Mg", "Ca", "Sr", "Ba"],
+  "scales": {
+    "neutral": {
+      "ligand": {"mass": 400, "tpsa": 80, "rotatable": 10, "fraction_sp3": 1, "rings": 6},
+      "base": {"mass": 150, "tpsa": 50, "hba": 3, "hbd": 2, "fraction_sp3": 1},
+      "solvent": {"mass": 100, "tpsa": 50, "hba": 2, "hbd": 1, "logp": 4}
+    },
+    "ionic": {
+      "base": {"mass": 250, "anion_size": 6, "anion_charge": 2, "cation_count": 2, "waters": 1}
+    }
+  }
+}

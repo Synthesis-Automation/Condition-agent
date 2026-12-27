@@ -46,6 +46,8 @@ ASSETS = {
     "app.js": "text/javascript",
     "evidence.js": "text/javascript",
     "reagents.js": "text/javascript",
+    "neighbors.js": "text/javascript",
+    "hte.js": "text/javascript",
     "reagents.css": "text/css",
     "review.js": "text/javascript",
     "review.css": "text/css",

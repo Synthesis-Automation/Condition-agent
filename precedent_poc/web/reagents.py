@@ -20,6 +20,7 @@ from .draw import _row, product_molecule
 
 if TYPE_CHECKING:
     from reagent_poc.library import ReagentReport
+    from reagent_poc.similarity import SimilarityEngine
     from reagent_poc.workbench import ReviewBoard
 
 
@@ -50,6 +51,25 @@ class _Search(_Body):
     offset: int = Field(default=0, ge=0)
     limit: int = Field(default=20, ge=1, le=100)
     stock: bool = False
+
+
+class _Neighbors(_Body):
+    query: str = Field(min_length=1, max_length=1024)
+    role: str = ""
+    sort: str = "structure"
+    linked_only: bool = False
+    limit: int = Field(default=10, ge=1, le=25)
+    minimum_experiments: int | None = Field(default=None, ge=1)
+
+
+class _Hte(_Body):
+    query: str = Field(min_length=1, max_length=1024)
+    role: str = ""
+    precursor: str = ""
+    budget: int = Field(default=8, ge=1, le=96)
+    sourcing: str = "all"
+    minimum_experiments: int = Field(default=3, ge=1)
+    exclude: list[str] = Field(default_factory=list, max_length=200)
 
 
 class _Products(_Body):
@@ -169,6 +189,22 @@ class _Workspace:
         self.source = DEFAULT_SOURCE
         self.roles = sorted(load_condition_vocabulary().role_ids)
         self.forms = FORMS
+        self._engine: SimilarityEngine | None = None
+        self._engine_lock = Lock()
+
+    def comparisons(self) -> SimilarityEngine:
+        """Share a verified screen only for the currently published decisions."""
+        board = self.board()
+        with self._engine_lock:
+            if (
+                self._engine is None
+                or self._engine.board is not board
+                or self._engine.source != self.source
+            ):
+                self._engine = self.domain.SimilarityEngine(
+                    board.library if board else self.library, board=board, source=self.source
+                )
+            return self._engine
 
     def board(self, *, required: bool = False) -> ReviewBoard | None:
         """A missing or stale local build must not disable base catalog lookup."""
@@ -291,11 +327,37 @@ def reagent_router(review_home: Path | None = None) -> APIRouter:
             report.substance.smiles if report.substance else None
         )
         result["panel_ligand"] = data.panel_ligand(report)
+        result["similarity_roles"] = data.domain.similarity_roles(report)
+        options = data.domain.hte_options(report, library)
+        result["hte_options"] = asdict(options) if options else None
         if payload.ligand.strip():
             other = library.lookup(payload.ligand, scope=payload.scope)
             result["ligand_observation"] = asdict(
                 data.domain.ligand_observation(report, other)
             )
+        return result
+
+    @router.post("/hte")
+    def hte(payload: _Hte) -> dict:
+        data = session()
+        panel = data.domain.design_panel(engine=data.comparisons(), **payload.model_dump())
+        result = asdict(panel)
+        result["csv"] = data.domain.panel_csv(panel)
+        for well in result["wells"]:
+            svg = _illustration(well["material"]["smiles"])
+            kind = "material"
+            if not svg and well["ligand"]:
+                svg = _illustration(well["ligand"]["smiles"])
+                kind = "ligand"
+            well.update(svg=svg, svg_kind=kind if svg else "")
+        return result
+
+    @router.post("/neighbors")
+    def neighbors(payload: _Neighbors) -> dict:
+        engine = session().comparisons()
+        result = asdict(engine.neighbors(**payload.model_dump()))
+        for material in (result["anchor"], *result["neighbors"]):
+            material["svg"] = _illustration(material["smiles"])
         return result
 
     @router.post("/search")

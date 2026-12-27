@@ -59,7 +59,7 @@ def test_optional_dependency_is_lazy_and_all_methods_require_the_token(
     with TestClient(
         create_app(snapshot, enable_agent=False), base_url=_LOCAL
     ) as browser:
-        for endpoint in ("lookup", "products", "search", "ligand", "compare"):
+        for endpoint in ("lookup", "products", "search", "ligand", "compare", "neighbors", "hte"):
             assert browser.post(_PREFIX + endpoint, json={}).status_code == 403
         assert not attempts
         browser.headers["x-pilot-token"] = browser.get("/api/workspace").json()["token"]
@@ -78,6 +78,19 @@ def test_request_validation_and_no_filesystem_controls(client: TestClient) -> No
         ("compare", {**_CONTEXT, "partners": ["ArBr"]}),
         ("search", {"text": "Pd", "limit": 101}),
         ("search", {"text": "Pd", "offset": -1}),
+        ("neighbors", {"query": "K2CO3", "source": "other.parquet"}),
+        ("neighbors", {"query": "THF", "limit": 26}),
+        ("neighbors", {"query": "THF", "linked_only": "yes"}),
+        ("neighbors", {"query": "THF", "role": "base"}),
+        ("neighbors", {"query": "XPhos Pd G2", "role": "ligand"}),
+        ("neighbors", {"query": "BINAP"}),
+        ("hte", {"query": "THF", "csv": "other.csv"}),
+        ("hte", {"query": "THF", "source": "other.parquet"}),
+        ("hte", {"query": "THF", "budget": 97}),
+        ("hte", {"query": "THF", "budget": True}),
+        ("hte", {"query": "THF", "exclude": ["THF"]}),
+        ("hte", {"query": "THF", "sourcing": "in_stock"}),
+        ("hte", {"query": "XPhos Pd G2", "precursor": "Pd G3"}),
     ):
         assert client.post(_PREFIX + endpoint, json=body).status_code == 422
 
@@ -120,6 +133,9 @@ def test_lookup_uses_resolved_identities_and_illustrates_registered_graphs(
 ) -> None:
     free = _post(client, "lookup", query="564483-18-7")
     assert free["substance"]["name"] == free["panel_ligand"] == "XPhos"
+    assert free["similarity_roles"] == ["ligand"]
+    assert "Pd(crotyl)Cl" in free["hte_options"]["precursors"]
+    assert not free["hte_options"]["locked_precursor"]
     assert free["svg"].startswith("<svg")
     complex_ = _post(
         client,
@@ -129,6 +145,8 @@ def test_lookup_uses_resolved_identities_and_illustrates_registered_graphs(
         ligand="XPhos",
     )
     assert complex_["panel_ligand"] == "XPhos"
+    assert not complex_["similarity_roles"]
+    assert complex_["hte_options"]["locked_precursor"] == "Pd(crotyl)Cl"
     assert complex_["ligand_observation"]["status"] == "bound"
     assert complex_["identity"]["substance_id"] != free["identity"]["substance_id"]
     for report in (
@@ -136,6 +154,8 @@ def test_lookup_uses_resolved_identities_and_illustrates_registered_graphs(
         _post(client, "lookup", query="XPhos", cas="64-17-5"),
         _post(client, "lookup", query="X-Phos"),
     ):
+        assert not report["similarity_roles"]
+        assert report["hte_options"] is None
         assert (
             not report["substance"] and not report["panel_ligand"] and not report["svg"]
         )
@@ -207,6 +227,53 @@ def test_structure_fallback_with_no_roche_source(
     assert client.post(_PREFIX + "compare", json=_CONTEXT).status_code == 503
     assert not path.exists()
     assert client.post(_PREFIX + "ligand", json={"ligand": "BINAP"}).status_code == 422
+    result = _post(client, "neighbors", query="K2CO3", role="base", linked_only=True)
+    assert result["warnings"] and result["source_sha256"] is None
+    assert result["anchor"]["svg"].count('class="molecule"') == 3
+    assert result["neighbors"] and all(n["products"] for n in result["neighbors"])
+    assert all(n["svg"] and n["outcome"] is None for n in result["neighbors"])
+    assert "donor_similarity" not in result["available_sorts"]
+    empty = _post(client, "neighbors", query="MeCN", sort="outcome")
+    assert empty["eligible"] and empty["scored"] == 0 and not empty["neighbors"]
+    assert not path.exists()
+
+
+def test_roche_neighbors_include_examples_and_independent_axes(client: TestClient) -> None:
+    from reagent_poc.source import DEFAULT_SOURCE, SOURCE_SHA256
+
+    if not DEFAULT_SOURCE.is_file():
+        pytest.skip("Requires the verified Roche snapshot")
+    data = _post(client, "neighbors", query="XPhos", sort="outcome", limit=2)
+    assert data["source_sha256"] == SOURCE_SHA256
+    assert data["scored"] >= len(data["neighbors"]) == 2
+    assert data["minimum_experiments"] == 3
+    for row in data["neighbors"]:
+        assert row["behavior"]["experiments"] >= 3
+        assert row["behavior"]["examples"][0]["anchor"][0]["coordinate"]
+        assert row["outcome"] == row["behavior"]["behavior_similarity"]
+        assert row["context"] == row["behavior"]["context_similarity"]
+
+
+def test_hte_returns_only_actual_materials_and_labels_ligand_drawings(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import csv
+    import io
+    from reagent_poc import source
+
+    monkeypatch.setattr(source, "DEFAULT_SOURCE", tmp_path / "absent.parquet")
+    data = _post(client, "hte", query="XPhos Pd(crotyl)Cl", budget=8, sourcing="linked")
+    assert not data["source_sha256"]
+    assert data["unfilled"] == 4 and len(data["wells"]) == 4
+    assert data["wells"][0]["svg_kind"] == "ligand"
+    assert all(w["svg"].startswith("<svg") for w in data["wells"])
+    rows = list(csv.DictReader(io.StringIO(data["csv"])))
+    assert [r["Substance ID"] for r in rows] == [w["material"]["substance_id"] for w in data["wells"]]
+    assert "Pd-170" in data["csv"] and "D5038" not in data["csv"]
+    base = _post(client, "hte", query="K2CO3", exclude=["Cs2CO3"])
+    assert base["wells"][0]["svg_kind"] == "material"
+    assert base["exclude"] == ["cas:534-17-8"]
+    assert all(w["material"]["substance_id"] not in base["exclude"] for w in base["wells"])
 
 
 def test_matched_comparison_counts_all_wells_and_caps_examples(

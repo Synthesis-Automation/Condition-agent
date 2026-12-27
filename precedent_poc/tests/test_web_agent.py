@@ -211,6 +211,8 @@ def test_scratch_reagents_check_identifiers_and_keep_product_claims_separate(
     payload = Turn(question="Compare Pd-170'); raise RuntimeError('untrusted')")
     prompt = pilot_agent._prepare(tmp_path, snapshot, payload)
     assert "reagents.lookup" in prompt and "reagents.compare_ligands" in prompt
+    assert "reagents.neighbors" in prompt and "Missing readout" in prompt
+    assert "reagents.design_panel" in prompt and "p.unfilled" in prompt
     assert "reagents.pending_products" in prompt and "pending human review" in prompt
     assert "substance.cas" in prompt
     assert "conflicts" in prompt and "live availability" in prompt
@@ -270,6 +272,15 @@ def test_scratch_screen_is_optional_offline_and_checksum_checked(
     with handles["db"]:
         reagents = handles["reagents"]
         assert any(x.name == "SPhos" for x in reagents.structural_neighbors("XPhos"))
+        results = reagents.neighbors("THF", role="solvent", sort="properties", limit=3)
+        assert results.source_sha256 is None and results.anchor.name == "Tetrahydrofuran"
+        assert len(results.neighbors) == 3 and results.neighbors[0].components
+        assert not reagents.neighbors("THF", sort="outcome").neighbors
+        panel = reagents.design_panel("XPhos Pd(crotyl)Cl", budget=6, sourcing="linked")
+        assert panel.precursor == "Pd(crotyl)Cl" and panel.unfilled == 2
+        assert all(w.ligand and not w.behavior for w in panel.wells)
+        with pytest.raises(TypeError):
+            reagents.design_panel("THF", source=local)
         with pytest.raises(RuntimeError, match="screen is unavailable"):
             reagents.available_contexts("XPhos")
         assert not local.exists()

@@ -1,0 +1,259 @@
+"""Cross-layer checks for one-factor HTE proposals and review exports."""
+
+import csv
+from dataclasses import asdict, replace
+from io import StringIO
+import json
+from pathlib import Path
+import sys
+
+import pytest
+
+from reagent_poc import SimilarityEngine, design_panel, hte_options, panel_csv
+from reagent_poc import __main__ as cli
+from reagent_poc.source import DEFAULT_SOURCE, SOURCE_SHA256
+
+
+@pytest.fixture(scope="module")
+def offline():
+    return SimilarityEngine(source=None)
+
+
+def test_precursor_locked_and_supply_scoped_to_exact_complex(offline):
+    name = "XPhos Pd(crotyl)Cl"
+    options = hte_options(offline.library.lookup(name), offline.library)
+    assert options.precursors == (options.locked_precursor,) == ("Pd(crotyl)Cl",)
+    p = design_panel(name, engine=offline, budget=8, sourcing="linked")
+    assert p.precursor == options.locked_precursor
+    assert (
+        p.wells
+        == design_panel(
+            "XPhos", engine=offline, precursor=p.precursor, sourcing="linked"
+        ).wells
+    )
+    assert p.eligible == 3 and p.unfilled == 4
+    assert [w.number for w in p.wells] == [1, 2, 3, 4]
+    assert p.wells[0].strategy == "reference"
+    assert p.wells[0].material.products[0].code == "Pd-170"
+    assert {prod.code for w in p.wells for prod in w.material.products} == {
+        "Pd-170",
+        "Pd-171",
+        "Pd-172",
+        "Pd-152",
+    }
+    for w in p.wells:
+        assert w.ligand and w.ligand.substance_id != w.material.substance_id
+        assert w.form_source and all(
+            link.form == "complex" and link.precursor == p.precursor
+            for link in w.material.products
+        )
+        assert w.behavior is None and w.strategy != "matched"
+    assert not p.source_sha256
+    json.dumps(asdict(p), allow_nan=False)
+
+
+def test_no_precursor_fallback_even_if_unfillable(offline):
+    p = design_panel("XPhos Pd G2", engine=offline, sourcing="linked")
+    assert len(p.wells) == 1 and p.unfilled == 7
+    assert p.wells[0].material.products[0].code == "741825"
+    free = design_panel("XPhos", engine=offline, sourcing="linked")
+    assert free.unfilled == 7 and not free.wells[0].ligand
+    assert [pr.code for pr in free.wells[0].material.products] == ["D5038"]
+
+
+def test_free_panel_is_unique_deterministic_and_excludable(offline):
+    p = design_panel("XPhos", engine=offline)
+    assert (
+        len(p.wells) == 8
+        and p.wells == design_panel("cas:564483-18-7", engine=offline).wells
+    )
+    assert len({w.material.substance_id for w in p.wells}) == 8
+    assert {w.strategy for w in p.wells} == {"reference", "close", "diverse"}
+    assert p.wells[1].material.name == "RuPhos"
+    assert all(w.behavior is None and w.ligand is None for w in p.wells)
+    revised = design_panel("XPhos", engine=offline, exclude=("RuPhos",))
+    assert revised.exclude == (p.wells[1].material.substance_id,)
+    assert revised.exclusions["excluded"] == 1
+    assert len(revised.wells) == 8
+    assert not set(revised.exclude).intersection(
+        w.material.substance_id for w in revised.wells
+    )
+    assert design_panel("XPhos", engine=offline, budget=1).unfilled == 0
+
+
+def test_exclude_complex_or_bound_ligand_by_resolved_identity(offline):
+    opts = dict(engine=offline, precursor="Pd(crotyl)Cl")
+    a = design_panel("XPhos", **opts, exclude=("SPhos",))
+    b = design_panel("XPhos", **opts, exclude=("SPhos Pd(crotyl)Cl",))
+    assert a.wells == b.wells and a.exclusions["excluded"] == 1
+    assert all(w.ligand.name != "SPhos" for w in a.wells)
+
+
+@pytest.mark.parametrize(
+    "query, kwargs",
+    [
+        ("XPhos Pd G2", dict(precursor="Pd G3")),
+        ("XPhos", dict(precursor="Pd(allyl)Cl")),
+        ("THF", dict(precursor="Pd G2")),
+        ("THF", dict(role="base")),
+        ("TMEDA", {}),
+        ("BINAP", {}),
+        ("CyMPhos", {}),
+        ("S-BINAP", {}),
+        ("AmPhos Pd(crotyl)Cl", {}),
+        ("cas:594-09-2", {}),
+        ("K2CO3", dict(exclude=("BINAP",))),
+        ("THF", dict(exclude=("THF",))),
+        ("XPhos Pd G2", dict(exclude=("XPhos",))),
+        ("THF", dict(sourcing="in_stock")),
+        ("THF", dict(budget=0)),
+        ("THF", dict(budget=97)),
+        ("THF", dict(budget=True)),
+        ("THF", dict(minimum_experiments=0)),
+    ],
+)
+def test_bad_request_never_relaxes_constraints(query, kwargs, offline):
+    with pytest.raises(ValueError):
+        design_panel(query, engine=offline, **kwargs)
+
+
+@pytest.mark.parametrize(
+    "label, cas",
+    [("MeO-BIPHEP", "52364-71-3"), ("2-Methylpiperidine", "109-05-7")],
+)
+def test_disputed_structures_are_withheld_by_name_and_identifier(label, cas, offline):
+    for query in (label, cas, "cas:" + cas):
+        report = offline.library.lookup(query)
+        assert "DISPUTED_REGISTRY_GRAPH" in report.warnings
+        assert report.substance.caution and report.substance.sources
+        assert not report.substance.smiles
+        assert hte_options(report, offline.library) is None
+        with pytest.raises(ValueError, match="undisputed"):
+            design_panel(query, engine=offline)
+
+
+def test_base_and_solvent_compatibility_before_diversity(offline):
+    bases = design_panel("K2CO3", engine=offline, budget=96)
+    assert bases.unfilled == 92
+    assert {w.material.name for w in bases.wells} == {
+        "Potassium carbonate",
+        "Cesium carbonate",
+        "Sodium carbonate",
+        "Li2CO3",
+    }
+    assert bases.exclusions["ionic_base_mismatch"] > 0
+    solvents = design_panel("THF", engine=offline, budget=96)
+    assert not {
+        "TFA",
+        "Trifluoroacetic acid",
+        "Acetic acid",
+        "Pyridine",
+        "Benzene-d6",
+        "Ethanol",
+    }.intersection(w.material.name for w in solvents.wells)
+    assert solvents.exclusions["isotope_label"] > 0
+    assert solvents.exclusions["hydrogen_donor_mismatch"] > 0
+    linked = design_panel("THF", engine=offline, sourcing="linked")
+    assert len(linked.wells) == 3 and not linked.wells[0].material.products
+    assert any("reference lacks" in t for t in linked.warnings)
+    assert all(w.material.products for w in linked.wells[1:])
+
+
+def test_supplier_proposals_are_pending_and_strictly_separate(offline):
+    class Board:
+        library = offline.library
+        revision = "test.1"
+
+        def pending_products(self, sid):
+            return [{}] if sid == "cas:657408-07-6" else []
+
+        def offers(self, sid):
+            return []
+
+        def supplier_checks(self, sid):
+            return [
+                dict(
+                    supplier="example",
+                    code=code,
+                    status=status,
+                    source=dict(
+                        form=form, source_url="https://example.test", as_of="2026-01-01"
+                    ),
+                )
+                for code, status, form in [
+                    ("test", "corroborated", "substance"),
+                    ("bad", "hold", "substance"),
+                    ("form", "corroborated", "solution"),
+                ]
+            ]
+
+    engine = SimilarityEngine(board=Board(), source=None)
+    p = design_panel("XPhos", engine=engine, sourcing="supported")
+    assert p.catalog_revision == "test.1" and p.unfilled == 6
+    m = p.wells[1].material
+    assert m.name == "SPhos" and not m.products
+    assert [item.code for item in m.corroborated] == ["test"]
+    assert design_panel("XPhos", engine=engine, sourcing="linked").unfilled == 7
+
+
+def test_csv_preserves_ids_and_escapes_spreadsheet_formulas(offline):
+    p = design_panel("XPhos Pd G2", engine=offline)
+    first = p.wells[0]
+    hostile = replace(first, material=replace(first.material, name=" =1+1"))
+    rows = list(
+        csv.DictReader(StringIO(panel_csv(replace(p, wells=(hostile, *p.wells[1:])))))
+    )
+    assert rows[0]["Material"] == "' =1+1"
+    assert rows[0]["Substance ID"] == first.material.substance_id
+    assert rows[0]["Bound ligand ID"] == first.ligand.substance_id
+    assert len(rows) == len(p.wells) and all(
+        r["Fixed precursor"] == "Pd G2" for r in rows
+    )
+
+
+def test_cli_review_export_cannot_overwrite(tmp_path: Path, monkeypatch, capsys):
+    path = tmp_path / "panel.csv"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "reagent_poc",
+            "hte",
+            "THF",
+            "--budget",
+            "4",
+            "--no-screen",
+            "--csv",
+            str(path),
+        ],
+    )
+    cli.main()
+    report = json.loads(capsys.readouterr().out)
+    assert report["role"] == "solvent" and len(report["wells"]) == 4
+    assert report["schema_version"] == "reagent_hte.v1"
+    rows = list(csv.DictReader(StringIO(path.read_text(encoding="utf-8-sig"))))
+    assert [r["Substance ID"] for r in rows] == [
+        w["material"]["substance_id"] for w in report["wells"]
+    ]
+    path.write_text("existing work", encoding="utf8")
+    with pytest.raises(SystemExit):
+        cli.main()
+    assert path.read_text("utf8") == "existing work"
+
+
+@pytest.mark.skipif(not DEFAULT_SOURCE.is_file(), reason="Local Roche snapshot absent")
+def test_matched_picks_are_form_specific_and_support_threshold_is_strict():
+    engine = SimilarityEngine()
+    p = design_panel("XPhos Pd(crotyl)Cl", engine=engine, budget=4, sourcing="linked")
+    assert p.source_sha256 == SOURCE_SHA256 and not p.unfilled
+    assert [w.strategy for w in p.wells] == ["reference", "close", "matched", "diverse"]
+    assert p.wells[2].ligand.name == "SPhos"
+    assert p.wells[2].behavior.experiments == 46
+    assert p.wells[2].behavior.matched_groups == 307
+    for well in p.wells[1:]:
+        assert well.behavior.forms == (p.precursor,)
+        assert all(example.form == p.precursor for example in well.behavior.examples)
+    strict = design_panel(p.query, engine=engine, budget=4, minimum_experiments=1000)
+    assert all(w.strategy != "matched" for w in strict.wells)
+    free = design_panel("XPhos", engine=engine)
+    assert all(w.behavior is None for w in free.wells)

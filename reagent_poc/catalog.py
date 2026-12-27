@@ -5,10 +5,8 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
-from rdkit import Chem, DataStructs
-from rdkit.Chem import rdFingerprintGenerator
-
 from condition_registry import resolve_identifier, resolve_substance_id
+from condition_registry.similarity import morgan_tanimoto
 
 from .graph_checks import graph_warning, identity_conflict
 from .products import Product, load_products
@@ -101,23 +99,11 @@ def structural_neighbors(ligand: str) -> tuple[StructuralNeighbor, ...]:
     """Compare all other panel members, retaining missing structures explicitly."""
     catalog = load_catalog()
     anchor = catalog.get(ligand)
-    generator = rdFingerprintGenerator.GetMorganGenerator(
-        radius=2, fpSize=2048, includeChirality=True
-    )
-    fingerprints = {}
-    for item in catalog.ligands:
-        mol = Chem.MolFromSmiles(item.smiles) if item.smiles else None
-        if mol is not None:
-            fingerprints[item.name] = generator.GetFingerprint(mol)
     result = []
     for item in catalog.ligands:
         if item == anchor:
             continue
-        score = None
-        if anchor.name in fingerprints and item.name in fingerprints:
-            score = DataStructs.TanimotoSimilarity(
-                fingerprints[anchor.name], fingerprints[item.name]
-            )
+        score = morgan_tanimoto(anchor.smiles, item.smiles)
         result.append(StructuralNeighbor(item.name, item.substance_id, score))
     return tuple(
         sorted(result, key=lambda r: (r.tanimoto is None, -(r.tanimoto or 0), r.name))

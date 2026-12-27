@@ -1,0 +1,8 @@
+{
+  "schema_version": "hte_selection.v1",
+  "definition_version": "hte_selection.v1@1.0",
+  "cycle": ["close", "matched", "diverse"],
+  "minimum_close": 0.2,
+  "minimum_experiments": 3,
+  "maximum_budget": 96
+}

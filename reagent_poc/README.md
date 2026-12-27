@@ -6,6 +6,37 @@ names or explore a Pd ligand screen. The Python API and JSON CLI work offline
 from the repository root with RDKit and PyArrow installed. The Roche audit,
 well comparisons and demand extraction use the separate dataset.
 
+## Design a one-factor HTE panel
+
+Open **Reagents → Identify** in Precedent Lab, look up **XPhos Pd(crotyl)Cl**,
+and choose **Design HTE panel**. Set a well budget including the reference.
+The designer selects close, experimentally matched and structurally diverse
+candidates. A precatalyst keeps its precursor fixed. Review supplier evidence,
+exclude unwanted entries and download the proposed tests as CSV.
+
+```powershell
+python -m reagent_poc hte 'XPhos Pd(crotyl)Cl' --budget 8 --sourcing linked
+python -m reagent_poc hte THF --published --sourcing supported --budget 8 --csv thf-review.csv
+```
+
+The [v0.9 HTE guide](HTE.md) covers the filters, examples, API and limitations.
+Review reaction compatibility before using a proposal in the lab.
+
+## Find alternatives for a ligand, base or solvent
+
+Open **Reagents → Identify** in Precedent Lab, look up `XPhos`, `K2CO3` or
+`THF` and choose **Find alternatives**. Compare by structure, potential donor
+environments, calculated properties, usage context or measured LC area.
+Each ordering uses a single kind of evidence. **Compare details** shows the
+calculations, support and source wells. The [v0.8 comparison guide](SIMILARITY.md)
+covers the methods, data gaps and examples.
+
+```powershell
+python -m reagent_poc neighbors XPhos --role ligand --limit 4
+python -m reagent_poc neighbors K2CO3 --sort properties --linked-only
+python -m reagent_poc neighbors THF --sort outcome --minimum-experiments 5
+```
+
 ## Review commercial coverage in Precedent Lab
 
 Open [Coverage](http://127.0.0.1:8017/#coverage) to inspect the 300-material
@@ -47,7 +78,7 @@ python -m precedent_poc.web --port 8017
 ```
 
 Precedent Lab uses the current local review results. Pass `--published` to
-lookup, search, products, batch or audit for the same decisions in the CLI.
+lookup, neighbors, hte, search, products, batch or audit for the same decisions in the CLI.
 Omit it to use the versioned base library in isolation.
 
 ## Look up a precedent
@@ -172,19 +203,19 @@ ligand evidence. Filter `rows` on `priority` and `needs_review` for the first
 review batch. See [the name resolution results](NAME_RESOLUTION.md) and
 [commercial coverage plan](PLAN.md) for the development baseline and limits.
 
-## Compare Pd ligands on measured screens
+## Inspect one Pd screen context
 
 Fetch the pinned Roche source once. Subsequent calls read the local file.
 
 ```powershell
 python -m reagent_poc fetch
-python -m reagent_poc neighbors XPhos
 python -m reagent_poc contexts XPhos
 python -m reagent_poc compare XPhos --partners ArBr 'ArB(OH)2'
 python -m reagent_poc compare XPhos --reaction Suzuki-Miyaura --partners ArBr 'ArB(OH)2' --form 'Pd(crotyl)Cl'
 ```
 
-Run `panel` to list ligands, registry IDs, precatalyst forms and available
+Use `neighbors` for registry-wide discovery. For the smaller Pd panel,
+run `panel` to list ligands, registry IDs, precatalyst forms and available
 supplier records. Add `--evidence` to a comparison to see every matched
 well, LC area and reported background. `--source PATH` before the subcommand
 selects a different location for the same verified snapshot.

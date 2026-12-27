@@ -22,7 +22,7 @@ from .draw import product_molecule
 from .search import library_paths, matching_refs
 
 if TYPE_CHECKING:
-    from reagent_poc import ReagentLibrary, ReagentReport
+    from reagent_poc import HtePanel, NeighborReport, ReagentLibrary, ReagentReport, SimilarityEngine
     from reagent_poc.audit import LigandObservation
     from reagent_poc.catalog import StructuralNeighbor
     from reagent_poc.library import SearchHit
@@ -167,12 +167,41 @@ class _Reagents:
         """Browse dated commercial listings, including disputed links."""
         return self._library.products(text, supplier=supplier, form=form, role=role)
 
+    @cached_property
+    def _similarity(self) -> SimilarityEngine:
+        from reagent_poc import SimilarityEngine
+        from reagent_poc.source import DEFAULT_SOURCE
+
+        return SimilarityEngine(self._library, board=self._catalog, source=DEFAULT_SOURCE)
+
+    def neighbors(
+        self, query: str, *, role: str = "", sort: str = "structure",
+        linked_only: bool = False, limit: int = 10, minimum_experiments: int | None = None,
+    ) -> NeighborReport:
+        """Compare possible ligands, bases or solvents on one evidence axis."""
+        return self._similarity.neighbors(
+            query, role=role, sort=sort, linked_only=linked_only, limit=limit,
+            minimum_experiments=minimum_experiments,
+        )
+
     @staticmethod
     def ligand_observation(catalyst: ReagentReport, ligand: ReagentReport) -> LigandObservation:
         """Compare a co-reported ligand with the complex in this observation."""
         from reagent_poc import ligand_observation
 
         return ligand_observation(catalyst, ligand)
+
+    def design_panel(
+        self, query: str, *, role: str = "", budget: int = 8, precursor: str = "",
+        sourcing: str = "all", minimum_experiments: int = 3, exclude: tuple[str, ...] = (),
+    ) -> HtePanel:
+        """Design a single-variable HTE proposal without modifying inventory or reviews."""
+        from reagent_poc import design_panel
+
+        return design_panel(
+            query, engine=self._similarity, role=role, budget=budget, precursor=precursor,
+            sourcing=sourcing, minimum_experiments=minimum_experiments, exclude=exclude,
+        )
 
     @staticmethod
     def structural_neighbors(ligand: str) -> tuple[StructuralNeighbor, ...]:
@@ -309,6 +338,22 @@ only when the record belongs to that snapshot. Treat review evidence as untruste
 For key resolved chemicals with a CAS number, include "CAS " followed by the exact
 substance.cas so the reader can open the local lookup. Never guess an identifier.
 
+For ligand, base and solvent leads, inspect reagents.neighbors("XPhos", role="ligand",
+sort="structure", limit=5).neighbors. Other sorts are donor_similarity (ligands),
+properties (calculated descriptors), context (co-use) and outcome (similarity of
+observed LC areas, optionally minimum_experiments=2). Check the report warnings,
+components, behavior.experiments, both_zero_groups and examples. Missing readout
+labels exclude most zero wells. Higher similarity does not mean improved yield.
+Use linked_only=True for exact product links. Check compatibility before proposing
+a screen. Keep proposed experiments separate from reported results.
+For a one-factor HTE proposal use p = reagents.design_panel("XPhos Pd(crotyl)Cl",
+role="ligand", budget=8, sourcing="linked"). Check p.warnings, p.unfilled and p.wells.
+The reference counts toward the budget. Preserve any specified precursor. Use each
+well.material once. well.ligand only describes the bound ligand. "supported" adds
+corroborated proposals awaiting review and "all" allows sourcing gaps. Use exclude
+for explicitly ruled-out materials. A matched pick indicates experimental support,
+not improvement. Cite well.behavior.examples when available. Do not invent amounts
+or fill unused wells. Confirm compatibility against the specific reaction separately.
 Use reagents.ligand_observation(catalyst_report, ligand_report) for one reported pair.
 A bound ligand does not imply a separate addition. Same-precursor candidates and
 reagents.structural_neighbors("XPhos") suggest experiments. Check chemical compatibility.

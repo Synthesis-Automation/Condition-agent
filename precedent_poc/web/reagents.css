@@ -55,6 +55,49 @@
 .rg-metrics {display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); background:var(--side); border-radius:8px; padding:10px 12px}
 .rg-stat strong {font-variant-numeric:tabular-nums; font-size:16px}
 .rg-pair {border-top:1px solid var(--line); padding-block:9px}
+/* Keep the selected score aligned across alternatives. */
+.rg-anchor img {height:112px}
+.rg-order {display:flex; align-items:flex-end; flex-wrap:wrap; gap:9px 16px}
+.rg-order label {min-width:0; max-width:100%; font-size:13px; font-weight:550}
+.rg-order .check {min-height:38px; color:var(--ink)}
+.rg-neighbors h3 {margin-right:auto}
+.rg-neighbor {grid-template-columns:125px minmax(0,1fr) minmax(396px,48%); gap:5px 15px; align-items:center}
+.rg-thumb {height:84px; text-align:center; font-size:12px; color:var(--sub); align-content:center}
+.rg-thumb img {width:100%; height:100%; object-fit:contain; padding:4px; background:var(--plate); border-radius:7px}
+.rg-identity .rg-chip {max-width:100%; font-size:14px; font-weight:600; margin-bottom:5px}
+.rg-scores {display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr);
+  border-radius:8px; background:var(--side); text-align:center}
+.rg-scores>div {padding:8px 0}
+.rg-selected {border-radius:8px; background:var(--selection); color:var(--accent)}
+.rg-selected .hint {color:inherit; font-weight:600}
+.rg-scores strong {font-variant-numeric:tabular-nums; font-size:16px}
+.rg-neighbor-detail {grid-column:1 / -1}
+.rg-neighbor-detail summary .hint {font-weight:500; margin-left:3px}
+.rg-neighbor-detail>.rg-pair {display:grid; gap:6px; padding-bottom:0}
+.rg-descriptors {display:table; table-layout:fixed; font-variant-numeric:tabular-nums}
+.rg-descriptors th, .rg-descriptors td {min-width:0; padding:5px 8px; text-align:right}
+.rg-descriptors :is(th,td):first-child {width:45%; text-align:left}
+/* Proposed materials are numbered for review. The grid does not assign physical plate positions. */
+.rg-fixed {font-size:13px; color:var(--accent)}
+.rg-hte-controls [name=budget] {width:100%}
+.rg-hte-controls label:has([name=budget]) {width:122px}
+.rg-hte-results h3+.hint {margin-right:auto}
+.rg-wells {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; align-items:start}
+.rg-well>.rg-row {justify-content:space-between; min-height:28px}
+.rg-well .tag {margin-left:0}
+.rg-well .soft {font-size:12px; min-height:26px; padding:4px 7px}
+.rg-well .soft:hover {color:var(--danger)}
+.rg-well-profile {display:grid; grid-template-columns:30% minmax(0,1fr); align-items:center; gap:10px}
+.rg-well .rg-identity .rg-row {gap:3px 6px}
+.rg-well .rg-identity .rg-row .rg-chip {font-size:12px; min-height:25px; padding:3px 6px; font-weight:500}
+.rg-well .rg-thumb:has(p) img {height:calc(100% - 18px); display:block}
+.rg-well details .rg-pair {display:grid; gap:6px; padding-bottom:0}
+.rg-well details {border-top:1px solid var(--line); padding-top:2px}
+.rg-well details .hint {font-weight:400}
+@media (max-width:890px) {
+  .rg-neighbor {grid-template-columns:110px minmax(0,1fr)}
+  .rg-scores {grid-column:1 / -1}
+}
 @media (max-width:810px) {
   #reagent-dialog {max-width:98vw; width:98vw}
   #reagent-dialog header {padding:10px 14px; gap:5px}
@@ -73,4 +116,26 @@
   .rg-profile img {height:118px; width:100%}
   .rg-fields {grid-template-columns:minmax(0,1fr)}
   .rg-metrics {grid-template-columns:repeat(3,minmax(0,1fr)); row-gap:6px}
+  .rg-anchor:has(>img) {display:grid; grid-template-columns:minmax(0,1fr) 90px; gap:7px; align-items:center}
+  .rg-anchor .rg-main {display:contents}
+  .rg-anchor .rg-main h2 {font-size:17px}
+  .rg-anchor img {grid-column:2; grid-row:1; height:72px}
+  .rg-anchor .rg-main>p, .rg-order {grid-column:1 / -1}
+  .rg-order {gap:4px 10px}
+  .rg-order label {flex-grow:1}
+  .rg-order .check {min-height:28px}
+  .rg-hte-controls label:has([name=sourcing]) {order:1}
+  .rg-hte-results>.rg-section>.hint {font-size:12px}
+  .rg-wells {grid-template-columns:minmax(0,1fr)}
+  .rg-neighbors>.rg-section {gap:7px}
+  .rg-neighbors>.rg-section>.hint {font-size:12px}
+  .rg-neighbor {padding:10px; grid-template-columns:30% minmax(0,1fr); gap:7px 10px}
+  .rg-descriptors {font-size:12px}
+  .rg-descriptors th, .rg-descriptors td {padding:5px 3px}
+  .rg-descriptors :is(th,td):first-child {width:35%}
+}
+@media (max-width:455px) {
+  .rg-scores {grid-auto-flow:row; grid-template-columns:repeat(3,minmax(0,1fr))}
+  .rg-scores:has(>:nth-child(4):last-child) {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .rg-scores>div {padding:5px 0}
 }

@@ -11,10 +11,13 @@ from tempfile import NamedTemporaryFile
 from condition_registry import IdentityResolver, make_name_decision, read_name_decisions
 
 from .audit import audit_roche, ligand_observation
-from .catalog import load_catalog, structural_neighbors
+from .catalog import load_catalog
+from .hte import DEFAULT_MINIMUM_EXPERIMENTS, SOURCING, design_panel
+from .hte_csv import panel_csv
 from .library import ReagentLibrary, source_marker
 from .products import FORMS, PRODUCTS_PATH, product_changes
 from .screens import LigandReport, available_contexts, compare_ligands
+from .similarity import ROLES, SORTS, SimilarityEngine
 from .source import DEFAULT_SOURCE, fetch_source
 
 
@@ -72,7 +75,9 @@ def _batch(library: ReagentLibrary, path: str) -> None:
                 if not isinstance(data, dict) or not any(
                     key in data for key in ("query", "cas", "smiles", "mfcd")
                 ):
-                    raise ValueError("Expected an object with query, cas, smiles or mfcd")
+                    raise ValueError(
+                        "Expected an object with query, cas, smiles or mfcd"
+                    )
                 for key, value in data.items():
                     if not isinstance(value, bool if key == "stock" else str):
                         raise ValueError(f"Invalid value for {key}")
@@ -132,7 +137,9 @@ def main() -> None:
     )
     lookup.add_argument("--cas", default="")
     lookup.add_argument("--smiles", default="")
-    lookup.add_argument("--mfcd", default="", help="Exact MDL identifier, e.g. MFCD00012453")
+    lookup.add_argument(
+        "--mfcd", default="", help="Exact MDL identifier, e.g. MFCD00012453"
+    )
     lookup.add_argument("--ligand", help="Co-reported ligand label for a catalyst")
     lookup.add_argument(
         "--stock", action="store_true", help="Check offline graph indexes"
@@ -182,7 +189,52 @@ def main() -> None:
     commands.add_parser(
         "panel", help="List seed ligands, registry IDs and exact precatalysts"
     )
-    for action in ("neighbors", "contexts", "compare"):
+    neighbors = commands.add_parser(
+        "neighbors",
+        parents=[common],
+        help="Compare one resolved ligand, base or solvent across the registry",
+    )
+    neighbors.add_argument("query", help="Name, ID or CAS number")
+    neighbors.add_argument("--scope", default="")
+    neighbors.add_argument("--role", choices=ROLES, default="")
+    neighbors.add_argument("--sort", choices=SORTS, default="structure")
+    neighbors.add_argument("--limit", type=int, default=10)
+    neighbors.add_argument("--linked-only", action="store_true")
+    neighbors.add_argument(
+        "--no-screen", action="store_true", help="Skip the Roche index"
+    )
+    neighbors.add_argument(
+        "--minimum-experiments",
+        type=int,
+        help="Minimum matched ELNs for outcome sort (default 3)",
+    )
+    hte = commands.add_parser(
+        "hte",
+        parents=[common],
+        help="Propose a one-factor HTE panel including its reference",
+    )
+    hte.add_argument("query", help="Resolved reagent or preformed complex")
+    hte.add_argument("--scope", default="")
+    hte.add_argument("--role", choices=ROLES, default="")
+    hte.add_argument(
+        "--budget", type=int, default=8, help="Total wells including reference"
+    )
+    hte.add_argument("--precursor", default="", help="Exact mapped form for a ligand")
+    hte.add_argument("--sourcing", choices=SOURCING, default="all")
+    hte.add_argument(
+        "--minimum-experiments", type=int, default=DEFAULT_MINIMUM_EXPERIMENTS
+    )
+    hte.add_argument("--no-screen", action="store_true", help="Skip the Roche index")
+    hte.add_argument(
+        "--exclude",
+        action="append",
+        default=[],
+        help="Repeat to exclude more substances",
+    )
+    hte.add_argument(
+        "--csv", type=Path, help="Save a review CSV alongside JSON on stdout"
+    )
+    for action in ("contexts", "compare"):
         sub = commands.add_parser(action)
         sub.add_argument("ligand", help="Panel ligand name or stable CAS ID")
         if action == "compare":
@@ -207,7 +259,15 @@ def main() -> None:
             result = _record(args)
         elif args.command == "changes":
             result = [asdict(c) for c in product_changes(args.previous, args.current)]
-        elif args.command in ("lookup", "batch", "products", "search", "audit"):
+        elif args.command in (
+            "lookup",
+            "batch",
+            "products",
+            "search",
+            "audit",
+            "neighbors",
+            "hte",
+        ):
             board = None
             if args.published:
                 from .enrich import CatalogStore
@@ -224,7 +284,42 @@ def main() -> None:
                 if board
                 else ReagentLibrary(products=args.catalog, reviews=args.reviews)
             )
-            if args.command == "lookup":
+            if args.command in ("hte", "neighbors"):
+                engine = SimilarityEngine(
+                    library, board=board, source=None if args.no_screen else args.source
+                )
+            if args.command == "hte":
+                panel = design_panel(
+                    args.query,
+                    engine=engine,
+                    role=args.role,
+                    scope=args.scope,
+                    budget=args.budget,
+                    precursor=args.precursor,
+                    sourcing=args.sourcing,
+                    minimum_experiments=args.minimum_experiments,
+                    exclude=tuple(args.exclude),
+                )
+                if args.csv:
+                    if args.csv.suffix.lower() != ".csv" or args.csv.exists():
+                        raise ValueError("Provide a new .csv file for the HTE review.")
+                    args.csv.parent.mkdir(parents=True, exist_ok=True)
+                    with args.csv.open("x", encoding="utf-8-sig", newline="") as output:
+                        output.write(panel_csv(panel))
+                result = asdict(panel)
+            elif args.command == "neighbors":
+                result = asdict(
+                    engine.neighbors(
+                        args.query,
+                        role=args.role,
+                        scope=args.scope,
+                        sort=args.sort,
+                        linked_only=args.linked_only,
+                        limit=args.limit,
+                        minimum_experiments=args.minimum_experiments,
+                    )
+                )
+            elif args.command == "lookup":
                 report = library.lookup(
                     args.query,
                     scope=args.scope,
@@ -292,8 +387,6 @@ def main() -> None:
                 result["paired_labels"] = len(result.pop("ligand_observations"))
         elif args.command == "panel":
             result = asdict(load_catalog())
-        elif args.command == "neighbors":
-            result = [asdict(item) for item in structural_neighbors(args.ligand)]
         elif args.command == "contexts":
             counts = available_contexts(args.ligand, args.source)
             result = [
