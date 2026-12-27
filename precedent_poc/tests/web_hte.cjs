@@ -12,6 +12,15 @@ async function run(browser) {
   const action = name => dialog.getByRole('button', { name, exact: true });
   const control = name => results.locator('[name=' + name + ']');
   const cards = results.locator('.rg-well');
+  const context = results.locator('.rg-hte-context');
+  const contexts = () => page.waitForResponse('**/api/reagents/hte-contexts');
+  const openContext = async () => {
+    const pending = contexts();
+    await context.locator('summary').click();
+    const response = await pending;
+    assert.equal(response.status(), 200);
+    return response.json();
+  };
   const back = () => page.locator('#reagent-back').click();
   const shot = async name => {
     if (process.env.PILOT_TEST_SHOTS)
@@ -38,7 +47,13 @@ async function run(browser) {
     const response = await pending;
     assert.equal(response.status(), 200);
     const data = await response.json();
-    assert.equal(data.objective, response.request().postDataJSON().objective);
+    const request = response.request().postDataJSON();
+    assert.equal(data.objective, request.objective);
+    assert.equal('partners' in request, 'reaction' in request);
+    assert.equal('catalyst' in request, 'ligand' in request);
+    for (const key of ['reaction_smiles', 'reaction', 'partners', 'catalyst', 'ligand']) {
+      if (key in request) assert.deepEqual(data.context[key], request[key]);
+    }
     await expect(control('objective')).toHaveValue(data.objective);
     assert.equal(data.wells[0].strategy, 'reference');
     assert.equal(new Set(ids(data)).size + data.unfilled, data.budget);
@@ -72,6 +87,8 @@ async function run(browser) {
   assert.equal(free.role, 'ligand');
   assert.equal(free.budget, 8);
   assert.equal(free.precursor, '');
+  assert.equal(free.context, null);
+  await expect(context).toBeHidden();
   assert.equal(free.wells[0].material.name, 'XPhos');
   assert.ok(free.wells.every(w => !w.ligand && w.strategy !== 'matched'));
   await shot('free');
@@ -117,6 +134,26 @@ async function run(browser) {
   for (const n of [dialog, results, cards.first(), results.locator('.rg-hte-controls')])
     assert.ok(await n.evaluate(node => node.scrollWidth <= node.clientWidth + 2));
   await page.setViewportSize({ width: 1366, height: 900 });
+  const menu = await openContext();
+  if (menu.available) {
+    assert.ok(menu.choices.length && menu.choices.every(c => !c.systems.length));
+    const scoped = await select('reaction', '0');
+    assert.equal(scoped.context.reaction, menu.choices[0].reaction);
+    assert.deepEqual(scoped.context.partners, menu.choices[0].partners);
+    assert.equal(scoped.context.wells, menu.choices[0].wells);
+    await expect(control('system')).toBeHidden();
+    const absent = '[CH3:1][CH2:2][Br:3].[NH2:4][CH3:5]>>[CH3:1][CH2:2][NH:4][CH3:5]';
+    await control('reaction_smiles').fill(absent);
+    const fallback = await build(() => control('reaction_smiles').press('Enter'));
+    assert.equal(fallback.context.wells, 0);
+    assert.equal(fallback.context.reaction, '');
+    assert.ok(fallback.wells.every(w => !w.behavior?.candidate_wells));
+    await expect(context).toContainText('No matching Roche');
+    assert.equal((await select('precursor', '')).context, null);
+    await expect(context).toContainText('Reaction context cleared');
+    await expect(context.locator('summary')).toBeHidden();
+    await select('precursor', bound.precursor);
+  } else await expect(context).toContainText(menu.reason);
   await cards.first().locator('.rg-identity > button').click();
   await expect(results.locator('.rg-main h2')).toHaveText('XPhos Pd(crotyl)Cl');
   const locked = await build();
@@ -151,6 +188,19 @@ async function run(browser) {
   assert.equal(bases.sourcing, 'linked');
   assert.ok(bases.wells.length > 1);
   await expect(control('precursor')).toBeHidden();
+  if (bases.source_sha256) {
+    const available = await openContext();
+    const pair = available.choices.findIndex(c => c.systems.length && c.reference_wells);
+    assert.ok(pair >= 0);
+    await select('reaction', String(pair));
+    const fixed = await select('system', '0');
+    assert.equal(fixed.context.catalyst, available.choices[pair].systems[0].catalyst);
+    assert.equal(fixed.context.wells, available.choices[pair].systems[0].wells);
+    assert.deepEqual((await select('objective', 'performance')).context, fixed.context);
+    assert.deepEqual((await select('sourcing', 'all')).context, fixed.context);
+    assert.deepEqual((await build(() => control('budget').fill('4'))).context, fixed.context);
+    assert.equal((await build(() => action('Clear context').click())).context, null);
+  }
   const supported = await select('sourcing', 'supported');
   assert.ok(supported.wells.slice(1).every(w => w.material.products.length || w.material.corroborated.length));
   await control('budget').fill('97');
@@ -166,6 +216,12 @@ async function run(browser) {
   await expect(results).toContainText('Choose which role');
   await expect(action('Download CSV')).toHaveCount(0);
   assert.equal((await select('role', 'base')).role, 'base');
+  if (bases.source_sha256) {
+    await openContext();
+    await select('reaction', '0');
+    assert.equal((await select('role', 'ligand')).context, null);
+    await expect(context).toContainText('Reaction context cleared');
+  }
   await back();
   await control('query').fill('THF');
   await control('query').press('Enter');
@@ -189,6 +245,45 @@ async function run(browser) {
   }
   await downloadPanel(performance);
   await shot('performance');
+  const graph = 'Brc1ccccc1.OB(O)c1ccccc1>>c1ccc(-c2ccccc2)cc1';
+  let selected;
+  if (performance.source_sha256) {
+    await openContext();
+    await control('reaction_smiles').fill('invalid graph');
+    await expect(action('Download CSV')).toHaveCount(0);
+    const failed = contexts();
+    await action('Apply SMILES').click();
+    assert.ok((await failed).status() >= 400);
+    await expect(context.locator('.rg-warning')).toBeVisible();
+    await control('reaction_smiles').fill(graph);
+    const pending = contexts();
+    const graphOnly = await build(() => action('Apply SMILES').click());
+    const filtered = await (await pending).json();
+    assert.equal(graphOnly.context.reaction_smiles, graph);
+    assert.equal(graphOnly.context.reaction, '');
+    assert.equal(graphOnly.context.wells, filtered.choices.reduce((n, c) => n + c.wells, 0));
+    const i = filtered.choices.findIndex(c => c.partners.includes('ArBr') && c.systems.length);
+    assert.ok(i >= 0);
+    await select('reaction', String(i));
+    const focused = await select('system', '0');
+    selected = focused.context;
+    assert.equal(selected.reaction_smiles, graph);
+    assert.equal(selected.catalyst, filtered.choices[i].systems[0].catalyst);
+    const scopedCsv = await downloadPanel(focused);
+    for (const value of ['Reaction SMILES', 'Source reaction', 'Partner A', 'Partner B', 'Context catalyst',
+      'Context ligand', graph, selected.reaction, selected.catalyst]) assert.ok(scopedCsv.includes(value));
+    await shot('context');
+    const diagnostics = results.getByText('Reaction graph diagnostics', { exact: true });
+    if (selected.handles.warnings.length) {
+      await expect(results).toContainText('Review the atom correspondence');
+      const code = results.getByText(selected.handles.warnings[0], { exact: true });
+      await expect(code).toBeHidden();
+      await diagnostics.click();
+      await expect(code).toBeVisible();
+      await shot('diagnostics');
+      await diagnostics.click();
+    }
+  }
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 800 });
     await results.evaluate(n => { n.scrollTop = 0; });
@@ -200,9 +295,14 @@ async function run(browser) {
     await action('Add to chat draft').click();
     await expect(page.locator('#question')).toHaveValue(/^Keep this question\.\n\nReview the proposed solvent HTE panel for Tetrahydrofuran/);
     await expect(page.locator('#question')).toHaveValue(/Use the performance objective\..*Require 5 or more experiments/);
+    if (selected) {
+      const draft = await page.locator('#question').inputValue();
+      for (const value of [graph, selected.reaction, ...selected.partners, selected.catalyst, selected.ligand])
+        assert.ok(draft.includes(value));
+    }
   } else await expect(action('Add to chat draft')).toHaveCount(0);
   assert.deepEqual(errors, []);
-  console.log('Passed HTE objectives, identity, precursor, sourcing, budget, exclusions, CSV and mobile checks.',
+  console.log('Passed HTE objectives, context, identity, precursor, sourcing, budget, exclusions, CSV and mobile checks.',
     draftFixture ? 'Draft editing tested with a fixture.' : 'Agent enabled = ' + config.agent);
 }
 

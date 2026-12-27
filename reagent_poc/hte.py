@@ -27,6 +27,7 @@ from condition_recommender.hte_selection import (
 
 from .behavior import BehaviorEvidence
 from .library import CatalystForm, Chemical, ReagentLibrary, ReagentReport
+from .panel_context import PanelContext, PanelContexts, context_menu, scope_evidence
 from .products import Product
 from .similarity import SimilarityEngine, similarity_roles
 
@@ -100,6 +101,7 @@ class HtePanel:
     precursor: str
     budget: int
     objective: str
+    context: PanelContext | None
     sourcing: str
     minimum_experiments: int
     exclude: tuple[str, ...]
@@ -369,29 +371,14 @@ def _resolve_exclusions(
     return result
 
 
-def design_panel(
+def _reference(
+    engine: SimilarityEngine,
     query: str,
-    *,
-    engine: SimilarityEngine | None = None,
-    role: str = "",
-    scope: str = "",
-    budget: int = 8,
-    objective: str = "balanced",
-    precursor: str = "",
-    sourcing: str = "all",
-    minimum_experiments: int = DEFAULT_MINIMUM_EXPERIMENTS,
-    exclude: tuple[str, ...] = (),
-) -> HtePanel:
-    """Propose one reference and up to budget minus one distinct alternatives.
-
-    Supply filters apply to alternatives. The reference is always visible with
-    its own supply status. No quantities or reaction compatibility are inferred.
-    """
-    validate_budget(budget, minimum_experiments)
-    validate_objective(objective)
-    if sourcing not in SOURCING:
-        raise ValueError("Choose all, supported or linked supplier evidence.")
-    engine = engine or SimilarityEngine()
+    scope: str,
+    role: str,
+    precursor: str,
+) -> tuple[ReagentReport, str, str, _Entry, dict[tuple[str, str], CatalystForm]]:
+    """Resolve the same reference for menu discovery and panel selection."""
     library = engine.library
     report = library.lookup(query, scope=scope)
     options = hte_options(report, library)
@@ -418,7 +405,74 @@ def design_panel(
     reference = _entry(engine, axis, form)
     if not reference:
         raise ValueError("The selected reference complex could not be verified.")
+    return report, role, precursor, reference, forms
+
+
+def panel_contexts(
+    query: str,
+    *,
+    engine: SimilarityEngine | None = None,
+    role: str = "",
+    scope: str = "",
+    precursor: str = "",
+    reaction_smiles: str = "",
+) -> PanelContexts:
+    """Discover reported pairs and fixed catalyst systems for this reference."""
+    engine = engine or SimilarityEngine()
+    _, role, precursor, reference, _ = _reference(engine, query, scope, role, precursor)
+    index = None if role == "ligand" and not precursor else engine.behavior_index()
+    return context_menu(
+        index, role, reference.axis.substance_id, precursor, reaction_smiles
+    )
+
+
+def design_panel(
+    query: str,
+    *,
+    engine: SimilarityEngine | None = None,
+    role: str = "",
+    scope: str = "",
+    budget: int = 8,
+    objective: str = "balanced",
+    precursor: str = "",
+    sourcing: str = "all",
+    minimum_experiments: int = DEFAULT_MINIMUM_EXPERIMENTS,
+    exclude: tuple[str, ...] = (),
+    reaction_smiles: str = "",
+    reaction: str = "",
+    partners: tuple[str, ...] = (),
+    catalyst: str = "",
+    ligand: str = "",
+) -> HtePanel:
+    """Propose a one-factor panel with optional reaction-specific Roche evidence.
+
+    The source filters apply to both measured outcomes and usage counts.
+    Supply filters apply to alternatives. No quantities or reaction compatibility
+    are inferred.
+    """
+    validate_budget(budget, minimum_experiments)
+    validate_objective(objective)
+    if sourcing not in SOURCING:
+        raise ValueError("Choose all, supported or linked supplier evidence.")
+    engine = engine or SimilarityEngine()
+    library = engine.library
+    report, role, precursor, reference, forms = _reference(
+        engine, query, scope, role, precursor
+    )
+    axis = reference.axis
     excluded = _resolve_exclusions(library, exclude, reference, scope)
+    free = role == "ligand" and not precursor
+    index, context = scope_evidence(
+        None if free else engine.behavior_index(),
+        role,
+        axis.substance_id,
+        precursor,
+        reaction_smiles=reaction_smiles,
+        reaction=reaction,
+        partners=partners,
+        catalyst=catalyst,
+        ligand=ligand,
+    )
     profile = substance_profile(axis.smiles, role)
     counts = Counter()
     pool = {
@@ -427,8 +481,6 @@ def design_panel(
             engine, reference, profile, precursor, sourcing, forms, excluded, counts
         )
     }
-    free = role == "ligand" and not precursor
-    index = None if free else engine.behavior_index()
     evidence = {}
     choices = []
     for sid, entry in pool.items():
@@ -468,6 +520,24 @@ def design_panel(
     warnings = [
         "Review compatibility, formulation and stock before use. This proposal varies one factor."
     ]
+    if context:
+        warnings.append(
+            "Roche reports partner groups without substrate structures. Context matches are approximate."
+        )
+        if context.handles:
+            warnings.extend(context.handles.warnings)
+        if not context.wells:
+            warnings.append(
+                "No matching Roche evidence. Selection uses structure only."
+            )
+        elif not context.reference_wells:
+            warnings.append(
+                "No reference wells in this context. Only usage and structural evidence are available."
+            )
+        elif not any(pair and pair.experiments for pair in evidence.values()):
+            warnings.append(
+                "No matched measurements for eligible alternatives in this context."
+            )
     if precursor:
         warnings.append(
             "Use each listed complex as one material. Its bound ligand is shown for comparison only."
@@ -510,6 +580,7 @@ def design_panel(
         budget=budget,
         objective=objective,
         sourcing=sourcing,
+        context=context,
         minimum_experiments=minimum_experiments,
         exclude=tuple(sorted(excluded)),
         eligible=len(pool),

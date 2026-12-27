@@ -12,7 +12,7 @@ from typing import Iterable, Mapping
 
 from .audit import ligand_observation
 from .library import ROCHE_SCOPE, ReagentLibrary, ReagentReport
-from .screens import BACKGROUND_FIELDS
+from .screens import BACKGROUND_FIELDS, Context
 from .source import DEFAULT_SOURCE, SOURCE_SHA256, read_source
 
 # Keep the FG positions, all unchanged labels (including cosolvents), and the
@@ -95,6 +95,24 @@ _Group = tuple[str, int, str, _Context]
 
 
 @dataclass(frozen=True, slots=True)
+class ScreenContext:
+    """Source labels for retrieval. Paired wells still require the full ordered background."""
+
+    pair: Context
+    catalyst: str
+    ligand: str
+
+
+@dataclass(frozen=True, slots=True)
+class ContextSupport:
+    """Indexed role observations before any readout or supply filter."""
+
+    key: ScreenContext
+    wells: int
+    reference_wells: int
+
+
+@dataclass(frozen=True, slots=True)
 class _Profile:
     wells: int
     missing_readout_wells: int
@@ -103,7 +121,7 @@ class _Profile:
 
     @staticmethod
     def combine(forms: list[_Profile]) -> _Profile:
-        """Pool forms for discovery. The context in each group retains its form."""
+        """Pool disjoint source contexts without changing the paired group keys."""
         if len(forms) == 1:
             return forms[0]
         return _Profile(
@@ -115,6 +133,7 @@ class _Profile:
 
 
 _EMPTY = _Profile(0, 0, frozenset(), MappingProxyType({}))
+_Slices = Mapping[ScreenContext, Mapping[str, _Profile]]
 
 
 @dataclass(frozen=True, slots=True)
@@ -127,6 +146,50 @@ class BehaviorIndex:
     product_version: str
     _profiles: Mapping[tuple[str, str], _Profile] = field(repr=False)
     _precursors: Mapping[tuple[str, str], _Profile] = field(repr=False)
+    _slices: Mapping[tuple[str, str | None], _Slices] = field(repr=False)
+
+    def context_support(
+        self, role: str, anchor_id: str, precursor: str | None = None
+    ) -> tuple[ContextSupport, ...]:
+        """Count each resolved well once at the requested role and precursor."""
+        return tuple(
+            ContextSupport(
+                key,
+                sum(p.wells for p in members.values()),
+                members.get(anchor_id, _EMPTY).wells,
+            )
+            for key, members in self._slices.get((role, precursor), {}).items()
+        )
+
+    def restrict(
+        self, role: str, precursor: str | None, keys: frozenset[ScreenContext]
+    ) -> BehaviorIndex:
+        """Restrict both materials, including unpaired wells, before computing scores."""
+        available = self._slices.get((role, precursor), {})
+        if not keys.issubset(available):
+            raise ValueError("Unknown screen context for this role and precursor.")
+        selected = {k: v for k, v in available.items() if k in keys}
+        profiles = defaultdict(list)
+        for by_id in selected.values():
+            for sid, profile in by_id.items():
+                profiles[sid].append(profile)
+        merged = {
+            (role, sid): _Profile.combine(items) for sid, items in profiles.items()
+        }
+        forms = (
+            {(sid, precursor): p for (_, sid), p in merged.items()}
+            if precursor is not None
+            else {}
+        )
+        return BehaviorIndex(
+            self.source_sha256,
+            self.registry_version,
+            self.reviews_version,
+            self.product_version,
+            MappingProxyType(merged),
+            MappingProxyType(forms),
+            MappingProxyType({(role, precursor): MappingProxyType(selected)}),
+        )
 
     def compare(
         self,
@@ -295,6 +358,8 @@ def _index_rows(
         seen.add((exp, plate, coord))
         if not all((row[k] or "").strip() for k in ("Reaction Type", "FG A", "FG B")):
             continue
+        pair = Context.of(row["Reaction Type"], row["FG A"], row["FG B"])
+        system = ScreenContext(pair, row["Catalyst"] or "", row["Ligand"] or "")
         area, output = row["AREA_TOTAL_REDUCED"], row["output_column"]
         # A null time/temperature is not evidence for the same readout. In
         # Roche v2.1 this also removes 20,779 of 20,782 reported area zeros.
@@ -324,7 +389,10 @@ def _index_rows(
                 continue
             # Partition before filtering readouts. Missing values and unpaired
             # contexts must be attributed to the correct precursor as well.
-            profile = (role, sid, form)
+            # A ligand screen varies the entire complex under an exact precursor.
+            # Keeping its raw catalyst label here would separate the two materials.
+            key = ScreenContext(pair, "", "") if role == "ligand" else system
+            profile = (role, sid, form, key)
             context = (form, *(row[key] for key in fields))
             contexts[profile].add(context)
             counts[profile] += 1
@@ -335,9 +403,10 @@ def _index_rows(
                 groups[profile][exp, plate, output, context].append(well)
 
     members = defaultdict(list)
-    precursors = {}
+    precursors = defaultdict(list)
+    slices = defaultdict(lambda: defaultdict(dict))
     for key, wells_count in counts.items():
-        role, sid, form = key
+        role, sid, form, screen = key
         record = _Profile(
             wells_count,
             missing_readouts[key],
@@ -350,8 +419,9 @@ def _index_rows(
             ),
         )
         members[role, sid].append(record)
+        slices[role, form][screen][sid] = record
         if form is not None:
-            precursors[sid, form] = record
+            precursors[sid, form].append(record)
 
     return BehaviorIndex(
         source_sha256,
@@ -359,7 +429,15 @@ def _index_rows(
         library.reviews_version,
         library.product_version,
         MappingProxyType({k: _Profile.combine(v) for k, v in members.items()}),
-        MappingProxyType(precursors),
+        MappingProxyType({k: _Profile.combine(v) for k, v in precursors.items()}),
+        MappingProxyType(
+            {
+                k: MappingProxyType(
+                    {s: MappingProxyType(by_id) for s, by_id in records.items()}
+                )
+                for k, records in slices.items()
+            }
+        ),
     )
 
 

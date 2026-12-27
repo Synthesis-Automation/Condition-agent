@@ -22,7 +22,9 @@ from .draw import product_molecule
 from .search import library_paths, matching_refs
 
 if TYPE_CHECKING:
-    from reagent_poc import HtePanel, NeighborReport, ReagentLibrary, ReagentReport, SimilarityEngine
+    from reagent_poc import (
+        HtePanel, NeighborReport, PanelContexts, ReagentLibrary, ReagentReport, SimilarityEngine,
+    )
     from reagent_poc.audit import LigandObservation
     from reagent_poc.catalog import StructuralNeighbor
     from reagent_poc.library import SearchHit
@@ -191,10 +193,22 @@ class _Reagents:
 
         return ligand_observation(catalyst, ligand)
 
+    def panel_contexts(
+        self, query: str, *, role: str = "", precursor: str = "", reaction_smiles: str = "",
+    ) -> PanelContexts:
+        """List the installed Roche source labels available for this screen."""
+        from reagent_poc import panel_contexts
+
+        return panel_contexts(
+            query, engine=self._similarity, role=role, precursor=precursor,
+            reaction_smiles=reaction_smiles,
+        )
+
     def design_panel(
         self, query: str, *, role: str = "", budget: int = 8, precursor: str = "",
         sourcing: str = "all", minimum_experiments: int = 3, exclude: tuple[str, ...] = (),
-        objective: str = "balanced",
+        objective: str = "balanced", reaction_smiles: str = "", reaction: str = "",
+        partners: tuple[str, ...] = (), catalyst: str = "", ligand: str = "",
     ) -> HtePanel:
         """Propose one HTE factor with a balanced, performance or exploration objective."""
         from reagent_poc import design_panel
@@ -202,7 +216,8 @@ class _Reagents:
         return design_panel(
             query, engine=self._similarity, role=role, budget=budget, precursor=precursor,
             sourcing=sourcing, minimum_experiments=minimum_experiments, exclude=exclude,
-            objective=objective,
+            objective=objective, reaction_smiles=reaction_smiles, reaction=reaction,
+            partners=partners, catalyst=catalyst, ligand=ligand,
         )
 
     @staticmethod
@@ -348,6 +363,18 @@ components, behavior.experiments, both_zero_groups and examples. Missing readout
 labels exclude most zero wells. Higher similarity does not mean improved yield.
 Use linked_only=True for exact product links. Check compatibility before proposing
 a screen. Keep proposed experiments separate from reported results.
+For a reaction-specific HTE screen, pass the supplied reaction_smiles to both
+reagents.panel_contexts and reagents.design_panel with the same query, role and
+precursor. The graph alone limits Roche evidence to compatible handle pairs.
+Inspect menu = reagents.panel_contexts(query, role=role, precursor=precursor,
+reaction_smiles=rxn) before selecting any source labels. Check menu.available,
+menu.reason and menu.choices. Copy reaction=c.reaction
+and partners=c.partners together from a relevant choice c. For a base or solvent,
+optionally copy catalyst=s.catalyst and ligand=s.ligand from one of c.systems.
+With a catalyst, ligand="" selects only wells without a reported ligand.
+Never guess a label or broaden an empty selection. Report missing evidence and
+check p.context, including matched_contexts, wells and reference_wells. Roche
+partner labels support a weak analogy and cannot confirm exact substrate identity.
 For a one-factor HTE proposal use p = reagents.design_panel("XPhos Pd(crotyl)Cl",
 role="ligand", budget=8, sourcing="linked", objective="balanced"). Check p.objective,
 p.warnings, p.unfilled and p.wells. The default "balanced" cycles through close

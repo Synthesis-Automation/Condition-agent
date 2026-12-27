@@ -18,6 +18,8 @@ def panel_csv(panel: HtePanel) -> str:
     """Export the current proposal with whole-material IDs and supplier provenance."""
     stream = StringIO(newline="")
     writer = csv.writer(stream)
+    context = panel.context
+    labels = context.partners if context and context.partners else ("", "")
     writer.writerow(
         (
             "Proposed well",
@@ -57,6 +59,18 @@ def panel_csv(panel: HtePanel) -> str:
             "Selection rules",
             "Roche SHA256",
             "Catalog revision",
+            "Reaction SMILES",
+            "Source reaction",
+            "Partner A",
+            "Partner B",
+            "Context catalyst",
+            "Context ligand",
+            "Matched source contexts",
+            "Context wells",
+            "Context reference wells",
+            "Matched source pairs",
+            "Reaction signature",
+            "Context schema",
         )
     )
     for well in panel.wells:
@@ -111,6 +125,22 @@ def panel_csv(panel: HtePanel) -> str:
                     panel.selection_version,
                     panel.source_sha256,
                     panel.catalog_revision,
+                    context.reaction_smiles if context else "",
+                    context.reaction if context else "",
+                    *labels,
+                    context.catalyst if context else "",
+                    context.ligand if context else "",
+                    context.matched_contexts if context else None,
+                    context.wells if context else None,
+                    context.reference_wells if context else None,
+                    " | ".join(
+                        f"{p.reaction} ({', '.join(p.partners)})"
+                        for p in context.matches
+                    )
+                    if context
+                    else "",
+                    context.handles.signature_id if context and context.handles else "",
+                    context.schema_version if context else "",
                 ),
             )
         )

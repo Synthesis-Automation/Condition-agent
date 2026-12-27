@@ -12,7 +12,13 @@ from condition_registry import IdentityResolver, make_name_decision, read_name_d
 
 from .audit import audit_roche, ligand_observation
 from .catalog import load_catalog
-from .hte import DEFAULT_MINIMUM_EXPERIMENTS, OBJECTIVES, SOURCING, design_panel
+from .hte import (
+    DEFAULT_MINIMUM_EXPERIMENTS,
+    OBJECTIVES,
+    SOURCING,
+    design_panel,
+    panel_contexts,
+)
 from .hte_csv import panel_csv
 from .library import ReagentLibrary, source_marker
 from .products import FORMS, PRODUCTS_PATH, product_changes
@@ -213,13 +219,38 @@ def main() -> None:
         parents=[common],
         help="Propose a one-factor HTE panel including its reference",
     )
-    hte.add_argument("query", help="Resolved reagent or preformed complex")
-    hte.add_argument("--scope", default="")
-    hte.add_argument("--role", choices=ROLES, default="")
+    discovery = commands.add_parser(
+        "hte-contexts",
+        parents=[common],
+        help="List reported HTE partner pairs and catalyst systems",
+    )
+    for command in (hte, discovery):
+        command.add_argument("query", help="Resolved reagent or preformed complex")
+        command.add_argument("--scope", default="")
+        command.add_argument("--role", choices=ROLES, default="")
+        command.add_argument(
+            "--precursor", default="", help="Exact mapped form for a ligand"
+        )
+        command.add_argument(
+            "--reaction-smiles",
+            default="",
+            help="Restrict evidence to compatible reacting handles",
+        )
     hte.add_argument(
         "--budget", type=int, default=8, help="Total wells including reference"
     )
-    hte.add_argument("--precursor", default="", help="Exact mapped form for a ligand")
+    hte.add_argument(
+        "--reaction", default="", help="Reported reaction label from hte-contexts"
+    )
+    hte.add_argument(
+        "--partners", nargs=2, default=(), help="Both reported partner labels"
+    )
+    hte.add_argument(
+        "--catalyst", default="", help="Reported fixed catalyst for a base or solvent"
+    )
+    hte.add_argument(
+        "--ligand", default="", help="Ligand label reported with the fixed catalyst"
+    )
     hte.add_argument("--sourcing", choices=SOURCING, default="all")
     hte.add_argument(
         "--objective",
@@ -276,6 +307,7 @@ def main() -> None:
             "audit",
             "neighbors",
             "hte",
+            "hte-contexts",
         ):
             board = None
             if args.published:
@@ -293,11 +325,24 @@ def main() -> None:
                 if board
                 else ReagentLibrary(products=args.catalog, reviews=args.reviews)
             )
-            if args.command in ("hte", "neighbors"):
+            if args.command in ("hte", "hte-contexts", "neighbors"):
                 engine = SimilarityEngine(
-                    library, board=board, source=None if args.no_screen else args.source
+                    library,
+                    board=board,
+                    source=None if getattr(args, "no_screen", False) else args.source,
                 )
-            if args.command == "hte":
+            if args.command == "hte-contexts":
+                result = asdict(
+                    panel_contexts(
+                        args.query,
+                        engine=engine,
+                        role=args.role,
+                        scope=args.scope,
+                        precursor=args.precursor,
+                        reaction_smiles=args.reaction_smiles,
+                    )
+                )
+            elif args.command == "hte":
                 panel = design_panel(
                     args.query,
                     engine=engine,
@@ -309,6 +354,11 @@ def main() -> None:
                     sourcing=args.sourcing,
                     minimum_experiments=args.minimum_experiments,
                     exclude=tuple(args.exclude),
+                    reaction_smiles=args.reaction_smiles,
+                    reaction=args.reaction,
+                    partners=tuple(args.partners),
+                    catalyst=args.catalyst,
+                    ligand=args.ligand,
                 )
                 if args.csv:
                     if args.csv.suffix.lower() != ".csv" or args.csv.exists():

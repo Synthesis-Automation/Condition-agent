@@ -24,6 +24,99 @@ function select(name, choices, value) {
   return input;
 }
 
+const pairLabel = c => c.reaction + ' · ' + c.partners.join(' + ');
+const systemLabel = c => c.catalyst + ' · ' + (c.ligand || 'ligand unreported');
+const counts = c => c.wells + (c.wells === 1 ? ' well' : ' wells') + ' · ' + c.reference_wells + ' with reference';
+
+function contextLabel(c, full = false) {
+  return [
+    c.reaction_smiles && (full ? 'Reaction SMILES ' + c.reaction_smiles : 'Graph filter'),
+    c.reaction && pairLabel(c), c.catalyst && systemLabel(c),
+  ].filter(Boolean).join(' · ');
+}
+
+// Keep source labels paired exactly as supplied. The server checks graph compatibility.
+function reactionContext(query, actions, update) {
+  const smiles = Object.assign(el('input'), {
+    name: 'reaction_smiles', placeholder: 'Reactants>>product', spellcheck: false, autocomplete: 'off',
+  });
+  const apply = button('Apply SMILES', 'filter', () => load(smiles.value.trim()), 'secondary');
+  const clear = button('Clear context', 'close', () => edit(''), 'secondary');
+  const summary = el('summary');
+  const menu = el('div', 'rg-source-menu');
+  const details = el('details', '', summary,
+    el('div', 'rg-order', el('label', '', 'Reaction SMILES (optional)', smiles), apply, clear), menu);
+  const notice = hint('');
+  const node = el('div', 'rg-hte-context', details, notice);
+  let scope, fields = {};
+
+  function edit(value) {
+    smiles.value = value;
+    fields = {};
+    menu.replaceChildren(); // Discard any late response for the old graph.
+    if (!value.trim()) load('');
+    update(node);
+  }
+
+  function load(graph) {
+    const request = { ...scope, reaction_smiles: graph };
+    actions.renderInto(menu, () => actions.request('hte-contexts', request), data => {
+      if (!data.available) return hint(data.reason);
+      if (graph) {
+        fields = { reaction_smiles: graph };
+        update(node);
+      }
+      if (!data.choices.length) return hint(data.reason);
+      const pair = select('reaction', { '': graph ? 'All compatible pairs' : 'All reported pairs' }, '');
+      const system = select('system', {}, '');
+      const systems = el('label', '', 'Reported catalyst and ligand', system);
+      systems.hidden = true;
+      data.choices.forEach((c, i) => pair.append(new Option(pairLabel(c) + ' · ' + counts(c), i)));
+      pair.onchange = () => {
+        const choices = data.choices[pair.value]?.systems || [];
+        system.replaceChildren(new Option('All systems', ''));
+        choices.forEach((c, i) => system.append(new Option(systemLabel(c) + ' · ' + counts(c), i)));
+        systems.hidden = !choices.length;
+        selectContext();
+      };
+      system.onchange = selectContext;
+      function selectContext() {
+        const match = data.choices[pair.value];
+        const chosen = match?.systems[system.value];
+        fields = graph ? { reaction_smiles: graph } : {};
+        if (match) Object.assign(fields, { reaction: match.reaction, partners: match.partners });
+        if (chosen) Object.assign(fields, { catalyst: chosen.catalyst, ligand: chosen.ligand });
+        update(node);
+      }
+      return el('div', 'rg-order', el('label', '', 'Reported reaction and partners', pair), systems);
+    });
+  }
+
+  details.ontoggle = () => {
+    if (details.open && !menu.childElementCount && !smiles.value.trim()) load('');
+  };
+  smiles.oninput = () => edit(smiles.value);
+  smiles.onkeydown = event => { if (event.key === 'Enter') apply.click(); };
+
+  function read(role, precursor) {
+    if (scope?.role !== role || scope.precursor !== precursor) {
+      notice.textContent = smiles.value || fields.reaction ? 'Reaction context cleared after a role or precursor change.' : '';
+      details.open = false;
+      details.hidden = !role || (role === 'ligand' && !precursor);
+      menu.replaceChildren();
+      fields = {};
+      smiles.value = '';
+      scope = { query, role, precursor };
+    } else notice.textContent = '';
+    const pending = smiles.value.trim() !== (fields.reaction_smiles || '');
+    apply.disabled = !pending;
+    clear.hidden = !pending && !fields.reaction && !fields.reaction_smiles;
+    summary.textContent = 'Reaction context · ' + (pending ? 'Apply SMILES' : contextLabel(fields) || 'All reported pairs');
+    return pending ? null : fields;
+  }
+  return { node, read };
+}
+
 export function hteView({ name, options, qualifier, role, sourcing = 'all', minimum = 3 }, actions) {
   const { query, roles, precursors, locked_precursor: locked } = options;
   const axis = select('role', Object.fromEntries(roles.map(r => [r, r])), role || roles[0]);
@@ -47,7 +140,8 @@ export function hteView({ name, options, qualifier, role, sourcing = 'all', mini
     locked ? el('strong', 'rg-fixed', 'Fixed precursor · ' + locked) : '');
   const excluded = new Map(), restore = row(), results = el('div', 'rg-hte-results');
   results.setAttribute('aria-live', 'polite');
-  const node = el('div', 'rg-section', title, qualifier ? warning(qualifier) : '', controls, restore, results);
+  const context = reactionContext(query, actions, update);
+  const node = el('div', 'rg-section', title, qualifier ? warning(qualifier) : '', controls, context.node, restore, results);
 
   function exclude(material) {
     excluded.set(material.substance_id, material.name);
@@ -67,6 +161,7 @@ export function hteView({ name, options, qualifier, role, sourcing = 'all', mini
       if (excluded.size > 1) restore.append(button('Restore all', '', () => { excluded.clear(); update(); }, 'secondary'));
     }
     const form = axis.value === 'ligand' ? locked || precursor.value : '';
+    const filter = context.read(axis.value, form);
     precursor.parentNode.hidden = axis.value !== 'ligand' || !!locked || !precursors.length;
     threshold.hidden = !axis.value || objective.value === 'exploration' || (axis.value === 'ligand' && !form);
     threshold.firstChild.textContent = objective.value === 'performance'
@@ -79,9 +174,13 @@ export function hteView({ name, options, qualifier, role, sourcing = 'all', mini
       results.replaceChildren(warning('Enter a whole number from 1 to 96 wells, including the reference.'));
       return;
     }
+    if (!filter) {
+      results.replaceChildren(hint('Apply SMILES or clear the reaction context to refresh this panel.'));
+      return;
+    }
     const payload = {
       query, role: axis.value, budget: budget.valueAsNumber, precursor: form, sourcing: supplier.value,
-      objective: objective.value, exclude: [...excluded.keys()],
+      objective: objective.value, exclude: [...excluded.keys()], ...filter,
     };
     if (!threshold.hidden) payload.minimum_experiments = Number(support.value);
     const scroll = changed ? 0 : $('reagent-page').scrollTop;
@@ -114,11 +213,12 @@ function download(data) {
 }
 
 function panel(data, payload, name, qualifier, actions, exclude) {
-  const { budget, role, precursor, sourcing, objective, eligible, unfilled, wells } = data;
+  const { budget, role, precursor, sourcing, objective, eligible, unfilled, wells, context } = data;
   const filled = wells.length + ' of ' + budget + ' wells';
   const requirement = objective === 'performance' ? 'higher LC area picks' : 'matched picks';
   const draft = 'Review the proposed ' + role + ' HTE panel for ' + name + ' (' + payload.query + ') in the reagent library. ' +
     'Use the ' + objective + ' objective. ' + methods[objective] + ' ' +
+    (context ? 'Limit Roche evidence to ' + contextLabel(context, true) + '. ' : '') +
     (qualifier ? qualifier + ' ' : '') +
     (precursor ? 'Keep the ' + precursor + ' precursor fixed and use preformed complexes only. '
       : role === 'ligand' ? 'Use free ligands only. ' : '') +
@@ -131,6 +231,8 @@ function panel(data, payload, name, qualifier, actions, exclude) {
     unfilled ? el('span', 'tag rg-caution', unfilled + ' unfilled') : '',
     button('Download CSV', 'download', () => download(data), 'secondary'), actions.draft(draft, actions));
   const result = el('div', 'rg-section', el('p', 'rg-method', methods[objective]), summary);
+  if (context) result.append(hint('Roche · ' + context.matched_contexts +
+    (context.matched_contexts === 1 ? ' matched context' : ' matched contexts') + ' · ' + counts(context)));
   const screening = el('details', '', el('summary', '', 'Selection and exclusions'),
     objective === 'performance' ? hint('Rank positive median LC area changes against the reference across matched plates. ' +
       'Then use Roche well counts, followed by structural proximity when no observed alternatives remain.')
@@ -142,7 +244,20 @@ function panel(data, payload, name, qualifier, actions, exclude) {
   }
   const grid = el('div', 'rg-wells');
   for (const well of wells) grid.append(wellCard(well, actions, exclude));
-  result.append(hint(data.warnings.join(' ')), screening, grid);
+  const graph = context?.handles;
+  const diagnostics = graph?.warnings || [];
+  result.append(hint(data.warnings.filter(w => !diagnostics.includes(w)).join(' ')));
+  if (graph) {
+    const graphDetails = el('details', '', el('summary', '', 'Reaction graph diagnostics'),
+      hint('Evidence · ' + graph.evidence_quality.replaceAll('_', ' ')),
+      ...graph.participants.map(p => hint(p.chemist_label + ' · ' + p.canonical_signature)),
+      ...diagnostics.map(code => el('div', 'mono', code)));
+    if (diagnostics.length) {
+      result.append(warning('Review the atom correspondence and reacting sites before using these matches.'));
+    }
+    result.append(graphDetails);
+  }
+  result.append(screening, grid);
   return result;
 }
 

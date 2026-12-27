@@ -12,7 +12,7 @@ from threading import Lock
 from typing import TYPE_CHECKING, Literal
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from rdkit import Chem
 from rdkit.Chem import rdDepictor
 
@@ -62,15 +62,33 @@ class _Neighbors(_Body):
     minimum_experiments: int | None = Field(default=None, ge=1)
 
 
-class _Hte(_Body):
+class _HteContexts(_Body):
     query: str = Field(min_length=1, max_length=1024)
     role: str = ""
     precursor: str = ""
+    reaction_smiles: str = Field(default="", max_length=4096, pattern=r"^$|\S")
+
+
+class _Hte(_HteContexts):
+    reaction: str = Field(default="", pattern=r"^$|\S")
+    partners: list[str] = Field(default_factory=list, min_length=2, max_length=2)
+    catalyst: str = Field(default="", pattern=r"^$|\S")
+    ligand: str = Field(default="", pattern=r"^$|\S")
     budget: int = Field(default=8, ge=1, le=96)
     objective: Literal["balanced", "performance", "exploration"] = "balanced"
     sourcing: str = "all"
     minimum_experiments: int = Field(default=3, ge=1)
     exclude: list[str] = Field(default_factory=list, max_length=200)
+
+    @model_validator(mode="after")
+    def _context(self) -> _Hte:
+        if bool(self.reaction) != bool(self.partners) or any(
+            not label.strip() for label in self.partners
+        ):
+            raise ValueError("Provide the source reaction and both partner labels together.")
+        if (self.catalyst or self.ligand) and not self.reaction:
+            raise ValueError("A fixed system requires a source reaction and both partner labels.")
+        return self
 
 
 class _Products(_Body):
@@ -338,10 +356,21 @@ def reagent_router(review_home: Path | None = None) -> APIRouter:
             )
         return result
 
+    @router.post("/hte-contexts")
+    def hte_contexts(payload: _HteContexts) -> dict:
+        data = session()
+        return asdict(
+            data.domain.panel_contexts(engine=data.comparisons(), **payload.model_dump())
+        )
+
     @router.post("/hte")
     def hte(payload: _Hte) -> dict:
         data = session()
-        panel = data.domain.design_panel(engine=data.comparisons(), **payload.model_dump())
+        panel = data.domain.design_panel(
+            engine=data.comparisons(),
+            partners=tuple(payload.partners),
+            **payload.model_dump(exclude={"partners"}),
+        )
         result = asdict(panel)
         result["csv"] = data.domain.panel_csv(panel)
         for well in result["wells"]:

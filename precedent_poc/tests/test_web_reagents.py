@@ -17,6 +17,7 @@ from precedent_poc.web.server import create_app
 
 _LOCAL = "http://127.0.0.1:8017"
 _PREFIX = "/api/reagents/"
+_SUZUKI = "Brc1ccccc1.OB(O)c1ccccc1>>c1ccc(-c2ccccc2)cc1"
 _CONTEXT = {
     "ligand": "XPhos",
     "reaction": "Suzuki-Miyaura",
@@ -59,7 +60,10 @@ def test_optional_dependency_is_lazy_and_all_methods_require_the_token(
     with TestClient(
         create_app(snapshot, enable_agent=False), base_url=_LOCAL
     ) as browser:
-        for endpoint in ("lookup", "products", "search", "ligand", "compare", "neighbors", "hte"):
+        for endpoint in (
+            "lookup", "products", "search", "ligand", "compare", "neighbors", "hte",
+            "hte-contexts",
+        ):
             assert browser.post(_PREFIX + endpoint, json={}).status_code == 403
         assert not attempts
         browser.headers["x-pilot-token"] = browser.get("/api/workspace").json()["token"]
@@ -94,6 +98,19 @@ def test_request_validation_and_no_filesystem_controls(client: TestClient) -> No
         ("hte", {"query": "THF", "objective": None}),
         ("hte", {"query": "THF", "objective": True}),
         ("hte", {"query": "XPhos Pd G2", "precursor": "Pd G3"}),
+        ("hte", {"query": "THF", "reaction_smiles": "C" * 4097}),
+        ("hte", {"query": "THF", "reaction": "C-N"}),
+        ("hte", {"query": "THF", "partners": []}),
+        ("hte", {"query": "THF", "partners": ["ArCl", "ArNH2"]}),
+        ("hte", {"query": "THF", "reaction": "C-N", "partners": ["ArCl"]}),
+        ("hte", {"query": "THF", "reaction": "C-N", "partners": ["ArCl", " "]}),
+        ("hte", {"query": "THF", "catalyst": "Pd"}),
+        ("hte", {"query": "THF", "ligand": "XPhos"}),
+        ("hte-contexts", {"query": "THF", "source": "other.parquet"}),
+        ("hte-contexts", {"query": "THF", "scope": "other"}),
+        ("hte-contexts", {"query": "THF", "reaction": "C-N"}),
+        ("hte-contexts", {"query": "THF", "reaction_smiles": "C" * 4097}),
+        ("hte-contexts", {"query": "THF", "reaction_smiles": None}),
     ):
         assert client.post(_PREFIX + endpoint, json=body).status_code == 422
 
@@ -266,7 +283,10 @@ def test_hte_returns_only_actual_materials_and_labels_ligand_drawings(
     from reagent_poc import source
 
     monkeypatch.setattr(source, "DEFAULT_SOURCE", tmp_path / "absent.parquet")
+    missing = _post(client, "hte-contexts", query="K2CO3", role="base")
+    assert not missing["available"] and missing["reason"] and not missing["choices"]
     data = _post(client, "hte", query="XPhos Pd(crotyl)Cl", budget=8, sourcing="linked")
+    assert data["context"] is None
     assert data["objective"] == "balanced" and data["schema_version"] == "reagent_hte.v1"
     assert not data["source_sha256"]
     assert data["unfilled"] == 4 and len(data["wells"]) == 4
@@ -292,6 +312,40 @@ def test_hte_returns_only_actual_materials_and_labels_ligand_drawings(
         exported = list(csv.DictReader(io.StringIO(panel["csv"])))
         assert {row["Objective"] for row in exported} == {objective}
         assert [r["Strategy"] for r in exported] == [w["strategy"] for w in panel["wells"]]
+
+
+def test_hte_source_context_choices_and_graph_restriction(client: TestClient) -> None:
+    from reagent_poc.source import DEFAULT_SOURCE
+
+    if not DEFAULT_SOURCE.is_file():
+        pytest.skip("Requires the verified Roche snapshot")
+    query = dict(query="K2CO3", role="base", reaction_smiles=_SUZUKI)
+    available = _post(client, "hte-contexts", **query)
+    assert available["available"] and available["choices"]
+    choice = next(
+        c for c in available["choices"]
+        if set(c["partners"]) == {"ArBr", "ArB(OH)2"} and c["reference_wells"]
+    )
+    graph_only = _post(client, "hte", **query, budget=2)["context"]
+    assert graph_only["reaction_smiles"] == _SUZUKI
+    assert graph_only["wells"] == sum(c["wells"] for c in available["choices"])
+    system = next(
+        s for s in choice["systems"]
+        if s["catalyst"] and s["ligand"] and s["reference_wells"]
+    )
+    selected = dict(
+        **query, budget=2, reaction=choice["reaction"], partners=choice["partners"],
+        catalyst=system["catalyst"], ligand=system["ligand"],
+    )
+    context = _post(client, "hte", **selected)["context"]
+    assert context["matched_contexts"] == 1
+    for key in ("reaction", "partners", "reaction_smiles", "catalyst", "ligand"):
+        assert context[key] == selected[key]
+    assert context["wells"] == system["wells"]
+    assert context["reference_wells"] == system["reference_wells"]
+    for field in ("reaction", "catalyst", "ligand"):
+        bad = {**selected, field: "not a recorded label"}
+        assert client.post(_PREFIX + "hte", json=bad).status_code == 422
 
 
 def test_matched_comparison_counts_all_wells_and_caps_examples(

@@ -213,6 +213,9 @@ def test_scratch_reagents_check_identifiers_and_keep_product_claims_separate(
     assert "reagents.lookup" in prompt and "reagents.compare_ligands" in prompt
     assert "reagents.neighbors" in prompt and "Missing readout" in prompt
     assert "reagents.design_panel" in prompt and "p.unfilled" in prompt
+    assert "reagents.panel_contexts" in prompt and "partners=c.partners" in prompt
+    assert "catalyst=s.catalyst" in prompt and "ligand=s.ligand" in prompt
+    assert "Never guess a label" in prompt and "weak analogy" in prompt
     for objective in ("balanced", "exploration", "performance"):
         assert f'objective="{objective}"' in prompt
     assert all(name in prompt for name in ("higher_area", "frequent", "nearest"))
@@ -290,19 +293,24 @@ def test_scratch_screen_is_optional_offline_and_checksum_checked(
             reagents.design_panel("THF", objective="other")
         with pytest.raises(TypeError):
             reagents.design_panel("THF", source=local)
+        with pytest.raises(TypeError):
+            reagents.panel_contexts("THF", source=local)
+        unavailable = reagents.panel_contexts("XPhos", precursor="Pd(crotyl)Cl")
+        assert not unavailable.available and unavailable.reason and not unavailable.choices
         with pytest.raises(RuntimeError, match="screen is unavailable"):
             reagents.available_contexts("XPhos")
         assert not local.exists()
         background = dict.fromkeys(screens.BACKGROUND_FIELDS)
         background.update({
             "FG A": "ArCl", "FG B": "ArNH2", "Reaction Type": "C-N",
-            "output_column": "2 h at 60 C",
+            "output_column": "2 h at 60 C", "Base": "K2CO3",
         })
         rows = [
             dict(background, ELN_ID="demo", PLATENUMBER=1, Coordinate=well,
                  AREA_TOTAL_REDUCED=area, Ligand=name, Catalyst=f"{name} Pd(crotyl)Cl")
             for name, well, area in [("XPhos", "A1", 0.0), ("SPhos", "A2", 7.0)]
         ]
+        rows.append(dict(rows[0], Coordinate="A3", Ligand=None))
         pq.write_table(pa.Table.from_pylist(rows), local)
         digest = sha256(local.read_bytes()).hexdigest()
         for module in (source, screens, behavior):
@@ -326,6 +334,35 @@ def test_scratch_screen_is_optional_offline_and_checksum_checked(
         frequent = reagents.design_panel(**params)
         assert frequent.wells[1].strategy == "frequent"
         assert frequent.wells[1].behavior.candidate_wells == 1
+        contexts = reagents.panel_contexts("K2CO3", role="base")
+        assert contexts.available
+        (choice,) = contexts.choices
+        assert choice.reference_wells == choice.wells == len(choice.systems) == 3
+        system = next(s for s in choice.systems if s.ligand == "XPhos")
+        selected = dict(
+            query="K2CO3", role="base", budget=2, reaction=choice.reaction,
+            partners=choice.partners, catalyst=system.catalyst, ligand=system.ligand,
+        )
+        context = reagents.design_panel(**selected).context
+        assert context.wells == context.reference_wells == 1
+        assert context.catalyst == system.catalyst and context.ligand == system.ligand
+        # The same catalyst is also present with an unreported ligand. Omitting
+        # the ligand must select only that observation, never both.
+        unreported = reagents.design_panel(
+            **{k: v for k, v in selected.items() if k != "ligand"}
+        ).context
+        assert unreported.ligand == "" and unreported.wells == 1
+        assert unreported.catalyst == system.catalyst
+        with pytest.raises(ValueError):
+            reagents.design_panel(**{**selected, "ligand": "SPhos"})
+        with pytest.raises(ValueError):
+            reagents.design_panel(**{**selected, "reaction": "invented"})
+        # A graph with different handles must not recover the available C-N evidence.
+        other = "Brc1ccccc1.OB(O)c1ccccc1>>c1ccc(-c2ccccc2)cc1"
+        assert not reagents.panel_contexts(params["query"], reaction_smiles=other).choices
+        restricted = reagents.design_panel(**params, reaction_smiles=other, minimum_experiments=1)
+        assert restricted.context.matched_contexts == 0 and restricted.warnings
+        assert restricted.wells[1].strategy == "nearest"
         free = reagents.design_panel("XPhos", budget=2, objective="performance")
         assert free.wells[1].strategy == "nearest" and not free.wells[1].behavior
         assert free.source_sha256 is None

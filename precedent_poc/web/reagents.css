@@ -82,6 +82,11 @@
 .rg-hte-controls [name=budget] {width:100%}
 .rg-hte-controls label:has([name=budget]) {width:122px}
 .rg-method {font-size:13px}
+.rg-hte-context:has(details[hidden]+p:empty), .rg-hte-context>p:empty {display:none}
+.rg-hte-context .rg-order label {flex:1 1 270px}
+.rg-hte-context .rg-order button {min-height:39px}
+.rg-hte-context select {text-overflow:ellipsis}
+.rg-hte-context .empty {min-height:44px}
 .rg-hte-results h3+.hint {margin-right:auto}
 .rg-wells {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; align-items:start}
 .rg-well>.rg-row {justify-content:space-between; min-height:28px}
