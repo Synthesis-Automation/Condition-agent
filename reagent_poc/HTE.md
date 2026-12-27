@@ -8,8 +8,8 @@ verify compatibility with a particular reaction.
 
 ## Restrict evidence to a reaction
 
-1. In Precedent Lab, open **Reagents → Identify**, look up **THF**, choose
-   **Design HTE panel** and open **Reaction context**.
+1. In Precedent Lab, open **HTE designer** in the sidebar. Use **THF**
+   as the reference and open **Reaction context**.
 2. Paste `Brc1ccccc1.OB(O)c1ccccc1>>c1ccc(-c2ccccc2)cc1` and select
    **Apply SMILES**. The edited sites map to an aryl bromide and an aryl
    boronic acid. Review **Reaction graph diagnostics** for the evidence and
@@ -124,7 +124,7 @@ review even if Roche reported many measurements.
 
 ## Try a Pd screen
 
-1. Open **Reagents → Identify** in Precedent Lab. Look up **XPhos Pd(crotyl)Cl**
+1. Open **Reagent library → Identify** in Precedent Lab. Look up **XPhos Pd(crotyl)Cl**
    and select **Design HTE panel**. Starting from the free ligand **XPhos**
    and selecting **Pd(crotyl)Cl** gives the same set of complexes.
 2. Keep **Balanced** and the eight-well budget. Select **Linked products only**.

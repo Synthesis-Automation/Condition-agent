@@ -8,7 +8,10 @@ async function run(browser) {
   const page = await browser.newPage({ viewport: desktop, acceptDownloads: true });
   const base = 'http://127.0.0.1:' + (Number(process.env.PILOT_PORT) || 8017);
   const at = (sel) => page.locator(sel);
-  const tab = (name) => at('[data-view=' + name + ']').click();
+  async function openShortlist() {
+    if (!(await at('#pins-view').isVisible())) await at('[data-view=pins]').click();
+    await expect(at('#evidence-panel #pins-view')).toBeVisible();
+  }
   const rows = at('#evidence .evidence-row[data-source]');
   const row = (ref) => at('#evidence .evidence-row[data-source="' + ref + '"]');
   const errors = [];
@@ -95,39 +98,42 @@ async function run(browser) {
   }
   const privateNote = 'Private pin note, kept out of model context.';
   await at('#results [data-ref="' + pin.ref + '"]').click();
-  await tab('pins');
+  await openShortlist();
   await at('.note textarea').fill(privateNote);
 
-  // Finish outside the original investigation. Its Agent view never renders this reply.
+  // Finish in the background while a different chat and its shortlist are visible.
   await send('Find the first precedent.');
   await expect(at('#active')).toBeVisible();
-  await tab('pins');
+  await openShortlist();
   await at('#new').click();
-  await tab('pins');
+  await openShortlist();
   release();
   await expect(at('#active')).toBeHidden({ timeout: 15000 });
   await expect(rows).toHaveCount(0);
   assert.deepEqual((await exported()).evidence, []);
   await at('#recent button').filter({ hasText: 'C35' }).click();
+  await expect(at('#evidence-panel #pins-view')).toBeVisible();
   await expect(rows).toHaveCount(1);
   await expect(row(lead.ref)).toBeVisible();
   const followup = await send('What else supports it?');
   assert.deepEqual(followup.evidence.map(identity), [identity(lead)]);
   const third = await send('Is there a better source?');
   assert.deepEqual(third.evidence.map(identity), [identity(lead), identity(extra)]);
-  await tab('pins');
+  await openShortlist();
   await expect(rows).toHaveCount(3);
   await expect(row(extra.ref)).toContainText('Complements');
   await expect(row(alternative.ref)).toContainText('Proposed replacement');
   await row(lead.ref).locator('.choose-source').click();
-  await tab('agent');
+  await expect(at('#agent-view .message.assistant').last()).toBeVisible();
+  await at('#panel-close').click();
+  await expect(at('#evidence-panel')).toBeHidden();
   const cited = at('.citations').filter({ hasText: extra.ref });
   await cited.locator('summary').click();
   await cited.locator('.choose-source').click();
   await at('#compare-open').click();
   await expect(at('.source-panel .reference')).toHaveText([lead.ref, extra.ref]);
   await at('#close').click();
-  await tab('pins');
+  await openShortlist();
   await expect(row(extra.ref).locator('.choose-source')).toHaveAttribute('aria-pressed', 'true');
   await expect(at('#pin-count')).toHaveText('1');
   checkEvidence(await exported(), false);
@@ -139,7 +145,7 @@ async function run(browser) {
   await expect(row(lead.ref)).toBeVisible();
   checkEvidence(await exported(), true);
   checkEvidence(await send('Check the preferred source.'), true);
-  await tab('pins');
+  await openShortlist();
   await prefer.click();
   await expect(row(alternative.ref)).toContainText('Proposed replacement');
 
@@ -150,7 +156,7 @@ async function run(browser) {
   assert.ok(!JSON.stringify(calls[9].history).includes(lead.ref));
   assert.ok(!JSON.stringify(calls).includes(privateNote));
   for (const payload of calls) assert.deepEqual(payload.pins, [pin.ref]);
-  await tab('pins');
+  await openShortlist();
   await expect(rows).toHaveCount(3);
   await expect(at('.note textarea')).toHaveValue(privateNote);
   const data = await exported();
@@ -173,7 +179,7 @@ async function run(browser) {
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 820 });
     await row(alternative.ref).scrollIntoViewIfNeeded();
-    for (const selector of ['#evidence', '#feed', 'main']) {
+    for (const selector of ['#evidence', '#evidence-panel', '#feed', 'main']) {
       const excess = await at(selector).evaluate((el) => el.scrollWidth - el.clientWidth);
       assert.ok(excess <= 2, selector + ' overflows by ' + excess + ' at ' + width);
     }
@@ -182,7 +188,7 @@ async function run(browser) {
   await at('#manage').click();
   await at('#body button').filter({ hasText: 'Start a fresh run' }).click();
   await expect(at('#crumb')).toContainText('Run 2');
-  await tab('pins');
+  await openShortlist();
   await expect(rows).toHaveCount(0);
   const fresh = await send('Start again.');
   assert.deepEqual(fresh.evidence, []);

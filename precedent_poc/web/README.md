@@ -29,17 +29,16 @@ A snapshot built with incompatible chemistry or RDKit must be rebuilt.
 
 ## Start a chat
 
-[New chat](http://127.0.0.1:8017/#chat) opens a blank conversation. Choose the kind of help you want
-above the message box. You can switch at any time and keep the conversation.
-
-| Mode | Try it |
-|---|---|
-| **General** | Ask a question such as “How do I distinguish yield from conversion?” or ask about a structure. |
-| **Conditions** | Enter a reaction and ask for experimental precedents, condition choices and uncertainties. |
-| **Retrosynthesis** | Enter a compound and ask for routes, alternatives or evidence for a particular step. |
+[New chat](http://127.0.0.1:8017/#chat) opens a single conversation. Type a
+question or paste SMILES. To get started, select **Find conditions**,
+**Plan a synthesis** or **Optimize a reaction** below the input. Each
+shortcut appends an editable request to the draft. Edit or remove it
+before you send. Continue with any follow-up in the same conversation.
+The agent receives your question without a task prefix. Earlier messages
+in saved chats retain their original task instructions.
 
 Paste a single SMILES on its own line. Use **Shift+Enter** for a new line
-and **Enter** to send. For example, try this in **Conditions**.
+and **Enter** to send. For example, try the following.
 
 ```text
 Ic1ccccc1.N1CCCCC1>>c1ccc(N2CCCCC2)cc1
@@ -50,21 +49,32 @@ The first structure in a chat can be attached after an earlier question.
 The local preview uses RDKit. If a short value is ambiguous, use the
 `SMILES:` prefix or click **Structure**. The editor accepts either kind of
 structure in the same field. **Use structure** attaches it without a model
-call. Sending a structure alone uses the selected mode's starter question.
-Each chat keeps one structure. Changing it through **Edit structure** opens
-a new chat and preserves the original history. The chosen mode is saved
-with each message. Conditions and Retrosynthesis add the task name to the
-question sent to the agent. General sends the question as written.
+call. Sending only a structure uses the conditions prompt for a reaction
+or the retrosynthesis prompt for a compound. Each chat keeps one target.
+Changing it through **Edit structure** starts a separate chat and preserves
+the original history.
 
-Open **Precedents** for local searches and **Shortlist** for saved
-records. The sidebar holds recent chats, **Examples** and **Reagents**. **Model and
-sources** (sliders beside Send) controls the model, thinking level and
-optional joint library access. **Web search** resets after each send.
-With `--no-agent`, submit a structure to open the local search and checks.
+## Work with tools
+
+Open the sidebar to **Search precedents**, look up a material in the
+**Reagent library** or start a screen in the [HTE designer](http://127.0.0.1:8017/#hte).
+The tool opens beside the current chat on wide screens. Expand the panel
+for more room. On smaller screens the tool temporarily covers the chat.
+Close it to return to your draft. Opening the library over a source record
+keeps the original source available underneath. **Add to chat draft** on a
+source in the active sample inserts its reference in an editable question.
+
+**Shortlist** in the header holds bookmarks, notes and retained evidence for
+this chat. The search filters and shortlist stay with the chat when you switch
+conversations. Choose **More examples** under a new chat for sample prompts,
+reaction searches and compounds. **Model and sources** beside Send controls the model, thinking
+level and optional joint library access. **Web search** resets after each send.
+With `--no-agent`, submit a structure to start a local search. Precedent
+search, saved sources, reagent lookup and HTE design all work without a model.
 
 ## Identify reagents and compare ligands
 
-Open [Reagents](http://127.0.0.1:8017/#reagents) or click an ingredient in
+Open the [Reagent library](http://127.0.0.1:8017/#reagents) or click an ingredient in
 a source record or a two-source comparison. Closing the library returns to
 that record. The library works locally with `--no-agent` and uses the
 [reagent PoC](../../reagent_poc/README.md) independently of the selected
@@ -92,9 +102,13 @@ precedent database.
   filter requires three experiments. **Linked products only** excludes
   proposals, ingredient-only matches and unverified graph leads.
   See [comparison methods and limitations](../../reagent_poc/SIMILARITY.md).
-- **Design HTE panel** starts from a supported lookup or its alternatives.
+- **HTE designer** in the sidebar opens directly to reference selection.
+  Identify the reference before choosing alternatives. You can also use
+  **Design HTE panel** from a supported lookup or its alternatives.
   Vary a ligand, base or primary solvent and set the total well budget
   including the reference. A preformed complex locks the precursor.
+  Choose a name under **Proposed materials** to jump to the corresponding
+  well and inspect the evidence behind the selection.
   **Balanced** mixes close, matched and diverse candidates. **Performance**
   uses historical LC area gains first, falling back to well frequency and
   then structural similarity. **Exploration** maximizes structural diversity.
@@ -171,19 +185,19 @@ required snapshots. Without the build, the base library still works.
 With the agent enabled, **Add to chat draft** appends an editable question
 to the current chat. You decide when to send it. Select a CAS number labeled
 `CAS 564483-18-7` or `cas:564483-18-7` in an answer to check it locally.
-All three chat modes can consult the local registry, catalog and Roche data
+The agent can consult the local registry, catalog and Roche data
 via `from access import reagents`. The helper omits private stock checks. Supplier links and Roche
 well references stay separate from saved precedent citations.
 
 The local session token protects every POST under `/api/reagents/`.
-`lookup`, `search`, `products`, `neighbors`, `hte`, `ligand`, `compare`, `coverage` and `queue`
+`lookup`, `search`, `products`, `neighbors`, `hte-contexts`, `hte`, `ligand`, `compare`, `coverage` and `queue`
 are read-only. Only `decide` appends to the local review ledger. Stale
 submissions receive HTTP 409. No endpoint accepts custom file paths or
 modifies precedent databases, registry definitions or supplier snapshots.
 
 ## Try retrosynthesis
 
-1. Choose **Retrosynthesis → Structure** or [open that editor directly](http://127.0.0.1:8017/#retro).
+1. Choose **Plan a synthesis → Structure** or [open that editor directly](http://127.0.0.1:8017/#retro).
    Adjust the port if needed. Pick an **Example** from the
    [27 archived products](../../examples/retro_target_list_20261218/targets.csv)
    or paste one product SMILES. Check the preview and click **Use structure**.
@@ -192,9 +206,9 @@ modifies precedent databases, registry definitions or supplier snapshots.
 2. The product view counts records with an exact product component and
    links up to five per available library. Open each source to see which
    step was reported. A match can concern a late modification only.
-3. In **Chat**, edit a suggested question or ask for alternatives, pivotal
+3. In your draft, edit the suggested request or ask for alternatives, pivotal
    evidence and unresolved steps. **Expanded conditions + patent routes**
-   defaults on in Retrosynthesis and for attached compounds when both snapshots
+   defaults on for attached compounds when both snapshots
    are installed. A manual choice persists in that chat. It
    gives the agent access to both libraries alongside the active database.
    The agent chooses its searches. **Web search** allows public
@@ -241,10 +255,10 @@ both checksums from `GET /api/workspace`. For named records, provide
 
 ## Try a condition search
 
-1. Choose **Examples → C35** in the sidebar to open the piperidine example
-   in **Precedents**. The structures
+1. Choose **More examples → C35** in a new chat to open the piperidine example
+   in **Search precedents**. The structures
    are drawn from the supplied molecules. Open the target for its SMILES
-   and graph edits. The sidebar has 12 example reactions.
+   and graph edits. The examples include 12 reactions.
 2. On these paired C–N questions, **Same N context** compares whether the
    reacting nitrogen was already attached to a carbonyl carbon. **Broader
    site** omits that constraint. On the full library, C35 returns 41 and
@@ -271,7 +285,7 @@ both checksums from `GET /api/workspace`. For named records, provide
    each component. Inferred input copies are labelled and left off the drawing.
    [Read the evidence and limitations](../SITE_EVIDENCE.md). Bookmark records
    into **Shortlist** and annotate them. They survive search changes.
-5. On the **Chat** tab, try asking for up to five distinct catalyst
+5. In the chat, try asking for up to five distinct catalyst
    systems supported by close examples. The question suggestions are
    editable. Nothing is sent until you submit. References in the response
    open their original records. The answer expands the first 20 verified
@@ -284,7 +298,7 @@ both checksums from `GET /api/workspace`. For named records, provide
    preferences and full source details for pinned records.
    Keep the full observation IDs when comparing snapshots.
 
-For your own question use **New chat → Conditions → Structure** or
+For your own question use **New chat → Find conditions → Structure** or
 [open the editor](http://127.0.0.1:8017/#conditions). Paste
 `reactants>>products` or `reactants>agents>products`. A resolved graph
 can seed one unambiguous element pair per edit kind. Review these broad
@@ -296,7 +310,7 @@ and 12,000 characters. Editing the structure starts a separate investigation.
 active sample before filters. The comparison uses all components on both
 sides, including multiplicity and specified stereochemistry. It ignores
 component order, atom map numbers and the middle agent field. These links
-also appear on the Chat tab. Open a record to check the original ingredients,
+appear below the target in the chat. Open a record to check the original ingredients,
 stages, publication and warnings. Multiple records can describe one system.
 Use **Copy local link** to reopen a source on this server with the same sample.
 
@@ -310,9 +324,9 @@ warnings, full identifiers and notes.
 
 1. Select **Compare** on one record. Choose a second from search results,
    bookmarks, agent citations or retained evidence. You can change pages,
-   filters and tabs between selections. Each search result keeps its own
+   filters and panels between selections. Each search result keeps its own
    site highlights.
-2. Click **Compare** in the bar above the message box to inspect the two
+2. Click **Compare** at the bottom of the panel or above the message box to inspect the two
    reactions and conditions. Expand **Target reaction** for context and
    **Original IDs** to check aliases. **Open source** shows the original
    record. Use **Back to comparison** to return. **Copy comparison link**
@@ -427,6 +441,7 @@ citations from their saved assistant messages.
 ```powershell
 python -m pytest -q precedent_poc/tests
 node precedent_poc/tests/web_chat.cjs
+node precedent_poc/tests/web_navigation.cjs
 node precedent_poc/tests/web_smoke.cjs
 node precedent_poc/tests/web_compare.cjs
 node precedent_poc/tests/web_reagents.cjs

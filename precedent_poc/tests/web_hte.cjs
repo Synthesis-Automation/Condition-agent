@@ -87,6 +87,70 @@ async function run(browser) {
   const config = await (await workspace).json();
   await expect(page.locator('#boot')).toBeHidden({ timeout: 75000 });
   if (config.agent) await page.locator('#question').fill('Keep this question.');
+
+  // The direct tool resolves the actual reference before designing a panel.
+  await page.locator('#hte-designer').click();
+  await expect(results.locator('[name=query]')).toBeVisible({ timeout: 75000 });
+  assert.equal(await dialog.evaluate(node => node.matches(':modal')), false);
+  await expect(dialog.locator('nav')).toBeHidden();
+  await expect(page.locator('#reagent-title')).toHaveText('HTE designer');
+  await shot('start');
+  const query = control('query');
+  await action('Start panel').click();
+  await expect(results).toContainText('Enter a material');
+  await query.fill('BINAP');
+  await query.press('Enter');
+  await expect(results.locator('.rg-main')).toContainText('ambiguous', { timeout: 75000 });
+  await expect(results.locator('.rg-section .rg-chip')).toHaveCount(2);
+  assert.equal(requests.length, 0);
+  // Editing invalidates the response even if the lookup finishes successfully.
+  let release;
+  const hold = new Promise(resolve => { release = resolve; });
+  await page.route('**/api/reagents/lookup', async route => {
+    await hold;
+    await route.continue();
+  }, { times: 1 });
+  const started = page.waitForRequest('**/api/reagents/lookup');
+  await query.fill('THF');
+  await query.press('Enter');
+  await started;
+  await query.fill('TMEDA');
+  const done = page.waitForResponse('**/api/reagents/lookup');
+  release();
+  await done;
+  await query.press('Enter');
+  await expect(results).toContainText('Choose which role');
+  assert.equal(requests.length, 0);
+  await back();
+  await expect(query).toHaveValue('TMEDA');
+  const direct = await build(() => action('XPhos Pd(crotyl)Cl').first().click());
+  assert.equal(direct.query, 'cas:1798782-02-1');
+  assert.equal(direct.precursor, 'Pd(crotyl)Cl');
+  await expect(control('precursor')).toBeHidden();
+  const proposals = results.locator('.rg-proposals');
+  const jumps = proposals.locator('.rg-jump:visible');
+  await expect(jumps).toHaveCount(Math.min(4, direct.wells.length));
+  if (direct.wells.length > 4) {
+    await proposals.getByRole('button', { name: 'Show all ' + direct.wells.length }).click();
+    await expect(jumps).toHaveCount(direct.wells.length);
+    await proposals.getByRole('button', { name: 'Show first 4' }).click();
+    await expect(jumps).toHaveCount(4);
+  }
+  await expect(jumps.nth(1)).toContainText(direct.wells[1].material.name);
+  await jumps.nth(1).click();
+  await expect(cards.nth(1)).toBeFocused();
+  await expect(cards.nth(1)).toBeInViewport();
+  await dialog.locator('.rg-expand').click();
+  await expect(dialog.locator('.rg-expand')).toHaveAttribute('aria-pressed', 'true');
+  await expect(cards).toHaveCount(direct.wells.length);
+  for (const n of [dialog, results, cards.first(), results.locator('.rg-hte-controls')])
+    assert.ok(await n.evaluate(node => node.scrollWidth <= node.clientWidth + 2));
+  await back();
+  await expect(query).toHaveValue('XPhos Pd(crotyl)Cl');
+  await page.locator('#reagent-close').click();
+  await expect(page.locator('#shell')).not.toHaveClass(/tool-wide/);
+  if (config.agent) await expect(page.locator('#question')).toHaveValue('Keep this question.');
+
   await page.locator('#reagents').click();
   const free = await build();
   assert.equal(free.objective, 'balanced');

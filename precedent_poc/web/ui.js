@@ -1,34 +1,19 @@
-// Optional conversation presets. Input type always comes from the submitted structure.
-export const chatModes = {
-  general: {
-    label: 'General', icon: 'chat', task: '',
-    heading: 'What are you working on?',
-    placeholder: 'Ask anything, or paste a reaction or compound SMILES',
-    examples: ['C35', 'W04'],
-    suggestions: [
-      'Describe this structure and highlight useful questions to investigate.',
-      'What related experiments have been reported? Cite the sources and flag gaps.',
-    ],
-  },
+// These are editable requests. The text in the composer is the whole task.
+export const starterPrompts = {
   conditions: {
-    label: 'Conditions', icon: 'flask', task: 'Reaction condition recommendation',
-    heading: 'Which reaction needs conditions?',
-    placeholder: 'Paste a reaction SMILES or ask for conditions',
-    examples: ['C35', 'S13', 'A12'],
-    suggestions: [
-      'Recommend conditions using the closest experimental precedents. Explain the evidence, differences and uncertainties.',
-      'Which nearby functional groups could change the choice of conditions?',
-    ],
+    title: 'Find conditions', icon: 'flask',
+    description: 'Use reported reactions to suggest a starting point.',
+    text: 'Recommend conditions using the closest experimental precedents. Explain the evidence, differences and uncertainties.',
   },
   retro: {
-    label: 'Retrosynthesis', icon: 'branch', task: 'Retrosynthesis',
-    heading: 'What would you like to synthesize?',
-    placeholder: 'Paste a target SMILES or ask for a synthesis route',
-    examples: ['W04', 'W14', 'W15'],
-    suggestions: [
-      'Propose two distinct retrosynthetic routes. Show the key steps and cite experimental evidence. Flag gaps and check stereochemistry.',
-      'Find experiments that construct the core of this product. Which bonds are formed in each example?',
-    ],
+    title: 'Plan a synthesis', icon: 'branch',
+    description: 'Compare routes and the evidence for each step.',
+    text: 'Propose two distinct retrosynthetic routes. Show the key steps and cite experimental evidence. Flag gaps and check stereochemistry.',
+  },
+  optimize: {
+    title: 'Optimize a reaction', icon: 'grid',
+    description: 'Choose what to vary in the next screen.',
+    text: 'Which factor should I vary first? Suggest a four-well screen including a reference. Explain the choice of alternatives and the evidence for each.',
   },
 };
 

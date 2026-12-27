@@ -432,7 +432,7 @@ function queue(data, params, actions) {
         if (focus) {
           const heading = detail.querySelector('h3');
           heading.focus({ preventScroll: true });
-          if (matchMedia('(max-width:720px)').matches) detail.scrollIntoView({ block: 'start' });
+          if (detail.offsetTop > list.offsetTop) detail.scrollIntoView({ block: 'start' });
           else heading.scrollIntoView({ block: 'nearest' });
         }
       };

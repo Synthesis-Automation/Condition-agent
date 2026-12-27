@@ -3,7 +3,7 @@ import {
   el,
   icon,
   icons,
-  chatModes,
+  starterPrompts,
   button,
   picture,
   modal,
@@ -25,6 +25,7 @@ import { reagentLibrary, ingredientButtons } from './reagents.js';
 
 const limit = 8;
 const compact = matchMedia('(max-width: 1000px)');
+const overlay = matchMedia('(max-width: 1130px)');
 const imageCache = new Map();
 const pendingStructures = new Map();
 // A pair is a temporary view. Keep it out of saved notes, exports and model turns.
@@ -42,9 +43,20 @@ let version = 0,
   evidenceVersion = 0;
 const api = (url, body, method) => request(url, config?.token, body, method);
 const openReagents = reagentLibrary(api, {
-  getDraftAction: () => config.agent ? addReagentDraft : null,
+  getDraftAction: () => config.agent ? addToolDraft : null,
   filterPrecedents,
+  onOpen: tool => {
+    reagentTool = ['designer', 'hte'].includes(tool) ? 'hte-designer' : 'reagents';
+    updateTools();
+  },
+  onClose: () => {
+    reagentTool = '';
+    updateTools();
+    if (!$('modal').open && document.activeElement === document.body)
+      ($('evidence-panel').hidden ? $('question') : $('panel-close')).focus({ preventScroll: true });
+  },
 });
+let reagentTool = '';
 const example = (id) => config.examples.find((item) => item.id === id);
 const defaults = (e) => ({ formed_bond: e.formed_bond, site: e.site });
 const activeExample = () => example(current.example);
@@ -59,8 +71,6 @@ const reagentScope = (row, library = activeLibrary()) =>
 const targetName = () => current.product ? 'Target product' : 'Target reaction';
 const hasBoth = () => !!(config.libraries.expanded && config.libraries.patents);
 const canAttach = i => !i.product && !i.smiles && !i.job && i !== running;
-const modeFor = i => Object.hasOwn(chatModes, i.mode) ? i.mode :
-  i.product ? 'retro' : i.smiles ? 'conditions' : 'general';
 const isBlank = (i) => !i.messages.length && !i.product && !i.smiles && !i.job &&
   !i.pins.length && !hasQuery(i.query) && !i.previous.length;
 const main = document.querySelector('main');
@@ -97,7 +107,7 @@ function save() {
 function sidebar(open) {
   $('shell').classList.toggle('open', compact.matches && open);
   $('shell').classList.toggle('minimal', !compact.matches && !open);
-  document.querySelector('main').inert = compact.matches && open;
+  main.inert = (compact.matches && open) || !$('tool-backdrop').hidden;
   $('toggle').setAttribute('aria-expanded', String(open));
 }
 function theme(dark) {
@@ -145,6 +155,18 @@ function navigation() {
 }
 function allExamples() {
   const body = modal('Examples');
+  if (config.agent) {
+    body.append(el('h3', '', 'Add a question to your draft'));
+    for (const prompt of [
+      'Which alternatives to XPhos have similar structures? Compare their experimental support and supplier references.',
+      'Check the reported conditions for the key step of each route. Which steps still need experimental evidence?',
+      'Design a four-well solvent screen with THF as the reference. Explain how each alternative was selected.',
+    ]) body.append(button(prompt, 'chat', () => {
+      close();
+      showPanel('agent');
+      appendDraft(prompt);
+    }, 'suggestion'));
+  }
   if (config.products?.length) {
     body.append(el('h3', '', 'Compounds'),
       button('Choose a target (' + config.products.length + ')', 'molecule',
@@ -166,6 +188,8 @@ function allExamples() {
 
 async function openItem(i) {
   close();
+  $('reagent-dialog').close();
+  resetWidth();
   $('notice').hidden = true;
   if (compact.matches) sidebar(false);
   current = i;
@@ -192,16 +216,18 @@ async function openItem(i) {
   manualRoutes(i, api, save);
   $('question').value = i.draft;
   $('input-error').textContent = '';
-  updateMode();
+  updateComposer();
   previewDraft();
   $('results').replaceChildren();
+  $('pins-view').scrollTop = 0;
   $('total').textContent = '';
   $('pages').replaceChildren();
   $('feed').scrollTop = 0;
   updateActive();
   updatePins();
   updateComparison();
-  selectTab(i.tab);
+  conversation();
+  showPanel(i.tab, false, false);
   if (!structure) return;
   $('molecule').replaceChildren(loading('Drawing target…'));
   try {
@@ -269,7 +295,6 @@ function repeat() {
   i.name = base + ' · Run ' + number;
   i.smiles = current.smiles;
   i.product = current.product;
-  i.mode = current.mode;
   i.both = current.both;
   i.query = { ...current.query };
   i.tab = config.agent ? 'agent' : 'search';
@@ -328,37 +353,24 @@ function manage() {
   body.append(el('div', 'actions', remove));
   input.select();
 }
-function updateMode() {
-  const mode = modeFor(current);
-  for (const b of $('modes').children)
-    b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
+function updateComposer() {
   const prompt = current.product || current.smiles || current.messages.length
-    ? 'Ask a question or add instructions…' : chatModes[mode].placeholder;
+    ? 'Ask a question or add instructions…' : 'Ask a chemistry question or paste SMILES…';
   $('question').placeholder = config.agent ? prompt : 'Paste a reaction or compound SMILES';
-  $('question').maxLength = 20000 - taskQuestion(mode, '').length;
-  $('both').checked = hasBoth() && (current.both ?? (mode === 'retro' || !!current.product));
+  $('both').checked = hasBoth() && (current.both ?? !!current.product);
   $('source-note').textContent = $('both').checked
     ? 'The agent can search both libraries and the active sample.'
     : 'Using the active sample only · ' + $('dataset-name').textContent;
   $('attach').title = current.product || current.smiles ? 'Edit structure' : 'Add a reaction or compound';
-  $('welcome').textContent = config.agent ? chatModes[mode].heading : 'Explore local precedents';
-  const starters = $('starters');
-  starters.replaceChildren();
-  for (const id of chatModes[mode].examples) {
-    const e = example(id) || config.products?.find(p => p.id === id);
-    if (!e) continue;
-    starters.append(button(e.family || e.scaffold,
-      e.family ? 'flask' : 'molecule', () => editTarget(e.smiles), 'starter'));
-  }
-  if (starters.childElementCount) starters.prepend(el('span', '', 'Try an example'));
+  $('welcome').textContent = config.agent ? 'What are you working on?' : 'Explore local precedents';
 }
 
 function updateLayout() {
-  const home = current.tab === 'agent' && !current.messages.length &&
-    !current.product && !current.smiles && !current.job;
+  const home = !current.messages.length && !current.product && !current.smiles && !current.job;
   main.classList.toggle('home', home);
-  $('manage').hidden = home && isBlank(current);
-  $('export').hidden = home && isBlank(current);
+  const empty = home && current.tab === 'agent' && isBlank(current);
+  $('manage').hidden = empty;
+  $('export').hidden = empty;
   resizeInput();
 }
 
@@ -414,7 +426,7 @@ function previewDraft() {
       if (current !== owner || draftStructure($('question').value)?.value !== value) return;
       const review = button(d.products ? 'Compound' : 'Reaction', '', () => editTarget(value), 'soft');
       review.prepend(picture(d.svg, value));
-      box.replaceChildren(review, button('Use structure', 'check', () => attach(d, modeFor(owner)), 'soft'));
+      box.replaceChildren(review, button('Use structure', 'check', () => attach(d), 'soft'));
       box.hidden = false;
     } catch {
       // Ordinary text may resemble SMILES. Show errors for explicit structures on submit.
@@ -422,14 +434,13 @@ function previewDraft() {
   }, 350);
 }
 
-function attach(data, mode, original = data.smiles) {
+function attach(data, original = data.smiles) {
   const smiles = data.smiles;
   const compound = !!data.products;
   const prior = current;
   const item = canAttach(prior) ? prior : newItem();
   const candidate = draftStructure(prior.draft);
   const match = (compound ? config.products : config.examples)?.find(e => e.smiles === smiles);
-  item.mode = mode;
   item.both = prior.both;
   item.structureStart = item.messages.length;
   if (candidate && [original, smiles].includes(candidate.value)) item.draft = candidate.question;
@@ -459,7 +470,7 @@ function attach(data, mode, original = data.smiles) {
   if (config.agent) $('question').focus();
 }
 
-function editTarget(initial = current.product || current.smiles || '', mode = modeFor(current)) {
+function editTarget(initial = current.product || current.smiles || '', kind = current.product ? 'retro' : '') {
   const body = modal('Reaction or compound');
   const input = el('textarea', 'mono');
   const error = el('p', 'error');
@@ -473,7 +484,7 @@ function editTarget(initial = current.product || current.smiles || '', mode = mo
   const groups = [
     ['Reactions', config.examples], ['Compounds', config.products || []],
   ];
-  if (mode === 'retro') groups.reverse();
+  if (kind === 'retro') groups.reverse();
   for (const [name, items] of groups) {
     if (!items.length) continue;
     const group = el('optgroup');
@@ -524,7 +535,7 @@ function editTarget(initial = current.product || current.smiles || '', mode = mo
             ' · Broken ' + (d.broken.join(', ') || '—') : 'Reaction · Bond changes unresolved';
         preview.replaceChildren(picture(d.svg, d.smiles), el('p', 'hint', label));
       } else if ((current.product || current.smiles) === smiles) close();
-      else attach(d, mode, initial);
+      else attach(d, initial);
     } catch (err) {
       if (id !== revision) return;
       preview.replaceChildren();
@@ -542,23 +553,62 @@ function editTarget(initial = current.product || current.smiles || '', mode = mo
   input.focus();
 }
 
-function selectTab(name, review = false) {
-  current.tab = name;
-  save();
-  updateLayout();
-  for (const btn of document.querySelectorAll('[data-view]')) {
-    const active = btn.dataset.view === name;
-    btn.classList.toggle('selected', active);
-    btn.setAttribute('aria-pressed', String(active));
-    $(btn.dataset.view + '-view').hidden = !active;
+// Search and bookmarks belong to the chat. The reagent tools temporarily
+// cover that panel and leave its results, scroll position and filters intact.
+function updateTools() {
+  const reagent = $('reagent-dialog');
+  const usingLibrary = reagent.open && !reagent.matches(':modal');
+  const panel = $('evidence-panel');
+  panel.hidden = usingLibrary || current.tab === 'agent';
+  const floating = overlay.matches && (usingLibrary || !panel.hidden);
+  $('tool-backdrop').hidden = !floating;
+  main.inert = floating || $('shell').classList.contains('open');
+  $('sidebar').inert = floating;
+  for (const b of document.querySelectorAll('#tools button, [data-view="pins"]')) {
+    const active = usingLibrary ? b.id === reagentTool : b.dataset.view === current.tab;
+    b.classList.toggle('selected', active);
+    b.setAttribute('aria-expanded', String(active));
+    b.setAttribute('aria-pressed', String(active));
   }
-  $('filter').hidden = name !== 'search';
-  if (name === 'search') loadPage(offset);
-  if (name === 'pins') {
+  updateLayout();
+}
+
+function resetWidth() {
+  $('shell').classList.remove('tool-wide');
+  $('panel-expand').setAttribute('aria-pressed', 'false');
+  $('panel-expand').title = 'Expand panel';
+  $('panel-expand').setAttribute('aria-label', 'Expand panel');
+}
+
+function showPanel(name, review = false, focus = true) {
+  if (compact.matches) sidebar(false);
+  $('reagent-dialog').close();
+  current.tab = ['search', 'pins'].includes(name) ? name : 'agent';
+  const search = current.tab === 'search', pins = current.tab === 'pins';
+  $('panel-title').textContent = search ? 'Search precedents' : 'Shortlist';
+  $('total').hidden = !search;
+  $('search-view').hidden = !search;
+  $('pins-view').hidden = !pins;
+  if (search || pins) $('evidence-panel').append($('compare-bar'));
+  else {
+    $('active').before($('compare-bar'));
+    resetWidth();
+  }
+  updateTools();
+  if (search && !$('results').childElementCount) loadPage(offset);
+  if (pins) {
     shortlist();
     showEvidence(current, 0, review);
   }
-  if (name === 'agent') conversation();
+  if (focus && !$('modal').open) {
+    (search ? $('filter') : pins ? $('panel-close') : $('question')).focus({ preventScroll: true });
+  }
+  save();
+}
+
+function dismissTool() {
+  if ($('reagent-dialog').open) $('reagent-dialog').close();
+  else if (current.tab !== 'agent') showPanel('agent');
 }
 
 function hasQuery(q) {
@@ -576,12 +626,17 @@ function changeQuery(q) {
 function tools() {
   const e = activeExample(),
     q = current.query;
+  const active = hasQuery(q);
+  $('search-intro').hidden = active;
+  $('search-examples').hidden = active;
+  $('single-option').hidden = !active;
+  $('filter').querySelector('span').textContent = active ? 'Filters' : 'Set filters';
   $('scope').hidden = !(e && e.broad !== e.site && [e.broad, e.site].includes(q.site));
   $('specific').setAttribute('aria-pressed', String(e?.site === q.site));
   $('broad').setAttribute('aria-pressed', String(e?.broad === q.site));
   $('single').checked = !!q.single_stage;
   $('query').disabled = true;
-  $('query').hidden = !hasQuery(q);
+  $('query').hidden = !active;
 }
 
 function showQuery(code, query) {
@@ -695,6 +750,7 @@ function showFilters() {
 async function loadPage(start) {
   const generation = ++queryVersion;
   offset = start;
+  $('search-view').scrollTop = 0;
   tools();
   const results = $('results'),
     count = $('total'),
@@ -702,14 +758,7 @@ async function loadPage(start) {
   pagination.replaceChildren();
   count.textContent = '';
   if (!hasQuery(current.query)) {
-    results.replaceChildren(
-      empty(
-        'Choose a search',
-        'Use a reaction site, a molecule or a recorded ingredient.',
-        button('Set filters', 'filter', showFilters, 'secondary'),
-        button('Browse examples', 'grid', allExamples, 'soft'),
-      ),
-    );
+    results.replaceChildren();
     return;
   }
   results.replaceChildren(loading('Checking the local sample…'));
@@ -975,6 +1024,16 @@ async function inspect(ref, site, returnToPair, library, checksum) {
       secondary ? '' : bookmark(row, true),
     );
     body.replaceChildren(meta, picture(row.svg, row.smiles));
+    if (config.agent && !secondary) {
+      const error = el('span', 'error');
+      meta.append(button('Add to chat draft', 'chat', () => {
+        try {
+          addToolDraft('Review the reported conditions in ' + row.ref + ' and explain their relevance to my question.');
+        } catch (e) {
+          error.textContent = e.message;
+        }
+      }, 'secondary'), error);
+    }
     if (row.bonds?.length) {
       const positions = (pair) => pair.map(([s, c, i]) => s + '[' + c + ', ' + i + ']').join(' – ');
       body.append(el('h3', '', row.bonds.length === 1 ? 'Matched bond' : 'Matched bonds'));
@@ -1066,7 +1125,7 @@ async function shortlist() {
       empty(
         'Your shortlist is empty',
         'Bookmark a record to keep its source and conditions across searches.',
-        button('Browse precedents', 'stack', () => selectTab('search'), 'secondary'),
+        button('Browse precedents', 'stack', () => showPanel('search'), 'secondary'),
       ),
     );
     return;
@@ -1371,9 +1430,10 @@ function conversation() {
   const view = $('agent-view');
   view.replaceChildren();
   if (!current.messages.length) {
-    const mode = modeFor(current);
     if (!current.product && !current.smiles) return;
-    const prompts = chatModes[mode].suggestions;
+    const prompts = current.product
+      ? [starterPrompts.retro.text, 'Find experiments that construct the core of this product. Which bonds are formed in each example?']
+      : [starterPrompts.conditions.text, starterPrompts.optimize.text];
     if (config.agent) {
       view.append(el('h3', '', 'Try asking'));
       for (const suggestion of prompts)
@@ -1381,11 +1441,7 @@ function conversation() {
           button(
             suggestion,
             'spark',
-            () => {
-              $('question').value = suggestion;
-              $('question').dispatchEvent(new Event('input'));
-              $('question').focus();
-            },
+            () => appendDraft(suggestion),
             'suggestion',
           ),
         );
@@ -1394,28 +1450,33 @@ function conversation() {
         empty(
           'Agent unavailable',
           config.reason,
-          button('Explore the database', 'stack', () => selectTab('search'), 'secondary'),
+          button('Explore the database', 'stack', () => showPanel('search'), 'secondary'),
         ),
       );
     return;
   }
   for (const [index, entry] of current.messages.entries()) {
     const item = el('div', 'message ' + entry.role, entry.text);
-    if (entry.role === 'user' && entry.mode && entry.mode !== 'general')
-      item.prepend(el('span', 'message-mode', chatModes[entry.mode].label));
+    if (entry.role === 'user' && previousTasks[entry.mode])
+      item.prepend(el('span', 'message-mode', previousTasks[entry.mode].label));
     view.append(item);
     if (entry.role === 'assistant')
       showMessage(item, entry, index >= (current.structureStart || 0) ? current.product : '');
   }
   const count = retained(current).length;
   if (count) {
-    view.append(button('Review retained evidence · ' + count, 'history', () => selectTab('pins', true), 'soft evidence-link'));
+    view.append(button('Review retained evidence · ' + count, 'history', () => showPanel('pins', true), 'soft evidence-link'));
   }
   if (current.job) view.append(loading('Waiting for the local agent…'));
 }
-function taskQuestion(mode, text) {
-  const task = chatModes[mode]?.task;
-  return task ? '[' + task + ']\n' + text : text;
+// Recreate the original instructions only for messages sent with the old presets.
+const previousTasks = {
+  conditions: { label: 'Conditions', task: 'Reaction condition recommendation' },
+  retro: { label: 'Retrosynthesis', task: 'Retrosynthesis' },
+};
+function historyText(entry) {
+  const task = previousTasks[entry.mode]?.task;
+  return task ? '[' + task + ']\n' + entry.text : entry.text;
 }
 
 async function send(evt) {
@@ -1423,27 +1484,25 @@ async function send(evt) {
   let question = $('question').value.trim();
   if (checking || running || !question) return;
   if (question.length > $('question').maxLength) {
-    $('input-error').textContent = 'Shorten this message to fit the selected mode.';
+    $('input-error').textContent = 'Shorten this message to 20,000 characters.';
     return;
   }
   const candidate = draftStructure(question);
   const owner = current;
-  const mode = modeFor(owner);
   if (candidate) {
     checking = true;
     clearTimeout(previewTimer);
     updateActive();
     try {
       const data = await readStructure(candidate.value);
-      if (current !== owner || !canAttach(owner) || question !== $('question').value.trim() ||
-          modeFor(owner) !== mode) return;
-      attach(data, mode);
-      question = candidate.question || chatModes[mode].suggestions[0];
+      if (current !== owner || !canAttach(owner) || question !== $('question').value.trim()) return;
+      attach(data);
+      question = candidate.question || (data.products ? starterPrompts.retro : starterPrompts.conditions).text;
       if (!config.agent) return;
       $('question').value = current.draft = question;
       save();
     } catch (err) {
-      if (current !== owner || question !== $('question').value.trim() || modeFor(owner) !== mode) return;
+      if (current !== owner || question !== $('question').value.trim()) return;
       if (candidate.explicit || err.status !== 422) {
         $('input-error').textContent = err.message;
         return;
@@ -1459,7 +1518,7 @@ async function send(evt) {
   }
   const i = current;
   const payload = {
-    question: taskQuestion(mode, question),
+    question,
     smiles: i.smiles,
     product: i.product || '',
     live_literature: $('live').checked,
@@ -1472,7 +1531,7 @@ async function send(evt) {
     history: i.messages
       .filter((m) => m.role !== 'error')
       .slice(-12)
-      .map((m) => ({ role: m.role, text: taskQuestion(m.mode, m.text).slice(0, 6000) })),
+      .map((m) => ({ role: m.role, text: historyText(m).slice(0, 6000) })),
   };
   running = i;
   $('stop').disabled = true;
@@ -1482,11 +1541,10 @@ async function send(evt) {
     payload.evidence = retained(i).map(({ ref, id, links }) => ({ ref, id, links }));
     const { job } = await api('turn', payload);
     i.job = job;
-    i.draft = '';
+    if (i.draft.trim() === question) i.draft = '';
     if (['New chat', 'New investigation'].includes(i.name)) i.name = question.slice(0, 45);
     i.messages.push({
       role: 'user',
-      mode,
       text: question,
       job,
       model: payload.model,
@@ -1497,14 +1555,14 @@ async function send(evt) {
       pins: payload.pins,
       search: payload.search,
     });
-    i.tab = 'agent';
     if (i === current) {
       $('live').checked = false;
       $('live-note').hidden = true;
       $('detected').hidden = true;
-      $('question').value = '';
-      resizeInput();
-      selectTab('agent');
+      $('question').value = i.draft;
+      updateComposer();
+      updateLayout();
+      conversation();
       $('feed').scrollTop = $('feed').scrollHeight;
     }
     save();
@@ -1565,7 +1623,7 @@ async function poll(i) {
   save();
   navigation();
   updateActive();
-  if (i === current && i.tab === 'agent') {
+  if (i === current) {
     conversation();
     $('agent-view').querySelector('.message:last-of-type')?.scrollIntoView({ block: 'start' });
   } else notice('Turn finished in ' + i.name);
@@ -1586,7 +1644,7 @@ async function stop() {
 
 function filterPrecedents(identifier) {
   $('reagent-dialog').close();
-  if (current.tab !== 'search') selectTab('search');
+  if (current.tab !== 'search') showPanel('search');
   showFilters();
   $('more-filters').open = true;
   const field = $('filters').elements.ingredient;
@@ -1594,16 +1652,24 @@ function filterPrecedents(identifier) {
   field.focus();
 }
 
-function addReagentDraft(text) {
+function appendDraft(text) {
   const input = $('question');
-  const next = [input.value, text].filter(Boolean).join('\n\n');
-  if (next.length > input.maxLength) throw new Error('Shorten the chat draft before adding this question.');
-  $('reagent-dialog').close();
-  close();
-  selectTab('agent');
+  const next = [input.value.trimEnd(), text].filter(Boolean).join('\n\n');
+  if (next.length > input.maxLength) {
+    notice('Shorten the chat draft before adding this request.');
+    return;
+  }
   input.value = next;
   input.dispatchEvent(new Event('input'));
   input.focus();
+}
+
+function addToolDraft(text) {
+  if ($('question').value.length + text.length + 2 > $('question').maxLength)
+    throw new Error('Shorten the chat draft before adding this question.');
+  close();
+  showPanel('agent');
+  appendDraft(text);
 }
 
 function connect() {
@@ -1612,7 +1678,6 @@ function connect() {
     const blank = saved.find(i => isBlank(i) && !i.draft && i.name === 'New chat');
     const i = blank || newItem();
     i.tab = 'agent';
-    i.mode = 'general';
     delete i.both;
     openItem(i);
     $('question').focus();
@@ -1620,22 +1685,22 @@ function connect() {
   $('manage').onclick = manage;
   $('edit').onclick = () => editTarget();
   $('attach').onclick = () => editTarget(draftStructure($('question').value)?.value);
-  for (const [key, mode] of Object.entries(chatModes)) {
-    const b = button(mode.label, mode.icon, () => {
-      current.mode = key;
-      updateMode();
-      if (current.tab === 'agent' && !current.messages.length) conversation();
-      save();
-      $('question').focus();
-    });
-    b.dataset.mode = key;
-    b.title = mode.task || 'Ask any question';
-    $('modes').append(b);
+  if (config.agent) {
+    for (const [key, prompt] of Object.entries(starterPrompts)) {
+      const b = button(prompt.title, prompt.icon, () => appendDraft(prompt.text), 'starter');
+      b.dataset.prompt = key;
+      b.append(el('small', '', prompt.description));
+      $('prompts').append(b);
+    }
+  } else {
+    $('prompt-label').textContent = 'Local tools';
+    $('prompts').append(button('Search precedents', 'stack', () => showPanel('search'), 'secondary'));
+    $('all').textContent = 'Browse examples';
   }
   $('live').onchange = () => { $('live-note').hidden = !$('live').checked; };
   $('both').onchange = () => {
     current.both = $('both').checked;
-    updateMode();
+    updateComposer();
     save();
   };
   $('scheme').onclick = showTarget;
@@ -1643,10 +1708,19 @@ function connect() {
   $('dataset').onclick = dataInfo;
   $('info').onclick = shareInfo;
   $('all').onclick = allExamples;
-  $('reagents').onclick = () => {
-    if (compact.matches) sidebar(false);
-    openReagents();
+  $('search-examples').onclick = allExamples;
+  $('reagents').onclick = () => openLibrary('lookup');
+  $('hte-designer').onclick = () => openLibrary('designer');
+  $('panel-close').onclick = dismissTool;
+  $('tool-backdrop').onclick = dismissTool;
+  $('panel-expand').onclick = () => {
+    const wide = $('shell').classList.toggle('tool-wide');
+    $('panel-expand').setAttribute('aria-pressed', String(wide));
+    $('panel-expand').title = wide ? 'Restore panel width' : 'Expand panel';
+    $('panel-expand').setAttribute('aria-label', $('panel-expand').title);
   };
+  overlay.onchange = updateTools;
+  new ResizeObserver(resizeInput).observe($('composer'));
   $('toggle').onclick = () => sidebar($('toggle').getAttribute('aria-expanded') !== 'true');
   $('veil').onclick = () => sidebar(false);
   $('theme').onclick = () => {
@@ -1668,9 +1742,11 @@ function connect() {
       close();
   };
   document.addEventListener('keydown', (evt) => {
-    if (evt.key === 'Escape' && compact.matches && !$('modal').open) sidebar(false);
+    if (evt.key !== 'Escape' || evt.defaultPrevented || document.querySelector(':modal, :popover-open')) return;
+    if ($('shell').classList.contains('open')) sidebar(false);
+    else dismissTool();
   });
-  document.querySelectorAll('[data-view]').forEach((b) => (b.onclick = () => selectTab(b.dataset.view)));
+  document.querySelectorAll('[data-view]').forEach((b) => (b.onclick = () => showPanel(b.dataset.view)));
   $('filter').onclick = showFilters;
   $('single').onchange = (evt) => changeQuery({ ...current.query, single_stage: evt.target.checked });
   $('specific').onclick = () => changeQuery({ ...current.query, site: activeExample().site });
@@ -1704,12 +1780,18 @@ function connect() {
   $('effort').onchange = () => write('pl-model', [$('model').value, $('effort').value]);
 }
 
+function openLibrary(tool) {
+  if (compact.matches) sidebar(false);
+  resetWidth();
+  openReagents(tool === 'lookup' ? undefined : {}, null, tool);
+}
+
 function openLinkedRecord() {
-  if (['#reagents', '#coverage', '#review', '#proposals', '#gaps'].includes(location.hash)) {
+  if (['#reagents', '#hte', '#coverage', '#review', '#proposals', '#gaps'].includes(location.hash)) {
     const tool = location.hash.slice(1);
     history.replaceState(null, '', location.pathname + location.search);
     if (compact.matches) sidebar(false);
-    if (tool === 'reagents') openReagents();
+    if (tool === 'reagents' || tool === 'hte') openLibrary(tool === 'hte' ? 'designer' : 'lookup');
     else if (tool === 'proposals' || tool === 'gaps') openReagents({ kind: tool }, null, 'review');
     else openReagents({}, null, tool);
     return;
@@ -1723,9 +1805,8 @@ function openLinkedRecord() {
     const mode = location.hash.slice(1);
     history.replaceState(null, '', location.pathname + location.search);
     if (!isBlank(current) || current.draft) openItem(newItem());
-    current.mode = mode;
-    updateMode();
-    selectTab('agent');
+    showPanel('agent');
+    if (config.agent) appendDraft(starterPrompts[mode].text);
     editTarget('', mode);
     return;
   }
@@ -1754,7 +1835,7 @@ async function start() {
   $('dataset-size').textContent = config.dataset.rows.toLocaleString() + ' records';
   $('connection').classList.add('on');
   document.querySelector('.bottom').hidden = false;
-  for (const id of ['settings', 'web-option', 'modes']) $(id).hidden = !config.agent;
+  for (const id of ['settings', 'web-option']) $(id).hidden = !config.agent;
   $('manual').hidden = config.agent;
   if (config.agent) {
     const [model, effort] = read('pl-model') || ['', ''];

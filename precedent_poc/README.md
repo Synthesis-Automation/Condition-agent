@@ -44,9 +44,12 @@ From the repository root, start [Precedent Lab](web/README.md) with
 Use `--no-agent` for local search and source review without Codex.
 To start with a specific snapshot, see [Choose a dataset](#choose-a-dataset).
 
-Start a **New chat**. **General** accepts an open question. Choose
-**Conditions** to ask for reaction conditions or **Retrosynthesis** for
-a route proposal. All three use the [same input](web/README.md#start-a-chat).
+Start a **New chat** and ask a question. Optional prompts for **Find
+conditions**, **Plan a synthesis** and **Optimize a reaction** insert
+editable text in the [same input](web/README.md#start-a-chat). Open
+**Search precedents**, **Reagent library** or **HTE designer** from the
+sidebar to work alongside the conversation. **Shortlist** in the header
+holds saved sources for this chat.
 Paste a reaction or compound SMILES on its own line and add a question
 on another line. **Structure** opens the shared editor and example list.
 Only sending a message starts a model call.
@@ -55,10 +58,10 @@ For [retrosynthesis tests](web/README.md#try-retrosynthesis), select a
 target under **Structure** and click **Use structure**. Ask for routes
 or check pasted steps locally. **Web search** is optional for each message.
 
-Try **Examples → C35**. Choose **Compare** on two sources, then **Compare** above
-the message box. Switch site queries between selections to inspect different
+Try **More examples → C35**. Choose **Compare** on two sources, then **Compare** at the
+bottom of the panel. Switch site queries between selections to inspect different
 local environments. **Original IDs** shows the identifiers of each component.
-In **Chat**, choose a question or write your own.
+In the chat, choose a question or write your own.
 After a follow-up, open **Shortlist → Evidence across answers** to compare
 all retained sources. The [follow-up study](ACCUMULATION.md) shows what
 changed in three fresh searches and a replay of earlier investigations.

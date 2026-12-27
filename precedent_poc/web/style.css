@@ -42,7 +42,32 @@ button.primary:hover:not(:disabled) {background: #056156}
 .accent, button.soft:hover {color: var(--accent)}
 .right {margin-left: auto}
 .sr {position: absolute; clip-path: inset(100%); width: 1px; height: 1px; overflow: hidden}
-#shell {display: grid; grid-template-columns: 252px minmax(0,1fr); height: 100vh; height: 100dvh; overflow: hidden}
+#shell {
+  --rail:242px;
+  --tool-width:clamp(430px,36vw,620px);
+  display:grid; grid-template-columns:var(--rail) minmax(0,1fr) auto; grid-template-rows:minmax(0,1fr);
+  height:100vh; height:100dvh; overflow:hidden;
+}
+#shell.tool-wide {--tool-width:min(960px,calc(100vw - var(--rail) - 392px))}
+main {grid-column:2; container:chat / inline-size}
+#evidence-panel, #reagent-dialog:not(:modal) {grid-column:3; z-index:4}
+#evidence-panel {container:evidence / inline-size; display:flex; flex-direction:column; min-height:0;
+  width:var(--tool-width); border-left:1px solid var(--line); background:var(--bg)}
+#evidence-panel header {padding:12px 16px; border-bottom:1px solid var(--line); min-height:61px}
+#evidence-panel header h2 {font-size:18px}
+#evidence-panel #compare-bar {margin:8px 12px}
+#search-view, #pins-view {flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain;
+  padding:0 16px 16px; scrollbar-width:thin}
+#panel-expand[aria-pressed=true], button[data-view="pins"].selected {color:var(--accent); background:var(--dim)}
+button[data-view="pins"] {flex-shrink:0; white-space:nowrap; border-color:var(--line)}
+#pin-count {background:var(--dim); color:var(--accent)}
+#tool-backdrop {position:fixed; z-index:3; inset:0; border-radius:0}
+#tool-backdrop, #tool-backdrop:hover {background:#0b1c255c}
+@media (max-width:1130px) {
+  #evidence-panel {position:fixed; inset:0 0 0 auto; width:min(540px,100%); box-shadow:-8px 0 36px #07182017}
+  #panel-expand {display:none}
+  #panel-close {margin-left:auto}
+}
 #sidebar {display: flex; flex-direction: column; min-width: 0; padding: 0 15px 14px;
   background: var(--side); border-right: 1px solid var(--line); overflow: hidden}
 #veil {display:none}
@@ -79,7 +104,7 @@ main {min-height: 0; min-width: 0; display: flex; flex-direction: column}
 #feed {overflow-y:auto; flex:1; min-height:0; scroll-padding: 12px; scrollbar-width:thin}
 .page,.wrap {max-width: 1060px; margin: auto; padding-inline: var(--gutter)}
 .page {padding-top: 25px; padding-bottom: 22px}
-.target-row,.target-row>div,.tools,#tabs,#tabs nav,#pages,.options,.actions,.check,#active,.pair,.flex {
+.target-row,.target-row>div,.tools,#pages,.options,.actions,.check,#active,.pair,.flex {
   display:flex; align-items:center; gap:10px
 }
 .target-row {margin-bottom: 15px}
@@ -100,14 +125,13 @@ main {min-height: 0; min-width: 0; display: flex; flex-direction: column}
 #target-records button {font:12.5px Consolas,monospace; color:var(--accent); min-height:27px;
   border:1px solid var(--strong); padding:3px 8px; background:var(--card)}
 #target-records button:hover {border-color:var(--accent)}
-#tabs {min-width:0}
-#tabs nav {gap:4px}
-#tabs nav button {font-size:13px; font-weight:500; color:var(--sub); gap:6px; white-space:nowrap}
-#tabs nav button.selected {color:var(--accent); background:var(--dim)}
 .count {font-size: 11.5px; border-radius: 6px; padding: 1px 6px; color:var(--sub); background:var(--hover); font-weight:650;}
 .count:empty {display:none}
 .selected .count {background:var(--selection); color:var(--accent)}
 #filter {min-height:30px}
+#search-intro {padding:40px 10px 6px; text-align:center}
+#search-intro p {margin:8px auto 0; color:var(--sub); max-width:330px}
+#search-intro:not([hidden]) + .tools {justify-content:center}
 .tools {min-height: 61px; gap: 6px; flex-wrap:wrap; padding-block: 9px}
 .segmented {border-radius: 8px; background:var(--side); padding: 3px; display: flex; gap: 2px}
 .segmented button {border-radius:6px; min-height:27px; padding: 4px 10px; font-size:12px; color:var(--sub); line-height: 1.25}
@@ -158,6 +182,7 @@ button.row:focus-visible {outline-offset:-3px}
 .empty h2 {color: var(--ink)}
 .empty button {margin:4px;}
 #shortlist>p, #agent-view>p {font-size:13px; color:var(--sub); padding:17px 0}
+#agent-view>h3:first-child {margin:16px 0 5px}
 .evidence-link {margin-top:14px}
 #evidence {margin:8px 0 24px; overflow-wrap:anywhere; scroll-margin-top:12px}
 #evidence h3 {font-size:16px; margin:14px 0 5px}
@@ -185,21 +210,21 @@ button.row:focus-visible {outline-offset:-3px}
 .wrap {max-width:880px}
 main.home {overflow-y:auto}
 .home #feed, main:not(.home) #welcome, main:not(.home) #starters {display:none}
-.home .bottom {margin-block:auto; padding-block:40px clamp(48px,15vh,160px)}
-.home .top {border-color:transparent}
+.home .bottom {margin-block:auto; padding-block:30px clamp(36px,10vh,110px)}
+.home #question {min-height:72px}
 #welcome {font-size:clamp(26px,3vw,35px); text-align:center; font-weight:600;
   line-height:1.2; letter-spacing:-1.1px; margin-bottom:28px}
-#modes, #starters {display:flex; align-items:center; gap:5px; flex-wrap:wrap}
-#modes {margin-bottom:10px}
-.home #modes, #starters {justify-content:center}
-.home #modes {margin-bottom:17px}
-#modes button, #starters button {font-size:13px; font-weight:500; border-radius:20px;
-  color:var(--sub); gap:6px; padding:7px 13px}
-#modes button[aria-pressed=true] {background:var(--selection); color:var(--accent); font-weight:600}
-#starters {font-size:13px; margin:19px 0 0; color:var(--sub); gap:8px}
-#starters>span {margin-right:4px}
-#starters button {border:1px solid var(--line); font-weight:450; color:var(--ink)}
-#starters svg {color:var(--accent)}
+#starters {margin-top:20px; font-size:13px; color:var(--sub)}
+#all {color:var(--accent); padding-inline:6px; font-weight:550}
+#prompts {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin-top:7px}
+.starter {display:flex; flex-direction:column; align-items:start; justify-content:start; text-align:left;
+  color:var(--ink); background:var(--card); padding:15px 16px; gap:5px; font-size:14px; font-weight:600;
+  border:1px solid var(--line); border-radius:10px}
+.starter svg {color:var(--accent); margin-bottom:8px}
+.starter small {font-size:13px; font-weight:400; line-height:1.45; color:var(--sub)}
+.starter:hover {border-color:var(--strong)}
+#prompts:has(> :only-child) {grid-template-columns:1fr}
+#manual {margin-top:12px}
 #composer {border:1px solid var(--strong); background:var(--card); box-shadow:var(--shadow);
   border-radius:22px; padding:16px 13px 10px}
 #composer:focus-within {border-color:var(--accent)}
@@ -324,7 +349,7 @@ summary {cursor:pointer; color:var(--accent); padding-block:5px; font-size:13px;
   padding:11px 17px; border-radius:9px; box-shadow:var(--shadow); max-width:90vw; width:max-content; font-size:13px}
 #notice button {color:#85ecd5; padding:0 6px; min-height:20px}
 @media(min-width:1001px) {
-  #shell.minimal {grid-template-columns:0 minmax(0,1fr)}
+  #shell.minimal {--rail:0px}
   .minimal #sidebar {display:none}
 }
 @media(max-width:1000px) {
@@ -342,7 +367,7 @@ summary {cursor:pointer; color:var(--accent); padding-block:5px; font-size:13px;
 }
 @media(max-width:650px) {
   :root {--gutter:15px}
-  #tabs nav button>svg, #filter span, #query svg {display:none}
+  #query svg {display:none}
   .top {min-height:49px; padding:0 10px; gap:6px}
   .top button, #filter {padding: 6px; border:0}
   .page {padding-top:15px}
@@ -354,39 +379,33 @@ summary {cursor:pointer; color:var(--accent); padding-block:5px; font-size:13px;
   #molecule img {width:98%; height:99px; margin: 7px auto 0}
   .scheme .kicker {font-size:9px; top:8px; left:11px}
   .scheme .expand {top:8px; right:9px}
-  .top {flex-wrap:wrap; min-height:auto; padding-block:7px; gap:4px}
-  #tabs {order:5; width:100%}
-  #tabs nav {gap:1px; width:100%; justify-content:space-between}
-  #tabs nav button {font-size:13px; gap:4px; padding-inline:7px}
-  #export {margin-left:auto}
+  .top {min-height:auto; padding-block:7px; gap:4px}
   .crumb {flex:1}
-  #filter {gap:0; margin-bottom:0}
-  .home .bottom {padding-block:15px 10vh}
+  .home .bottom {padding-block:18px 5vh}
   #welcome {margin-bottom:20px}
-  #modes {gap:2px; justify-content:center}
-  #modes button {font-size:12px; gap:4px; padding:6px 9px}
-  #modes svg {display:none}
-  #starters>span {width:100%; text-align:center}
-  #starters button {font-size:12px; padding:6px 9px}
   #attach, #web-option, #settings {font-size:12px; padding:6px; gap:4px}
   .tools {gap: 5px; min-height:43px; padding:8px 0}
   .segmented button {font-size:11.5px; padding:4px 7px}
   .check {font-size:12px}
   #query {font-size:12px; padding:3px}
+}
+@container evidence (max-width:680px) {
   .record {grid-template-columns:minmax(0,1fr)}
   .record-tools {flex-direction:row-reverse; gap:6px; align-items:center; padding:0 8px 5px}
   .record-tools .show-ids {margin-right:auto}
   .row {display:flex; gap:6px; flex-direction:column; padding:10px 13px 5px; align-items:stretch}
   .mini {height:84px; padding:0 10px;}
-  .evidence-row>.flex,.citations .flex {flex-wrap:wrap; gap:2px 6px}
-  .evidence-row .cite-title,.citations .cite-title {flex:1 0 100%}
-  .evidence-row .pin,.citations .pin {margin-left:auto}
+  .evidence-row>.flex {flex-wrap:wrap; gap:2px 6px}
+  .evidence-row .cite-title {flex:1 0 100%}
+  .evidence-row .pin {margin-left:auto}
   #compare-bar {padding:6px}
   #compare-refs {gap:4px}
   #compare-refs button {font-size:11.5px}
   #compare-open {padding:6px 8px}
   .labels {font-size:13px;}
   .source {font-size:12px;}
+}
+@media(max-width:650px) {
   .bottom {padding-bottom:max(10px,env(safe-area-inset-bottom))}
   #composer {padding:10px 10px 7px 12px}
   #question {font-size:14px; max-height:88px}
@@ -402,11 +421,7 @@ summary {cursor:pointer; color:var(--accent); padding-block:5px; font-size:13px;
   #pages button {padding:5px}
 }
 @media(max-width:370px) {
-  #modes button {font-size:11.5px; padding-inline:6px}
-  #tabs nav {gap:0}
   #attach, #web-option, #settings {padding-inline:4px}
-  #tabs nav button {padding-inline:3px}
-  #tabs nav button {font-size:12px}
   .count {padding:1px 4px}
 }
 
@@ -435,4 +450,32 @@ summary {cursor:pointer; color:var(--accent); padding-block:5px; font-size:13px;
 .route-panel>.hint {padding:12px 15px; border-top:1px solid var(--line)}
 @media(max-width:600px) {
   .route-step,.route-head {padding:10px}
+}
+
+@container chat (max-width:760px) {
+  .wrap,.page {--gutter:clamp(14px,4cqw,26px)}
+  #prompts {grid-template-columns:1fr; gap:9px}
+  .starter {display:block; padding:11px 14px}
+  .starter svg {float:left; margin:1px 9px 0 0}
+  .starter small {display:block; margin:3px 0 0 27px}
+  #welcome {font-size:clamp(24px,5cqw,31px); margin-bottom:20px}
+  .top {padding-inline:12px; gap:6px}
+  .target-row {flex-wrap:wrap; gap:5px}
+  .citations .flex, .route-editor .actions {flex-wrap:wrap; gap:2px 6px}
+  .citations .cite-title {flex:1 0 100%}
+  .citations .pin {margin-left:auto}
+}
+@container chat (max-width:450px) {
+  .top {gap:3px; padding-inline:7px}
+  .top button {padding:6px; min-width:28px; gap:5px}
+  .options {gap:2px}
+  #attach,#web-option,#settings {padding-inline:4px; font-size:12px; gap:4px}
+  .home #question {min-height:65px}
+  #starters {margin-top:12px}
+}
+@container evidence (max-width:380px) {
+  #search-view,#pins-view {padding-inline:10px}
+  #evidence-panel header {padding:10px 12px; gap:5px}
+  #evidence-panel header h2 {font-size:16px}
+  #pages {flex-wrap:wrap}
 }

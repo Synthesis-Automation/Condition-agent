@@ -27,6 +27,8 @@ async function run(browser) {
   await page.goto(base);
   await at('#all').click();
   const firstPage = await ready(() => at('.example').filter({ hasText: 'C35' }).click());
+  await expect(at('#evidence-panel #search-view')).toBeVisible();
+  await expect(at('#scheme')).toBeVisible();
   const first = firstPage.rows[0];
   const row = (ref) => at('#results .record').filter({ hasText: ref });
   const select = (ref) => row(ref).locator('.choose-source');
@@ -40,6 +42,14 @@ async function run(browser) {
   await expect(at('#compare-open')).toBeDisabled();
   await expect(at('#compare-refs')).toContainText(first.ref);
   await expect(at('#pin-count')).toHaveText('0');
+  const widthBefore = (await at('#evidence-panel').boundingBox()).width;
+  await at('#panel-expand').click();
+  await expect(at('#panel-expand')).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(async () => (await at('#evidence-panel').boundingBox()).width).toBeGreaterThan(widthBefore);
+  await expect(select(first.ref)).toHaveAttribute('aria-pressed', 'true');
+  await at('#panel-expand').click();
+  await expect(at('#panel-expand')).toHaveAttribute('aria-pressed', 'false');
+  await expect.poll(async () => (await at('#evidence-panel').boundingBox()).width).toBe(widthBefore);
   await shot('selected-source');
 
   // Change pages and switch site queries before comparing. Both highlights must survive.
@@ -110,10 +120,13 @@ async function run(browser) {
   await at('#close').click();
   await expect(at('#compare-refs button')).toHaveText([first.ref, second.ref]);
   await at('[data-view=pins]').click();
+  await expect(at('#evidence-panel #pins-view')).toBeVisible();
   await expect(at('#shortlist .choose-source')).toHaveAttribute('aria-pressed', 'true');
   await at('#new').click();
+  await expect(at('#evidence-panel')).toBeHidden();
   await expect(at('#compare-bar')).toBeHidden();
   await at('#recent button').filter({ hasText: 'C35' }).click();
+  await expect(at('#evidence-panel #pins-view')).toBeVisible();
   await expect(at('#compare-open')).toBeEnabled();
   await at('#theme').click();
   for (const width of [1366, 390, 320]) {
@@ -122,7 +135,7 @@ async function run(browser) {
     await expect(panels).toHaveCount(2);
     const [a, b] = await panels.evaluateAll((els) => els.map((el) => el.getBoundingClientRect()));
     assert.ok(width > 750 ? b.left >= a.right : b.top >= a.bottom);
-    for (const selector of ['#body', '#feed', 'main', '#compare-bar']) {
+    for (const selector of ['#body', '#feed', 'main', '#compare-bar', '#evidence-panel', '#pins-view']) {
       const excess = await at(selector).evaluate((el) => el.scrollWidth - el.clientWidth);
       assert.ok(excess <= 2, selector + ' overflows by ' + excess + ' at ' + width);
     }

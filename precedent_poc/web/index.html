@@ -13,7 +13,7 @@
 <body>
   <div id="shell">
     <button id="veil" aria-label="Close sidebar"></button>
-    <aside id="sidebar" aria-label="Chat history">
+    <aside id="sidebar" aria-label="Tools and chats">
       <div class="brand">
         <svg width="32" height="34" viewBox="0 0 32 34" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
           <path d="M16 3 28 10v14l-12 7-12-7V10Z M9 13v8m5 3 7-4m-5-10 7 4"/>
@@ -21,10 +21,16 @@
         </svg>
         <span>Precedent Lab</span>
       </div>
-      <button id="new" class="primary" data-icon="edit">New chat</button>
-      <button id="all" class="side-link" data-icon="grid">Examples</button>
-      <button id="reagents" class="side-link" data-icon="flask" aria-haspopup="dialog">Reagents</button>
+      <button id="new" class="primary" data-icon="plus">New chat</button>
       <div class="side-scroll">
+        <section>
+          <div class="eyebrow">Tools</div>
+          <nav aria-label="Scientific tools" id="tools">
+            <button data-view="search" data-icon="stack" aria-controls="evidence-panel">Search precedents</button>
+            <button id="reagents" data-icon="flask" aria-controls="reagent-dialog">Reagent library</button>
+            <button id="hte-designer" data-icon="grid" aria-controls="reagent-dialog">HTE designer</button>
+          </nav>
+        </section>
         <section>
           <div class="eyebrow">Recent chats</div>
           <nav id="recent" aria-label="Saved chats"></nav>
@@ -43,13 +49,8 @@
         <button class="icon" id="toggle" data-icon="panel" aria-label="Toggle sidebar" title="Toggle sidebar" aria-controls="sidebar"></button>
         <div class="crumb"><strong id="crumb">Precedent Lab</strong></div>
         <button class="icon" id="manage" title="Manage chat" aria-label="Manage chat" data-icon="more"></button>
-        <div id="tabs" class="right">
-          <nav aria-label="Workspace views">
-            <button data-view="agent" data-icon="chat">Chat <i id="busy-dot" class="dot" hidden></i></button>
-            <button data-view="search" data-icon="stack">Precedents <span id="total" class="count"></span></button>
-            <button data-view="pins" data-icon="bookmark">Shortlist <span id="pin-count" class="count">0</span></button>
-          </nav>
-        </div>
+        <i id="busy-dot" class="dot" hidden></i>
+        <button data-view="pins" class="secondary right" data-icon="bookmark" aria-controls="evidence-panel">Shortlist <span id="pin-count" class="count">0</span></button>
         <button id="export" data-icon="download" class="icon" title="Export chat as JSON" aria-label="Export chat as JSON"></button>
       </header>
       <div id="feed">
@@ -67,24 +68,7 @@
             </button>
             <div id="target-records" aria-live="polite" hidden></div>
             <section id="manual-routes" hidden></section>
-            <section id="search-view" aria-label="Search results">
-              <div class="tools">
-                <button id="filter" class="secondary" data-icon="filter" aria-label="Search filters"><span>Filters</span></button>
-                <div id="scope" class="segmented">
-                  <button id="specific" aria-pressed="true" title="Match direct carbonyl attachment at the incoming nitrogen">Same N context</button>
-                  <button id="broad" aria-pressed="false" title="Allow both amines and lactams at the reacting nitrogen">Broader site</button>
-                </div>
-                <button id="query" data-icon="code" class="soft">View query</button>
-                <label class="check right"><input id="single" type="checkbox"> Single stage only</label>
-              </div>
-              <div id="results" aria-live="polite"></div>
-              <div id="pages"></div>
-            </section>
-            <section id="pins-view" aria-label="Shortlist and retained evidence" hidden>
-              <div id="shortlist"></div>
-              <section id="evidence" aria-label="Evidence across answers" hidden></section>
-            </section>
-            <section id="agent-view" aria-label="Conversation" hidden></section>
+            <section id="agent-view" aria-label="Conversation"></section>
           </section>
         </div>
       </div>
@@ -98,7 +82,6 @@
           <div id="active" hidden><span class="spinner"></span><span id="progress"></span>
             <button id="open-job" class="right">View</button><button id="stop" data-icon="stop">Stop</button>
           </div>
-          <div id="modes" role="group" aria-label="Chat mode"></div>
           <form id="composer">
             <div id="detected" aria-live="polite" hidden></div>
             <textarea id="question" maxlength="20000" rows="1" placeholder="Ask anything or paste SMILES…" aria-label="Message Precedent Lab"></textarea>
@@ -111,11 +94,63 @@
               <button id="send" class="primary" type="submit" data-icon="up" title="Send message" aria-label="Send message" disabled></button>
             </div>
           </form>
-          <div id="starters"></div>
+          <section id="starters" aria-label="Getting started">
+            <div class="flex">
+              <span id="prompt-label">Start with a prompt</span>
+              <button id="all" class="soft right" data-icon="grid">More examples</button>
+            </div>
+            <div id="prompts"></div>
+          </section>
           <div id="manual" hidden></div>
         </div>
       </div>
     </main>
+    <button id="tool-backdrop" aria-label="Dismiss tool" tabindex="-1" hidden></button>
+    <section id="evidence-panel" aria-labelledby="panel-title" hidden>
+      <header class="flex">
+        <h2 id="panel-title">Search precedents</h2>
+        <span id="total" class="count"></span>
+        <button id="panel-expand" class="icon right" data-icon="expand" aria-label="Expand panel" title="Expand panel" aria-pressed="false"></button>
+        <button id="panel-close" class="icon" data-icon="close" aria-label="Close panel" title="Close panel"></button>
+      </header>
+      <section id="search-view" aria-label="Search results">
+        <div id="search-intro" hidden>
+          <h3>Search the local library</h3>
+          <p>Filter by reaction site, molecule, recorded ingredient or reference.</p>
+        </div>
+        <div class="tools">
+          <button id="filter" class="secondary" data-icon="filter" aria-label="Search filters"><span>Filters</span></button>
+          <button id="search-examples" class="soft" data-icon="grid" hidden>Browse examples</button>
+          <div id="scope" class="segmented">
+            <button id="specific" aria-pressed="true" title="Match direct carbonyl attachment at the incoming nitrogen">Same N context</button>
+            <button id="broad" aria-pressed="false" title="Allow both amines and lactams at the reacting nitrogen">Broader site</button>
+          </div>
+          <button id="query" data-icon="code" class="soft">View query</button>
+          <label id="single-option" class="check right"><input id="single" type="checkbox"> Single stage only</label>
+        </div>
+        <div id="results" aria-live="polite"></div>
+        <div id="pages"></div>
+      </section>
+      <section id="pins-view" aria-label="Shortlist and retained evidence" hidden>
+        <div id="shortlist"></div>
+        <section id="evidence" aria-label="Evidence across answers" hidden></section>
+      </section>
+    </section>
+    <dialog id="reagent-dialog" aria-labelledby="reagent-title">
+      <header>
+        <button id="reagent-back" class="icon" data-icon="back" aria-label="Back to previous results" hidden></button>
+        <h2 id="reagent-title">Reagent library</h2>
+        <nav class="segmented" aria-label="Reagent tools">
+          <button data-tool="lookup">Identify</button>
+          <button data-tool="search">Registry</button>
+          <button data-tool="products">Products</button>
+          <button data-tool="coverage">Coverage</button>
+          <button data-tool="review">Review</button>
+        </nav>
+        <button id="reagent-close" class="icon right" data-icon="close" aria-label="Close reagent library"></button>
+      </header>
+      <div id="reagent-page"></div>
+    </dialog>
   </div>
   <div id="notice" role="status" hidden></div>
   <div id="chat-options" popover>
@@ -126,21 +161,6 @@
     <p class="hint" id="source-note"></p>
     <button type="button" class="soft" id="info" data-icon="info">What is shared with Codex?</button>
   </div>
-  <dialog id="reagent-dialog" aria-labelledby="reagent-title">
-    <header>
-      <button id="reagent-back" class="icon" data-icon="back" aria-label="Back to previous results" hidden></button>
-      <h2 id="reagent-title">Reagent library</h2>
-      <nav class="segmented" aria-label="Reagent tools">
-        <button data-tool="lookup">Identify</button>
-        <button data-tool="search">Registry</button>
-        <button data-tool="products">Products</button>
-        <button data-tool="coverage">Coverage</button>
-        <button data-tool="review">Review</button>
-      </nav>
-      <button id="reagent-close" class="icon right" data-icon="close" aria-label="Close reagent library"></button>
-    </header>
-    <div id="reagent-page"></div>
-  </dialog>
   <dialog id="modal" aria-labelledby="modal-title">
     <header><h2 id="modal-title"></h2><button class="icon right" id="close" data-icon="close" aria-label="Close"></button></header>
     <div id="body"></div>

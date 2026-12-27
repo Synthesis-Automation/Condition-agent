@@ -1,5 +1,5 @@
 // A one-role proposal. The API selects the actual materials and emits the review CSV.
-import { $, el, button, picture } from './ui.js';
+import { $, el, button, icon, picture } from './ui.js';
 import { screenEvidence } from './neighbors.js';
 
 const row = (...children) => el('div', 'rg-row', ...children);
@@ -247,6 +247,38 @@ function pooledComparison(data, payload, actions) {
   return details;
 }
 
+// Make the selected materials visible together in a narrow workspace. A row
+// goes to the existing card so structures and evidence stay in one place.
+function proposalList(wells, grid) {
+  const heading = row(el('strong', '', 'Proposed materials'));
+  const list = el('div', 'rg-proposals', heading);
+  const preview = 4;
+  for (const [index, well] of wells.entries()) {
+    const card = grid.children[index];
+    card.tabIndex = -1;
+    const jump = button('', '', () => {
+      card.focus({ preventScroll: true });
+      card.scrollIntoView({ block: 'nearest' });
+    }, 'rg-jump');
+    jump.append(el('span', 'hint', well.number), el('span', '', well.material.name),
+      el('span', 'hint', strategy[well.strategy]), icon('chevron', 14));
+    jump.title = 'View details for well ' + well.number;
+    jump.hidden = index >= preview;
+    list.append(jump);
+  }
+  if (wells.length > preview) {
+    const more = button('Show all ' + wells.length, '', () => {
+      const show = more.getAttribute('aria-expanded') === 'false';
+      for (const entry of [...list.children].slice(preview + 1)) entry.hidden = !show;
+      more.textContent = show ? 'Show first ' + preview : 'Show all ' + wells.length;
+      more.setAttribute('aria-expanded', String(show));
+    }, 'soft right');
+    more.setAttribute('aria-expanded', 'false');
+    heading.append(more);
+  }
+  return list;
+}
+
 function panel(data, payload, name, qualifier, actions, exclude) {
   const { budget, role, precursor, sourcing, objective, eligible, unfilled, wells, context } = data;
   const filled = wells.length + ' of ' + budget + ' wells';
@@ -264,7 +296,7 @@ function panel(data, payload, name, qualifier, actions, exclude) {
     'Check compatibility, supplier evidence and uncertainties. Distinguish reported wells from proposed tests.';
   const summary = row(el('h3', '', filled), hint(eligible + (eligible === 1 ? ' eligible alternative' : ' eligible alternatives')),
     unfilled ? el('span', 'tag rg-caution', unfilled + ' unfilled') : '',
-    button('Download CSV', 'download', () => download(data), 'secondary'), actions.draft(draft, actions));
+    row(button('Download CSV', 'download', () => download(data), 'secondary'), actions.draft(draft, actions)));
   const result = el('div', 'rg-section', el('p', 'rg-method', methods[objective]), summary);
   if (context) result.append(hint('Roche · ' + context.matched_contexts +
     (context.matched_contexts === 1 ? ' matched context' : ' matched contexts') + ' · ' + counts(context)));
@@ -292,6 +324,7 @@ function panel(data, payload, name, qualifier, actions, exclude) {
     }
     result.append(graphDetails);
   }
+  if (wells.length > 1) result.append(proposalList(wells, grid));
   result.append(screening);
   if (context) result.append(pooledComparison(data, payload, actions));
   result.append(grid);

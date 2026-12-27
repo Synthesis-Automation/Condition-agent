@@ -106,11 +106,19 @@ async function run(browser) {
   if (config.agent) await at('#question').fill('Keep this question.');
   await at('#reagents').click();
   await expect(at('.rg-main h2')).toHaveText('XPhos', { timeout: 45000 });
+  await expect(results.locator('.rg-example')).toHaveText('Example');
   await expect(at('.rg-profile img')).toBeVisible();
   await expect(results).toContainText('564483-18-7');
   await expect(results).toContainText('Active ingredient only');
   await expect(action('Add to chat draft')).toHaveCount(config.agent ? 1 : 0);
   await shot('reagent-lookup');
+  await input('query').fill('64-17-5');
+  await expect(results.locator('.rg-example')).toHaveCount(0);
+  await expect(results.locator('.rg-report')).toHaveCount(0);
+  await input('query').fill('XPhos');
+  await input('query').press('Enter');
+  await expect(at('.rg-main h2')).toHaveText('XPhos');
+  await expect(results.locator('.rg-example')).toHaveCount(0);
   await click('TCI · R0302');
   await expect(at('.rg-main')).toContainText('Active ingredient only');
   await back();
@@ -219,6 +227,7 @@ async function run(browser) {
   const original = ref === 'r360.d0463ddf75';
   await (original ? material.filter({ hasText: 'XPhos' }) : material.first()).click();
   await expect(results).toContainText('Recorded in ' + ref);
+  await expect(results.locator('.rg-example')).toHaveCount(0);
   if (original) await expect(at('.rg-main h2')).toHaveText('XPhos');
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();

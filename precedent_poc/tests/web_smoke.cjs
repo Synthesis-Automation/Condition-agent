@@ -10,8 +10,20 @@ async function run(browser) {
   const base = 'http://127.0.0.1:' + (Number(process.env.PILOT_PORT) || 8017);
   const at = (sel) => page.locator(sel);
   const click = (sel) => at(sel).click();
-  const total = (n) => expect(at('#total')).toHaveText(String(n), { timeout: 75000 });
-  const views = async (tab) => click('[data-view=' + tab + ']');
+  // Cold searches and site coverage scan the real local snapshot (up to 257k rows).
+  const scanTimeout = 180000;
+  const total = (n) => expect(at('#total')).toHaveText(String(n), { timeout: scanTimeout });
+  const openTool = async (name) => {
+    const view = at('#' + name + '-view');
+    if (!(await view.isVisible())) {
+      if (name === 'search' && await at('#toggle').getAttribute('aria-expanded') === 'false') {
+        await click('#toggle');
+      }
+      await click('[data-view=' + name + ']');
+    }
+    await expect(at('#evidence-panel')).toBeVisible();
+    await expect(view).toBeVisible();
+  };
   const screenshot = async (name) => {
     if (process.env.PILOT_TEST_SHOTS) {
       await page.screenshot({ path: process.env.PILOT_TEST_SHOTS + '/' + name + '.png' });
@@ -54,6 +66,7 @@ async function run(browser) {
   }[conf.dataset.rows];
   assert.ok(c35, 'No C35 reference counts for ' + conf.dataset.rows + ' observations');
   await total(c35.specific);
+  await expect(at('#evidence-panel #search-view')).toBeVisible();
   await expect(at('#molecule img')).toBeVisible();
   await expect(at('#results .record')).toHaveCount(Math.min(8, c35.specific));
   await page.waitForFunction(() => Array.from(document.images).every((n) => n.complete && n.naturalWidth));
@@ -64,7 +77,7 @@ async function run(browser) {
   await expect(at('#body pre')).toContainText('print(row.conditions)');
   await expect(at('#body pre')).toContainText('row.conditions.context');
   await page.getByRole('button', { name: 'Check site coverage' }).click();
-  await expect(at('#body')).toContainText(c35.specific + ' matched', { timeout: 75000 });
+  await expect(at('#body')).toContainText(c35.specific + ' matched', { timeout: scanTimeout });
   await expect(at('#body')).toContainText('bond filters already exclude unresolved graphs');
   await screenshot('coverage');
   await click('#close');
@@ -111,7 +124,7 @@ async function run(browser) {
   await at('input[aria-label="Observation reference"]').press('Enter');
   await expect(at('#modal .reference')).toHaveText(ref);
   await click('#close');
-  await views('pins');
+  await openTool('pins');
   await at('.note textarea').fill('Different nitrogen environment?');
   await page.reload();
   await expect(at('.note textarea')).toHaveValue('Different nitrogen environment?', { timeout: 30000 });
@@ -123,8 +136,9 @@ async function run(browser) {
   assert.ok(data.shortlist[0].id && data.shortlist[0].reference);
   assert.equal(data.shortlist[0].note, 'Different nitrogen environment?');
   assert.equal(data.dataset.sha256, conf.dataset.sha256);
+  await click('#panel-close');
+  await expect(at('#evidence-panel')).toBeHidden();
   if (conf.agent) {
-    await views('agent');
     await at('.suggestion').first().click();
     await click('#send');
     const citation = at('.message.assistant button').first();
@@ -148,18 +162,21 @@ async function run(browser) {
     await expect(at('#composer')).toBeVisible();
     await expect(at('#web-option')).toBeHidden();
     await expect(at('#manual')).toBeVisible();
+    await expect(at('[data-prompt]').first()).toBeHidden();
+    assert.deepEqual(calls, []);
   }
   await click('#manage');
   await at('#body button').filter({ hasText: 'Start a fresh run' }).click();
   await expect(at('#crumb')).toContainText('Run 2');
   await expect(at('#pin-count')).toHaveText('0');
   await expect(at('.message')).toHaveCount(0);
-  await views('search');
+  await openTool('search');
   await total(c35.specific);
   await click('#manage');
   await click('#body .danger');
   await click('#body .danger');
   await expect(at('#pin-count')).toHaveText('1');
+  await click('#new');
   await click('#all');
   await expect(at('#modal .example')).toHaveCount(12);
   await at('.example').filter({ hasText: 'C38' }).click();
@@ -174,7 +191,7 @@ async function run(browser) {
   await at('#body textarea').fill('CCBr.N>>CCN');
   await at('#body form .primary').click();
   await expect(at('#molecule img')).toHaveAttribute('alt', 'CCBr.N>>CCN');
-  await views('search');
+  await openTool('search');
   await click('#filter');
   await expect(at('input[name=formed_bond]')).toHaveValue('C-N');
   await click('#close');
@@ -189,22 +206,26 @@ async function run(browser) {
   await click('#close');
   await click('#theme');
   await at('#recent button').filter({ hasText: 'C35' }).first().click();
-  await views('pins');
+  await openTool('pins');
   await expect(at('.note textarea')).toHaveValue('Different nitrogen environment?', { timeout: 30000 });
   await screenshot('shortlist-dark');
   await click('#theme');
-  await views('search');
+  await openTool('search');
   await total(c35.specific);
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 820 });
     await screenshot('narrow-' + width);
+    await click('#panel-close');
+    await expect(at('#evidence-panel')).toBeHidden();
     await click('#toggle');
     await expect(at('#sidebar')).toBeVisible();
     await click('#veil');
+    await openTool('search');
+    await total(c35.specific);
     await at('#results .row').first().click();
     await expect(at('#modal .reference')).toHaveText(ref);
     await screenshot('source-' + width);
-    for (const target of ['#body', '#feed', 'main']) {
+    for (const target of ['#body', '#feed', 'main', '#evidence-panel', '#search-view']) {
       const excess = await at(target).evaluate((el) => el.scrollWidth - el.clientWidth);
       assert.ok(excess <= 2, target + ' overflows by ' + excess + ' at ' + width);
     }

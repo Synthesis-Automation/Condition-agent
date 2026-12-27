@@ -8,8 +8,8 @@ well comparisons and demand extraction use the separate dataset.
 
 ## Design a one-factor HTE panel
 
-Open **Reagents → Identify** in Precedent Lab, look up **XPhos Pd(crotyl)Cl**,
-and choose **Design HTE panel**. Set a well budget including the reference.
+Open **HTE designer** in the Precedent Lab sidebar and identify
+**XPhos Pd(crotyl)Cl** as the reference material. Set a well budget including the reference.
 Choose **Balanced** for a mix of close, matched and diverse candidates.
 Choose **Performance** to prioritize historical LC area gains or
 **Exploration** for structural diversity. The designer keeps the precursor
@@ -34,7 +34,7 @@ Review reaction compatibility before using a proposal in the lab.
 
 ## Find alternatives for a ligand, base or solvent
 
-Open **Reagents → Identify** in Precedent Lab, look up `XPhos`, `K2CO3` or
+Open **Reagent library → Identify** in Precedent Lab, look up `XPhos`, `K2CO3` or
 `THF` and choose **Find alternatives**. Compare by structure, potential donor
 environments, calculated properties, usage context or measured LC area.
 Each ordering uses a single kind of evidence. **Compare details** shows the

@@ -8,7 +8,7 @@ partners, precursor, reagent form and compatibility before proposing experiments
 
 ## Try it in Precedent Lab
 
-1. Open **Reagents → Identify**, look up **XPhos** and choose **Find alternatives**.
+1. Open **Reagent library → Identify**, look up **XPhos** and choose **Find alternatives**.
    The first structural matches in this snapshot are RuPhos, tBuXPhos, SPhos
    and BrettPhos. Choose a name to check identity and supplier evidence.
 2. Select **Roche usage context**. SPhos ranks first for XPhos by overlap of

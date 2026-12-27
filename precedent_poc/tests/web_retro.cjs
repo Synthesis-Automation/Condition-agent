@@ -43,7 +43,9 @@ async function run(browser) {
   await page.goto('http://127.0.0.1:' + (Number(process.env.PILOT_PORT) || 8017) + '/#retro');
   await expect(at('#body textarea')).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(at('[data-mode=retro]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(at('#question')).toHaveValue(/retrosynth/i);
+  const prompt = await at('#question').inputValue();
+  await expect(at('[data-mode]')).toHaveCount(0);
   await at('#attach').click();
   if (config.products.length) {
     await at('#body select').selectOption('W04');
@@ -62,6 +64,7 @@ async function run(browser) {
   await expect(at('#body img')).toBeVisible();
   await page.getByText('Use structure', { exact: true }).click();
   await expect(at('#molecule img')).toHaveAttribute('alt', target);
+  await expect(at('#question')).toHaveValue(prompt);
   await expect(at('#target-records')).toContainText('Exact product');
   const both = !!(config.libraries.expanded && config.libraries.patents);
   assert.equal(await at('#both').isChecked(), both);
@@ -89,7 +92,8 @@ async function run(browser) {
   await expect(panel).toContainText('oxidation');
   await expect(at('#live')).not.toBeChecked();
   assert.equal(sent[0].live_literature, true);
-  assert.match(sent[0].question, /Retrosynthesis/);
+  // The prompt is editable. Changing it must not leave a hidden task prefix.
+  assert.equal(sent[0].question, 'Propose a partial route.');
   assert.equal(sent[0].product, target);
   assert.equal(sent[0].smiles, '');
   if (both) assert.equal(sent[0].libraries.patents, config.libraries.patents.sha256);
@@ -115,6 +119,8 @@ async function run(browser) {
   await at('#send').click();
   await expect(at('#agent-view')).toContainText('Review complete.', { timeout: 15000 });
   assert.equal(sent[1].live_literature, false);
+  assert.equal(sent[1].question, 'Check again.');
+  assert.equal(sent[1].history[0].text, sent[0].question);
   assert.deepEqual(sent[1].libraries, {});
   const download = page.waitForEvent('download');
   await at('#export').click();

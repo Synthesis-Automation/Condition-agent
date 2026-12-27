@@ -139,17 +139,38 @@ async function renderInto(container, task, render) {
   }
 }
 
-export function reagentLibrary(api, { getDraftAction, filterPrecedents }) {
+export function reagentLibrary(api, { getDraftAction, filterPrecedents, onOpen, onClose }) {
   const dialog = $('reagent-dialog'), page = $('reagent-page'), back = $('reagent-back');
   const tabs = dialog.querySelectorAll('[data-tool]');
+  const close = $('reagent-close');
+  const expand = button('', 'expand', () => {
+    $('shell').classList.toggle('tool-wide');
+    syncWidth();
+  }, 'icon rg-expand', 'Expand panel');
+  function syncWidth() {
+    const wide = !dialog.matches(':modal') && $('shell').classList.contains('tool-wide');
+    expand.setAttribute('aria-pressed', String(wide));
+    expand.title = wide ? 'Restore panel width' : 'Expand panel';
+  }
+  close.before(expand);
   const history = [];
   const request = (tool, payload) => api('reagents/' + tool, payload);
   let options;
+  function header(tool) {
+    const designer = tool === 'hte' || tool === 'designer';
+    const title = designer ? 'HTE designer' : 'Reagent library';
+    $('reagent-title').textContent = title;
+    close.setAttribute('aria-label', 'Close ' + title);
+    syncWidth();
+    dialog.querySelector('nav').hidden = designer;
+    tabs.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tool === tool)));
+    if (!dialog.matches(':modal')) onOpen?.(designer ? 'designer' : tool);
+  }
   function show(node, remember = true, scroll = 0) {
     if (remember && page.firstChild) history.push({ node: page.firstChild, scroll: page.scrollTop });
     if (history.length > 12) history.shift();
     back.hidden = !history.length;
-    tabs.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tool === node.dataset.tool)));
+    header(node.dataset.tool);
     page.replaceChildren(node);
     page.scrollTop = scroll;
   }
@@ -157,11 +178,18 @@ export function reagentLibrary(api, { getDraftAction, filterPrecedents }) {
     const previous = history.pop();
     show(previous.node, false, previous.scroll);
   };
-  $('reagent-close').onclick = () => dialog.close();
-  dialog.onclose = () => {
-    if (dialog.open) return;
+  close.onclick = () => dialog.close();
+  function reset() {
     history.length = 0;
     page.replaceChildren();
+    back.hidden = true;
+    if (expand.getAttribute('aria-pressed') === 'true') $('shell').classList.remove('tool-wide');
+    expand.setAttribute('aria-pressed', 'false');
+  }
+  dialog.onclose = () => {
+    if (dialog.open) return;
+    reset();
+    onClose?.();
   };
 
   function visit(tool, params = {}, origin = null) {
@@ -195,11 +223,19 @@ export function reagentLibrary(api, { getDraftAction, filterPrecedents }) {
     const form = el('form', 'rg-search'), result = el('div', 'rg-results');
     result.setAttribute('aria-live', 'polite');
     node.append(form, result);
-    const lookup = tool === 'lookup', products = tool === 'products';
+    const designer = tool === 'designer', lookup = tool === 'lookup' || designer, products = tool === 'products';
     const term = lookup ? input('query', 'Name, abbreviation, CAS, ID or product code', params.query)
       : input('text', products ? 'Name, code or component' : 'Partial name or alias', params.text);
-    const line = row(field(lookup ? 'Material' : 'Search', term));
+    const line = row(field(designer ? 'Reference material' : lookup ? 'Material' : 'Search', term));
     if (lookup) {
+      if (params.example) {
+        const badge = el('span', 'tag rg-example', 'Example');
+        term.before(badge);
+        form.addEventListener('input', () => badge.remove(), { once: true });
+      }
+      // Discard the previous report on edit. A pending lookup must never
+      // launch a panel or show actions for a different reference.
+      form.oninput = () => result.replaceChildren();
       const more = fold('More identifiers and source', el('div', 'rg-fields',
         field('CAS number', input('cas', '64-17-5', params.cas)),
         field('MDL number', input('mfcd', 'MFCD00012453', params.mfcd)),
@@ -209,9 +245,15 @@ export function reagentLibrary(api, { getDraftAction, filterPrecedents }) {
         field('Name scope', select('scope', 'General',
           [...new Set([...nameScopes, params.scope].filter(Boolean))], params.scope))));
       more.open = !!(params.smiles || params.supplier || params.ligand || params.scope || params.cas || params.mfcd);
-      line.append(submit('Identify'));
-      const examples = row(el('span', 'hint', 'Try'), ...['XPhos', 'K2CO3', 'EtOH', 'XPhos Pd(crotyl)Cl', 'BINAP', 'Pd/C', 'HATU']
-        .map(query => chip(query, () => visit('lookup', { query }))));
+      line.append(submit(designer ? 'Start panel' : 'Identify'));
+      const names = designer ? ['XPhos Pd(crotyl)Cl', 'XPhos', 'K2CO3', 'THF'] :
+        ['XPhos', 'K2CO3', 'EtOH', 'XPhos Pd(crotyl)Cl', 'BINAP', 'Pd/C', 'HATU'];
+      const examples = row(el('span', 'hint', 'Try'), ...names.map(query =>
+        chip(query, () => visit(tool, { query }))));
+      if (designer) {
+        form.append(el('h3', '', 'Choose a reference for your screen'),
+          hint('Enter a ligand, preformed complex, base or solvent. The designer varies one factor at a time.'));
+      }
       form.append(line, more, examples);
     } else {
       line.append(field('Possible role', select('role', 'Any role', options.roles, params.role)));
@@ -231,7 +273,20 @@ export function reagentLibrary(api, { getDraftAction, filterPrecedents }) {
       } else if (tool === 'search' && !query.text && !query.role) {
         result.replaceChildren(hint('Choose a possible role or enter part of a name to explore the registry.'));
       } else if (lookup) {
-        renderInto(result, () => request(tool, query), data => reportView(data, query, record, actions));
+        renderInto(result, () => request('lookup', query), data => {
+          if (!designer) return reportView(data, query, record, actions);
+          // Use the canonical reference, supported roles and locked precursor from
+          // the same identity check as the library. Keep the report for Back.
+          const context = screenContext(data, query, record);
+          const { panel } = context;
+          const report = reportView(data, query, record, {
+            ...actions, lookup: query => visit('designer', { query }),
+          }, context);
+          if (panel && !panel.qualifier && node.isConnected && dialog.open) visit('hte', panel);
+          else if (!panel && data.substance)
+            report.prepend(warning('This material has no supported HTE role. Check its identity or try another reference.'));
+          return report;
+        });
       } else if (products) {
         renderInto(result, () => Object.keys(query).length ? request(tool, query) : options,
           data => productList(data.listings, actions));
@@ -243,7 +298,8 @@ export function reagentLibrary(api, { getDraftAction, filterPrecedents }) {
     }
     form.onsubmit = event => { event.preventDefault(); run(); };
     if (!lookup) form.onchange = event => { if (event.target.tagName === 'SELECT') run(); };
-    run(0, origin);
+    if (!designer || Object.keys(params).length) run(0, origin);
+    else term.focus();
   }
 
   const actions = {
@@ -262,9 +318,18 @@ export function reagentLibrary(api, { getDraftAction, filterPrecedents }) {
     },
   };
   tabs.forEach(b => b.onclick = () => visit(b.dataset.tool));
-  return async function open(params = { query: 'XPhos' }, origin, tool = 'lookup') {
-    if (!dialog.open) dialog.showModal();
+  return async function open(params = { query: 'XPhos', example: true }, origin, tool = 'lookup') {
+    // A source record may already be in the browser's modal layer. Keep its
+    // ingredient lookup above that record, but let sidebar tools share the chat.
+    const modal = $('modal').matches(':modal');
+    if (dialog.open && dialog.matches(':modal') !== modal) dialog.close();
+    if (!dialog.open) {
+      reset();
+      if (modal) dialog.showModal();
+      else dialog.show();
+    }
     if (options) return visit(tool, params, origin);
+    header(tool);
     tabs.forEach(b => b.disabled = true);
     const pending = loading('Opening the reagent library…');
     page.replaceChildren(pending);
@@ -396,7 +461,15 @@ const cautions = {
   DISPUTED_REGISTRY_GRAPH: 'The registry structure disagrees with the source identity. Drawing and stock checks are paused until the conflict is resolved.',
 };
 
-function reportView(data, params, origin, actions) {
+function screenContext(data, params, origin) {
+  const activeOnly = data.substance && params.supplier && data.listings.some(e => e.status === 'active_ingredient');
+  const qualifier = origin?.inferredIons ? 'The proposed salt grouping in ' + origin.ref + ' remains unconfirmed.'
+    : activeOnly ? 'Compare the active ingredient alone. Check the original formulation separately.' : '';
+  const panel = data.hte_options && { options: data.hte_options, name: data.substance.name, qualifier };
+  return { activeOnly, qualifier, panel };
+}
+
+function reportView(data, params, origin, actions, context = screenContext(data, params, origin)) {
   const { lookup, visit } = actions;
   const c = data.substance;
   const title = c?.name || params.query || params.cas || params.smiles || params.mfcd;
@@ -409,7 +482,7 @@ function reportView(data, params, origin, actions) {
     if (origin.witness) view.append(hint('Corroborating USPTO-Condition record · ' + origin.witness));
     if (origin.wholeGraphOnly) view.append(hint('The complete graph appears in other records. No matching reaction confirms this grouping.'));
   } else if (origin) view.append(hint('Recorded in ' + origin.ref + ' · ' + origin.ids.join(' / ')));
-  const activeOnly = c && params.supplier && data.listings.some(e => e.status === 'active_ingredient');
+  const { activeOnly, qualifier, panel } = context;
   const main = el('div', 'rg-main', row(el('h2', '', title),
     tag(activeOnly ? 'Active ingredient only' : label(data.status), activeOnly || data.status !== 'resolved')));
   if (c) {
@@ -422,9 +495,6 @@ function reportView(data, params, origin, actions) {
       () => visit('search', { text: params.query }), 'secondary'));
   }
   const controls = row();
-  const qualifier = origin?.inferredIons ? 'The proposed salt grouping in ' + origin.ref + ' remains unconfirmed.'
-    : activeOnly ? 'Compare the active ingredient alone. Check the original formulation separately.' : '';
-  const panel = data.hte_options && { options: data.hte_options, name: c.name, qualifier };
   if (data.similarity_roles?.length) {
     const find = () => visit('neighbors', {
       anchor: c, svg: data.svg, roles: data.similarity_roles, qualifier, panel,
