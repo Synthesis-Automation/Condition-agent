@@ -212,6 +212,41 @@ function download(data) {
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
+function pooledComparison(data, payload, actions) {
+  const body = el('div', 'rg-section');
+  const details = el('details', 'rg-pooled', el('summary', '', 'Compare with all Roche data'), body);
+  const pooled = { ...payload };
+  for (const key of ['reaction_smiles', 'reaction', 'partners', 'catalyst', 'ligand']) delete pooled[key];
+  details.ontoggle = () => {
+    if (!details.open) return body.replaceChildren();
+    actions.renderInto(body, () => actions.request('hte', pooled), other => {
+      const keys = ['query', 'role', 'precursor', 'objective', 'budget', 'sourcing', 'minimum_experiments',
+        'catalog_revision', 'registry_version', 'product_version', 'reviews_version', 'source_sha256',
+        'schema_version', 'selection_version', 'profile_version', 'screening_version', 'rdkit_version'];
+      if (other.context || keys.some(k => data[k] !== other[k]) ||
+          JSON.stringify(data.exclude) !== JSON.stringify(other.exclude)) {
+        return warning('The data or settings changed. Refresh the panel before comparing.');
+      }
+      const cell = well => {
+        if (!well) return el('td', '', hint('Unfilled'));
+        const n = well.behavior?.experiments;
+        const support = well.number === 1 ? 'Reference' : n == null ? 'No data' : n + (n === 1 ? ' ELN' : ' ELNs');
+        return el('td', '', row(well.material.name, hint(support)));
+      };
+      const rows = el('tbody');
+      for (let i = 0; i < Math.max(data.wells.length, other.wells.length); i++) {
+        rows.append(el('tr', '', el('th', '', String(i + 1)), cell(data.wells[i]), cell(other.wells[i])));
+      }
+      return el('div', 'rg-section',
+        hint('The broader comparison pools evidence across reactions. Matched ELNs count experiments with the reference. ' +
+          'They do not predict performance. The CSV and chat draft keep the selected context.'),
+        el('table', '', el('thead', '', el('tr', '', el('th', '', 'Well'),
+          el('th', '', 'Selected context'), el('th', '', 'All Roche data'))), rows));
+    });
+  };
+  return details;
+}
+
 function panel(data, payload, name, qualifier, actions, exclude) {
   const { budget, role, precursor, sourcing, objective, eligible, unfilled, wells, context } = data;
   const filled = wells.length + ' of ' + budget + ' wells';
@@ -257,7 +292,9 @@ function panel(data, payload, name, qualifier, actions, exclude) {
     }
     result.append(graphDetails);
   }
-  result.append(screening, grid);
+  result.append(screening);
+  if (context) result.append(pooledComparison(data, payload, actions));
+  result.append(grid);
   return result;
 }
 

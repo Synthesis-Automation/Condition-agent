@@ -1,10 +1,91 @@
 # Designing a one-factor HTE panel
 
-Use the v0.10 designer to choose alternatives for a ligand, base or primary
+Use the v0.11 designer to choose alternatives for a ligand, base or primary
 solvent. One reference and up to 95 alternatives share a total well budget.
 Keep every other condition fixed. Each row is a proposal for chemist review.
 The tool does not specify amounts, create a robot procedure, check stock or
 verify compatibility with a particular reaction.
+
+## Restrict evidence to a reaction
+
+1. In Precedent Lab, open **Reagents → Identify**, look up **THF**, choose
+   **Design HTE panel** and open **Reaction context**.
+2. Paste `Brc1ccccc1.OB(O)c1ccccc1>>c1ccc(-c2ccccc2)cc1` and select
+   **Apply SMILES**. The edited sites map to an aryl bromide and an aryl
+   boronic acid. Review **Reaction graph diagnostics** for the evidence and
+   any warnings. The graph filter accepts matching pairs in either order.
+3. Optionally select the reported **Suzuki-Miyaura** entry for **ArBr**
+   and **ArB(OH)2**. If you have only source labels, you can start here.
+   The menu lists pairs observed in the local screen for the selected role.
+4. For a base or solvent, optionally choose a reported catalyst and ligand
+   combination. For a preformed complex the precursor is already fixed and
+   the bound ligand varies. Separate free-ligand dosing has no Roche data.
+5. Expand **Compare with all Roche data** to see both panels in selection
+   order with the number of matched experiments for each alternative. The
+   objective, budget, exclusions, precursor, sourcing filter and minimum
+   experiment count stay fixed. CSV and chat draft use the selected context.
+   **Clear context** restores pooled evidence. Changing role or precursor
+   resets the context.
+
+For example, use the published catalog, **THF**, **Performance**, four
+wells, **Linked or corroborated**, and a minimum of three experiments.
+The first well is THF in all three panels.
+
+| Evidence used | Well 2 | Well 3 | Well 4 |
+| --- | --- | --- | --- |
+| All Roche data | 1,4-Dioxane | Anisole | Toluene |
+| Suzuki-Miyaura, ArBr + ArB(OH)2 | Isopropyl acetate | Toluene | 1,4-Dioxane |
+| Same pair with dtbpfPdCl2 and dtbpf | Acetonitrile | Toluene | Anisole |
+
+The reported pair has 2,008 solvent wells including 246 with THF. Fixing
+the catalyst system leaves 244 wells including 27 with THF. In that last
+panel, anisole is a frequency pick with **zero** matched experiments against
+THF. The [held-out comparison](#effect-of-filtering-the-same-test-menus)
+explains why pooling remains the default.
+
+### What a graph match means
+
+The [graph projection](../condition_recommender/hte_context.py) requires a
+verified single intermolecular event, one formed bond and two identifiable
+reacting sites. It uses the [taxonomy crosswalk](../reactive_taxonomy/definitions/source_label_crosswalk.v1.json)
+to compare exact handle signatures and recorded environment qualifiers such
+as α-branching. An untouched halogen elsewhere in a molecule cannot stand in
+for the reacting site. A name cannot override a conflicting structure.
+Ambiguous edits, unverified mappings and unsupported sites need review.
+
+Roche supplies partner labels without complete substrate graphs. Even a
+matching pair cannot establish identical substrates or the same mechanism.
+A graph alone may match multiple source annotations. Selecting a source pair
+as well requires agreement with the graph. The optional fixed system uses
+the two labels together as reported. An empty ligand field means unreported,
+while the literal source marker `No Ligand` stays distinct. These label
+filters do not confer an identity or supplier approval.
+
+For example, `Brc1ccccc1.CCN>>CCNc1ccccc1` matches the ArBr and RNH2
+pair under both Buchwald-Hartwig and CN-Coupling. Changing ethylamine to
+isopropylamine in `Brc1ccccc1.CC(C)N>>CC(C)Nc1ccccc1` selects the
+α-branched RNH2 label instead. A heteroaryl chloride in
+`Clc1ccccn1.CCN>>CCNc1ccccn1` lacks an exact partner mapping. The tool
+declines to substitute the ArCl group.
+
+In the raw Roche v2.1 data, 58,682 of 72,142 wells have exact crosswalk
+entries for both partner labels. This is an upper bound before verifying a
+query graph, role, material and readout. Another 8,668 wells have at least
+one unresolved label, 4,600 have only family-level information for at least
+one partner with the other label resolved, and 192 lack both partner labels.
+Where present, reported labels can still be selected directly for review.
+
+Both usage and outcome evidence are restricted **before ranking**. Counts in
+the menu are indexed wells for the role, including wells with incomplete
+readouts. The second count is the subset using the reference. The counts
+cover all indexed materials before the commercial filter. Paired outcomes
+still require an unchanged ordered background within one experiment, plate
+and explicit readout. A filter cannot join otherwise unmatched wells.
+If the selected scope lacks evidence, the software keeps that gap visible.
+With zero reference wells it may use local frequency. With zero compatible
+wells only structural choices remain. An unknown explicit pair or system
+raises an error. The original pooled behavior remains available by omitting
+all context arguments.
 
 ## Choose an objective
 
@@ -72,6 +153,9 @@ additional wells for blanks and replicates by reducing the design budget.
 ## CLI and Python
 
 ```powershell
+$rxn = 'Brc1ccccc1.OB(O)c1ccccc1>>c1ccc(-c2ccccc2)cc1'
+python -m reagent_poc hte-contexts THF --reaction-smiles $rxn
+python -m reagent_poc hte THF --reaction-smiles $rxn --reaction Suzuki-Miyaura --partners ArBr 'ArB(OH)2' --catalyst dtbpfPdCl2 --ligand dtbpf --objective performance --budget 4
 python -m reagent_poc hte 'XPhos Pd(crotyl)Cl' --sourcing linked --budget 8
 python -m reagent_poc hte XPhos --precursor 'Pd(crotyl)Cl' --exclude SPhos
 python -m reagent_poc hte XPhos --published --sourcing supported --csv xphos-review.csv
@@ -89,21 +173,33 @@ Roche checksum also leaves structural selection available with a warning.
 Repeat `--exclude` to exclude multiple resolved substances.
 
 ```python
-from reagent_poc import SimilarityEngine, design_panel, panel_csv
+from reagent_poc import SimilarityEngine, design_panel, panel_contexts, panel_csv
 from reagent_poc.enrich import CatalogStore
 
 engine = SimilarityEngine(board=CatalogStore().current())
+rxn = "Brc1ccccc1.OB(O)c1ccccc1>>c1ccc(-c2ccccc2)cc1"
+menu = panel_contexts("XPhos Pd(crotyl)Cl", engine=engine, reaction_smiles=rxn)
+for choice in menu.choices:
+    print(choice.reaction, choice.partners, choice.reference_wells)
 plan = design_panel("XPhos", engine=engine, role="ligand", budget=8, objective="balanced",
-                    precursor="Pd(crotyl)Cl", sourcing="linked")
+                    precursor="Pd(crotyl)Cl", sourcing="linked", reaction_smiles=rxn)
 print(plan.warnings)
 for well in plan.wells:
     print(well.number, well.material.name, well.strategy, well.reason)
 review_csv = panel_csv(plan)
 ```
 
-The read-only chat helper `reagents.design_panel(...)` uses the session library.
+The read-only chat helpers `reagents.panel_contexts(...)` and
+`reagents.design_panel(...)` use the session library.
 Resolve a scoped label or supplier code first and pass its confirmed substance ID.
 The helper accepts no filesystem, stock or publication settings.
+
+`POST /api/reagents/hte-contexts` accepts `query`, optional `role`, `precursor`
+and `reaction_smiles` (up to 4096 characters). Read `available`, `reason`,
+`handles` and `choices`. To select one reported pair, copy `reaction` and
+`partners` from the same returned choice. To restrict the background further,
+copy `catalyst` and `ligand` from one of that choice's `systems`. Supply the
+same reaction SMILES to both requests if the graph should constrain the panel.
 
 `POST /api/reagents/lookup` returns `hte_options.objectives` for a usable
 reference. Use `balanced`, `performance` or `exploration` in the same
@@ -116,6 +212,9 @@ The session-protected `POST /api/reagents/hte` accepts a JSON request such as
   "role": "ligand",
   "budget": 8,
   "objective": "performance",
+  "reaction_smiles": "Brc1ccccc1.OB(O)c1ccccc1>>c1ccc(-c2ccccc2)cc1",
+  "reaction": "Suzuki-Miyaura",
+  "partners": ["ArBr", "ArB(OH)2"],
   "precursor": "Pd(crotyl)Cl",
   "sourcing": "linked",
   "minimum_experiments": 3,
@@ -125,7 +224,9 @@ The session-protected `POST /api/reagents/hte` accepts a JSON request such as
 
 The `reagent_hte.v1` response includes the original query and identity, role,
 actual precursor, objective, budget, exclusions, evidence versions, warnings
-and ordered wells. The web service also supplies `csv`, `svg` and `svg_kind`.
+and ordered wells. `context` is null for pooled selection. Otherwise it records
+the request, graph evidence if supplied, matching source pairs, well counts
+and reference counts. The web service also supplies `csv`, `svg` and `svg_kind`.
 CSV rows include the objective, actual strategy, Roche candidate well count,
 paired plate count, signed median change and review notes. Missing evidence
 stays blank.
@@ -201,6 +302,12 @@ of the 20,782 zero-area wells. This selection bias limits interpretation.
 
 ## Development audit
 
+The context audit checked 220 reference and role combinations, including
+81 free ligands with no Roche evidence. We independently rebuilt the index
+for 114 subsets of the raw source rows and compared the resulting 262
+panels with the filtered index. Their selections and evidence agreed.
+All 12 previously exported example panels retained their unfiltered results.
+
 The local catalog audit exercised three objectives and three sourcing policies
 for each of 220 eligible reference and role combinations. The 1,980 panels passed checks
 for distinct selections, exact precursor and supplier links, support thresholds,
@@ -273,3 +380,33 @@ qualified, so those comparisons are inconclusive.
 This development check uses known tested menus and inherits the missing
 readout bias above. It cannot establish prospective performance, product
 yield or transfer to a new reaction.
+
+## Effect of filtering the same test menus
+
+We repeated the five-fold check using the reported reaction and partner
+labels as inputs. Each comparison kept the same four-well budget, reference
+and tested alternatives. A filter qualified only when the training folds
+contained that choice. Of the 207 solvent backgrounds, 136 had a known
+pair and 42 also had a known catalyst and ligand combination. Each row
+compares the two methods on exactly the same backgrounds, weighting each
+experiment equally. A hit means the panel included a best measured LC area.
+
+| Filter | Objective | Backgrounds | Experiments | Pooled hit rate | Filtered hit rate |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Reaction and partner pair | Performance | 136 | 35 | 81.5% | 75.6% |
+| Reaction and partner pair | Balanced | 136 | 35 | 79.3% | 71.6% |
+| Pair plus catalyst and ligand | Performance | 42 | 15 | 88.5% | 73.1% |
+| Pair plus catalyst and ligand | Balanced | 42 | 15 | 85.0% | 63.3% |
+
+Filtering by pair changed the Performance selections in 117 of the 136
+backgrounds. Only 11 panels had a positive matched change backed by at
+least three training experiments. Of 408 alternatives, 348 were chosen
+by frequency and 49 by structure. With the catalyst system fixed, no
+alternative met the three-experiment improvement criterion. Exploration
+kept the same choices throughout.
+
+Use the filter to inspect relevant evidence and check how much support
+remains. In this replay it reduced recovery of a best measured result.
+Only two base experiments and one ligand experiment had eligible pair
+comparisons. The data lack complete substrate structures, so the replay
+cannot test how well a graph-derived match transfers to a new substrate.

@@ -16,12 +16,20 @@ Choose **Performance** to prioritize historical LC area gains or
 fixed for a precatalyst. Review supplier evidence, exclude unwanted entries
 and download the proposed tests as CSV.
 
+Open **Reaction context** to restrict the Roche evidence to the two reacting
+groups in a reaction SMILES. You can also choose a reported partner pair
+directly and keep a catalyst–ligand system fixed in a base or solvent screen.
+The source reports functional groups without the full substrate structures.
+Use **Compare with all Roche data** to check how filtering changes the
+selected materials and the number of supporting experiments.
+
 ```powershell
+python -m reagent_poc hte-contexts THF --reaction-smiles 'Brc1ccccc1.OB(O)c1ccccc1>>c1ccc(-c2ccccc2)cc1'
 python -m reagent_poc hte 'XPhos Pd(crotyl)Cl' --budget 8 --sourcing linked
 python -m reagent_poc hte THF --published --objective performance --sourcing supported --budget 8 --csv thf-review.csv
 ```
 
-The [v0.10 HTE guide](HTE.md) covers objectives, fallbacks, API and limitations.
+The [v0.11 HTE guide](HTE.md) covers reaction context, objectives, fallbacks and limitations.
 Review reaction compatibility before using a proposal in the lab.
 
 ## Find alternatives for a ligand, base or solvent

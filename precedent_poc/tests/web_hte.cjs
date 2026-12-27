@@ -12,6 +12,12 @@ async function run(browser) {
   const action = name => dialog.getByRole('button', { name, exact: true });
   const control = name => results.locator('[name=' + name + ']');
   const cards = results.locator('.rg-well');
+  const comparison = results.locator('.rg-pooled');
+  const compare = () => comparison.locator('summary').click();
+  const requests = [];
+  page.on('request', request => {
+    if (request.url().endsWith('/api/reagents/hte')) requests.push(request.postDataJSON());
+  });
   const context = results.locator('.rg-hte-context');
   const contexts = () => page.waitForResponse('**/api/reagents/hte-contexts');
   const openContext = async () => {
@@ -88,6 +94,7 @@ async function run(browser) {
   assert.equal(free.budget, 8);
   assert.equal(free.precursor, '');
   assert.equal(free.context, null);
+  await expect(comparison).toHaveCount(0);
   await expect(context).toBeHidden();
   assert.equal(free.wells[0].material.name, 'XPhos');
   assert.ok(free.wells.every(w => !w.ligand && w.strategy !== 'matched'));
@@ -149,7 +156,16 @@ async function run(browser) {
     assert.equal(fallback.context.reaction, '');
     assert.ok(fallback.wells.every(w => !w.behavior?.candidate_wells));
     await expect(context).toContainText('No matching Roche');
+    await page.route('**/api/reagents/hte', async route => {
+      const response = await route.fetch();
+      const data = await response.json();
+      await route.fulfill({ response, json: { ...data, catalog_revision: 'other-revision' } });
+    }, { times: 1 });
+    await compare();
+    await expect(comparison).toContainText('data or settings changed');
+    await expect(comparison.locator('table')).toHaveCount(0);
     assert.equal((await select('precursor', '')).context, null);
+    await expect(comparison).toHaveCount(0);
     await expect(context).toContainText('Reaction context cleared');
     await expect(context.locator('summary')).toBeHidden();
     await select('precursor', bound.precursor);
@@ -246,7 +262,7 @@ async function run(browser) {
   await downloadPanel(performance);
   await shot('performance');
   const graph = 'Brc1ccccc1.OB(O)c1ccccc1>>c1ccc(-c2ccccc2)cc1';
-  let selected;
+  let selected, scoped;
   if (performance.source_sha256) {
     await openContext();
     await control('reaction_smiles').fill('invalid graph');
@@ -283,11 +299,40 @@ async function run(browser) {
       await shot('diagnostics');
       await diagnostics.click();
     }
+    const before = requests.length;
+    scoped = await build(() => cards.nth(1).getByRole('button', { name: 'Exclude' }).click());
+    await expect(comparison.locator('summary')).toHaveText('Compare with all Roche data');
+    await expect(comparison.locator('table')).toHaveCount(0);
+    assert.equal(requests.length, before + 1);
+    const request = { ...requests.at(-1) };
+    for (const key of ['reaction_smiles', 'reaction', 'partners', 'catalyst', 'ligand']) delete request[key];
+    const response = page.waitForResponse('**/api/reagents/hte');
+    await compare();
+    const pooled = await (await response).json();
+    assert.equal(pooled.context, null);
+    assert.deepEqual(requests.at(-1), request);
+    const rows = comparison.locator('tbody tr');
+    await expect(rows).toHaveCount(Math.max(scoped.wells.length, pooled.wells.length));
+    for (const [column, data] of [scoped, pooled].entries()) {
+      for (const well of data.wells) {
+        const cell = rows.nth(well.number - 1).locator('td').nth(column);
+        await expect(cell).toContainText(well.material.name);
+        if (well.behavior) await expect(cell).toContainText(well.behavior.experiments + ' ELN');
+      }
+    }
+    await expect(cards).toHaveCount(scoped.wells.length);
+    await comparison.scrollIntoViewIfNeeded();
+    await shot('comparison');
+    await downloadPanel(scoped);
   }
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 800 });
     await results.evaluate(n => { n.scrollTop = 0; });
     await shot('mobile-' + width);
+    if (scoped) {
+      await comparison.scrollIntoViewIfNeeded();
+      await shot('comparison-mobile-' + width);
+    }
     for (const n of [dialog, results, cards.first(), results.locator('.rg-hte-controls')])
       assert.ok(await n.evaluate(node => node.scrollWidth <= node.clientWidth + 2));
   }
@@ -297,6 +342,7 @@ async function run(browser) {
     await expect(page.locator('#question')).toHaveValue(/Use the performance objective\..*Require 5 or more experiments/);
     if (selected) {
       const draft = await page.locator('#question').inputValue();
+      assert.ok(draft.includes(ids(scoped).join(', ')));
       for (const value of [graph, selected.reaction, ...selected.partners, selected.catalyst, selected.ligand])
         assert.ok(draft.includes(value));
     }

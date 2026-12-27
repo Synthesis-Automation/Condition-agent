@@ -100,6 +100,16 @@ precedent database.
   then structural similarity. **Exploration** maximizes structural diversity.
   Changing the objective keeps the current exclusions. The API accepts
   `objective` values `balanced` (default), `performance` or `exploration`.
+  Open **Reaction context** and choose a reported pair or paste a reaction
+  into **Reaction SMILES** and select **Apply SMILES**. With **THF**, try
+  `Brc1ccccc1.OB(O)c1ccccc1>>c1ccc(-c2ccccc2)cc1`. Select a reported pair
+  to see the optional catalyst and ligand filter for bases and solvents.
+  The read-only `POST /api/reagents/hte-contexts` and chat helper
+  `reagents.panel_contexts(...)` supply the same choices. An empty match
+  leaves structural options available. **Compare with all Roche data**
+  requests an unfiltered panel on demand, keeping all other settings fixed.
+  The selected context still applies to the CSV and draft. **Clear context**
+  restores all data.
   Review the evidence behind each well, exclude or restore candidates,
   and download the current proposal as a CSV. Open the
   [HTE guide](../../reagent_poc/HTE.md) for the selection rules, supplier
