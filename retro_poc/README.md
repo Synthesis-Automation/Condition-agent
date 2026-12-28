@@ -1,5 +1,8 @@
 # Which single-step disconnection has the closest experimental support?
 
+The [compact template and site scope study](SCOPE.md) extends this benchmark
+with duplicate consolidation, transfer checks and a separate replication panel.
+
 [Study plan](PLAN.md) · [Results and limitations](RESULTS.md) ·
 [Study dashboard](../results/ai_native/retro_poc_single_20261228/index.html) ·
 [Review the literature and patent cases](../results/ai_native/retro_poc_single_20261228/main/review.html) ·
