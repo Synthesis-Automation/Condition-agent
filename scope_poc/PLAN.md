@@ -1,0 +1,9 @@
+# Scope pilot v1
+
+Development study, 29 December 2026. Recorded before running the predictive benchmark.
+
+* Inventory the current local catalog. Count repeated reference series and full recipe matches, then narrow to single joins with the same core edit pattern and one fixed molecule at the same atom. Report missing process metadata. Estimate closer analogues separately.
+* In the curated coupling file use only additive-absent entries with listed recipe components and a unique aromatic halide + N-H join reconstructing the specified target. Targets identify the tested transformation even for zero yield. Do not equate these with isolated products. Collapse replicates by median, expose disagreements, never fill holes.
+* Compare substrate changes within source, recorded recipe and fixed partner. Find crossed comparisons changing the second partner or recipe. Use 20 percentage points for descriptive sensitivity, require a 20 point swing in each direction for a strong rank reversal. Verify whether simpler groups such as ring nitrogen or N substitution have reproducible effects. Treat claims as conditional.
+* Primary prediction test on the single recorded Merck recipe. Separate the two directions and restrict each to fixed partners with at least 100 analogues. Hold out entire variable molecules across all fixed partners by five deterministic folds. Also test unseen scaffolds. Compare fixed-partner medians, fingerprint nearest neighbours, local graph environments, and learned partner interactions. Primary metric is mean absolute error in yield points. Report ranking and high-error cases. Inspect heterogeneity by direction. Development only, no tuning on results or release decisions.
+* Lack of a reported substrate is unknown. A single zero, a small yield, an assay failure, a competing site and an untested combination must remain distinct. No necessity claim from prevalence.

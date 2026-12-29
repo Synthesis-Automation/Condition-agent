@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How far does a reaction transfer?</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f7f4;color:#142d34;font:16px/1.5 system-ui,sans-serif}
+main{width:min(1120px,94%);margin:38px auto 80px}h1,h2,h3,p{margin:0 0 12px}
+h1,h2{font-family:Georgia,serif;font-weight:500;line-height:1.12;letter-spacing:-.03em}
+h1{font-size:clamp(34px,5vw,58px)}h2{font-size:36px}h3{font-size:20px}
+.kicker,th{font-size:12px;letter-spacing:.08em;text-transform:uppercase;font-weight:650;color:#456068}
+.kicker{color:#067466;margin-bottom:12px}p{max-width:83ch}
+a{color:#08685e;font-size:14px;margin-right:18px;text-decoration-thickness:1px;text-underline-offset:3px}
+section{margin-top:42px;border-top:1px solid #bdd0cd;padding-top:24px}
+nav,.control,.options,.head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+nav{margin:22px 0 12px}button,select{cursor:pointer;font:inherit;color:#12383c;background:white;border-radius:6px;border:1px solid #c1d4d0;padding:8px 14px}
+button[aria-pressed=true]{background:#114f50;color:white;border-color:#114f50}button:hover,select:hover{border-color:#098e82}
+.panel,.box{background:#fff;border:1px solid #d5dfdc;border-radius:12px;padding:20px}
+.head{display:grid;grid-template-columns:1fr 32px 1fr 1.15fr;text-align:center;padding:0 0 14px}
+.head img{max-width:100%;height:132px}.head p{text-align:left;font-size:15px}
+.arrow{font-size:28px}.sub,small{font-size:13px;color:#49626b;overflow-wrap:anywhere;display:block}
+.sub{margin:8px 0}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+td,th{padding:10px 12px;border-top:1px solid #dee5e4;text-align:right}th{background:#f5f8f7}
+th:first-child,td:first-child,.left{text-align:left}tbody tr:hover{background:#f8faf8}
+td img{width:158px;max-height:88px;vertical-align:middle}
+summary{cursor:pointer;color:#166660;font-size:13px;overflow-wrap:anywhere}
+details small{max-width:380px;margin-top:8px}.up,.down{font-weight:650}.up{color:#04665c}.down{color:#b3481c}
+.scroller{overflow:auto}.scroller table{min-width:630px}#evidence td:nth-child(2){width:43%}
+.control{justify-content:space-between;margin:20px 0 12px}
+.indicator{display:flex;height:12px;background:#e4e9e9;border-radius:3px;overflow:hidden}
+.indicator i{background:#188478}.indicator b{background:#f2bb75}.indicator em{background:#bd5235}
+.tile{display:grid;grid-template-columns:1.35fr 2fr .8fr;align-items:center;gap:16px;margin:16px 0}
+.tile strong{text-align:right;font-size:21px}footer{margin-top:30px;font-size:14px;color:#49626b}
+@media(max-width:720px){.head{grid-template-columns:1fr 20px 1fr}.head p{grid-column:1/-1}.head img{height:96px}.panel,.box{padding:12px}button{font-size:14px;padding:7px}.tile{grid-template-columns:1fr 66px;gap:6px}.indicator{grid-column:1/-1;grid-row:2}.tile strong{font-size:17px}td{padding:8px}}
+</style></head>
+<body><main>
+<div class="kicker">Condition agent &nbsp; / &nbsp; Scope pilot &nbsp; · &nbsp; 29 December 2026</div>
+<h1>How far does a reaction transfer?</h1>
+<p>One structural change can raise yield with one partner and lower it with another. Compare the records below before carrying a scope claim to a new substrate.</p>
+<div class="options"><a href="#discovery">Learned features</a><a href="#mask">Partner combinations</a><a href="#prediction">Prediction tests</a><a href="#sources">Literature</a></div>
+<nav id="tabs" aria-label="Examples"></nav>
+<div class="panel">
+<div class="head"><div><img id="left" alt="Substrate A"><small id="a"></small></div><div class="arrow">→</div><div><img id="right" alt="Substrate B"><small id="b"></small></div><p id="description"></p></div>
+<div class="sub">Teal marks the reacting atom. Each row holds the partner and listed recipe fixed. Δ is B minus A in yield points. Expand the source for record IDs.</div>
+<div class="scroller"><table id="evidence"><thead><tr><th>Fixed partner</th><th class="left">Listed recipe and source</th><th>A (%)</th><th>B (%)</th><th>Δ</th></tr></thead><tbody></tbody></table></div>
+</div>
+<section id="discovery"><h2>Which features survived a scaffold split?</h2>
+<p>For each fixed amine, compare the fraction of reactions reaching 20% yield with and without a feature on the aryl substrate. The table shows median differences across partners in percentage points. The two halves contain different scaffolds.</p>
+<div class="box scroller"><table id="features"><thead><tr><th>Feature on aryl side</th><th>Discovery</th><th>Validation</th><th>Same direction</th></tr></thead><tbody></tbody></table></div>
+<p class="sub">A comparison requires ten substrates per group and two qualifying partners. Insufficient coverage leaves a feature unresolved. The list shows selected associations from an exploratory analysis.</p>
+<h3>Does the adjacent carbon signal travel?</h3>
+<p>An adjacent carbon with at least three heavy-atom neighbours can indicate substitution or a ring junction. Within aryl bromides we compared pairs on the same recipe and amine, weighting each distinct substrate swap equally.</p>
+<div class="box scroller"><table id="external"><thead><tr><th>Source</th><th>Comparisons</th><th>Distinct swaps</th><th>Difference (points)</th></tr></thead><tbody></tbody></table></div>
+<p class="sub">The Merck row uses its validation half. For other screens both molecules must be absent from Merck. Substrates vary in multiple ways. A single swap gives very little evidence.</p>
+</section>
+<section id="mask"><h2>Do two successful partners work together?</h2>
+<p>Hide each measured combination. Use only other combinations from the same source and listed recipe to decide whether to select it. A higher observed hit rate can come at a steep cost in coverage.</p>
+<div class="control"><label>Screen &nbsp;<select id="source"><option>Merck 2025</option><option>JNJ HTE 2024</option><option>Roche 2023</option><option>HiTEA 2024</option></select></label>
+<label>Yield cutoff &nbsp;<select id="threshold"><option value="10">10%</option><option selected value="20">20%</option><option value="30">30%</option></select></label></div>
+<div class="box"><div id="coverage"></div>
+<small>Each bar shows the selected combinations only. Green reached the cutoff, amber was positive but lower, and red was recorded as zero. Blank bars have no supporting data. A recorded zero does not establish impossibility.</small></div>
+</section>
+<section id="prediction"><h2>Can we rank unseen substrates?</h2>
+<p>The Merck screen allows two separate tests. For each, the variable molecule or scaffold is withheld across all fixed partners. Lower mean absolute error is better. Ranking compares yields separated by at least 20 points in the same fold and partner.</p>
+<div class="control"><select aria-label="Prediction panel" id="panel"><option value="aryl_scaffold">Unseen aryl scaffolds</option><option value="amine_scaffold">Unseen amine scaffolds</option><option value="aryl_molecule">Unseen aryl molecules</option><option value="amine_molecule">Unseen amine molecules</option></select><small id="sample"></small></div>
+<div class="box scroller"><table id="scores"><thead><tr><th>Method</th><th>Mean error</th><th>Errors ≥20</th><th>Ranking accuracy</th></tr></thead><tbody></tbody></table></div>
+<p class="sub" id="stress"></p></section>
+<section id="sources"><h2>What did the papers tell us?</h2>
+<p id="papers"></p><p id="gap"></p></section>
+<footer>Development data only · Replayed molecular graphs verify the encoded transformation. The records do not establish matched experimental procedures, causal mechanisms, or guaranteed success. Missing combinations were never assigned zero. Read the study notes in scope_poc/RESULTS.md.</footer>
+</main><script>
+const data=__DATA__;
+const get=id=>document.getElementById(id);
+const fmt=x=>x.toLocaleString("en-US");
+const pct=x=>(100*x).toFixed(1)+"%";
+function put(parent,tag,value,cls){
+ const node=document.createElement(tag); if(value!==undefined) node.textContent=value;
+ if(cls)node.className=cls;parent.append(node);return node
+}
+function draw(i){
+ const e=data.examples[i];Array.from(get("tabs").children).forEach((b,j)=>b.setAttribute("aria-pressed",j===i));
+ for(const side of ["left","right"])get(side).src=e[side];
+ get("a").textContent="A  ·  "+e.a;get("b").textContent="B  ·  "+e.b;
+ get("description").textContent=e.text;
+ const body=get("evidence").tBodies[0];body.replaceChildren();
+ for(const r of e.rows){
+  const tr=put(body,"tr"), img=put(put(tr,"td"),"img");img.src=r.picture;img.alt=r.fixed;img.title=r.fixed;
+  const td=put(tr,"td",r.recipe,"left");const d=put(td,"details");put(d,"summary",r.source);
+  put(d,"small",r.lines);put(d,"small",r.fixed);put(d,"small",r.note);
+  put(tr,"td",r.a.toFixed(1));put(tr,"td",r.b.toFixed(1));
+  put(tr,"td",(r.delta>0?"+":"")+r.delta.toFixed(1),r.delta>=20?"up":r.delta<=-20?"down":"")
+ }
+}
+data.examples.forEach((e,i)=>put(get("tabs"),"button",e.title).onclick=()=>draw(i));draw(0);
+const featureNames={five_member_ring:"Site in a five-membered ring",adjacent_N_ar:"Adjacent aromatic nitrogen",branched_neighbor:"Adjacent carbon with ≥3 heavy neighbours",ring_N:"Nitrogen in the reacting ring",remote_Cl:"Chlorine beyond three bonds"};
+for(const r of data.features.aryl.ranked){
+ if(!featureNames[r.feature])continue;
+ const tr=put(get("features").tBodies[0],"tr");
+ for(const v of [featureNames[r.feature],r.discovery.toFixed(1),r.validation===null?"Insufficient data":r.validation.toFixed(1),r.checked?r.directions_agree+" of "+r.checked:"—"])put(tr,"td",v)
+}
+for(const [k,r] of Object.entries(data.external).sort((a,b)=>b[1].distinct-a[1].distinct)){
+ const tr=put(get("external").tBodies[0],"tr");
+ for(const v of [k,fmt(r.n),fmt(r.distinct),r.change.toFixed(1)])put(tr,"td",v)
+}
+function coverage(){
+ const rows=data.combinations[get("threshold").value][get("source").value];
+ const root=get("coverage");root.replaceChildren();
+ for(const [k,name] of Object.entries({eligible:"Other tests on both sides",supported:"Each succeeded at least once",related:"Each succeeded in a similar local environment",both_three:"Each succeeded at least three times",majority:"Each succeeded in over half its tests",majority_three:"Majority with ≥3 tests per side"})){
+  const r=rows[k], tile=put(root,"div",undefined,"tile");const title=put(tile,"div",name);
+  put(title,"small",fmt(r.hit)+" of "+fmt(r.n)+" reached cutoff · "+fmt(r.zero)+" zeros");
+  const bar=put(tile,"div",undefined,"indicator");
+  if(r.n) for(const [tag,n] of [["i",r.hit],["b",r.low],["em",r.zero]]) put(bar,tag).style.width=pct(n/r.n);
+  put(tile,"strong",r.n?pct(r.hit/r.n):"—")
+ }
+}
+get("source").onchange=coverage;get("threshold").onchange=coverage;coverage();
+function scores(){
+ const key=get("panel").value,r=data.benchmark[key];get("sample").textContent=fmt(r.n)+" observations · "+r.groups+" groups · five folds";
+ const body=get("scores").tBodies[0];body.replaceChildren();
+ const names={median:"Fixed-partner median",nearest:"Nearest fingerprint",knn5:"Five nearest fingerprints",fingerprint:"Learned fingerprints",shared:"Shared environment effects",conditional:"Partner-specific environment effects"};
+ for(const [k,s] of Object.entries(r.methods)){
+ const tr=put(body,"tr");for(const v of [names[k],s.mae.toFixed(2),s.large,pct(s.rank)])put(tr,"td",v)
+ }
+ const transfer=data.transfer[key.split("_")[0]].all;
+ get("stress").textContent="Cross-source stress test · A separate model learned shared effects from Merck. With both substrates unseen, it ranked "+pct(transfer.environment)+" of "+transfer.unique_swaps+" distinct swaps correctly, giving equal weight to each swap. Five-neighbour transfer reached "+pct(transfer.knn5)+"."
+}
+get("panel").onchange=scores;scores();
+const lit=data.replay.sources.literature_reaction_dataset,pub=data.publications.all;
+get("papers").textContent=fmt(lit.measured_3plus)+" fixed-partner series had at least three measured substrates after exact graph replay. Only "+lit.timed_measured_3plus+" had both time and temperature for every measured member. No zero yields were present in the eligible literature subset.";
+get("gap").textContent="In "+fmt(pub.n)+" one-atom comparisons, transferring a yield change from other references and partners gave "+pub.transferred_mae.toFixed(2)+" points mean error. Assuming no yield change gave "+pub.no_change_mae.toFixed(2)+"."
+</script></body></html>
