@@ -42,7 +42,7 @@ def digest(data: object) -> str:
 
 
 def benchmark_panel(demand_sha256: str, size: int) -> dict | None:
-    """Reproduce the original cohort only for the identical demand snapshot."""
+    """Reproduce the original cohort for the frozen preview and complete extractions."""
     data = json.loads(BENCHMARK.read_text("utf-8"))
     panel = data["panel"]
     if (
@@ -52,7 +52,7 @@ def benchmark_panel(demand_sha256: str, size: int) -> dict | None:
         or not all(isinstance(s, str) and s for s in panel["members"].values())
     ):
         raise ValueError("Invalid benchmark panel")
-    if data["demand_sha256"] == demand_sha256 and panel["size"] == size:
+    if demand_sha256 in (data["demand_sha256"], data["complete_demand_sha256"]) and panel["size"] == size:
         return panel
     return None
 

@@ -1,5 +1,6 @@
 {
   "demand_sha256": "bd9fd146b7c462c94ab467bad0f634650971dd29f5f885ed9482b2d45cf65af8",
+  "complete_demand_sha256": "6d7efdfa19847715ff1b5b4555109002006b223dc07dcf968950146698b29497",
   "panel": {
     "members": {
       "cas:100-66-3": "solvent",

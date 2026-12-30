@@ -1,6 +1,6 @@
 // A one-role proposal. The API selects the actual materials and emits the review CSV.
 import { $, el, button, icon, picture } from './ui.js';
-import { screenEvidence } from './neighbors.js';
+import { screenEvidence, roleName, graphOnly } from './neighbors.js';
 
 const row = (...children) => el('div', 'rg-row', ...children);
 const hint = text => el('p', 'hint', text);
@@ -102,7 +102,7 @@ function reactionContext(query, actions, update) {
     if (scope?.role !== role || scope.precursor !== precursor) {
       notice.textContent = smiles.value || fields.reaction ? 'Reaction context cleared after a role or precursor change.' : '';
       details.open = false;
-      details.hidden = !role || (role === 'ligand' && !precursor);
+      details.hidden = !role || graphOnly(role) || (role === 'ligand' && !precursor);
       menu.replaceChildren();
       fields = {};
       smiles.value = '';
@@ -119,7 +119,7 @@ function reactionContext(query, actions, update) {
 
 export function hteView({ name, options, qualifier, role, sourcing = 'all', minimum = 3 }, actions) {
   const { query, roles, precursors, locked_precursor: locked } = options;
-  const axis = select('role', Object.fromEntries(roles.map(r => [r, r])), role || roles[0]);
+  const axis = select('role', Object.fromEntries(roles.map(r => [r, roleName(r)])), role || roles[0]);
   if (roles.length > 1 && !role) axis.add(new Option('Choose role', '', true, true), 0);
   const precursor = select('precursor', { '': 'Free ligand', ...Object.fromEntries(precursors.map(p => [p, p])) }, locked);
   const choices = options.objectives.map(key => [key, key[0].toUpperCase() + key.slice(1)]);
@@ -136,7 +136,7 @@ export function hteView({ name, options, qualifier, role, sourcing = 'all', mini
     el('label', '', 'Supplier evidence for alternatives', supplier),
     threshold);
   const title = row(el('h2', '', 'HTE panel · ' + name),
-    roles.length === 1 ? el('span', 'tag', roles[0]) : '',
+    roles.length === 1 ? el('span', 'tag', roleName(roles[0])) : '',
     locked ? el('strong', 'rg-fixed', 'Fixed precursor · ' + locked) : '');
   const excluded = new Map(), restore = row(), results = el('div', 'rg-hte-results');
   results.setAttribute('aria-live', 'polite');
@@ -163,7 +163,7 @@ export function hteView({ name, options, qualifier, role, sourcing = 'all', mini
     const form = axis.value === 'ligand' ? locked || precursor.value : '';
     const filter = context.read(axis.value, form);
     precursor.parentNode.hidden = axis.value !== 'ligand' || !!locked || !precursors.length;
-    threshold.hidden = !axis.value || objective.value === 'exploration' || (axis.value === 'ligand' && !form);
+    threshold.hidden = !axis.value || graphOnly(axis.value) || objective.value === 'exploration' || (axis.value === 'ligand' && !form);
     threshold.firstChild.textContent = objective.value === 'performance'
       ? 'Min. experiments for LC gains' : 'Min. experiments for matched picks';
     if (!axis.value) {

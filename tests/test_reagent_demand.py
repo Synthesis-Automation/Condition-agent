@@ -127,6 +127,11 @@ def test_full_scan_conserves_typed_component_evidence_and_denominators(
         ],
     )
     before = {p: p.read_bytes() for p in tmp_path.glob("*/*.sqlite")}
+    complete = demand.build_demand(data=tmp_path)
+    assert complete["limit_per_source"] is None
+    for source in complete["sources"].values():
+        assert source["returned_groups"] == source["groups"]
+        assert source["returned_occurrences"] == source["occurrences"]
     result = demand.build_demand(data=tmp_path, limit=1)
     assert result == demand.build_demand(data=tmp_path, limit=1)
     assert all(p.read_bytes() == saved for p, saved in before.items())

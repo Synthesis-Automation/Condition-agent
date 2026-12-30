@@ -1,0 +1,36 @@
+{
+  "schema_version": "screening.v1",
+  "definition_version": "screening.v1@1.1",
+  "motifs": {
+    "condensation_agent": {
+      "carbodiimide": "[#6]-N=C=N-[#6]",
+      "guanidinium_n_oxide": "[#6](~[#7])(~[#7])~[#7]~[#7]~[#7+]-[O-]",
+      "phosphonium_oxy": "[P+](-N)(-N)(-N)-O",
+      "chloroformate": "Cl-C(=O)-O-[#6]",
+      "phosphorochloridate": "Cl-P(=O)(-O-[#6])-O-[#6]"
+    },
+    "oxidant": {
+      "iodine_dicarboxylate": "[I;D3](-O-C(=O))(-O-C(=O))-c",
+      "persulfate": "[O-]S(=O)(=O)OOS(=O)(=O)[O-]",
+      "peracid": "C(=O)-O-[OH]",
+      "hydroperoxide": "[CX4]-O-[OH]"
+    },
+    "reductant": {
+      "hydrosilane": "[Si;H1,H2,H3]",
+      "borohydride": "[B-;H1,H2,H3,H4]"
+    },
+    "acid": {
+      "carboxylic_acid": "[CX3](=O)[OX2H1]",
+      "sulfonic_acid": "[SX4](=O)(=O)[OX2H1]",
+      "boron_trihalide": "[BX3]([F,Cl,Br])([F,Cl,Br])[F,Cl,Br]"
+    },
+    "additive": {
+      "carboxylic_acid": "[CX3](=O)[OX2H1]",
+      "n_hydroxy": "[#7;R]-[OX2H1]",
+      "cyano_oxime": "N#C-C(=N-[OH])-C(=O)",
+      "crown_ether": "[O;R;!r3;!r4;!r5;!r6]-[CH2;R]-[CH2;R]-[O;R]",
+      "alkali_halide": "[Li+,Na+,K+,Cs+].[Cl-,Br-,I-]",
+      "alkali_carboxylate": "[Li+,Na+,K+,Cs+].[#6]-C(=O)[O-]"
+    }
+  }
+}

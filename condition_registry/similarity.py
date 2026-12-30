@@ -18,7 +18,7 @@ from rdkit.Chem import Descriptors, rdFingerprintGenerator, rdMolDescriptors
 from .ionic_groups import binary_composition
 from .loader import DEFINITIONS_DIR, load_role_definitions
 
-DEFINITION_VERSION = "substance_similarity.v1@1.0"
+DEFINITION_VERSION = "substance_similarity.v1@1.1"
 _RULES_PATH = DEFINITIONS_DIR / "substance_similarity.v1.json"
 
 
@@ -128,6 +128,7 @@ def _validate_rules(data: dict) -> None:
         "schema_version",
         "definition_version",
         "morgan",
+        "count_fingerprint_roles",
         "molecular_elements",
         "isolated_cations",
         "donor_max_valence",
@@ -165,6 +166,9 @@ def _validate_rules(data: dict) -> None:
     ):
         raise ValueError("Invalid similarity element definitions")
     roles = {row["id"] for row in load_role_definitions()["roles"]}
+    counts = data["count_fingerprint_roles"]
+    if not isinstance(counts, list) or any(r not in roles for r in counts) or len(counts) != len(set(counts)):
+        raise ValueError("Invalid count fingerprint roles")
     allowed = {"neutral": set(_MOLECULAR), "ionic": {"mass", *_IONIC}}
     if not isinstance(data["scales"], dict) or data["scales"].keys() != allowed.keys():
         raise ValueError("Unsupported form in similarity scales")
@@ -239,17 +243,18 @@ def _graph(smiles: str | None) -> tuple[Chem.Mol | None, str, str]:
 
 
 @lru_cache(maxsize=4096)
-def _fingerprint(smiles: str | None) -> DataStructs.ExplicitBitVect | None:
+def _fingerprint(smiles: str | None, counts: bool) -> DataStructs.ExplicitBitVect | DataStructs.UIntSparseIntVect | None:
     mol, _, _ = _graph(smiles)
     if mol is None:
         return None
     generator = rdFingerprintGenerator.GetMorganGenerator(**_rules()["morgan"])
-    return generator.GetFingerprint(mol)
+    return generator.GetCountFingerprint(mol) if counts else generator.GetFingerprint(mol)
 
 
-def morgan_tanimoto(left: str | None, right: str | None) -> float | None:
-    """Chiral radius-2, 2048-bit Morgan Tanimoto over all fragments, unrounded."""
-    a, b = _fingerprint(left), _fingerprint(right)
+def morgan_tanimoto(left: str | None, right: str | None, *, role: str = "") -> float | None:
+    """Chiral radius-2 Morgan Tanimoto. Selected roles retain motif multiplicity."""
+    counts = role in _rules()["count_fingerprint_roles"]
+    a, b = _fingerprint(left, counts), _fingerprint(right, counts)
     if a is None or b is None:
         return None
     return DataStructs.TanimotoSimilarity(a, b)
@@ -374,7 +379,7 @@ def compare_profiles(
         raise ValueError(
             "Recalculate profiles with the current similarity definitions and RDKit"
         )
-    structure = morgan_tanimoto(left.smiles, right.smiles)
+    structure = morgan_tanimoto(left.smiles, right.smiles, role=left.role)
     donors = None
     if left.donor_environments and right.donor_environments:
         sites_a = Counter(left.donor_environments)

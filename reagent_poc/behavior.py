@@ -22,6 +22,8 @@ _AXES = MappingProxyType(
     {
         "ligand": ("Ligand", "Catalyst"),
         "base": ("Base",),
+        "condensation_agent": ("Coupling Reagent",),
+        "additive": ("Additive",),
         "solvent": ("Solvent",),
     }
 )
@@ -31,6 +33,9 @@ _CONTEXT_FIELDS = MappingProxyType(
         for role, changed in _AXES.items()
     }
 )
+
+
+ROCHE_ROLES = tuple(_AXES)
 
 
 class BehaviorSourceError(ValueError):
@@ -444,7 +449,7 @@ def _index_rows(
 def load_behavior(
     library: ReagentLibrary, path: Path = DEFAULT_SOURCE
 ) -> BehaviorIndex:
-    """Verify local data once, then reuse the index for all three roles."""
+    """Verify local data once, then reuse the index for all recorded roles."""
     try:
         table = read_source(path)
     except (OSError, ValueError) as exc:

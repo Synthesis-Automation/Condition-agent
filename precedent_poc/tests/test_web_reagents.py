@@ -62,7 +62,7 @@ def test_optional_dependency_is_lazy_and_all_methods_require_the_token(
     ) as browser:
         for endpoint in (
             "lookup", "products", "search", "ligand", "compare", "neighbors", "hte",
-            "hte-contexts",
+            "hte-contexts", "precedents",
         ):
             assert browser.post(_PREFIX + endpoint, json={}).status_code == 403
         assert not attempts
@@ -84,6 +84,8 @@ def test_request_validation_and_no_filesystem_controls(client: TestClient) -> No
         ("search", {"text": "Pd", "offset": -1}),
         ("neighbors", {"query": "K2CO3", "source": "other.parquet"}),
         ("neighbors", {"query": "THF", "limit": 26}),
+        ("precedents", {"query": "THF", "data": "untrusted"}),
+        ("precedents", {"query": "THF", "limit": 100}),
         ("neighbors", {"query": "THF", "linked_only": "yes"}),
         ("neighbors", {"query": "THF", "role": "base"}),
         ("neighbors", {"query": "XPhos Pd G2", "role": "ligand"}),

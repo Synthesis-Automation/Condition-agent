@@ -2,9 +2,9 @@
 {"aliases":[{"shared":true,"type":"abbreviation","value":"OH-form"}],"id":"registry-row:3","name":"Amberlyst A26"}
 {"aliases":[{"type":"abbreviation","value":"BBr3"}],"cas":"10294-33-4","id":"cas:10294-33-4","name":"Boron tribromide","roles":["acid"],"smiles":"BrB(Br)Br"}
 {"aliases":[{"type":"abbreviation","value":"BCl3"}],"cas":"10294-34-5","id":"cas:10294-34-5","name":"Boron Trichloride","roles":["acid"],"smiles":"ClB(Cl)Cl"}
-{"aliases":[{"type":"abbreviation","value":"BF3-Et2O"},{"language":"en","type":"common_name","value":"Boron trifluoride diethyl etherate"},{"language":"en","type":"legacy_name","value":"BF3.OEt2"}],"cas":"109-63-7","id":"cas:109-63-7","name":"Boron trifluoride etherate","roles":["acid"],"smiles":"CCOCC.FB(F)F"}
+{"aliases":[{"type":"abbreviation","value":"BF3-Et2O"},{"language":"en","type":"common_name","value":"Boron trifluoride diethyl etherate"},{"language":"en","type":"legacy_name","value":"BF3.OEt2"},{"type":"abbreviation","value":"BF3•OEt2"},{"type":"abbreviation","value":"BF3·OEt2"},{"type":"abbreviation","value":"BF3•Et2O"},{"type":"smiles","value":"CC[O+](CC)[B-](F)(F)F"}],"cas":"109-63-7","id":"cas:109-63-7","name":"Boron trifluoride etherate","roles":["acid"],"smiles":"CCOCC.FB(F)F"}
 {"aliases":[{"type":"abbreviation","value":"HCl"},{"language":"en","type":"systematic_name","value":"Hydrogen chloride"},{"type":"database_id","value":"MFCD00011324"}],"cas":"7647-01-0","id":"cas:7647-01-0","name":"Hydrochloric Acid","roles":["acid"],"smiles":"Cl"}
-{"aliases":[{"type":"abbreviation","value":"p-TsOH"}],"cas":"104-15-4","id":"cas:104-15-4","name":"p-Toluenesulfonic acid","roles":["acid"],"smiles":"Cc1ccc(S(=O)(=O)O)cc1"}
+{"aliases":[{"type":"abbreviation","value":"p-TsOH"},{"type":"abbreviation","value":"PTSA"},{"type":"abbreviation","value":"TsOH"}],"cas":"104-15-4","id":"cas:104-15-4","name":"p-Toluenesulfonic acid","roles":["acid"],"smiles":"Cc1ccc(S(=O)(=O)O)cc1"}
 {"aliases":[{"type":"abbreviation","value":"YbOTf3"},{"type":"abbreviation","value":"Yb(OTf)3"},{"type":"common_name","value":"Ytterbium triflate"},{"type":"common_name","value":"Ytterbium(III) trifluoromethanesulfonate"}],"cas":"54761-04-5","id":"cas:54761-04-5","name":"Ytterbium(III) triflate","roles":["acid"],"smiles":"O=S(=O)([O-])C(F)(F)F.O=S(=O)([O-])C(F)(F)F.O=S(=O)([O-])C(F)(F)F.[Yb+3]"}
 {"aliases":[{"type":"abbreviation","value":"1-AdCO2H"},{"type":"legacy_name","value":"AdCOOH"}],"cas":"828-51-3","id":"cas:828-51-3","name":"1-Adamantane carboxylic acid","roles":["additive"],"smiles":"O=C(O)C12CC3CC(CC(C3)C1)C2"}
 {"aliases":[{"type":"abbreviation","value":"HOAt"}],"cas":"39968-33-7","id":"cas:39968-33-7","name":"1-Hydroxy-7-azabenzotriazole","roles":["additive"],"smiles":"C1=CC2=C(N=C1)N(N=N2)O"}
@@ -31,7 +31,7 @@
 {"aliases":[{"type":"abbreviation","value":"iPrOH"}],"cas":"67-63-0","id":"cas:67-63-0","name":"iPrOH","roles":["additive","solvent"],"smiles":"CC(C)O"}
 {"aliases":[{"type":"abbreviation","value":"KOAc"},{"type":"common_name","value":"potassium acetate"},{"type":"database_id","value":"MFCD00012458"}],"cas":"127-08-2","id":"cas:127-08-2","name":"KOAc","roles":["additive","base"],"smiles":"[K+].CC(=O)[O-]"}
 {"aliases":[{"type":"abbreviation","value":"LiBr"}],"cas":"7550-35-8","id":"cas:7550-35-8","name":"Lithium bromide","roles":["additive"],"smiles":"[Li+].[Br-]"}
-{"aliases":[{"type":"abbreviation","value":"LiCl"}],"cas":"7447-41-8","id":"cas:7447-41-8","name":"Lithium chloride","roles":["additive"],"smiles":"[Li+].[Cl-]"}
+{"aliases":[{"type":"abbreviation","value":"LiCl"},{"type":"database_id","value":"MFCD00011078"}],"cas":"7447-41-8","id":"cas:7447-41-8","name":"Lithium chloride","roles":["additive"],"smiles":"[Li+].[Cl-]"}
 {"aliases":[{"type":"abbreviation","value":"LiI"}],"cas":"10377-51-2","id":"cas:10377-51-2","name":"Lithium iodide","roles":["additive"],"smiles":"[Li+].[I-]"}
 {"aliases":[{"type":"abbreviation","value":"MgCl2"}],"cas":"7786-30-3","id":"cas:7786-30-3","name":"Magnesium chloride","roles":["additive"]}
 {"aliases":[{"type":"abbreviation","value":"DMeOx"},{"type":"legacy_name","value":"NN-Dimethyloxamide"}],"cas":"615-35-0","id":"cas:615-35-0","name":"N,N'?Dimethyloxamide","roles":["additive"],"smiles":"CNC(=O)C(=O)NC"}
@@ -42,7 +42,7 @@
 {"aliases":[{"type":"abbreviation","value":"PivOH"}],"cas":"75-98-9","id":"cas:75-98-9","name":"Pivalic acid","roles":["additive"],"smiles":"CC(C)(C)C(=O)O"}
 {"aliases":[{"type":"abbreviation","value":"KOEtHex"}],"cas":"3164-85-0","id":"cas:3164-85-0","name":"Potassium 2-ethylhexanoate","roles":["additive","base"],"smiles":"CCCCC(CC)C(=O)[O-].[K+]"}
 {"aliases":[{"type":"abbreviation","value":"KI"}],"cas":"7681-11-0","id":"cas:7681-11-0","name":"Potassium iodide","roles":["additive"],"smiles":"[K+].[I-]"}
-{"aliases":[{"type":"abbreviation","value":"Ag2CO3"}],"cas":"534-16-7","id":"cas:534-16-7","name":"Silver carbonate","roles":["additive","oxidant"],"smiles":"O=C([O-])[O-].[Ag+].[Ag+]"}
+{"aliases":[{"type":"abbreviation","value":"Ag2CO3"},{"type":"smiles","value":"O=C(O[Ag])O[Ag]"},{"type":"database_id","value":"MFCD00003403"}],"cas":"534-16-7","id":"cas:534-16-7","name":"Silver carbonate","roles":["additive","oxidant"],"smiles":"O=C([O-])[O-].[Ag+].[Ag+]"}
 {"aliases":[{"type":"abbreviation","value":"AgSbF6"}],"cas":"26042-64-8","id":"cas:26042-64-8","name":"Silver hexafluoroantimonate","roles":["additive"],"smiles":"[Ag+].[F][Sb-]([F])([F])([F])([F])[F]"}
 {"aliases":[{"shared":true,"type":"abbreviation","value":"Ag2O"}],"cas":"20667-12-3","id":"cas:20667-12-3","name":"Silver oxide","roles":["additive"],"smiles":"[O-2].[Ag+].[Ag+]"}
 {"aliases":[{"type":"abbreviation","value":"Silver sulfate"}],"cas":"10294-26-5","id":"cas:10294-26-5","name":"Silver sulfate","roles":["additive"],"smiles":"O=S(=O)([O-])[O-].[Ag+].[Ag+]"}
@@ -65,7 +65,7 @@
 {"aliases":[{"type":"abbreviation","value":"Zn"},{"type":"database_id","value":"MFCD00011291"}],"cas":"7440-66-6","id":"cas:7440-66-6","name":"Zn","roles":["additive","reductant"],"smiles":"[Zn]"}
 {"aliases":[{"type":"abbreviation","value":"Tetramethylguanidine"},{"type":"legacy_name","value":"TMG"}],"cas":"80-70-6","id":"cas:80-70-6","name":"1,1,3,3-Tetramethylguanidine","roles":["base"],"smiles":"CN(C)C(=N)N(C)C"}
 {"aliases":[{"type":"abbreviation","value":"DBN"}],"cas":"3001-72-7","id":"cas:3001-72-7","name":"1,5-Diazabicyclo[4.3.0]non-5-ene","roles":["base"],"smiles":"C1CN=C2CCCN2C1"}
-{"aliases":[{"type":"abbreviation","value":"DBU"}],"cas":"6674-22-2","id":"cas:6674-22-2","name":"1,8-Diazabicyclo[5.4.0]undec-7-ene","roles":["base"],"smiles":"C1CCC2=NCCCN2CC1"}
+{"aliases":[{"type":"abbreviation","value":"DBU"},{"type":"database_id","value":"MFCD00006930"}],"cas":"6674-22-2","id":"cas:6674-22-2","name":"1,8-Diazabicyclo[5.4.0]undec-7-ene","roles":["base"],"smiles":"C1CCC2=NCCCN2CC1"}
 {"aliases":[{"type":"abbreviation","value":"Lutidine"},{"type":"database_id","value":"MFCD00006345"}],"cas":"108-48-5","id":"cas:108-48-5","name":"2,6-Lutidine","roles":["base"],"smiles":"Cc1cccc(C)n1"}
 {"aliases":[{"type":"abbreviation","value":"BTMG"}],"cas":"29166-72-1","id":"cas:29166-72-1","name":"2-tert-Butyl-1,1,3,3-tetramethylguanidine","roles":["base"]}
 {"aliases":[{"type":"abbreviation","value":"MTBD"}],"cas":"84030-20-6","id":"cas:84030-20-6","name":"7-Methyl-1,5,7-triazabicyclo[4.4.0]dec-5-ene","roles":["base"]}
@@ -83,12 +83,12 @@
 {"aliases":[{"type":"abbreviation","value":"KHMDS"},{"type":"database_id","value":"MFCD00010330"}],"cas":"40949-94-8","id":"cas:40949-94-8","name":"KHMDS","roles":["base"],"smiles":"C[Si](C)(C)[N-][Si](C)(C)C.[K+]"}
 {"aliases":[{"type":"abbreviation","value":"Li2CO3"}],"cas":"554-13-2","id":"cas:554-13-2","name":"Li2CO3","roles":["base"],"smiles":"O=C([O-])[O-].[Li+].[Li+]"}
 {"aliases":[{"type":"abbreviation","value":"LiOAc"}],"cas":"546-89-4","id":"cas:546-89-4","name":"Lithium acetate","roles":["base"],"smiles":"[Li+].CC(=O)[O-]"}
-{"aliases":[{"type":"abbreviation","value":"LiHMDS"},{"type":"database_id","value":"MFCD00008261"}],"cas":"4039-32-1","id":"cas:4039-32-1","name":"Lithium hexamethyldisilazide","roles":["base"],"smiles":"C[Si](C)(C)[N-][Si](C)(C)C.[Li+]"}
+{"aliases":[{"type":"abbreviation","value":"LiHMDS"},{"type":"database_id","value":"MFCD00008261"},{"type":"smiles","value":"C[Si](C)(C)N([Li])[Si](C)(C)C"}],"cas":"4039-32-1","id":"cas:4039-32-1","name":"Lithium hexamethyldisilazide","roles":["base"],"smiles":"C[Si](C)(C)[N-][Si](C)(C)C.[Li+]"}
 {"aliases":[{"type":"abbreviation","value":"LiOH"},{"language":"en","type":"common_name","value":"Lithium hydroxide, anhydrous"},{"language":"en","type":"legacy_name","value":"LiOH anh"},{"type":"smiles","value":"[Li][OH]"}],"cas":"1310-65-2","id":"cas:1310-65-2","name":"Lithium Hydroxide","roles":["base"],"smiles":"[Li+].[OH-]"}
 {"aliases":[{"type":"abbreviation","value":"t-BuOLi"},{"type":"legacy_name","value":"LiOtBu"},{"type":"database_id","value":"MFCD00050479"},{"type":"abbreviation","value":"LiOBut"}],"cas":"1907-33-1","id":"cas:1907-33-1","name":"Lithium tert-butoxide","roles":["base"],"smiles":"CC(C)(C)[O-].[Li+]"}
 {"aliases":[{"type":"abbreviation","value":"DIPEA"},{"type":"database_id","value":"MFCD00008868"}],"cas":"7087-68-5","id":"cas:7087-68-5","name":"N,N-Diisopropylethylamine","roles":["base"],"smiles":"CCN(C(C)C)C(C)C"}
-{"aliases":[{"type":"abbreviation","value":"n-BuLi"}],"cas":"109-72-8","id":"cas:109-72-8","name":"n-Butyllithium","roles":["base"],"smiles":"[Li]CCCC"}
-{"aliases":[{"type":"legacy_name","value":"NMM"}],"cas":"109-02-4","id":"cas:109-02-4","name":"N-methylmorpholine","roles":["base"],"smiles":"CN1CCOCC1"}
+{"aliases":[{"type":"abbreviation","value":"n-BuLi"},{"type":"abbreviation","value":"nBuLi"}],"cas":"109-72-8","id":"cas:109-72-8","name":"n-Butyllithium","roles":["base"],"smiles":"[Li]CCCC"}
+{"aliases":[{"type":"legacy_name","value":"NMM"},{"type":"database_id","value":"MFCD00006175"}],"cas":"109-02-4","id":"cas:109-02-4","name":"N-methylmorpholine","roles":["base"],"smiles":"CN1CCOCC1"}
 {"cas":"7664-41-7","id":"cas:7664-41-7","name":"NH3","roles":["base"],"smiles":"N"}
 {"aliases":[{"type":"abbreviation","value":"BHT-Na"},{"language":"en","type":"common_name","value":"Sodium 2,6-di-tert-butyl-4-methylphenoxide (sodium BHT)"},{"language":"en","type":"legacy_name","value":"NaBHT"}],"cas":"16654-89-0","id":"cas:16654-89-0","name":"Phenol, 2,6-bis(1,1-dimethylethyl)-4-methyl-, sodium salt","roles":["base"]}
 {"cas":"110-89-4","id":"cas:110-89-4","name":"Piperidine","roles":["base"],"smiles":"C1CCNCC1"}
@@ -160,7 +160,7 @@
 {"aliases":[{"type":"abbreviation","value":"PTA"}],"cas":"53597-69-6","id":"cas:53597-69-6","name":"1,3,5-Triaza-7-phosphaadamantane","roles":["ligand"]}
 {"aliases":[{"type":"abbreviation","value":"COD"}],"cas":"111-78-4","id":"cas:111-78-4","name":"1,5-Cyclooctadiene","roles":["ligand"]}
 {"aliases":[{"shared":true,"type":"abbreviation","value":"1,7-Phenanthroline"}],"cas":"12678-01-2","id":"cas:12678-01-2","name":"1,7-Phenanthroline","roles":["ligand"]}
-{"aliases":[{"type":"abbreviation","value":"bpy"}],"cas":"366-18-7","id":"cas:366-18-7","name":"2,2'-Bipyridine","roles":["ligand"],"smiles":"c1ccc(-c2ccccn2)nc1"}
+{"aliases":[{"type":"abbreviation","value":"bpy"},{"type":"database_id","value":"MFCD00006212"}],"cas":"366-18-7","id":"cas:366-18-7","name":"2,2'-Bipyridine","roles":["ligand"],"smiles":"c1ccc(-c2ccccn2)nc1"}
 {"aliases":[{"type":"abbreviation","value":"2,2'-Bipyridine-6-carboxylic acid"}],"cas":"4392-87-4","id":"cas:4392-87-4","name":"2,2'-Bipyridine-6-carboxylic acid","roles":["ligand"]}
 {"aliases":[{"type":"abbreviation","value":"2,2,6,6-Tetramethyl-3,5-heptanedione"}],"cas":"1118-71-4","id":"cas:1118-71-4","name":"2,2,6,6-Tetramethyl-3,5-heptanedione","roles":["ligand"],"smiles":"CC(C)(C)C(=O)CC(=O)C(C)(C)C"}
 {"aliases":[{"type":"abbreviation","value":"TMXPhos"}],"cas":"1000171-05-0","id":"cas:1000171-05-0","name":"2,4,6-Trimethoxy-2'-dicyclohexylphosphino biphenyl","roles":["ligand"]}
@@ -168,10 +168,10 @@
 {"aliases":[{"type":"abbreviation","value":"PPh2Py"}],"cas":"37943-90-1","id":"cas:37943-90-1","name":"2-(Diphenylphosphino)pyridine","roles":["ligand"],"smiles":"c1ccc(P(c2ccccc2)c2ccccn2)cc1"}
 {"aliases":[{"type":"abbreviation","value":"CM-Phos"},{"type":"legacy_name","value":"CMPhos"}],"cas":"1067883-58-2","id":"cas:1067883-58-2","name":"2-[2-(Dicyclohexylphosphino)phenyl]-1-methyl-1H-indole","roles":["ligand"]}
 {"cas":"102494-87-1","id":"cas:102494-87-1","name":"2-diaMine","roles":["ligand"]}
-{"aliases":[{"type":"abbreviation","value":"tmphen"},{"type":"legacy_name","value":"Me4phen"}],"cas":"1660-93-1","id":"cas:1660-93-1","name":"3,4,7,8-Tetramethyl-1,10-phenanthroline","roles":["ligand"],"smiles":"Cc1cnc2c(ccc3c(C)c(C)cnc32)c1C"}
+{"aliases":[{"type":"abbreviation","value":"tmphen"},{"type":"legacy_name","value":"Me4phen"},{"type":"database_id","value":"MFCD00004974"}],"cas":"1660-93-1","id":"cas:1660-93-1","name":"3,4,7,8-Tetramethyl-1,10-phenanthroline","roles":["ligand"],"smiles":"Cc1cnc2c(ccc3c(C)c(C)cnc32)c1C"}
 {"aliases":[{"type":"abbreviation","value":"tBu3-terpy"}],"cas":"115091-29-7","id":"cas:115091-29-7","name":"4,4',4''-Tri-tert-butyl-2,2':6',2''-terpyridine","roles":["ligand"]}
 {"aliases":[{"shared":true,"type":"abbreviation","value":"SEGPHOS"}],"cas":"244261-66-3","id":"cas:244261-66-3","name":"4,4'-Bi-1,3-benzodioxole-5,5'-diylbis(diphenylphosphine)","roles":["ligand"]}
-{"aliases":[{"type":"abbreviation","value":"dtbbpy"},{"type":"legacy_name","value":"dtbpy"}],"cas":"72914-19-3","id":"cas:72914-19-3","name":"4,4'-di-tert-Butyl-2,2'-bipyridine","roles":["ligand"]}
+{"aliases":[{"type":"abbreviation","value":"dtbbpy"},{"type":"legacy_name","value":"dtbpy"},{"type":"database_id","value":"MFCD01863731"}],"cas":"72914-19-3","id":"cas:72914-19-3","name":"4,4'-di-tert-Butyl-2,2'-bipyridine","roles":["ligand"],"smiles":"CC(C)(C)c1ccnc(-c2cc(C(C)(C)C)ccn2)c1"}
 {"aliases":[{"type":"abbreviation","value":"dtbCbpy"}],"cas":"2755915-54-7","id":"cas:2755915-54-7","name":"4,4'-di-tert-butyl-N-cyano-(2,2'-bipyridine)-6-carboximidamide","roles":["ligand"]}
 {"aliases":[{"type":"abbreviation","value":"4,4'-Dimethyl-2,2'-bipyridine"}],"cas":"1134-35-6","id":"cas:1134-35-6","name":"4,4'-Dimethyl-2,2'-bipyridine","roles":["ligand"],"smiles":"CC1=CC(=NC=C1)C2=NC=CC(=C2)C"}
 {"cas":"1430837-91-4","id":"cas:1430837-91-4","name":"4-(1,3,5-Triaza-7-phosphaadamantan-1-ium-1-yl)butane-1-sulfonate","roles":["ligand"]}
@@ -192,7 +192,7 @@
 {"aliases":[{"type":"abbreviation","value":"cataCXium AHI"}],"cas":"714951-87-8","id":"cas:714951-87-8","name":"cataCXium AHI","roles":["ligand"]}
 {"aliases":[{"type":"abbreviation","value":"cataCXium PCy"},{"type":"legacy_name","value":"cataCXiumPCy"}],"cas":"672937-60-9","id":"cas:672937-60-9","name":"cataCXium PCy","roles":["ligand"]}
 {"aliases":[{"type":"abbreviation","value":"cataCXium PIntB"}],"cas":"740815-37-6","id":"cas:740815-37-6","name":"cataCXium PIntB","roles":["ligand"]}
-{"aliases":[{"type":"abbreviation","value":"cataCXium POMetB"},{"type":"database_id","value":"MFCD06798301"}],"cas":"1053658-91-5","id":"cas:1053658-91-5","name":"cataCXium POMetB","roles":["ligand"]}
+{"aliases":[{"type":"abbreviation","value":"cataCXium POMetB"},{"type":"database_id","value":"MFCD06798301"}],"cas":"1053658-91-5","id":"cas:1053658-91-5","name":"cataCXium POMetB","roles":["ligand"],"smiles":"COc1ccccc1-n1cccc1P(C(C)(C)C)C(C)(C)C"}
 {"aliases":[{"type":"abbreviation","value":"cataCXium PtB"}],"cas":"672937-61-0","id":"cas:672937-61-0","name":"cataCXium PtB","roles":["ligand"]}
 {"aliases":[{"type":"abbreviation","value":"CPhos"}],"cas":"1160556-64-8","id":"cas:1160556-64-8","name":"CPhos","roles":["ligand"]}
 {"aliases":[{"type":"abbreviation","value":"CyJohnPhos"}],"cas":"247940-06-3","id":"cas:247940-06-3","name":"Cyclohexyl JohnPhos","roles":["ligand"],"smiles":"C1CCC(CC1)P(C2CCCCC2)C3=CC=CC=C3C4=CC=CC=C4"}
@@ -208,17 +208,17 @@
 {"cas":"609-36-9","id":"cas:609-36-9","name":"DL-Proline","roles":["ligand"],"smiles":"C1CC(NC1)C(=O)O"}
 {"aliases":[{"type":"abbreviation","value":"DM-SEGPHOS"}],"cas":"196868-63-0","id":"cas:196868-63-0","name":"DM-SEGPHOS","roles":["ligand"]}
 {"aliases":[{"type":"abbreviation","value":"DMPAO"}],"cas":"2903-48-2","id":"cas:2903-48-2","name":"DMPAO","roles":["ligand"]}
-{"aliases":[{"type":"abbreviation","value":"DPEPhos"}],"cas":"166330-10-5","id":"cas:166330-10-5","name":"DPEphos","roles":["ligand"],"smiles":"c1ccc(P(c2ccccc2)c2ccccc2Oc2ccccc2P(c2ccccc2)c2ccccc2)cc1"}
-{"aliases":[{"type":"abbreviation","value":"DPPB"}],"cas":"7688-25-7","id":"cas:7688-25-7","name":"DPPB","roles":["ligand"],"smiles":"c1ccc(P(CCCCP(c2ccccc2)c2ccccc2)c2ccccc2)cc1"}
+{"aliases":[{"type":"abbreviation","value":"DPEPhos"},{"type":"database_id","value":"MFCD00233863"}],"cas":"166330-10-5","id":"cas:166330-10-5","name":"DPEphos","roles":["ligand"],"smiles":"c1ccc(P(c2ccccc2)c2ccccc2Oc2ccccc2P(c2ccccc2)c2ccccc2)cc1"}
+{"aliases":[{"type":"abbreviation","value":"DPPB"},{"type":"database_id","value":"MFCD00003051"}],"cas":"7688-25-7","id":"cas:7688-25-7","name":"DPPB","roles":["ligand"],"smiles":"c1ccc(P(CCCCP(c2ccccc2)c2ccccc2)c2ccccc2)cc1"}
 {"aliases":[{"type":"abbreviation","value":"DPPE"}],"cas":"1663-45-2","id":"cas:1663-45-2","name":"DPPE","roles":["ligand"],"smiles":"c1ccc(P(CCP(c2ccccc2)c2ccccc2)c2ccccc2)cc1"}
 {"aliases":[{"type":"abbreviation","value":"DPPF"},{"type":"database_id","value":"MFCD00001422"}],"cas":"12150-46-8","id":"cas:12150-46-8","name":"DPPF","roles":["ligand"],"smiles":"[Fe+2].c1ccc(P(c2ccccc2)c2ccc[cH-]2)cc1.c1ccc(P(c2ccccc2)c2ccc[cH-]2)cc1"}
-{"aliases":[{"type":"abbreviation","value":"DPPP"}],"cas":"6737-42-4","id":"cas:6737-42-4","name":"DPPP","roles":["ligand"],"smiles":"c1ccc(P(CCCP(c2ccccc2)c2ccccc2)c2ccccc2)cc1"}
+{"aliases":[{"type":"abbreviation","value":"DPPP"},{"type":"database_id","value":"MFCD00003050"}],"cas":"6737-42-4","id":"cas:6737-42-4","name":"DPPP","roles":["ligand"],"smiles":"c1ccc(P(CCCP(c2ccccc2)c2ccccc2)c2ccccc2)cc1"}
 {"aliases":[{"type":"abbreviation","value":"DTBM-SEGPHOS"}],"cas":"243984-11-4","id":"cas:243984-11-4","name":"DTBM-SEGPHOS","roles":["ligand"]}
 {"aliases":[{"type":"abbreviation","value":"dtbpf"}],"cas":"84680-95-5","id":"cas:84680-95-5","name":"dtbpf","roles":["ligand"],"smiles":"CC(C)(C)P(c1cc[cH-]c1)C(C)(C)C.CC(C)(C)P(c1cc[cH-]c1)C(C)(C)C.[Fe+2]"}
 {"aliases":[{"type":"abbreviation","value":"EPhos"}],"cas":"2118959-55-8","id":"cas:2118959-55-8","name":"EPhos","roles":["ligand"]}
 {"aliases":[{"type":"abbreviation","value":"GPhos"}],"cas":"2489243-29-8","id":"cas:2489243-29-8","name":"GPhos","roles":["ligand"],"smiles":"COc1ccc(OC(C)(C)C)c(P(C2CCCCC2)C2CCCCC2)c1-c1c(C(C)C)cccc1C(C)C"}
 {"aliases":[{"type":"abbreviation","value":"IMes"}],"cas":"141556-45-8","id":"cas:141556-45-8","name":"IMes","roles":["ligand"],"smiles":"CC1=CC(=C(C(=C1)C)N2C=C[N+](=C2)C3=C(C=C(C=C3C)C)C)C.[Cl-]"}
-{"aliases":[{"type":"abbreviation","value":"Grubbs II"}],"cas":"246047-72-3","id":"cas:246047-72-3","name":"Grubbs catalyst, second generation","roles":["metal_catalyst"]}
+{"aliases":[{"type":"abbreviation","value":"Grubbs II"}],"cas":"246047-72-3","id":"cas:246047-72-3","name":"Grubbs catalyst, second generation","roles":["metal_catalyst"],"smiles":"Cl[Ru](=CC1=CC=CC=C1)(Cl)=C2N(C3=C(C)C=C(C)C=C3C)CCN2C4=C(C)C=C(C)C=C4C.P(C5CCCCC5)(C6CCCCC6)C7CCCCC7"}
 {"aliases":[{"type":"abbreviation","value":"IPrCl"}],"cas":"250285-32-6","id":"cas:250285-32-6","name":"IPrCl","roles":["ligand"],"smiles":"CC(C)c1cccc(C(C)C)c1-n1cc[n+](-c2c(C(C)C)cccc2C(C)C)c1"}
 {"aliases":[{"type":"abbreviation","value":"JackiePhos"}],"cas":"1160861-60-8","id":"cas:1160861-60-8","name":"JackiePhos","roles":["ligand"],"smiles":"COc1ccc(OC)c(P(c2cc(C(F)(F)F)cc(C(F)(F)F)c2)c2cc(C(F)(F)F)cc(C(F)(F)F)c2)c1-c1c(C(C)C)cc(C(C)C)cc1C(C)C"}
 {"aliases":[{"type":"abbreviation","value":"JohnPhos"}],"cas":"224311-51-7","id":"cas:224311-51-7","name":"JohnPhos","roles":["ligand"],"smiles":"CC(C)(C)P(c1ccccc1-c1ccccc1)C(C)(C)C"}
@@ -248,7 +248,7 @@
 {"cas":"384347-21-1","id":"cas:384347-21-1","name":"1-Hexyl-2,3-dimethylimidazolium tetrafluoroborate"}
 {"aliases":[{"type":"abbreviation","value":"R-H8-BINAP"}],"cas":"139139-86-9","id":"cas:139139-86-9","name":"R-H8-BINAP","roles":["ligand"]}
 {"aliases":[{"type":"abbreviation","value":"RockPhos"}],"cas":"1262046-34-3","id":"cas:1262046-34-3","name":"RockPhos","roles":["ligand"],"smiles":"COc1ccc(C)c(-c2c(C(C)C)cc(C(C)C)cc2C(C)C)c1P(C(C)(C)C)C(C)(C)C"}
-{"aliases":[{"type":"abbreviation","value":"RuPhos"}],"cas":"787618-22-8","id":"cas:787618-22-8","name":"RuPhos","roles":["ligand"],"smiles":"CC(C)OC1=C(C(=CC=C1)OC(C)C)C2=CC=CC=C2P(C3CCCCC3)C4CCCCC4"}
+{"aliases":[{"type":"abbreviation","value":"RuPhos"},{"type":"database_id","value":"MFCD06798294"}],"cas":"787618-22-8","id":"cas:787618-22-8","name":"RuPhos","roles":["ligand"],"smiles":"CC(C)OC1=C(C(=CC=C1)OC(C)C)C2=CC=CC=C2P(C3CCCCC3)C4CCCCC4"}
 {"aliases":[{"type":"abbreviation","value":"S-BINAP"}],"cas":"76189-56-5","id":"cas:76189-56-5","name":"S-Binap","roles":["ligand"],"smiles":"c1ccc(P(c2ccccc2)c2ccc3ccccc3c2-c2c(P(c3ccccc3)c3ccccc3)ccc3ccccc23)cc1"}
 {"cas":"94-67-7","id":"cas:94-67-7","name":"Salicylaldoxime","roles":["ligand"],"smiles":"ON=Cc1ccccc1O"}
 {"aliases":[{"shared":true,"type":"abbreviation","value":"SEGPHOS"}],"cas":"145854-69-9","id":"cas:145854-69-9","name":"SEGPHOS","roles":["ligand"]}
@@ -265,7 +265,7 @@
 {"aliases":[{"type":"abbreviation","value":"Tetrabutylammonium Tetrafluoroborate"}],"cas":"429-42-5","id":"cas:429-42-5","name":"Tetrabutylammonium Tetrafluoroborate","roles":["ligand"],"smiles":"CCCC[N+](CCCC)(CCCC)CCCC.F[B-](F)(F)F"}
 {"aliases":[{"type":"abbreviation","value":"Tol-BINAP"},{"language":"en","type":"common_name","value":"(R)-Tol-BINAP"}],"cas":"99646-28-3","id":"cas:99646-28-3","name":"Tol-BINAP","roles":["ligand"],"smiles":"CC1=CC=C(C=C1)P(C2=CC=C(C=C2)C)C3=C(C4=CC=CC=C4C=C3)C5=C(C=CC6=CC=CC=C65)P(C7=CC=C(C=C7)C)C8=CC=C(C=C8)C"}
 {"aliases":[{"type":"abbreviation","value":"P(nBu)3"},{"language":"en","type":"legacy_name","value":"PBu3"}],"cas":"998-40-3","id":"cas:998-40-3","name":"Tri-n-butylphosphine","roles":["ligand"],"smiles":"CCCCP(CCCC)CCCC"}
-{"aliases":[{"type":"abbreviation","value":"PtBu3"},{"type":"legacy_name","value":"P(tBu)3"},{"type":"abbreviation","value":"P(t-Bu)3"}],"cas":"13716-12-6","id":"cas:13716-12-6","name":"Tri-tert-butylphosphine","roles":["ligand"],"smiles":"CC(C)(C)P(C(C)(C)C)C(C)(C)C"}
+{"aliases":[{"type":"abbreviation","value":"PtBu3"},{"type":"legacy_name","value":"P(tBu)3"},{"type":"abbreviation","value":"P(t-Bu)3"},{"type":"database_id","value":"MFCD00015006"}],"cas":"13716-12-6","id":"cas:13716-12-6","name":"Tri-tert-butylphosphine","roles":["ligand"],"smiles":"CC(C)(C)P(C(C)(C)C)C(C)(C)C"}
 {"aliases":[{"type":"abbreviation","value":"Tri-tert-butylphosphine tetrafluoroborate"}],"cas":"131274-22-1","id":"cas:131274-22-1","name":"Tri-tert-butylphosphine tetrafluoroborate","roles":["ligand"],"smiles":"CC(C)(C)[PH+](C(C)(C)C)C(C)(C)C.F[B-](F)(F)F"}
 {"aliases":[{"type":"abbreviation","value":"PCy3"},{"type":"legacy_name","value":"P(Cy)3"},{"type":"database_id","value":"MFCD00003853"}],"cas":"2622-14-2","id":"cas:2622-14-2","name":"Tricyclohexylphosphine","roles":["ligand"],"smiles":"C1CCC(P(C2CCCCC2)C2CCCCC2)CC1"}
 {"aliases":[{"type":"abbreviation","value":"PCy3-HBF4"}],"cas":"58656-04-5","id":"cas:58656-04-5","name":"Tricyclohexylphosphine tetrafluoroborate","roles":["ligand"],"smiles":"C1CCC([PH+](C2CCCCC2)C2CCCCC2)CC1.F[B-](F)(F)F"}
@@ -283,7 +283,7 @@
 {"aliases":[{"type":"abbreviation","value":"P(mes)3"}],"cas":"23897-15-6","id":"cas:23897-15-6","name":"Tris(mesityl)phosphine","roles":["ligand"],"smiles":"Cc1cc(C)c(P(c2c(C)cc(C)cc2C)c2c(C)cc(C)cc2C)c(C)c1"}
 {"aliases":[{"type":"abbreviation","value":"P(nOct)3"}],"cas":"4731-53-7","id":"cas:4731-53-7","name":"Tris(n-octyl)phosphine","roles":["ligand"],"smiles":"CCCCCCCCP(CCCCCCCC)CCCCCCCC"}
 {"aliases":[{"type":"abbreviation","value":"P(o-MeO-Ph)3"}],"cas":"4731-65-1","id":"cas:4731-65-1","name":"Tris(o-methoxyphenyl)phosphine","roles":["ligand"],"smiles":"COC1=CC=CC=C1P(C2=CC=CC=C2OC)C3=CC=CC=C3OC"}
-{"aliases":[{"type":"abbreviation","value":"P(o-tol)3"},{"type":"legacy_name","value":"P(oTol)3"}],"cas":"6163-58-2","id":"cas:6163-58-2","name":"Tris(o-tolyl)phosphine","roles":["ligand"],"smiles":"Cc1ccccc1P(c1ccccc1C)c1ccccc1C"}
+{"aliases":[{"type":"abbreviation","value":"P(o-tol)3"},{"type":"legacy_name","value":"P(oTol)3"},{"type":"database_id","value":"MFCD00008514"}],"cas":"6163-58-2","id":"cas:6163-58-2","name":"Tris(o-tolyl)phosphine","roles":["ligand"],"smiles":"Cc1ccccc1P(c1ccccc1C)c1ccccc1C"}
 {"aliases":[{"type":"abbreviation","value":"P(p-Cl-Ph)3"}],"cas":"1159-54-2","id":"cas:1159-54-2","name":"Tris(p-chlorophenyl)phosphine","roles":["ligand"],"smiles":"C1=CC(=CC=C1P(C2=CC=C(C=C2)Cl)C3=CC=C(C=C3)Cl)Cl"}
 {"aliases":[{"type":"abbreviation","value":"P(p-F-Ph)3"}],"cas":"18437-78-0","id":"cas:18437-78-0","name":"Tris(p-fluorophenyl)phosphine","roles":["ligand"],"smiles":"C1=CC(=CC=C1F)P(C2=CC=C(C=C2)F)C3=CC=C(C=C3)F"}
 {"aliases":[{"type":"abbreviation","value":"P(p-MeO-Ph)3"}],"cas":"855-38-9","id":"cas:855-38-9","name":"Tris(p-methoxyphenyl)phosphine","roles":["ligand"],"smiles":"COc1ccc(P(c2ccc(OC)cc2)c2ccc(OC)cc2)cc1"}
@@ -610,7 +610,7 @@
 {"cas":"478980-04-0","id":"cas:478980-04-0","name":"Allyl[1,3-bis(mesityl)imidazol-2-ylidene]chloropalladium","roles":["metal_catalyst"],"smiles":"CC=C.CC1=CC(=C(C(=C1)C)N2[CH-]N(C=C2)C3=C(C=C(C=C3C)C)C)C.Cl[Pd+]"}
 {"cas":"478980-01-7","id":"cas:478980-01-7","name":"allylchloro[1,3-bis(2,6-di-i-propylphenyl)-4,5-dihydroimidazol-2-ylidene]palladium (ii)","roles":["metal_catalyst"],"smiles":"CC(C)C1=C(C(=CC=C1)C(C)C)N2CC[N+](=[C-]2)C3=C(C=CC=C3C(C)C)C(C)C.C=C[CH2].Cl[Pd+]"}
 {"cas":"478980-03-9","id":"cas:478980-03-9","name":"ALLYLCHLORO[1,3-BIS(2,6-DI-I-PROPYLPHENYL)IMIDAZOL-2-YLIDENE]PALLADIUM(II)","roles":["metal_catalyst"],"smiles":"[Pd+2]"}
-{"aliases":[{"type":"abbreviation","value":"[PdCl(C3H5)]2"},{"language":"en","type":"legacy_name","value":"Pd(allyl)Cl)2"},{"type":"database_id","value":"MFCD00044874"}],"cas":"12012-95-2","id":"cas:12012-95-2","name":"Allylpalladium(II) chloride dimer","roles":["metal_catalyst"],"smiles":"[CH2-]C=C.[CH2-]C=C.Cl[Pd+].Cl[Pd+]"}
+{"aliases":[{"type":"abbreviation","value":"[PdCl(C3H5)]2"},{"language":"en","type":"legacy_name","value":"Pd(allyl)Cl)2"},{"type":"database_id","value":"MFCD00044874"},{"type":"smiles","value":"Cl[Pd]CC=C.Cl[Pd]CC=C"}],"cas":"12012-95-2","id":"cas:12012-95-2","name":"Allylpalladium(II) chloride dimer","roles":["metal_catalyst"],"smiles":"[CH2-]C=C.[CH2-]C=C.Cl[Pd+].Cl[Pd+]"}
 {"cas":"32699-43-7","id":"cas:32699-43-7","name":"Allylpalladium(II) trifluoroacetate dimer","roles":["metal_catalyst"],"smiles":"C=CC.[Pd+2]"}
 {"cas":"13961-36-9","id":"cas:13961-36-9","name":"Allylpiperazine","roles":["metal_catalyst"],"smiles":"[O-][Se](=O)(=O)[O-].[Cd+2]"}
 {"cas":"31904-34-4","id":"cas:31904-34-4","name":"alpha-(N,N-dimethylamino)ethylferrocene","roles":["metal_catalyst"],"smiles":"CC(C1=CC=C[CH]1)N(C)C.[CH]1C=CC=C1.[Fe+2]"}
@@ -671,9 +671,9 @@
 {"cas":"35138-23-9","id":"cas:35138-23-9","name":"Bis(1,5-cyclooctadiene)iridium(I) tetrafluoroborate","roles":["metal_catalyst"],"smiles":"C1=CCCC=CCC1.C1=CCCC=CCC1.F[B-](F)(F)F.[Ir]"}
 {"cas":"666826-16-0","id":"cas:666826-16-0","name":"Bis(1,5-cyclooctadiene)iridium(I)tetrakis[3,5-bis(trifluoromethyl)phenyl]borate","roles":["metal_catalyst"],"smiles":"[B-](C1=CC(=CC(=C1)C(F)(F)F)C(F)(F)F)(C2=CC(=CC(=C2)C(F)(F)F)C(F)(F)F)(C3=CC(=CC(=C3)C(F)(F)F)C(F)(F)F)C4=CC(=CC(=C4)C(F)(F)F)C(F)(F)F.C1CC=CCCC=C1.C1CC=CCCC=C1.[Ir]"}
 {"aliases":[{"type":"abbreviation","value":"Ni(cod)2"},{"type":"database_id","value":"MFCD00058902"}],"cas":"1295-35-8","id":"cas:1295-35-8","name":"Bis(1,5-cyclooctadiene)nickel(0)","roles":["metal_catalyst"],"smiles":"[Ni].C1=CCCC=CCC1.C1=CCCC=CCC1"}
-{"cas":"130296-28-5","id":"cas:130296-28-5","name":"bis(1,5-cyclooctadiene)rhodium(I) hexafluoroantimonate","roles":["metal_catalyst"],"smiles":"C1=CCCC=CCC1.C1=CCCC=CCC1.[F][Sb-]([F])([F])([F])([F])[F].[Rh]"}
-{"aliases":[{"type":"abbreviation","value":"[Rh(cod)2]BF4"}],"cas":"35138-22-8","id":"cas:35138-22-8","name":"Bis(1,5-cyclooctadiene)rhodium(I) tetrafluoroborate","roles":["metal_catalyst"],"smiles":"[B-](F)(F)(F)F.C1CC=CCCC=C1.C1CC=CCCC=C1.[Rh]"}
-{"cas":"99326-34-8","id":"cas:99326-34-8","name":"Bis(1,5-cyclooctadiene)rhodium(I)trifluoromethanesulfonate","roles":["metal_catalyst"],"smiles":"C1CC=CCCC=C1.C1CC=CCCC=C1.C(F)(F)(F)S(=O)(=O)[O-].[Rh]"}
+{"aliases":[{"type":"database_id","value":"MFCD11113031"}],"cas":"130296-28-5","id":"cas:130296-28-5","name":"bis(1,5-cyclooctadiene)rhodium(I) hexafluoroantimonate","roles":["metal_catalyst"],"smiles":"C1=CCCC=CCC1.C1=CCCC=CCC1.[Rh+].F[Sb-](F)(F)(F)(F)F"}
+{"aliases":[{"type":"abbreviation","value":"[Rh(cod)2]BF4"},{"type":"database_id","value":"MFCD00075045"}],"cas":"35138-22-8","id":"cas:35138-22-8","name":"Bis(1,5-cyclooctadiene)rhodium(I) tetrafluoroborate","roles":["metal_catalyst"],"smiles":"C1=CCCC=CCC1.C1=CCCC=CCC1.[Rh+].F[B-](F)(F)F"}
+{"aliases":[{"type":"database_id","value":"MFCD00143752"}],"cas":"99326-34-8","id":"cas:99326-34-8","name":"Bis(1,5-cyclooctadiene)rhodium(I)trifluoromethanesulfonate","roles":["metal_catalyst"],"smiles":"C1=CCCC=CCC1.C1=CCCC=CCC1.[Rh+].O=S(=O)([O-])C(F)(F)F"}
 {"cas":"13986-53-3","id":"cas:13986-53-3","name":"Bis(2,2,6,6-tetramethyl-3,5-heptanedionato)cobalt(II)","roles":["metal_catalyst"],"smiles":"CC(C)(C)C(=CC(=O)C(C)(C)C)O.CC(C)(C)C(=CC(=O)C(C)(C)C)O.[Co]"}
 {"cas":"14040-05-2","id":"cas:14040-05-2","name":"Bis(2,2,6,6-tetramethyl-3,5-heptanedionato)copper(II)","roles":["metal_catalyst"],"smiles":"CC(C)(C)C(=O)C=C([O-])C(C)(C)C.CC(C)(C)C(=O)C=C([O-])C(C)(C)C.[Cu+2]"}
 {"cas":"165688-64-2","id":"cas:165688-64-2","name":"bis(2-methylindenyl)zirconium dichloride","roles":["metal_catalyst"],"smiles":"Cc1cc2ccccc2[cH-]1.Cc1cc2ccccc2[cH-]1.[Zr+4]"}
@@ -740,7 +740,7 @@
 {"cas":"1121960-90-4","id":"cas:1121960-90-4","name":"Bis(trifluoromethanesulfonyl)imide(2-dicyclohexylphosphino-2',6'-dimethoxy-1,1'-biphenyl)gold(I)","roles":["metal_catalyst"],"smiles":"COC1=C(C(=CC=C1)OC)C2=CC=CC=C2P(C3CCCCC3)C4CCCCC4.C(F)(F)(F)S(=O)(=O)[N-]S(=O)(=O)C(F)(F)F.[Au+]"}
 {"cas":"41836-28-6","id":"cas:41836-28-6","name":"bis(trimethylsilyl)azanide,yttrium(3+)","roles":["metal_catalyst"],"smiles":"C[Si](C)(C)[N-][Si](C)(C)C.C[Si](C)(C)[N-][Si](C)(C)C.C[Si](C)(C)[N-][Si](C)(C)C.[Y+3]"}
 {"cas":"14588-08-0","id":"cas:14588-08-0","name":"Bis(triphenylphosphine)palladium(II) Diacetate","roles":["metal_catalyst"],"smiles":"[Pd].c1ccc(P(c2ccccc2)c2ccccc2)cc1.c1ccc(P(c2ccccc2)c2ccccc2)cc1"}
-{"aliases":[{"type":"database_id","value":"MFCD00216965"}],"cas":"12289-94-0","id":"cas:12289-94-0","name":"Bis-(2-methylallyl)cycloocta-1,5-diene ruthenium(II) complex","roles":["metal_catalyst"],"smiles":"C1=CCCC=CCC1.[CH-]=C(C)C.[CH-]=C(C)C.[Ru+2]"}
+{"aliases":[{"type":"database_id","value":"MFCD00216965"}],"cas":"12289-94-0","id":"cas:12289-94-0","name":"Bis-(2-methylallyl)cycloocta-1,5-diene ruthenium(II) complex","roles":["metal_catalyst"],"smiles":"C=C(C)C[Ru]CC(C)=C.C1=CCCC=CCC1"}
 {"cas":"874013-62-4","id":"cas:874013-62-4","name":"Bis[(2R,5R)-1-(2-[(2R,5R)-2,5-dimethyl-1-phospholanyl]phenyl)-2,5-dimethylphospholane 1-oxide]copper(I) triflate","roles":["metal_catalyst"],"smiles":"CC1CCC(P1C2=CC=CC=C2P3(=O)C(CCC3C)C)C.CC1CCC(P1C2=CC=CC=C2P3(=O)C(CCC3C)C)C.C(F)(F)(F)S(=O)(=O)[O-].[Cu+]"}
 {"aliases":[{"type":"database_id","value":"MFCD00061552"}],"cas":"12354-85-7","id":"cas:12354-85-7","name":"Bis[(pentamethylcyclopentadienyl)dichloro-rhodium]","roles":["metal_catalyst"],"smiles":"CC1C(=C(C(=C1C)C)C)C.CC1C(=C(C(=C1C)C)C)C.Cl[Rh]Cl.Cl[Rh]Cl"}
 {"cas":"31277-98-2","id":"cas:31277-98-2","name":"Bis[1,2-bis(diphenylphosphino)ethane]palladium(0)","roles":["metal_catalyst"],"smiles":"[Pd].c1ccc(P(CCP(c2ccccc2)c2ccccc2)c2ccccc2)cc1.c1ccc(P(CCP(c2ccccc2)c2ccccc2)c2ccccc2)cc1"}
@@ -753,7 +753,7 @@
 {"cas":"13595-85-2","id":"cas:13595-85-2","name":"Bismuth(III) molybdate","roles":["metal_catalyst"],"smiles":"[Bi+3].[Bi+3].[Mo].[Mo]"}
 {"cas":"12233-34-0","id":"cas:12233-34-0","name":"Bismuthtitaniumoxide,(metalsbasis)","roles":["metal_catalyst"],"smiles":"O=[Ti](O[Ti](=O)O[Ti](=O)O[Bi]=O)O[Ti](=O)O[Bi]=O"}
 {"cas":"12441-73-5","id":"cas:12441-73-5","name":"Bismuthtitaniumoxide,(metalsbasis)","roles":["metal_catalyst"],"smiles":"O=[Ti]=O.O=[Bi]O[Bi]=O.O=[Bi]O[Bi]=O.O=[Bi]O[Bi]=O.O=[Bi]O[Bi]=O.O=[Bi]O[Bi]=O.O=[Bi]O[Bi]=O"}
-{"aliases":[{"type":"database_id","value":"MFCD22572666"}],"cas":"1470372-59-8","id":"cas:1470372-59-8","name":"BrettPhos Pd G3","roles":["metal_catalyst"],"smiles":"CC(C)C1=CC(=C(C(=C1)C(C)C)C2=C(C=CC(=C2P(C3CCCCC3)C4CCCCC4)OC)OC)C(C)C.CS(=O)(=O)O.C1=CC=C([C-]=C1)C2=CC=CC=C2N.[Pd]"}
+{"aliases":[{"type":"database_id","value":"MFCD22572666"}],"cas":"1470372-59-8","id":"cas:1470372-59-8","name":"BrettPhos Pd G3","roles":["metal_catalyst"],"smiles":"COc1ccc(OC)c(P(C2CCCCC2)C2CCCCC2)c1-c1c(C(C)C)cc(C(C)C)cc1C(C)C.Nc1ccccc1-c1ccccc1[Pd+].CS(=O)(=O)[O-]"}
 {"cas":"25753-84-8","id":"cas:25753-84-8","name":"Bromo(1,10-phenanthroline)(triphenylphosphine)copper(I)","roles":["metal_catalyst"],"smiles":"C1=CC=C(C=C1)P(C2=CC=CC=C2)C3=CC=CC=C3.C1=CC2=C(C3=C(C=CC=N3)C=C2)N=C1.[Cu]Br"}
 {"cas":"517920-79-5","id":"cas:517920-79-5","name":"bromo(2,4-difluorophenyl)zinc","roles":["metal_catalyst"],"smiles":"Fc1cccc(F)c1.[Zn+2]"}
 {"cas":"737797-28-3","id":"cas:737797-28-3","name":"bromo(3,4-difluorophenyl)zinc","roles":["metal_catalyst"],"smiles":"Fc1ccccc1F.[Zn+2]"}
@@ -833,13 +833,13 @@
 {"cas":"852445-81-9","id":"cas:852445-81-9","name":"CHLORO(1,3-DIMESITYL-1H-IMIDAZOL-2(3H)-YLIDENE)AURATE(I)","roles":["metal_catalyst"],"smiles":"CC1=CC(=C(C(=C1)C)N2C=CN(C2=[Au]Cl)C3=C(C=C(C=C3C)C)C)C"}
 {"cas":"1118917-09-1","id":"cas:1118917-09-1","name":"Chloro(1,5-cyclooctadiene)[4,5-dimethyl-1,3-bis(2,4,6-trimethylphenyl)imidazol-2-ylidene] iridium(I)","roles":["metal_catalyst"]}
 {"aliases":[{"type":"abbreviation","value":"[Ir(cod)Cl]2"},{"type":"database_id","value":"MFCD00012414"}],"cas":"12112-67-3","id":"cas:12112-67-3","name":"Chloro(1,5-cyclooctadiene)iridium(I) dimer","roles":["metal_catalyst"],"smiles":"C1=CCCC=CCC1.C1=CCCC=CCC1.Cl[Ir].Cl[Ir]"}
-{"aliases":[{"type":"abbreviation","value":"[RhCl(cod)]2"}],"cas":"12092-47-6","id":"cas:12092-47-6","name":"Chloro(1,5-cyclooctadiene)rhodium(I) dimer","roles":["metal_catalyst"],"smiles":"C1CC=CCCC=C1.C1CC=CCCC=C1.[Cl-].[Cl-].[Rh].[Rh]"}
+{"aliases":[{"type":"abbreviation","value":"[RhCl(cod)]2"},{"type":"database_id","value":"MFCD00012415"}],"cas":"12092-47-6","id":"cas:12092-47-6","name":"Chloro(1,5-cyclooctadiene)rhodium(I) dimer","roles":["metal_catalyst"],"smiles":"Cl[Rh].Cl[Rh].C1=CCCC=CCC1.C1=CCCC=CCC1"}
 {"aliases":[{"language":"en","type":"common_name","value":"XPhos Pd(tBuInd)Cl"}],"cas":"1779569-06-0","id":"cas:1779569-06-0","name":"Chloro(1-t-butylindenyl)[2-(dicyclohexylphosphino)-2',4',6'-tri-i-propyl-1,1'-biphenyl]palladium(II)","roles":["metal_catalyst"],"smiles":"[CH3-].CC(C)C1=CC(=C(C(=C1)C(C)C)C2=CC=CC=C2[PH+](C3CCCCC3)C4CCCCC4)C(C)C.CC(C)(C)C1CCC2C1CCCC2.Cl[Pd+]"}
 {"cas":"1779569-08-2","id":"cas:1779569-08-2","name":"Chloro(1-t-butylindenyl)[2-(dicyclohexylphosphino)-2',6'-di-i-propoxy-1,1'-biphenyl]palladium(II)","roles":["metal_catalyst"],"smiles":"[CH3-].CC(C)OC1=C(C(=CC=C1)OC(C)C)C2=CC=CC=C2[PH+](C3CCCCC3)C4CCCCC4.CC(C)(C)C1CCC2C1CCCC2.Cl[Pd+]"}
 {"aliases":[{"language":"en","type":"common_name","value":"SPhos Pd(tBuInd)Cl"}],"cas":"1779569-07-1","id":"cas:1779569-07-1","name":"Chloro(1-t-butylindenyl)[2-(dicyclohexylphosphino)-2',6'-dimethoxy-1,1'-biphenyl]palladium(II)","roles":["metal_catalyst"],"smiles":"[CH3-].CC(C)(C)C1CCC2C1CCCC2.COC1=C(C(=CC=C1)OC)C2=CC=CC=C2[PH+](C3CCCCC3)C4CCCCC4.Cl[Pd+]"}
 {"cas":"1028206-56-5","id":"cas:1028206-56-5","name":"Chloro(2-dicyclohexylphosphino-2',4',6'-triisopropyl-1,1'-biphenyl)[2-(2-aminoethyl)phenyl]palladium(II)","roles":["metal_catalyst"],"smiles":"CC(C)C1=CC(=C(C(=C1)C(C)C)C2=CC=CC=C2P(C3CCCCC3)C4CCCCC4)C(C)C.C1=CC=C([C-]=C1)CCN.Cl[Pd+]"}
 {"cas":"854045-95-7","id":"cas:854045-95-7","name":"Chloro(2-dicyclohexylphosphino-2',6'-dimethoxy-1,1'-biphenyl)gold(I)","roles":["metal_catalyst"],"smiles":"COC1=C(C(=CC=C1)OC)C2=CC=CC=C2P(C3CCCCC3)C4CCCCC4.Cl[Au]"}
-{"aliases":[{"type":"database_id","value":"MFCD29037017"}],"cas":"1702744-45-3","id":"cas:1702744-45-3","name":"Chloro(2-methylphenyl)(N,N,N,N-tetramethyl-1,2-ethylenediamine)nickel(II)","roles":["metal_catalyst"],"smiles":"CC1=CC=CC=[C-]1.CN(C)CCN(C)C.Cl[Ni]"}
+{"aliases":[{"type":"database_id","value":"MFCD29037017"}],"cas":"1702744-45-3","id":"cas:1702744-45-3","name":"Chloro(2-methylphenyl)(N,N,N,N-tetramethyl-1,2-ethylenediamine)nickel(II)","roles":["metal_catalyst"],"smiles":"Cc1ccccc1[Ni]Cl.CN(C)CCN(C)C"}
 {"cas":"1501945-23-8","id":"cas:1501945-23-8","name":"Chloro(2-methylphenyl)[1,1'-bis(diphenylphosphino)ferrocene]nickel (II)","roles":["metal_catalyst"],"smiles":"CC1=CC=CC=[C-]1.C1=CC=C(C=C1)P(C2=CC=CC=C2)[C]3[CH][CH][CH][CH]3.C1=CC=C(C=C1)P(C2=CC=CC=C2)[C]3[CH][CH][CH][CH]3.Cl[Ni].[Fe]"}
 {"cas":"27057-09-6","id":"cas:27057-09-6","name":"Chloro(2-methylphenyl)bis(triphenylphosphine)nickel(II)","roles":["metal_catalyst"],"smiles":"CC1=CC=CC=[C-]1.C1=CC=C(C=C1)P(C2=CC=CC=C2)C3=CC=CC=C3.C1=CC=C(C=C1)P(C2=CC=CC=C2)C3=CC=CC=C3.Cl[Ni]"}
 {"cas":"1360949-97-8","id":"cas:1360949-97-8","name":"Chloro(3-phenylindenyl)bis(triphenylphosphine)ruthenium(II)","roles":["metal_catalyst"],"smiles":"C1=CC=C(C=C1)[C]2[CH][CH][C]3[C]2[CH][CH][CH][CH]3.C1=CC=C(C=C1)P(C2=CC=CC=C2)C3=CC=CC=C3.C1=CC=C(C=C1)P(C2=CC=CC=C2)C3=CC=CC=C3.Cl[Ru]"}
@@ -907,7 +907,7 @@
 {"cas":"1308-38-9","id":"cas:1308-38-9","name":"Chromium sesquioxide","roles":["metal_catalyst"],"smiles":"[Cr+3].[Cr+3]"}
 {"cas":"12018-09-6","id":"cas:12018-09-6","name":"Chromium silicide","roles":["metal_catalyst"],"smiles":"[Cr].[Si].[Si]"}
 {"cas":"70320-14-8","id":"cas:70320-14-8","name":"Chromium silicon monoxide","roles":["metal_catalyst"],"smiles":"[Cr+2].[Si]"}
-{"cas":"10049-05-5","id":"cas:10049-05-5","name":"Chromium(II) Chloride","roles":["metal_catalyst"],"smiles":"[Cr+2]"}
+{"aliases":[{"type":"abbreviation","value":"CrCl2"},{"type":"smiles","value":"[Cr+2].[Cl-].[Cl-]"}],"cas":"10049-05-5","id":"cas:10049-05-5","name":"Chromium(II) Chloride","roles":["metal_catalyst"],"smiles":"Cl[Cr]Cl"}
 {"cas":"12053-13-3","id":"cas:12053-13-3","name":"Chromium(II) selenide","roles":["metal_catalyst"],"smiles":"[Cr+2].[Se-2]"}
 {"cas":"10049-10-2","id":"cas:10049-10-2","name":"Chromium(II)fluoride","roles":["metal_catalyst"],"smiles":"F[Cr]F"}
 {"cas":"123333-98-2","id":"cas:123333-98-2","name":"chromium(iii) fluoride tetrahydrate","roles":["metal_catalyst"],"smiles":"[Cr+3].[F-].[F-].[F-]"}
@@ -1189,7 +1189,7 @@
 {"cas":"167693-36-9","id":"cas:167693-36-9","name":"Doyle dirhodium catalyst - RH2(4S-MEOX)4","roles":["metal_catalyst"],"smiles":"CC#N.CC#N.COC(=O)C1COC(=O)[N-]1.COC(=O)C1COC(=O)[N-]1.COC(=O)C1COC(=O)[N-]1.COC(=O)C1COC(=O)[N-]1.[Rh+2].[Rh+2]"}
 {"cas":"131796-58-2","id":"cas:131796-58-2","name":"Doyle dirhodium catalyst - RH2(5R-MEPY)4","roles":["metal_catalyst"],"smiles":"COC(=O)C1CCC(=O)[N-]1.COC(=O)C1CCC(=O)[N-]1.COC(=O)C1CCC(=O)[N-]1.COC(=O)C1CCC(=O)[N-]1.[Rh+2].[Rh+2]"}
 {"cas":"132435-65-5","id":"cas:132435-65-5","name":"Doyle dirhodium catalyst - RH2(5S-MEPY)4","roles":["metal_catalyst"],"smiles":"COC(=O)C1CCC(=O)[N-]1.COC(=O)C1CCC(=O)[N-]1.COC(=O)C1CCC(=O)[N-]1.COC(=O)C1CCC(=O)[N-]1.[Rh+2].[Rh+2]"}
-{"aliases":[{"type":"legacy_name","value":"dppfPdCl2"},{"type":"abbreviation","value":"Pd(dppf)Cl2"},{"type":"abbreviation","value":"[Pd(dppf)Cl2]"}],"cas":"72287-26-4","id":"cas:72287-26-4","name":"dppf-PdCl2","roles":["metal_catalyst"],"smiles":"[Cl-].[Cl-].[Fe+2].[Pd+2].c1ccc(P(c2ccccc2)[c-]2cccc2)cc1.c1ccc(P(c2ccccc2)[c-]2cccc2)cc1"}
+{"aliases":[{"type":"legacy_name","value":"dppfPdCl2"},{"type":"abbreviation","value":"Pd(dppf)Cl2"},{"type":"abbreviation","value":"[Pd(dppf)Cl2]"},{"type":"smiles","value":"Cl[Pd]Cl.[Fe+2].c1ccc(P(c2ccccc2)c2cc[cH-]c2)cc1.c1ccc(P(c2ccccc2)c2cc[cH-]c2)cc1"}],"cas":"72287-26-4","id":"cas:72287-26-4","name":"dppf-PdCl2","roles":["metal_catalyst"],"smiles":"[Cl-].[Cl-].[Fe+2].[Pd+2].c1ccc(P(c2ccccc2)[c-]2cccc2)cc1.c1ccc(P(c2ccccc2)[c-]2cccc2)cc1"}
 {"cas":"1287255-62-2","id":"cas:1287255-62-2","name":"DPPFRuCl2AMPY","roles":["metal_catalyst"],"smiles":"[CH-]1C=CC(=C1)P(C2=CC=CC=C2)C3=CC=CC=C3.[CH-]1C=CC(=C1)P(C2=CC=CC=C2)C3=CC=CC=C3.C1=CC=NC(=C1)CN.[Cl-].[Cl-].[Fe+2].[Ru+2]"}
 {"cas":"68993-46-4","id":"cas:68993-46-4","name":"dysprosium(III) oxide; titanium dioxide","roles":["metal_catalyst"],"smiles":"[O]=[Dy][O][Dy]=[O].[Ti+4]"}
 {"cas":"15375-84-5","id":"cas:15375-84-5","name":"Ethylenediaminetetraacetic Acid Manganese Disodium Salt Hydrate","roles":["metal_catalyst"],"smiles":"O=C([O-])CN(CCN(CC(=O)O)CC(=O)O)CC(=O)[O-].[Mn+2]"}
@@ -1396,7 +1396,7 @@
 {"cas":"12032-82-5","id":"cas:12032-82-5","name":"manganesylidynestibane","roles":["metal_catalyst"],"smiles":"[Mn+3].[Sb]"}
 {"cas":"1309-36-0","id":"cas:1309-36-0","name":"Marcasite,naturallyoccuringmineral,grains,approximately","roles":["metal_catalyst"],"smiles":"S=[Fe]=S"}
 {"cas":"13422-55-4","id":"cas:13422-55-4","name":"Mecobalamin","roles":["metal_catalyst"],"smiles":"C.CC1=C2N=C(C=C3N=C(C(C)=C4[N-]C(C)(C5N=C1C(C)(CCC(=O)NCC(C)OP(=O)([O-])OC1C(CO)OC(n6cnc7cc(C)c(C)cc76)C1O)C5CC(N)=O)C(C)(CC(N)=O)C4CCC(N)=O)C(C)(CC(N)=O)C3CCC(N)=O)C(C)(C)C2CCC([NH-])=O.[Co+3]"}
-{"cas":"1600-27-7","id":"cas:1600-27-7","name":"mercury acetate","roles":["metal_catalyst"],"smiles":"[Hg+2]"}
+{"aliases":[{"type":"abbreviation","value":"Hg(OAc)2"}],"cas":"1600-27-7","id":"cas:1600-27-7","name":"mercury acetate","roles":["metal_catalyst"],"smiles":"CC(=O)[O-].CC(=O)[O-].[Hg+2]"}
 {"cas":"10112-91-1","id":"cas:10112-91-1","name":"mercury chloride","roles":["metal_catalyst"],"smiles":"[Cl][Hg].[Cl][Hg]"}
 {"cas":"7783-39-3","id":"cas:7783-39-3","name":"mercury difluoride","roles":["metal_catalyst"],"smiles":"[F-].[F-].[Hg+2]"}
 {"cas":"7774-29-0","id":"cas:7774-29-0","name":"mercury iodide","roles":["metal_catalyst"],"smiles":"[I][Hg][I]"}
@@ -1424,10 +1424,10 @@
 {"cas":"1621274-11-0","id":"cas:1621274-11-0","name":"Methanesulfonato(tri-t-butylphosphino)(2'-methylamino-1,1'-biphenyl-2-yl)palladium(II), 98 [P(t-Bu)3 Palladacycle Gen. 4]","roles":["metal_catalyst"],"smiles":"CC(C)(C)[PH+](C(C)(C)C)C(C)(C)C.C[N-]C1=CC=CC=C1C2=CC=CC=[C-]2.CS(=O)(=O)O.[Pd+2]"}
 {"aliases":[{"language":"en","type":"common_name","value":"dppf Pd G3"}],"cas":"1445086-28-1","id":"cas:1445086-28-1","name":"Methanesulfonato[1,1'-bis(diphenylphosphino)ferrocene)](2'-amino-1,1'-biphenyl-2-yl)palladium(II)","roles":["metal_catalyst"],"smiles":"[CH3-].[CH3-].CS(=O)(=O)O.C1CCC(C1)[PH+](C2=CC=CC=C2)C3=CC=CC=C3.C1CCC(C1)P(C2=CC=CC=C2)C3=CC=CC=C3.C1=CC=C([C-]=C1)C2=CC=CC=C2[NH-].[Fe+2].[Pd+2]"}
 {"cas":"1445085-87-9","id":"cas:1445085-87-9","name":"Methanesulfonato[2-(dicyclohexylphosphino)-2'-(N,N-dimethylamino)-1,1'-biphenyl](2'-amino-1,1'-biphenyl-2-yl)palladium(II)","roles":["metal_catalyst"],"smiles":"CN(C)C1=CC=CC=C1C2=CC=CC=C2P(C3CCCCC3)C4CCCCC4.CS(=O)(=O)O.C1=CC=C([C-]=C1)C2=CC=CC=C2N.[Pd]"}
-{"cas":"1621274-19-8","id":"cas:1621274-19-8","name":"Methanesulfonato[4,5-Bis(diphenylphosphino)-9,9-dimethylxanthene](2'-methylamino-1,1'-biphenyl-2-yl)palladium(II)","roles":["metal_catalyst"],"smiles":"CC1(C2=C(C(=CC=C2)P(C3=CC=CC=C3)C4=CC=CC=C4)OC5=C1C=CC=C5P(C6=CC=CC=C6)C7=CC=CC=C7)C.CNC1=CC=CC=C1C2=CC=CC=[C-]2.CS(=O)(=O)[O-].[Pd+2]"}
-{"cas":"1445085-97-1","id":"cas:1445085-97-1","name":"Methanesulfonato[9,9-diMethyl-4,5-bis(diphenylphosphino)xanthene][2'-aMino-1,1'-biphenyl]palladium(II)","roles":["metal_catalyst"],"smiles":"CC1(C2=C(C(=CC=C2)P(C3=CC=CC=C3)C4=CC=CC=C4)OC5=C1C=CC=C5P(C6=CC=CC=C6)C7=CC=CC=C7)C.CS(=O)(=O)O.C1=CC=C([C-]=C1)C2=CC=CC=C2N.[Pd]"}
+{"aliases":[{"type":"abbreviation","value":"XantPhos Pd G4"},{"type":"database_id","value":"MFCD28411658"},{"type":"smiles","value":"CC1(C)c2cccc(P(c3ccccc3)c3ccccc3)c2Oc2c(P(c3ccccc3)c3ccccc3)cccc21.CNc1ccccc1-c1ccccc1[Pd+].CS(=O)(=O)[O-]"}],"cas":"1621274-19-8","id":"cas:1621274-19-8","name":"Methanesulfonato[4,5-Bis(diphenylphosphino)-9,9-dimethylxanthene](2'-methylamino-1,1'-biphenyl-2-yl)palladium(II)","roles":["metal_catalyst"],"smiles":"CC1(C2=C(C(=CC=C2)P(C3=CC=CC=C3)C4=CC=CC=C4)OC5=C1C=CC=C5P(C6=CC=CC=C6)C7=CC=CC=C7)C.CNC1=CC=CC=C1C2=CC=CC=[C-]2.CS(=O)(=O)[O-].[Pd+2]"}
+{"aliases":[{"type":"abbreviation","value":"XantPhos Pd G3"},{"type":"abbreviation","value":"3G OMs XanthPhos"}],"cas":"1445085-97-1","id":"cas:1445085-97-1","name":"Methanesulfonato[9,9-diMethyl-4,5-bis(diphenylphosphino)xanthene][2'-aMino-1,1'-biphenyl]palladium(II)","roles":["metal_catalyst"],"smiles":"CC1(C)c2cccc(P(c3ccccc3)c3ccccc3)c2Oc2c(P(c3ccccc3)c3ccccc3)cccc21.Nc1ccccc1-c1ccccc1[Pd+].CS(=O)(=O)[O-]"}
 {"cas":"12070-06-3","id":"cas:12070-06-3","name":"methanidylidynetantalumylium","roles":["metal_catalyst"],"smiles":"C.[Ta]"}
-{"aliases":[{"type":"abbreviation","value":"[Ir(OMe)(cod)]2"},{"language":"en","type":"common_name","value":"Bis(1,5-cyclooctadiene)di-μ-methoxydiiridium(I)"},{"language":"en","type":"legacy_name","value":"[Ir(cod)OMe]2"},{"type":"database_id","value":"MFCD08459360"}],"cas":"12148-71-9","id":"cas:12148-71-9","name":"Methoxy(1,5-cyclooctadiene)iridium(I) dimer","roles":["metal_catalyst"],"smiles":"C1=CCCC=CCC1.C1=CCCC=CCC1.CO.CO.[Ir].[Ir]"}
+{"aliases":[{"type":"abbreviation","value":"[Ir(OMe)(cod)]2"},{"language":"en","type":"common_name","value":"Bis(1,5-cyclooctadiene)di-μ-methoxydiiridium(I)"},{"language":"en","type":"legacy_name","value":"[Ir(cod)OMe]2"},{"type":"database_id","value":"MFCD08459360"}],"cas":"12148-71-9","id":"cas:12148-71-9","name":"Methoxy(1,5-cyclooctadiene)iridium(I) dimer","roles":["metal_catalyst"],"smiles":"C[O+]1[Ir-]2[O+](C)[Ir-]12.C1=CCCC=CCC1.C1=CCCC=CCC1"}
 {"cas":"406680-94-2","id":"cas:406680-94-2","name":"Methyl-BoPhoz\r\n (1R)","roles":["metal_catalyst"],"smiles":"CC([C]1[CH][CH][CH][C]1P(C2=CC=CC=C2)C3=CC=CC=C3)N(C)P(C4=CC=CC=C4)C5=CC=CC=C5.[CH]1[CH][CH][CH][CH]1.[Fe+2]"}
 {"cas":"610791-05-4","id":"cas:610791-05-4","name":"Methyl1-Boc-azetidine-3-carboxylate","roles":["metal_catalyst"],"smiles":"CC(=O)[O-].[Ag+]"}
 {"cas":"12108-13-3","id":"cas:12108-13-3","name":"Methylcyclopentadienylmanganesetricarbonyl","roles":["metal_catalyst"],"smiles":"CC1=C[CH-]C=C1.[C-]#[O+].[C-]#[O+].[C-]#[O+].[Mn]"}
@@ -1497,7 +1497,7 @@
 {"cas":"7789-49-3","id":"cas:7789-49-3","name":"Nickel(II) bromide trihydrate","roles":["metal_catalyst"],"smiles":"[Ni+2]"}
 {"cas":"155775-31-8","id":"cas:155775-31-8","name":"nickel(II) carbonate (basic) hydrate","roles":["metal_catalyst"],"smiles":"O=C([O-])[O-].[Ni+3]"}
 {"aliases":[{"type":"abbreviation","value":"NiCl2"},{"type":"smiles","value":"[Cl][Ni][Cl]"}],"cas":"7718-54-9","id":"cas:7718-54-9","name":"Nickel(II) chloride","roles":["metal_catalyst"],"smiles":"[Cl-].[Cl-].[Ni+2]"}
-{"aliases":[{"type":"abbreviation","value":"NiCl2(dme)"},{"language":"en","type":"common_name","value":"Nickel(II) chloride ethylene glycol dimethyl ether complex"},{"language":"en","type":"legacy_name","value":"NiCl2-glyme"},{"type":"database_id","value":"MFCD00013481"}],"cas":"29046-78-4","id":"cas:29046-78-4","name":"Nickel(II) chloride dimethoxyethane complex","roles":["metal_catalyst"]}
+{"aliases":[{"type":"abbreviation","value":"NiCl2(dme)"},{"language":"en","type":"common_name","value":"Nickel(II) chloride ethylene glycol dimethyl ether complex"},{"language":"en","type":"legacy_name","value":"NiCl2-glyme"},{"type":"database_id","value":"MFCD00013481"}],"cas":"29046-78-4","id":"cas:29046-78-4","name":"Nickel(II) chloride dimethoxyethane complex","roles":["metal_catalyst"],"smiles":"COCCOC.Cl[Ni]Cl"}
 {"cas":"69098-15-3","id":"cas:69098-15-3","name":"Nickel(II) chloride hydrate","roles":["metal_catalyst"],"smiles":"[Ni+2]"}
 {"cas":"13477-95-7","id":"cas:13477-95-7","name":"Nickel(II) cyanide tetrahydrate","roles":["metal_catalyst"],"smiles":"[C-]#N.[C-]#N.[Ni+2]"}
 {"cas":"15694-70-9","id":"cas:15694-70-9","name":"Nickel(II) formate dihydrate","roles":["metal_catalyst"],"smiles":"O=C[O-].O=C[O-].[Ni+2]"}
@@ -1547,7 +1547,7 @@
 {"id":"registry-row:1548","name":"Niobiumpowder,APS1-5micron,(metalsbasis)","roles":["metal_catalyst"],"smiles":"[Nb]"}
 {"id":"registry-row:1549","name":"Nitrocatechol","roles":["metal_catalyst"],"smiles":"C(=O)[O-].C(=O)[O-].[Ni+2]"}
 {"cas":"610-27-5","id":"cas:610-27-5","name":"4-Nitrophthalic acid","roles":["metal_catalyst"],"smiles":"O=C(O)c1ccc([N+](=O)[O-])cc1C(=O)O"}
-{"cas":"20816-12-0","id":"cas:20816-12-0","name":"Osmium tetroxide","roles":["metal_catalyst"],"smiles":"[Os+8]"}
+{"aliases":[{"type":"abbreviation","value":"OsO4"}],"cas":"20816-12-0","id":"cas:20816-12-0","name":"Osmium tetroxide","roles":["metal_catalyst"],"smiles":"O=[Os](=O)(=O)=O"}
 {"id":"registry-row:1552","name":"Osmiumpowder,-200mesh,(metalsbasis)","roles":["metal_catalyst"],"smiles":"[Os]"}
 {"cas":"12031-47-9","id":"cas:12031-47-9","name":"oxo[(oxolanthanio)oxy]lanthanum; bis(titanium dioxide)","roles":["metal_catalyst"],"smiles":"[La+3].[La+3].[Ti+4].[Ti+4]"}
 {"cas":"1299489-47-6","id":"cas:1299489-47-6","name":"Oxo[hexa(trifluoroacetato)]tetrazinc trifluoroacetic acid adduct ZnTAC24","roles":["metal_catalyst"],"smiles":"[H+].C(=O)(C(F)(F)F)[O-].C(=O)(C(F)(F)F)[O-].C(=O)(C(F)(F)F)[O-].C(=O)(C(F)(F)F)[O-].C(=O)(C(F)(F)F)[O-].C(=O)(C(F)(F)F)[O-].C(=O)(C(F)(F)F)[O-].[O-2].[Zn+2].[Zn+2].[Zn+2].[Zn+2]"}
@@ -1556,7 +1556,7 @@
 {"cas":"123334-05-4","id":"cas:123334-05-4","name":"p-Toluenesulfonicacidzincsalthydrate","roles":["metal_catalyst"],"smiles":"CC1=CC=C(C=C1)S(=O)(=O)[O-].CC1=CC=C(C=C1)S(=O)(=O)[O-].[Zn+2]"}
 {"aliases":[{"language":"en","type":"common_name","value":"CPhos Pd G3"}],"cas":"1447963-73-6","id":"cas:1447963-73-6","name":"Palladacycle Gen. 3","roles":["metal_catalyst"]}
 {"cas":"14872-20-9","id":"cas:14872-20-9","name":"palladium chloride; bis(pyridine)","roles":["metal_catalyst"],"smiles":"[Pd+2].c1ccncc1.c1ccncc1"}
-{"aliases":[{"type":"database_id","value":"MFCD00064599"},{"type":"smiles","value":"[OH-].[OH-].[Pd+2]"}],"cas":"12135-22-7","id":"cas:12135-22-7","name":"Palladium Hydroxide","roles":["metal_catalyst"],"smiles":"O[Pd]O"}
+{"aliases":[{"type":"database_id","value":"MFCD00064599"},{"type":"smiles","value":"[OH-].[OH-].[Pd+2]"},{"type":"abbreviation","value":"Pd(OH)2"}],"cas":"12135-22-7","id":"cas:12135-22-7","name":"Palladium Hydroxide","roles":["metal_catalyst"],"smiles":"O[Pd]O"}
 {"cas":"13601-06-4","id":"cas:13601-06-4","name":"palladium(2+) ion tetraamine sulfate","roles":["metal_catalyst"],"smiles":"[Pd+2]"}
 {"cas":"13444-98-9","id":"cas:13444-98-9","name":"palladium(2+) sulfate hydrate","roles":["metal_catalyst"],"smiles":"[Pd+2]"}
 {"aliases":[{"type":"abbreviation","value":"Pd(OAc)2"},{"type":"database_id","value":"MFCD00012453"},{"type":"smiles","value":"CC(=O)[O][Pd][O]C(C)=O"}],"cas":"3375-31-3","id":"cas:3375-31-3","name":"Palladium(II) acetate","roles":["metal_catalyst"],"smiles":"CC(=O)[O-].CC(=O)[O-].[Pd+2]"}
@@ -1569,7 +1569,7 @@
 {"cas":"64109-12-2","id":"cas:64109-12-2","name":"Palladium(II) oxide hydrate","roles":["metal_catalyst"],"smiles":"[Pd+2]"}
 {"cas":"13566-03-5","id":"cas:13566-03-5","name":"Palladium(II) sulfate dihydrate","roles":["metal_catalyst"],"smiles":"[Pd+2]"}
 {"cas":"12125-22-3","id":"cas:12125-22-3","name":"Palladium(II) sulfide","roles":["metal_catalyst"],"smiles":"[Pd+2].[S-2]"}
-{"aliases":[{"type":"abbreviation","value":"Pd(TFA)2"},{"language":"en","type":"legacy_name","value":"Pd(OTFA)2"}],"cas":"42196-31-6","id":"cas:42196-31-6","name":"Palladium(II) trifluoroacetate","roles":["metal_catalyst"],"smiles":"[Pd+2]"}
+{"aliases":[{"type":"abbreviation","value":"Pd(TFA)2"},{"language":"en","type":"legacy_name","value":"Pd(OTFA)2"},{"type":"database_id","value":"MFCD00013204"},{"type":"smiles","value":"[Pd+2].O=C([O-])C(F)(F)F.O=C([O-])C(F)(F)F"}],"cas":"42196-31-6","id":"cas:42196-31-6","name":"Palladium(II) trifluoroacetate","roles":["metal_catalyst"],"smiles":"O=C(O[Pd]OC(=O)C(F)(F)F)C(F)(F)F"}
 {"aliases":[{"language":"en","type":"common_name","value":"Palladium(II) cinnamyl chloride dimer"},{"language":"en","type":"legacy_name","value":"Pd(Cinnamyl)Cl)2"}],"cas":"12131-44-1","id":"cas:12131-44-1","name":"Palladium(II)(pi-cinnamyl) Chloride Dimer","roles":["metal_catalyst"],"smiles":"C=C[CH-]C1=CC=CC=C1.C=C[CH-]C1=CC=CC=C1.Cl[Pd+].Cl[Pd+]"}
 {"cas":"7790-38-7","id":"cas:7790-38-7","name":"Palladium(II)iodide,(metalsbasis),Pdmin","roles":["metal_catalyst"],"smiles":"[Pd+2].[I-].[I-]"}
 {"cas":"12317-46-3","id":"cas:12317-46-3","name":"Palladium, [(2,3,5,6-h)-bicyclo[2.2.1]hepta-2,5-diene]dichloro-","roles":["metal_catalyst"],"smiles":"C1C2C=CC1C=C2.[Cl-].[Cl-].[Pd+2]"}
@@ -1604,7 +1604,7 @@
 {"cas":"12067-99-1","id":"cas:12067-99-1","name":"Phosphotungsticacidhydrate","roles":["metal_catalyst"],"smiles":"O.OP(=O)(O)O.O=[W](=O)=O.O=[W](=O)=O.O=[W](=O)=O.O=[W](=O)=O.O=[W](=O)=O.O=[W](=O)=O.O=[W](=O)=O.O=[W](=O)=O.O=[W](=O)=O.O=[W](=O)=O.O=[W](=O)=O.O=[W](=O)=O"}
 {"cas":"147-14-8","id":"cas:147-14-8","name":"Phthalocyanine Copper","roles":["metal_catalyst"],"smiles":"[Cu+2].c1ccc2c(c1)-c1nc3nc(nc4[n-]c(nc5[n-]c(nc-2n1)c1ccccc51)c1ccccc41)-c1ccccc1-3"}
 {"cas":"14320-04-8","id":"cas:14320-04-8","name":"Phthalocyanine Zinc","roles":["metal_catalyst"],"smiles":"[Zn+2].c1ccc2c(c1)-c1nc-2nc2[n-]c(nc3nc(nc4[n-]c(n1)c1ccccc41)-c1ccccc1-3)c1ccccc21"}
-{"cas":"1314-15-4","id":"cas:1314-15-4","name":"Platinum (IV) oxide hydrate","roles":["metal_catalyst"],"smiles":"[Pt+4]"}
+{"aliases":[{"type":"abbreviation","value":"PtO2"}],"cas":"1314-15-4","id":"cas:1314-15-4","name":"Platinum(IV) oxide","roles":["metal_catalyst"],"smiles":"O=[Pt]=O"}
 {"cas":"15170-57-7","id":"cas:15170-57-7","name":"platinum 2,4-pentanedionate","roles":["metal_catalyst"],"smiles":"CC(=O)CC(C)=O.CC(=O)CC(C)=O.[Pt]"}
 {"cas":"68938-92-1","id":"cas:68938-92-1","name":"platinum tetrabromide","roles":["metal_catalyst"],"smiles":"[Pt+4]"}
 {"cas":"127733-98-6","id":"cas:127733-98-6","name":"platinum(2+) ion tetraamine didihydrogen phosphate","roles":["metal_catalyst"],"smiles":"[Pt+2]"}
@@ -1618,7 +1618,7 @@
 {"cas":"13454-96-1","id":"cas:13454-96-1","name":"Platinum(IV) chloride","roles":["metal_catalyst"],"smiles":"[Pt+4]"}
 {"cas":"12137-21-2","id":"cas:12137-21-2","name":"Platinum(IV) oxide monohydrate","roles":["metal_catalyst"],"smiles":"[Pt+4]"}
 {"cas":"7790-46-7","id":"cas:7790-46-7","name":"Platinum(IV)iodide,Premion(R),(metalsbasis),Pt","roles":["metal_catalyst"],"smiles":"[I-].[I-].[I-].[I-].[Pt+4]"}
-{"cas":"52785-06-5","id":"cas:52785-06-5","name":"Platinum(IV)oxidehydrate,(metalsbasis),Pt71-","roles":["metal_catalyst"],"smiles":"[O-2].[O-2].[Pt+4]"}
+{"cas":"52785-06-5","id":"cas:52785-06-5","name":"Platinum(IV) oxide hydrate","roles":["metal_catalyst"]}
 {"cas":"14872-21-0","id":"cas:14872-21-0","name":"Platinum,dichlorobis(pyridine)-","roles":["metal_catalyst"],"smiles":"[Pt+2].c1ccncc1.c1ccncc1"}
 {"id":"registry-row:1624","name":"Platinum,onpolyethyleneimine/SiO","roles":["metal_catalyst"]}
 {"cas":"38201-97-7","id":"cas:38201-97-7","name":"platinumdiol tetraamine","roles":["metal_catalyst"],"smiles":"[Pt+2]"}
@@ -1707,7 +1707,7 @@
 {"cas":"15492-38-3","id":"cas:15492-38-3","name":"Rhodium(III) iodide","roles":["metal_catalyst"],"smiles":"[Rh+3]"}
 {"cas":"12036-35-0","id":"cas:12036-35-0","name":"Rhodium(III)oxide,anhydrous,(metalsbasis),Rh","roles":["metal_catalyst"],"smiles":"[O-2].[O-2].[O-2].[Rh+3].[Rh+3]"}
 {"cas":"39373-27-8","id":"cas:39373-27-8","name":"Rhodium(III)oxidepentahydrate,Premion(R)","roles":["metal_catalyst"],"smiles":"O.O.O.O.O.O=[Rh]O[Rh]=O"}
-{"cas":"2009020-38-4","id":"cas:2009020-38-4","name":"RockPhos Pd G3","roles":["metal_catalyst"],"smiles":"CC1=C(C(=C(C=C1)OC)P(C(C)(C)C)C(C)(C)C)C2=C(C=C(C=C2C(C)C)C(C)C)C(C)C.CS(=O)(=O)[O-].C1=CC=C([C-]=C1)C2=CC=CC=C2N.[Pd+2]"}
+{"aliases":[{"type":"abbreviation","value":"3G OMs RockPhos"}],"cas":"2009020-38-4","id":"cas:2009020-38-4","name":"RockPhos Pd G3","roles":["metal_catalyst"],"smiles":"CC1=C(C(=C(C=C1)OC)P(C(C)(C)C)C(C)(C)C)C2=C(C=C(C=C2C(C)C)C(C)C)C(C)C.CS(=O)(=O)[O-].C1=CC=C([C-]=C1)C2=CC=CC=C2N.[Pd+2]"}
 {"cas":"261948-85-0","id":"cas:261948-85-0","name":"Ru(OCOCH3)2((S)-2,2'-bis(diphenylphosphino)-1,1'-binaphthyl)","roles":["metal_catalyst"]}
 {"cas":"38625-54-6","id":"cas:38625-54-6","name":"Ru(TMHD)3","roles":["metal_catalyst"],"smiles":"CC(C)(C)C(=O)C=C([O-])C(C)(C)C.CC(C)(C)C(=O)C=C([O-])C(C)(C)C.CC(C)(C)C(=O)C=C([O-])C(C)(C)C.[Ru+3]"}
 {"cas":"192139-92-7","id":"cas:192139-92-7","name":"RuCl(p-cymene)[(R,R)-Ts-DPEN]","roles":["metal_catalyst"],"smiles":"CC1=CC=C(C=C1)C(C)C.CC1=CC=C(C=C1)S(=O)(=O)[N-]C(C2=CC=CC=C2)C(C3=CC=CC=C3)N.Cl[Ru+]"}
@@ -1728,7 +1728,7 @@
 {"cas":"52462-31-4","id":"cas:52462-31-4","name":"Ruthenium(II) chloride mesitylene dimer","roles":["metal_catalyst"],"smiles":"Cc1cc(C)cc(C)c1.Cc1cc(C)cc(C)c1.[Ru+].[Ru+]"}
 {"cas":"14284-93-6","id":"cas:14284-93-6","name":"Ruthenium(III) acetylacetonate","roles":["metal_catalyst"],"smiles":"CC(=O)CC(C)=O.CC(=O)CC(C)=O.CC(=O)CC(C)=O.[Ru]"}
 {"cas":"14014-88-1","id":"cas:14014-88-1","name":"Ruthenium(III) bromide hydrate","roles":["metal_catalyst"],"smiles":"[Ru+3]"}
-{"cas":"10049-08-8","id":"cas:10049-08-8","name":"ruthenium(III) chloride","roles":["metal_catalyst"],"smiles":"[Ru+3]"}
+{"aliases":[{"type":"abbreviation","value":"RuCl3"},{"type":"smiles","value":"[Ru+3].[Cl-].[Cl-].[Cl-]"}],"cas":"10049-08-8","id":"cas:10049-08-8","name":"ruthenium(III) chloride","roles":["metal_catalyst"],"smiles":"Cl[Ru](Cl)Cl"}
 {"aliases":[{"type":"abbreviation","value":"RuCl3-xH2O"}],"cas":"14898-67-0","id":"cas:14898-67-0","name":"Ruthenium(III) chloride hydrate","roles":["metal_catalyst"],"smiles":"[Ru+3]"}
 {"cas":"13896-65-6","id":"cas:13896-65-6","name":"Ruthenium(III) iodide","roles":["metal_catalyst"],"smiles":"[Ru+3]"}
 {"cas":"34513-98-9","id":"cas:34513-98-9","name":"Ruthenium(III) nitrosyl nitrate","roles":["metal_catalyst"],"smiles":"N#[O+].[Ru+2]"}
@@ -1742,7 +1742,7 @@
 {"cas":"14474-33-0","id":"cas:14474-33-0","name":"Scandium(III) iodide","roles":["metal_catalyst"],"smiles":"[Sc+3]"}
 {"cas":"12060-08-1","id":"cas:12060-08-1","name":"Scandium(III) oxide","roles":["metal_catalyst"],"smiles":"[Sc+3].[Sc+3]"}
 {"cas":"14066-05-8","id":"cas:14066-05-8","name":"Scandium(III) perchlorate","roles":["metal_catalyst"],"smiles":"[O-][Cl+3]([O-])([O-])[O-].[O-][Cl+3]([O-])([O-])[O-].[O-][Cl+3]([O-])([O-])[O-].[Sc+3]"}
-{"cas":"144026-79-9","id":"cas:144026-79-9","name":"Scandium(III) trifluoromethanesulfonate","roles":["metal_catalyst"],"smiles":"C(F)(F)(F)S(=O)(=O)[O-].C(F)(F)(F)S(=O)(=O)[O-].C(F)(F)(F)S(=O)(=O)[O-].[Sc+3]"}
+{"aliases":[{"type":"abbreviation","value":"Sc(OTf)3"}],"cas":"144026-79-9","id":"cas:144026-79-9","name":"Scandium(III) trifluoromethanesulfonate","roles":["metal_catalyst"],"smiles":"C(F)(F)(F)S(=O)(=O)[O-].C(F)(F)(F)S(=O)(=O)[O-].C(F)(F)(F)S(=O)(=O)[O-].[Sc+3]"}
 {"cas":"699012-88-9","id":"cas:699012-88-9","name":"Scandium(III)2,4-pentanedionatehydrate","roles":["metal_catalyst"],"smiles":"CC(=CC(=O)C)O.CC(=CC(=O)C)O.CC(=CC(=O)C)O.O.[Sc]"}
 {"cas":"304675-64-7","id":"cas:304675-64-7","name":"Scandium(III)acetatehydrate,metalsbasis","roles":["metal_catalyst"],"smiles":"CC(=O)[O-].CC(=O)[O-].CC(=O)[O-].[Sc+3]"}
 {"cas":"78234-36-3","id":"cas:78234-36-3","name":"SCHROCK ALKYNE METATHESIS CATALYST","roles":["metal_catalyst"],"smiles":"CC(C)(C)C#[W].CC(C)(C)O.CC(C)(C)O.CC(C)(C)O"}
@@ -1757,7 +1757,7 @@
 {"cas":"26042-63-7","id":"cas:26042-63-7","name":"Silver hexafluorophosphate","roles":["metal_catalyst"],"smiles":"[Ag+]"}
 {"cas":"128-00-7","id":"cas:128-00-7","name":"Silver lactate","roles":["metal_catalyst"],"smiles":"CC(O)C(=O)[O-].[Ag+]"}
 {"cas":"2386-52-9","id":"cas:2386-52-9","name":"silver methanesulphonate","roles":["metal_catalyst"],"smiles":"[Ag+]"}
-{"cas":"7761-88-8","id":"cas:7761-88-8","name":"Silver nitrate","roles":["metal_catalyst"],"smiles":"[Ag+]"}
+{"aliases":[{"type":"abbreviation","value":"AgNO3"}],"cas":"7761-88-8","id":"cas:7761-88-8","name":"Silver nitrate","roles":["metal_catalyst"],"smiles":"[Ag+].[O-][N+](=O)[O-]"}
 {"cas":"7783-99-5","id":"cas:7783-99-5","name":"Silver nitrite","roles":["metal_catalyst"],"smiles":"O=N[O-].[Ag+]"}
 {"cas":"16836-95-6","id":"cas:16836-95-6","name":"Silver p-toluenesulfonate","roles":["metal_catalyst"],"smiles":"[Ag+]"}
 {"aliases":[{"type":"abbreviation","value":"AgClO4"}],"cas":"7783-93-9","id":"cas:7783-93-9","name":"Silver perchlorate","roles":["metal_catalyst"],"smiles":"[Ag+].[O-][Cl+3]([O-])([O-])[O-]"}
@@ -1821,7 +1821,7 @@
 {"cas":"12060-59-2","id":"cas:12060-59-2","name":"Strontiumtitaniumoxide,(metalsbasis)","roles":["metal_catalyst"],"smiles":"[O-][Ti](=O)[O-].[Sr+2]"}
 {"cas":"13451-05-3","id":"cas:13451-05-3","name":"Strontiumtungstenoxide,(metalsbasis)","roles":["metal_catalyst"],"smiles":"[O-][W](=O)(=O)[O-].[Sr+2]"}
 {"cas":"1130784-80-3","id":"cas:1130784-80-3","name":"Superstable Pd(0) catalyst","roles":["metal_catalyst"],"smiles":"C1=C(C=C(C=C1C(F)(F)F)P(C2=CC(=CC(=C2)C(F)(F)F)C(F)(F)F)C3=CC(=CC(=C3)C(F)(F)F)C(F)(F)F)C(F)(F)F.C1=C(C=C(C=C1C(F)(F)F)P(C2=CC(=CC(=C2)C(F)(F)F)C(F)(F)F)C3=CC(=CC(=C3)C(F)(F)F)C(F)(F)F)C(F)(F)F.C1=C(C=C(C=C1C(F)(F)F)P(C2=CC(=CC(=C2)C(F)(F)F)C(F)(F)F)C3=CC(=CC(=C3)C(F)(F)F)C(F)(F)F)C(F)(F)F.[Pd]"}
-{"aliases":[{"language":"en","type":"common_name","value":"tBuBrettPhos Pd G3"},{"type":"common_name","value":"t-BuBrettPhos Pd G3"},{"type":"common_name","value":"tert-BuBrettPhos-Pd-G3"},{"type":"database_id","value":"MFCD25976528"}],"cas":"1536473-72-9","id":"cas:1536473-72-9","name":"t-BuBrettPhos Palladacycle Gen. 3","roles":["metal_catalyst"],"smiles":"COc1ccc(OC)c(P(C(C)(C)C)C(C)(C)C)c1-c1c(C(C)C)cc(C(C)C)cc1C(C)C.CS(=O)(=O)[O][Pd][c]1ccccc1-c1ccccc1N"}
+{"aliases":[{"language":"en","type":"common_name","value":"tBuBrettPhos Pd G3"},{"type":"common_name","value":"t-BuBrettPhos Pd G3"},{"type":"common_name","value":"tert-BuBrettPhos-Pd-G3"},{"type":"database_id","value":"MFCD25976528"},{"type":"abbreviation","value":"3G OMs tBuBrettPhos"},{"type":"smiles","value":"COc1ccc(OC)c(P(C(C)(C)C)C(C)(C)C)c1-c1c(C(C)C)cc(C(C)C)cc1C(C)C.Nc1ccccc1-c1ccccc1[Pd+].CS(=O)(=O)[O-]"}],"cas":"1536473-72-9","id":"cas:1536473-72-9","name":"t-BuBrettPhos Palladacycle Gen. 3","roles":["metal_catalyst"],"smiles":"COc1ccc(OC)c(P(C(C)(C)C)C(C)(C)C)c1-c1c(C(C)C)cc(C(C)C)cc1C(C)C.CS(=O)(=O)[O][Pd][c]1ccccc1-c1ccccc1N"}
 {"cas":"1445085-92-6","id":"cas:1445085-92-6","name":"t-BuDavePhos Pd G3","roles":["metal_catalyst"],"smiles":"CC(C)(C)P(C1=CC=CC=C1C2=CC=CC=C2N(C)C)C(C)(C)C.CS(=O)(=O)O.C1=CC=C([C-]=C1)C2=CC=CC=C2N.[Pd]"}
 {"cas":"1599466-89-3","id":"cas:1599466-89-3","name":"t-ButylXPhos Pd G4e","roles":["metal_catalyst"],"smiles":"CC(C)C1=CC(=C(C(=C1)C(C)C)C2=CC=CC=C2P(C(C)(C)C)C(C)(C)C)C(C)C.CNC1=CC=CC=C1C2=CC=CC=[C-]2.CS(=O)(=O)[O-].C(Cl)Cl.[Pd+2]"}
 {"cas":"7440-25-7","id":"cas:7440-25-7","name":"Tantalum","roles":["metal_catalyst"],"smiles":"[Ta]"}
@@ -1859,7 +1859,7 @@
 {"cas":"21959-01-3","id":"cas:21959-01-3","name":"Tetrachlorobis(tetrahydrofuran)zirconium(IV)","roles":["metal_catalyst"],"smiles":"C1CCOC1.C1CCOC1.Cl[Zr](Cl)(Cl)Cl"}
 {"cas":"1174218-30-4","id":"cas:1174218-30-4","name":"tetrahydro-I(2)","roles":["metal_catalyst"],"smiles":"[B-](F)(F)(F)F.CC1=CC(=CC(=C1)P(C2=CC(=CC(=C2)C)C)C3=C4CCC5=CC(=C(CCC(=C3)C=C4)C=C5)P(C6=CC(=CC(=C6)C)C)C7=CC(=CC(=C7)C)C)C.C1CC=CCCC=C1.[Rh]"}
 {"cas":"41706-15-4","id":"cas:41706-15-4","name":"Tetrakis(2,2,6,6-tetramethyl-3,5-heptanedionato)niobium(IV)","roles":["metal_catalyst"],"smiles":"CC(C)(C)C(=CC(=O)C(C)(C)C)O.CC(C)(C)C(=CC(=O)C(C)(C)C)O.CC(C)(C)C(=CC(=O)C(C)(C)C)O.CC(C)(C)C(=CC(=O)C(C)(C)C)O.[Nb]"}
-{"aliases":[{"type":"abbreviation","value":"[(CH3CN)4Cu]PF6"}],"cas":"64443-05-6","id":"cas:64443-05-6","name":"tetrakis(acetonitrile)copper(I) hexafluorophosphate","roles":["metal_catalyst"]}
+{"aliases":[{"type":"abbreviation","value":"[(CH3CN)4Cu]PF6"},{"type":"database_id","value":"MFCD00064810"}],"cas":"64443-05-6","id":"cas:64443-05-6","name":"tetrakis(acetonitrile)copper(I) hexafluorophosphate","roles":["metal_catalyst"],"smiles":"CC#N.CC#N.CC#N.CC#N.[Cu+].F[P-](F)(F)(F)(F)F"}
 {"aliases":[{"type":"abbreviation","value":"Pd(MeCN)4(BF4)2"}],"cas":"21797-13-7","id":"cas:21797-13-7","name":"Tetrakis(acetonitrile)palladium(II) bis(tetrafluoroborate)","roles":["metal_catalyst"],"smiles":"[B-](F)(F)(F)F.[B-](F)(F)(F)F.CC#N.CC#N.CC#N.CC#N.[Pd+2]"}
 {"cas":"138984-26-6","id":"cas:138984-26-6","name":"tetrakis(caprolactam); dirhodium","roles":["metal_catalyst"],"smiles":"[O-]C1=NCCCCC1.[O-]C1=NCCCCC1.[O-]C1=NCCCCC1.[O-]C1=NCCCCC1.[Rh+2].[Rh+2]"}
 {"cas":"3275-24-9","id":"cas:3275-24-9","name":"Tetrakis(dimethylamino)titanium(IV)","roles":["metal_catalyst"],"smiles":"C[N-]C.C[N-]C.C[N-]C.C[N-]C.[Ti+4]"}
@@ -1873,7 +1873,7 @@
 {"cas":"179162-34-6","id":"cas:179162-34-6","name":"TETRAKIS[(S)-(-)-N-(P-DODECYLPHENYLSULFONYL)PROLINATO]DIRHODIUM(II)","roles":["metal_catalyst"],"smiles":"CCCCCCCCCCCCC1=CC=C(C=C1)S(=O)(=O)N2CCCC2C(=O)O.CCCCCCCCCCCCC1=CC=C(C=C1)S(=O)(=O)N2CCCC2C(=O)O.CCCCCCCCCCCCC1=CC=C(C=C1)S(=O)(=O)N2CCCC2C(=O)O.CCCCCCCCCCCCC1=CC=C(C=C1)S(=O)(=O)N2CCCC2C(=O)O.[Rh].[Rh]"}
 {"cas":"1345974-63-1","id":"cas:1345974-63-1","name":"Tetrakis[(S)-[(1S)-1-(4-bromophenyl)-2,2-diphenylcyclopropanecarboxylato]dirhodium(II)","roles":["metal_catalyst"],"smiles":"C1C(C1(C2=CC=C(C=C2)Br)C(=O)[O-])(C3=CC=CC=C3)C4=CC=CC=C4.C1C(C1(C2=CC=C(C=C2)Br)C(=O)[O-])(C3=CC=CC=C3)C4=CC=CC=C4.C1C(C1(C2=CC=C(C=C2)Br)C(=O)[O-])(C3=CC=CC=C3)C4=CC=CC=C4.C1C(C1(C2=CC=C(C=C2)Br)C(=O)[O-])(C3=CC=CC=C3)C4=CC=CC=C4.[Rh+2].[Rh+2]"}
 {"cas":"1884452-99-6","id":"cas:1884452-99-6","name":"Tetrakis[5-t-butyl-phthaloyl-N-(S)-tert-leucinato]dirhodium bis(ethyl acetate) adduct Rh2(S-tertPTTL)4","roles":["metal_catalyst"],"smiles":"CC(C)(C)C1=CC2=C(C=C1)C(=O)N(C2=O)C(C(=O)[O-])C(C)(C)C.CC(C)(C)C1=CC2=C(C=C1)C(=O)N(C2=O)C(C(=O)[O-])C(C)(C)C.CC(C)(C)C1=CC2=C(C=C1)C(=O)N(C2=O)C(C(=O)[O-])C(C)(C)C.CC(C)(C)C1=CC2=C(C=C1)C(=O)N(C2=O)C(C(=O)[O-])C(C)(C)C.[Rh+2].[Rh+2]"}
-{"aliases":[{"language":"en","type":"legacy_name","value":"TPAP"}],"cas":"114615-82-6","id":"cas:114615-82-6","name":"Tetrapropylammonium perruthenate","roles":["metal_catalyst"],"smiles":"CCC[N+](CCC)(CCC)CCC.[Ru]"}
+{"aliases":[{"language":"en","type":"legacy_name","value":"TPAP"}],"cas":"114615-82-6","id":"cas:114615-82-6","name":"Tetrapropylammonium perruthenate","roles":["metal_catalyst"],"smiles":"CCC[N+](CCC)(CCC)CCC.[O-][Ru](=O)(=O)=O"}
 {"cas":"27360-85-6","id":"cas:27360-85-6","name":"tetrasodium [29H,31H-phthalocyaninetetrasulphonato(6-)-N29,N30,N31,N32]cuprate(4-)","roles":["metal_catalyst"],"smiles":"O=S(=O)([O-])c1ccc2c(c1)-c1nc-2nc2[nH]c(nc3nc(nc4[nH]c(n1)c1ccc(S(=O)(=O)O)cc41)-c1ccc(S(=O)(=O)O)cc1-3)c1ccc(S(=O)(=O)[O-])cc21.[Cu+2]"}
 {"cas":"173382-28-0","id":"cas:173382-28-0","name":"Thiazolylzincbromide,0.5MinTHF,packagedunderArgon","roles":["metal_catalyst"],"smiles":"C1=CS[C-]=N1.[Zn+]Br"}
 {"cas":"54-64-8","id":"cas:54-64-8","name":"Thimerosal","roles":["metal_catalyst"],"smiles":"C[CH2][Hg][S]c1ccccc1C(=O)[O-]"}
@@ -1885,7 +1885,7 @@
 {"cas":"3087-37-4","id":"cas:3087-37-4","name":"titanium n-propoxide","roles":["metal_catalyst"],"smiles":"CCC[O-].CCC[O-].CCC[O-].CCC[O-].[Ti+4]"}
 {"cas":"13463-67-7","id":"cas:13463-67-7","name":"Titanium oxide","roles":["metal_catalyst"],"smiles":"[Ti+4]"}
 {"cas":"13825-74-6","id":"cas:13825-74-6","name":"Titanium oxysulfate","roles":["metal_catalyst"],"smiles":"[Ti+4]"}
-{"cas":"7550-45-0","id":"cas:7550-45-0","name":"Titanium tetrachloride","roles":["metal_catalyst"],"smiles":"[Ti+4]"}
+{"aliases":[{"type":"abbreviation","value":"TiCl4"}],"cas":"7550-45-0","id":"cas:7550-45-0","name":"Titanium tetrachloride","roles":["metal_catalyst"],"smiles":"Cl[Ti](Cl)(Cl)Cl"}
 {"cas":"15719-81-0","id":"cas:15719-81-0","name":"titanium tetrachloride diamine","roles":["metal_catalyst"],"smiles":"[Ti+4]"}
 {"cas":"4419-47-0","id":"cas:4419-47-0","name":"Titanium tetrakis(diethylamide)","roles":["metal_catalyst"],"smiles":"CC[N-]CC.CC[N-]CC.CC[N-]CC.CC[N-]CC.[Ti+4]"}
 {"cas":"7704-98-5","id":"cas:7704-98-5","name":"titanium(II) hydride","roles":["metal_catalyst"],"smiles":"[H-].[H-].[Ti+2]"}
@@ -1953,7 +1953,7 @@
 {"cas":"59738-27-1","id":"cas:59738-27-1","name":"Tris(acetonitrile)pentamethylcyclopentadienylrhodium(III) hexafluoroantimonate, min. 98","roles":["metal_catalyst"],"smiles":"CC#N.CC#N.CC#N.CC1=C([C](C(=C1C)C)C)C.F[Sb-](F)(F)(F)(F)F.F[Sb-](F)(F)(F)(F)F.[Rh+2]"}
 {"cas":"113860-02-9","id":"cas:113860-02-9","name":"TRIS(ACETONITRILE)PENTAMETHYLCYCLOPENTADIENYLRUTHENIUM (II) TRIFLUOROMETHANESULFONATE","roles":["metal_catalyst"],"smiles":"CC#N.CC#N.CC#N.CC1=C([C](C(=C1C)C)C)C.C(F)(F)(F)S(=O)(=O)[O-].[Ru]"}
 {"aliases":[{"type":"abbreviation","value":"Co(acac)3"}],"cas":"21679-46-9","id":"cas:21679-46-9","name":"Tris(acetylacetonato)cobalt(III)","roles":["metal_catalyst"],"smiles":"CC(=O)[CH-]C(C)=O.[CH2-]C(=O)CC(C)=O.[CH2-]C(=O)CC(C)=O.[Co+3]"}
-{"aliases":[{"type":"abbreviation","value":"Fe(acac)3"},{"type":"database_id","value":"MFCD00000020"}],"cas":"14024-18-1","id":"cas:14024-18-1","name":"Tris(acetylacetonato)iron(III)","roles":["metal_catalyst"],"smiles":"CC(=O)C=C(C)[O-].CC(=O)C=C(C)[O-].CC(=O)C=C(C)[O-].[Fe+3]"}
+{"aliases":[{"type":"abbreviation","value":"Fe(acac)3"},{"type":"database_id","value":"MFCD00000020"},{"type":"smiles","value":"CC(=O)\\C=C(\\C)O[Fe](O\\C(C)=C/C(C)=O)O\\C(C)=C/C(C)=O"}],"cas":"14024-18-1","id":"cas:14024-18-1","name":"Tris(acetylacetonato)iron(III)","roles":["metal_catalyst"],"smiles":"CC(=O)C=C(C)[O-].CC(=O)C=C(C)[O-].CC(=O)C=C(C)[O-].[Fe+3]"}
 {"cas":"37265-86-4","id":"cas:37265-86-4","name":"tris(barium oxide); oxo[(oxoyttrio)oxy]yttrium; tungsten trioxide","roles":["metal_catalyst"],"smiles":"[Ba+2].[Ba+2].[Ba+2].[W].[Y].[Y]"}
 {"aliases":[{"type":"abbreviation","value":"Pd2(dba)3"},{"type":"abbreviation","value":"Pd2dba3"}],"cas":"51364-51-3","id":"cas:51364-51-3","name":"Tris(dibenzylideneacetone)dipalladium(0)","roles":["metal_catalyst"],"smiles":"O=C(/C=C/c1ccccc1)/C=C/c1ccccc1.O=C(/C=C/c1ccccc1)/C=C/c1ccccc1.O=C(/C=C/c1ccccc1)/C=C/c1ccccc1.[Pd].[Pd]"}
 {"aliases":[{"type":"abbreviation","value":"Pd2(dba)3  CHCl3"},{"type":"legacy_name","value":"Pd2dba3.CHCl3"}],"cas":"52522-40-4","id":"cas:52522-40-4","name":"Tris(dibenzylideneacetone)dipalladium(0)-Chloroform adduct","roles":["metal_catalyst"],"smiles":"C1=CC=C(C=C1)C=CC(=O)C=CC2=CC=CC=C2.C1=CC=C(C=C1)C=CC(=O)C=CC2=CC=CC=C2.C1=CC=C(C=C1)C=CC(=O)C=CC2=CC=CC=C2.[Pd].[Pd]"}
@@ -4226,7 +4226,7 @@
 {"cas":"23936-60-9","id":"cas:23936-60-9","name":"1,2-Bis(dimethylphosphino)ethane","smiles":"CP(C)CCP(C)C"}
 {"cas":"17985-72-7","id":"cas:17985-72-7","name":"1,2-Bis(dimethylsilyl)benzene","smiles":"C[Si](C)c1ccccc1[Si](C)C"}
 {"cas":"76858-94-1","id":"cas:76858-94-1","name":"1,2-Bis(dipentafluorophenylphosphino)ethane","smiles":"Fc1c(F)c(F)c(P(CCP(c2c(F)c(F)c(F)c(F)c2F)c2c(F)c(F)c(F)c(F)c2F)c2c(F)c(F)c(F)c(F)c2F)c(F)c1F"}
-{"aliases":[{"language":"en","type":"legacy_name","value":"dppbenz"}],"cas":"13991-08-7","id":"cas:13991-08-7","name":"1,2-Bis(diphenylphosphino)benzene","smiles":"c1ccc(P(c2ccccc2)c2ccccc2P(c2ccccc2)c2ccccc2)cc1"}
+{"aliases":[{"language":"en","type":"legacy_name","value":"dppbenz"},{"type":"database_id","value":"MFCD00014081"}],"cas":"13991-08-7","id":"cas:13991-08-7","name":"1,2-Bis(diphenylphosphino)benzene","roles":["ligand"],"smiles":"c1ccc(P(c2ccccc2)c2ccccc2P(c2ccccc2)c2ccccc2)cc1"}
 {"cas":"622-20-8","id":"cas:622-20-8","name":"1,2-Bis(phenylthio)ethane","smiles":"c1ccc(SCCSc2ccccc2)cc1"}
 {"cas":"5518-62-7","id":"cas:5518-62-7","name":"1,2-Bis(phosphino)ethane","smiles":"PCCP"}
 {"cas":"6315-52-2","id":"cas:6315-52-2","name":"1,2-Bis(tosyloxy)ethane","smiles":"Cc1ccc(S(=O)(=O)OCCOS(=O)(=O)c2ccc(C)cc2)cc1"}
@@ -5775,7 +5775,7 @@
 {"cas":"1245-13-2","id":"cas:1245-13-2","name":"2,2'-BICINCHONINIC ACID","smiles":"O=C(O)c1cc(-c2cc(C(=O)O)c3ccccc3n2)nc2ccccc12"}
 {"cas":"482-05-3","id":"cas:482-05-3","name":"2,2'-Biphenyldicarboxylic acid","smiles":"O=C(O)c1ccccc1-c1ccccc1C(=O)O"}
 {"cas":"34671-83-5","id":"cas:34671-83-5","name":"2,2'-Bipyrimidinyl","smiles":"c1cnc(-c2ncccn2)nc1"}
-{"cas":"119-91-5","id":"cas:119-91-5","name":"2,2'-Biquinoline","smiles":"c1ccc2nc(-c3ccc4ccccc4n3)ccc2c1"}
+{"aliases":[{"type":"database_id","value":"MFCD00006740"}],"cas":"119-91-5","id":"cas:119-91-5","name":"2,2'-Biquinoline","roles":["ligand"],"smiles":"c1ccc2nc(-c3ccc4ccccc4n3)ccc2c1"}
 {"cas":"13029-09-9","id":"cas:13029-09-9","name":"2,2'-Dibromobiphenyl","smiles":"Brc1ccccc1-c1ccccc1Br"}
 {"cas":"5293-97-0","id":"cas:5293-97-0","name":"2,2'-Dichlorobenzophenone","smiles":"O=C(c1ccccc1Cl)c1ccccc1Cl"}
 {"cas":"111-44-4","id":"cas:111-44-4","name":"2,2'-Dichlorodiethyl ether","smiles":"ClCCOCCCl"}
@@ -10320,7 +10320,7 @@
 {"cas":"100001-79-4","id":"cas:100001-79-4","name":"3-Chloroimidazo[1,2-a]pyridine-2-carboxylic acid","smiles":"O=C(O)c1nc2ccccn2c1Cl"}
 {"cas":"175205-62-6","id":"cas:175205-62-6","name":"3-Chloromethyl-5-(3-methoxyphenyl)-1,2,4-oxadiazole","smiles":"COc1cccc(-c2nc(CCl)no2)c1"}
 {"cas":"63024-77-1","id":"cas:63024-77-1","name":"3-Chloromethylbenzoyl chloride","smiles":"O=C(Cl)c1cccc(CCl)c1"}
-{"aliases":[{"type":"abbreviation","value":"MCPBA"}],"cas":"937-14-4","id":"cas:937-14-4","name":"3-Chloroperoxybenzoic acid","roles":["oxidant"],"smiles":"O=C(OO)c1cccc(Cl)c1"}
+{"aliases":[{"type":"abbreviation","value":"MCPBA"},{"type":"abbreviation","value":"m-CPBA"}],"cas":"937-14-4","id":"cas:937-14-4","name":"3-Chloroperoxybenzoic acid","roles":["oxidant"],"smiles":"O=C(OO)c1cccc(Cl)c1"}
 {"cas":"41011-01-2","id":"cas:41011-01-2","name":"3-Chlorophenacyl bromide","smiles":"O=C(CBr)c1cccc(Cl)c1"}
 {"cas":"588-32-9","id":"cas:588-32-9","name":"3-Chlorophenoxyacetic acid","smiles":"O=C(O)COc1cccc(Cl)c1"}
 {"cas":"2909-38-8","id":"cas:2909-38-8","name":"3-Chlorophenyl isocyanate","smiles":"O=C=Nc1cccc(Cl)c1"}
@@ -13131,7 +13131,7 @@
 {"cas":"529-84-0","id":"cas:529-84-0","name":"4-Methylesculetin","smiles":"Cc1cc(=O)oc2cc(O)c(O)cc12"}
 {"cas":"822-36-6","id":"cas:822-36-6","name":"4-Methylimidazole","smiles":"Cc1c[nH]cn1"}
 {"cas":"16096-32-5","id":"cas:16096-32-5","name":"4-Methylindole","smiles":"Cc1cccc2[nH]ccc12"}
-{"cas":"7529-22-8","id":"cas:7529-22-8","name":"4-Methylmorpholine N-Oxide","smiles":"C[N+]1([O-])CCOCC1"}
+{"aliases":[{"type":"abbreviation","value":"NMO"}],"cas":"7529-22-8","id":"cas:7529-22-8","name":"4-Methylmorpholine N-Oxide","smiles":"C[N+]1([O-])CCOCC1"}
 {"cas":"70187-32-5","id":"cas:70187-32-5","name":"4-Methylmorpholine N-oxide monohydrate"}
 {"cas":"154170-44-2","id":"cas:154170-44-2","name":"4-methylnonan-5-ol","smiles":"CCCCC(O)C(C)CCC"}
 {"cas":"35900-26-6","id":"cas:35900-26-6","name":"4-methylnonan-5-one","smiles":"CCCCC(=O)C(C)CCC"}
@@ -15868,7 +15868,7 @@
 {"aliases":[{"language":"en","type":"legacy_name","value":"BnOH"}],"cas":"100-51-6","id":"cas:100-51-6","name":"benzyl alcohol","smiles":"OCc1ccccc1"}
 {"cas":"622-79-7","id":"cas:622-79-7","name":"Benzyl azide","smiles":"[N-]=[N+]=NCc1ccccc1"}
 {"cas":"120-51-4","id":"cas:120-51-4","name":"Benzyl Benzoate","smiles":"O=C(OCc1ccccc1)c1ccccc1"}
-{"aliases":[{"type":"abbreviation","value":"Benzyl Bromide"}],"cas":"100-39-0","id":"cas:100-39-0","name":"Benzyl bromide","smiles":"BrCc1ccccc1"}
+{"aliases":[{"type":"abbreviation","value":"Benzyl Bromide"},{"type":"abbreviation","value":"BnBr"}],"cas":"100-39-0","id":"cas:100-39-0","name":"Benzyl bromide","smiles":"BrCc1ccccc1"}
 {"cas":"5437-45-6","id":"cas:5437-45-6","name":"Benzyl Bromoacetate","smiles":"O=C(CBr)OCc1ccccc1"}
 {"cas":"588-67-0","id":"cas:588-67-0","name":"Benzyl Butyl Ether","smiles":"CCCCOCc1ccccc1"}
 {"cas":"25870-62-6","id":"cas:25870-62-6","name":"Benzyl Butyl Ketone","smiles":"CCCCC(=O)Cc1ccccc1"}
@@ -20649,7 +20649,7 @@
 {"cas":"75-03-6","id":"cas:75-03-6","name":"Iodoethane,,stab.withcopper","smiles":"CCI"}
 {"cas":"624-76-0","id":"cas:624-76-0","name":"Iodoethanol,,stab.withcopper","smiles":"C(CI)O"}
 {"cas":"75-47-8","id":"cas:75-47-8","name":"Iodoform","smiles":"IC(I)I"}
-{"aliases":[{"type":"common_name","value":"Methyl iodide"}],"cas":"74-88-4","id":"cas:74-88-4","name":"Iodomethane","smiles":"CI"}
+{"aliases":[{"type":"common_name","value":"Methyl iodide"},{"type":"abbreviation","value":"MeI"}],"cas":"74-88-4","id":"cas:74-88-4","name":"Iodomethane","smiles":"CI"}
 {"cas":"27935-87-1","id":"cas:27935-87-1","name":"Iodomethylcyclopentane","smiles":"ICC1CCCC1"}
 {"cas":"39741-91-8","id":"cas:39741-91-8","name":"iodomethyltrimethylammonium iodide","smiles":"C[N+](C)(C)CI"}
 {"cas":"146-68-9","id":"cas:146-68-9","name":"Iodonitrotetrazolium chloride","smiles":"O=[N+]([O-])c1ccc(-[n+]2nc(-c3ccccc3)nn2-c2ccc(I)cc2)cc1"}
@@ -20831,7 +20831,7 @@
 {"cas":"141315-50-6","id":"cas:141315-50-6","name":"L-(+)-2-Chlorophenylglycine","smiles":"NC(C(=O)O)c1ccccc1Cl"}
 {"cas":"14328-51-9","id":"cas:14328-51-9","name":"L-(+)-2-Cyclohexylglycine","smiles":"NC(C(=O)O)C1CCCCC1"}
 {"cas":"2935-35-5","id":"cas:2935-35-5","name":"L-(+)-2-Phenylglycine","smiles":"C1=CC=C(C=C1)C(C(=O)O)N"}
-{"aliases":[{"type":"abbreviation","value":"Vitamin C"}],"cas":"50-81-7","id":"cas:50-81-7","name":"L-(+)-Ascorbicacid","roles":["reductant"],"smiles":"CC(C)NC1=NC(=NC(=N1)NC2CC2)SC(F)F"}
+{"aliases":[{"type":"abbreviation","value":"Vitamin C"}],"cas":"50-81-7","id":"cas:50-81-7","name":"L-(+)-Ascorbicacid","roles":["reductant"],"smiles":"OC[C@H](O)[C@H]1OC(=O)C(O)=C1O"}
 {"cas":"79-33-4","id":"cas:79-33-4","name":"L-(+)-Lacticacid,ca85-aq.soln.","smiles":"CC(C(=O)O)O"}
 {"cas":"657-27-2","id":"cas:657-27-2","name":"L-(+)-Lysine monohydrochloride","smiles":"NCCCCC(N)C(=O)O"}
 {"cas":"5405-40-3","id":"cas:5405-40-3","name":"L-(+)-Pantolactone","smiles":"CC1(COC(=O)C1O)C"}
@@ -21001,7 +21001,7 @@
 {"cas":"553-54-8","id":"cas:553-54-8","name":"Lithium benzoate","smiles":"O=C([O-])c1ccccc1.[Li+]"}
 {"cas":"85144-11-2","id":"cas:85144-11-2","name":"Lithium chloride hydrate"}
 {"cas":"65567-96-6","id":"cas:65567-96-6","name":"Lithium chloride/potassium chloride eutectic"}
-{"aliases":[{"type":"legacy_name","value":"LDA"}],"cas":"4111-54-0","id":"cas:4111-54-0","name":"Lithium diisopropylamide","smiles":"CC(C)[N-]C(C)C.[Li+]"}
+{"aliases":[{"type":"legacy_name","value":"LDA"},{"type":"smiles","value":"CC(C)N([Li])C(C)C"}],"cas":"4111-54-0","id":"cas:4111-54-0","name":"Lithium diisopropylamide","smiles":"CC(C)[N-]C(C)C.[Li+]"}
 {"cas":"85017-80-7","id":"cas:85017-80-7","name":"Lithium iodide hydrate"}
 {"cas":"27848-80-2","id":"cas:27848-80-2","name":"Lithium L-Lactate","smiles":"CC(O)C(=O)O"}
 {"cas":"865-34-9","id":"cas:865-34-9","name":"Lithium methoxide","smiles":"C[O-].[Li+]"}
@@ -21178,8 +21178,8 @@
 {"cas":"3144-09-0","id":"cas:3144-09-0","name":"Methanesulfonamide","smiles":"CS(N)(=O)=O"}
 {"cas":"165324-09-4","id":"cas:165324-09-4","name":"methanesulfonamide, 1,1,1-trifluoro-N-[(trifluoromethyl)sulfonyl]-, calcium salt","smiles":"O=S(=O)([N-]S(=O)(=O)C(F)(F)F)C(F)(F)F.O=S(=O)([N-]S(=O)(=O)C(F)(F)F)C(F)(F)F"}
 {"cas":"90076-67-8","id":"cas:90076-67-8","name":"methanesulfonamide, 1,1,1-trifluoro-N-[(trifluoromethyl)sulfonyl]-, potassium salt","smiles":"O=S(=O)([N-]S(=O)(=O)C(F)(F)F)C(F)(F)F"}
-{"aliases":[{"language":"en","type":"common_name","value":"N-XantPhos Pd G3"}],"cas":"1602922-03-1","id":"cas:1602922-03-1","name":"Methanesulfonato[4,6-bis(diphenylphosphino)phenoxazine](2'-amino-1,1'-biphenyl-2-yl)palladium(II), 98 [NiXantphos Palladacycle Gen. 3]","smiles":"COC1=CC=CC(=C1)C2=CC(N(N2)C(=O)C3=CC=CS3)C4=CC=CO4"}
-{"cas":"75-75-2","id":"cas:75-75-2","name":"Methanesulfonic acid","smiles":"O=S(O)(C)=O"}
+{"aliases":[{"language":"en","type":"common_name","value":"N-XantPhos Pd G3"}],"cas":"1602922-03-1","id":"cas:1602922-03-1","name":"Methanesulfonato[4,6-bis(diphenylphosphino)phenoxazine](2'-amino-1,1'-biphenyl-2-yl)palladium(II), 98 [NiXantphos Palladacycle Gen. 3]","smiles":"O=S(O[Pd]C1=CC=CC=C1C2=CC=CC=C2N)(C)=O.C3(P(C4=CC=CC=C4)C5=CC=CC=C5)=C(OC(C(P(C6=CC=CC=C6)C7=CC=CC=C7)=CC=C8)=C8N9)C9=CC=C3"}
+{"aliases":[{"type":"abbreviation","value":"MsOH"}],"cas":"75-75-2","id":"cas:75-75-2","name":"Methanesulfonic acid","smiles":"O=S(O)(C)=O"}
 {"aliases":[{"type":"abbreviation","value":"Ms2O"}],"id":"registry-row:21184","name":"Methanesulfonic anhydride","smiles":"CS(=O)(=O)OS(C)(=O)=O"}
 {"cas":"2516-97-4","id":"cas:2516-97-4","name":"methanesulfonylacetic acid","smiles":"CS(=O)(=O)CC(=O)O"}
 {"cas":"1067-12-5","id":"cas:1067-12-5","name":"Methanol,1,1',1''-phosphinylidynetris-","smiles":"O=P(CO)(CO)CO"}
@@ -24261,7 +24261,7 @@
 {"cas":"6192-52-5","id":"cas:6192-52-5","name":"p-Toluenesulfonic acid monohydrate","smiles":"Cc1ccc(cc1)S(=O)(=O)O.O"}
 {"cas":"4124-41-8","id":"cas:4124-41-8","name":"p-Toluenesulfonicanhydride","smiles":"CC1=CC=C(C=C1)S(=O)(=O)OS(=O)(=O)C2=CC=C(C=C2)C"}
 {"cas":"80-28-4","id":"cas:80-28-4","name":"p-Toluenesulfono-O-Toluidide","smiles":"Cc1ccc(S(=O)(=O)Nc2ccccc2C)cc1"}
-{"cas":"98-59-9","id":"cas:98-59-9","name":"p-Toluenesulfonyl chloride","smiles":"Cc1ccc(S(=O)(=O)Cl)cc1"}
+{"aliases":[{"type":"abbreviation","value":"TsCl"}],"cas":"98-59-9","id":"cas:98-59-9","name":"p-Toluenesulfonyl chloride","smiles":"Cc1ccc(S(=O)(=O)Cl)cc1"}
 {"cas":"455-16-3","id":"cas:455-16-3","name":"p-Toluenesulfonyl fluoride","smiles":"Cc1ccc(S(=O)(=O)F)cc1"}
 {"cas":"1576-35-8","id":"cas:1576-35-8","name":"p-Toluenesulfonyl Hydrazide","smiles":"Cc1ccc(S(=O)(=O)NN)cc1"}
 {"cas":"4083-64-1","id":"cas:4083-64-1","name":"p-Toluenesulfonyl Isocyanate","smiles":"Cc1ccc(S(=O)(=O)N=C=O)cc1"}
@@ -24790,7 +24790,7 @@
 {"cas":"209664-72-2","id":"cas:209664-72-2","name":"potassium 5-nitroanthranilate","smiles":"Nc1ccc([N+](=O)[O-])cc1C(=O)O"}
 {"cas":"10192-85-5","id":"cas:10192-85-5","name":"potassium acrylate","smiles":"C=CC(=O)O"}
 {"cas":"201852-49-5","id":"cas:201852-49-5","name":"potassium beta-styryltrifluoroborate","smiles":"F[B-](F)(F)C=Cc1ccccc1"}
-{"cas":"7447-40-7","id":"cas:7447-40-7","name":"Potassium chloride"}
+{"aliases":[{"type":"abbreviation","value":"KCl"}],"cas":"7447-40-7","id":"cas:7447-40-7","name":"Potassium chloride","smiles":"[K+].[Cl-]"}
 {"cas":"866-83-1","id":"cas:866-83-1","name":"Potassium citrate monobasic","smiles":"O=C([O-])CC(O)(CC(=O)O)C(=O)O"}
 {"cas":"590-28-3","id":"cas:590-28-3","name":"potassium cyanate","smiles":"N#C[O-].[K+]"}
 {"cas":"33494-80-3","id":"cas:33494-80-3","name":"potassium di-tert-butylphosphate","smiles":"CC(C)(C)OP(=O)(O)OC(C)(C)C"}
@@ -24994,7 +24994,7 @@
 {"cas":"100-55-0","id":"cas:100-55-0","name":"Pyridinemethanol","smiles":"C1=CC(=CN=C1)CO"}
 {"cas":"170449-34-0","id":"cas:170449-34-0","name":"Pyridinesulfonylacetonitrile","smiles":"C1=CC=NC(=C1)S(=O)(=O)CC#N"}
 {"cas":"52193-54-1","id":"cas:52193-54-1","name":"Pyridinium trifluoromethanesulfonate","smiles":"C1=CC(=CC=C1C(=O)N)I"}
-{"cas":"24057-28-1","id":"cas:24057-28-1","name":"Pyridinium p-toluenesulfonate","smiles":"Cc1ccc(S(=O)(=O)[O-])cc1.c1cc[nH+]cc1"}
+{"aliases":[{"type":"abbreviation","value":"PPTS"}],"cas":"24057-28-1","id":"cas:24057-28-1","name":"Pyridinium p-toluenesulfonate","smiles":"Cc1ccc(S(=O)(=O)[O-])cc1.c1cc[nH+]cc1"}
 {"cas":"1086386-77-7","id":"cas:1086386-77-7","name":"Pyrido[1,2-a]pyrrolo[2,3-d]pyrimidine-2-carboxylicacid, 1,4-dihydro-1-(3-methoxypropyl)-4-oxo-","smiles":"COCCCn1c(C(=O)O)cc2c(=O)n3ccccc3nc21"}
 {"cas":"1086386-75-5","id":"cas:1086386-75-5","name":"Pyrido[1,2-a]pyrrolo[2,3-d]pyrimidine-2-carboxylicacid, 1-butyl-1,4-dihydro-4-oxo-","smiles":"CCCCn1c(C(=O)O)cc2c(=O)n3ccccc3nc21"}
 {"cas":"322-46-3","id":"cas:322-46-3","name":"Pyrido[2,3-b]pyrazine","smiles":"C1=CC2=NC=CN=C2N=C1"}
@@ -25147,7 +25147,7 @@
 {"cas":"89-73-6","id":"cas:89-73-6","name":"Salicylhydroxamic Acid","smiles":"ON=C(O)c1ccccc1O"}
 {"cas":"69-72-7","id":"cas:69-72-7","name":"Salicylic acid","smiles":"O=C(O)c1ccccc1O"}
 {"cas":"779-84-0","id":"cas:779-84-0","name":"salicylideneaniline","smiles":"Oc1ccccc1C=Nc1ccccc1"}
-{"cas":"32248-43-4","id":"cas:32248-43-4","name":"Samarium(II) iodide","smiles":"CC(C)N(C#N)C(C)C"}
+{"aliases":[{"type":"abbreviation","value":"SmI2"},{"type":"smiles","value":"[Sm+2].[I-].[I-]"}],"cas":"32248-43-4","id":"cas:32248-43-4","name":"Samarium(II) iodide","smiles":"I[Sm]I"}
 {"cas":"15492-50-9","id":"cas:15492-50-9","name":"samarium(III) 2,2,6,6-tetramethylheptane-dionate","smiles":"CC(C)(C)C(=O)CC(=O)C(C)(C)C.CC(C)(C)C(=O)CC(=O)C(C)(C)C.CC(C)(C)C(=O)CC(=O)C(C)(C)C.[Sm]"}
 {"cas":"64438-53-5","id":"cas:64438-53-5","name":"Samarium(III) 2,4-pentanedionate hydrate, 99.9% (REO)","smiles":"O=C(CCCN1CCC(O)(c2ccc(Cl)cc2)CC1)c1ccc(F)cc1"}
 {"cas":"38245-37-3","id":"cas:38245-37-3","name":"Samarium(III) carbonate hydrate","smiles":"O=C([O-])[O-].O=C([O-])[O-].O=C([O-])[O-].[Sm+3].[Sm+3]"}
@@ -25417,7 +25417,7 @@
 {"cas":"1401-55-4","id":"cas:1401-55-4","name":"Tannicacid","smiles":"CC1=NC(=NC=C1)NS(=O)(=O)C2=CC=C(C=C2)N"}
 {"cas":"1934-21-0","id":"cas:1934-21-0","name":"tartrazine","smiles":"O=C([O-])c1[nH]n(-c2ccc(S(=O)(=O)[O-])cc2)c(=O)c1N=Nc1ccc(S(=O)(=O)[O-])cc1"}
 {"cas":"80-69-3","id":"cas:80-69-3","name":"Tartronic acid","smiles":"O=C(O)C(O)C(=O)O"}
-{"cas":"69739-34-0","id":"cas:69739-34-0","name":"TBDMS triflate","smiles":"CC(C)(C)[Si](C)(C)OS(=O)(=O)C(F)(F)F"}
+{"aliases":[{"type":"abbreviation","value":"TBSOTf"}],"cas":"69739-34-0","id":"cas:69739-34-0","name":"TBDMS triflate","smiles":"CC(C)(C)[Si](C)(C)OS(=O)(=O)C(F)(F)F"}
 {"cas":"72-54-8","id":"cas:72-54-8","name":"TDE","smiles":"Clc1ccc(C(c2ccc(Cl)cc2)C(Cl)Cl)cc1"}
 {"id":"registry-row:25423","name":"Tellurium(IV)ethoxide,tech.,remainderethanol","smiles":"C1COCCN1CCN"}
 {"cas":"1795-64-8","id":"cas:1795-64-8","name":"Tellurium(IV)isopropoxide,(metalsbasis)","smiles":"CC(C)O[Te](OC(C)C)(OC(C)C)OC(C)C"}
@@ -25542,7 +25542,7 @@
 {"cas":"874289-51-7","id":"cas:874289-51-7","name":"tert-Butylcarbamoyl-2-fluorobenzeneboronicacid","smiles":"B(C1=C(C=CC(=C1)C(=O)NC(C)(C)C)F)(O)O"}
 {"cas":"874289-18-6","id":"cas:874289-18-6","name":"tert-Butylcarbamoyl-3-fluorobenzeneboronicacid"}
 {"cas":"3178-22-1","id":"cas:3178-22-1","name":"tert-Butylcyclohexane","smiles":"CC(C)(C)C1CCCCC1"}
-{"cas":"18162-48-6","id":"cas:18162-48-6","name":"tert-Butyldimethylsilyl chloride","smiles":"CC(C)(C)[Si](C)(C)Cl"}
+{"aliases":[{"type":"abbreviation","value":"TBSCl"}],"cas":"18162-48-6","id":"cas:18162-48-6","name":"tert-Butyldimethylsilyl chloride","smiles":"CC(C)(C)[Si](C)(C)Cl"}
 {"cas":"7400-27-3","id":"cas:7400-27-3","name":"tert-Butylhydrazine hydrochloride","smiles":"CC(C)(C)NN"}
 {"cas":"40052-13-9","id":"cas:40052-13-9","name":"tert-Butylhydrogenmalonate","smiles":"CC(C)(C)OC(=O)CC(=O)O"}
 {"cas":"1948-33-0","id":"cas:1948-33-0","name":"tert-Butylhydroquinone","smiles":"CC(C)(C)C1=C(C=CC(=C1)O)O"}
@@ -25866,7 +25866,7 @@
 {"cas":"36809-75-3","id":"cas:36809-75-3","name":"Tin(IV)tert-butoxide","smiles":"CC(C)(C)O[Sn](OC(C)(C)C)(OC(C)(C)C)OC(C)(C)C"}
 {"cas":"39332-13-3","id":"cas:39332-13-3","name":"Tinarsenide,(metalsbasis)","smiles":"C1=NC2=C(N1)C(=NC=N2)SCC(CO)O"}
 {"cas":"681-98-1","id":"cas:681-98-1","name":"titanium isobutoxide","smiles":"CC(C)CO[Si](OCC(C)C)(OCC(C)C)OCC(C)C"}
-{"cas":"546-68-9","id":"cas:546-68-9","name":"Titanium(4+) tetrapropan-2-olate","smiles":"CC(C)[O-].CC(C)[O-].CC(C)[O-].CC(C)[O-].[Ti+4]"}
+{"aliases":[{"type":"abbreviation","value":"Ti(OiPr)4"}],"cas":"546-68-9","id":"cas:546-68-9","name":"Titanium(4+) tetrapropan-2-olate","smiles":"CC(C)[O-].CC(C)[O-].CC(C)[O-].CC(C)[O-].[Ti+4]"}
 {"cas":"992-92-7","id":"cas:992-92-7","name":"Titanium(IV)methoxide","smiles":"C[O-].C[O-].C[O-].C[O-].[Ti+4]"}
 {"cas":"1271-19-8","id":"cas:1271-19-8","name":"Titanocene dichloride","smiles":"C1=C(C=C(C=C1C(F)(F)F)C(F)(F)F)C(=O)Cl"}
 {"cas":"64-77-7","id":"cas:64-77-7","name":"Tolbutamide","smiles":"CCCCNC(=O)NS(=O)(=O)C1=CC=C(C=C1)C"}
@@ -26185,7 +26185,7 @@
 {"cas":"136459-72-8","id":"cas:136459-72-8","name":"trimethyl[4-(2-phenylethynyl)phenyl]silane","smiles":"C[Si](C)(C)c1ccc(C#Cc2ccccc2)cc1"}
 {"cas":"630-19-3","id":"cas:630-19-3","name":"Trimethylacetaldehyde","smiles":"CC(C)(C)C=O"}
 {"cas":"1538-75-6","id":"cas:1538-75-6","name":"Trimethylacetic anhydride","smiles":"CC(C)(C)C(=O)OC(=O)C(C)(C)C"}
-{"cas":"75-24-1","id":"cas:75-24-1","name":"Trimethylaluminium","smiles":"[Al+3].[CH3-].[CH3-].[CH3-]"}
+{"aliases":[{"type":"abbreviation","value":"AlMe3"}],"cas":"75-24-1","id":"cas:75-24-1","name":"Trimethylaluminium","smiles":"C[Al](C)C"}
 {"cas":"75-22-9","id":"cas:75-22-9","name":"trimethylamine borane","smiles":"[B][N+](C)(C)C"}
 {"cas":"62637-93-8","id":"cas:62637-93-8","name":"Trimethylamine N-oxide dihydrate","smiles":"C[N+](C)(C)[O-]"}
 {"cas":"593-81-7","id":"cas:593-81-7","name":"Trimethylaminehydrochloride"}
@@ -26645,7 +26645,7 @@
 {"cas":"7440-42-8","id":"cas:7440-42-8","name":"Boronpowder,amorphous,APS<5micron,94-,Mg","smiles":"B"}
 {"cas":"12008-29-6","id":"cas:12008-29-6","name":"Boronsilicide,(metalsbasis)","smiles":"B12B3B4B1[Si]45B2B53"}
 {"id":"registry-row:26648","name":"Borontrifluoride","smiles":"B(F)(F)F"}
-{"cas":"7726-95-6","id":"cas:7726-95-6","name":"Bromine","smiles":"BrBr"}
+{"aliases":[{"type":"abbreviation","value":"Br2"}],"cas":"7726-95-6","id":"cas:7726-95-6","name":"Bromine","smiles":"BrBr"}
 {"cas":"7787-69-1","id":"cas:7787-69-1","name":"Caesium bromide","smiles":"[Cs+]"}
 {"cas":"7647-17-8","id":"cas:7647-17-8","name":"Caesium chloride","smiles":"[Cs+]"}
 {"cas":"10294-54-9","id":"cas:10294-54-9","name":"Caesium sulfate","smiles":"[Cs+].[Cs+]"}
@@ -26690,13 +26690,13 @@
 {"cas":"14017-47-1","id":"cas:14017-47-1","name":"cerium (III) perchlorate hexahydrate","smiles":"[Ce+3].[O-][Cl+3]([O-])([O-])[O-].[O-][Cl+3]([O-])([O-])[O-].[O-][Cl+3]([O-])([O-])[O-]"}
 {"cas":"13454-71-2","id":"cas:13454-71-2","name":"cerium (III) phosphate hydrate","smiles":"[Ce+3]"}
 {"cas":"537-00-8","id":"cas:537-00-8","name":"cerium acetate","smiles":"[Ce+3]"}
-{"cas":"19423-76-8","id":"cas:19423-76-8","name":"cerium chloride hydrate","smiles":"[Cl][Ce]([Cl])[Cl]"}
+{"cas":"19423-76-8","id":"cas:19423-76-8","name":"cerium chloride hydrate"}
 {"cas":"1306-38-3","id":"cas:1306-38-3","name":"Cerium dioxide","smiles":"[O]=[Ce]=[O]"}
 {"cas":"10294-41-4","id":"cas:10294-41-4","name":"Cerium nitrate hexahydrate","smiles":"[Ce+3]"}
 {"cas":"18618-55-8","id":"cas:18618-55-8","name":"Cerium(III) chloride heptahydrate","smiles":"[Ce+3]"}
 {"cas":"7758-88-5","id":"cas:7758-88-5","name":"Cerium(III) fluoride","smiles":"[Ce+3].[F-].[F-].[F-]"}
 {"cas":"10450-59-6","id":"cas:10450-59-6","name":"Cerium(III) sulfate octahydrate","smiles":"[Ce+3].[Ce+3]"}
-{"cas":"7790-86-5","id":"cas:7790-86-5","name":"Cerium(III) chloride","smiles":"[Cl-].[Cl-].[Cl-].[Ce+3]"}
+{"aliases":[{"type":"abbreviation","value":"CeCl3"},{"type":"smiles","value":"Cl[Ce](Cl)Cl"}],"cas":"7790-86-5","id":"cas:7790-86-5","name":"Cerium(III) chloride","smiles":"[Cl-].[Cl-].[Cl-].[Ce+3]"}
 {"cas":"7790-87-6","id":"cas:7790-87-6","name":"Cerium(III)iodide,ultradry,(REO)","smiles":"I[Ce](I)I"}
 {"cas":"12014-56-1","id":"cas:12014-56-1","name":"Cerium(IV) hydroxide","smiles":"[Ce+4]"}
 {"cas":"13590-82-4","id":"cas:13590-82-4","name":"Cerium(IV) sulfate tetrahydrate","smiles":"[Ce+4]"}
@@ -26830,7 +26830,7 @@
 {"cas":"10035-10-6","id":"cas:10035-10-6","name":"Hydrobromic acid","smiles":"Br[H]"}
 {"cas":"7664-39-3","id":"cas:7664-39-3","name":"Hydrofluoricacid,ACS,48-","smiles":"F"}
 {"cas":"16950-06-4","id":"cas:16950-06-4","name":"Hydrogen hexafluoroantimonate(V)","smiles":"F.[F][Sb]([F])([F])([F])[F]"}
-{"cas":"7722-84-1","id":"cas:7722-84-1","name":"Hydrogen peroxide","smiles":"OO"}
+{"aliases":[{"type":"abbreviation","value":"H2O2"}],"cas":"7722-84-1","id":"cas:7722-84-1","name":"Hydrogen peroxide","smiles":"OO"}
 {"cas":"16872-11-0","id":"cas:16872-11-0","name":"Tetrafluoroboric acid","smiles":"F[B-](F)(F)F.[H+]"}
 {"cas":"12167-74-7","id":"cas:12167-74-7","name":"Hydroxyapatite"}
 {"cas":"7803-49-8","id":"cas:7803-49-8","name":"Hydroxylamine","smiles":"NO"}
@@ -26861,7 +26861,7 @@
 {"cas":"12030-24-9","id":"cas:12030-24-9","name":"Indium(III) sulfide","smiles":"[In+3].[In+3].[S-2].[S-2].[S-2]"}
 {"cas":"1312-43-2","id":"cas:1312-43-2","name":"Indium(III)oxide,min(metalsbasis)","smiles":"[O-2].[O-2].[O-2].[In+3].[In+3]"}
 {"cas":"7782-68-5","id":"cas:7782-68-5","name":"Iodic acid","smiles":"[O-][I+2]([O-])O"}
-{"cas":"7553-56-2","id":"cas:7553-56-2","name":"Iodine","smiles":"II"}
+{"aliases":[{"type":"abbreviation","value":"I2"}],"cas":"7553-56-2","id":"cas:7553-56-2","name":"Iodine","smiles":"II"}
 {"cas":"64742-47-8","id":"cas:64742-47-8","name":"Kerosene, Low Odor"}
 {"cas":"7631-86-9","id":"cas:7631-86-9","name":"Kieselguhr","smiles":"O[Si](=O)O"}
 {"cas":"69403-12-9","id":"cas:69403-12-9","name":"L-PHENYLALANINE DEHYDROGENASE"}
@@ -26960,7 +26960,7 @@
 {"cas":"1309-42-8","id":"cas:1309-42-8","name":"Magnesium hydroxide","smiles":"[OH-].[OH-].[Mg+2]"}
 {"cas":"10377-60-3","id":"cas:10377-60-3","name":"Magnesiumnitratehydrate,Puratronic(R),(metals","smiles":"[N+](=O)([O-])[O-].[N+](=O)([O-])[O-].[Mg+2]"}
 {"cas":"1309-48-4","id":"cas:1309-48-4","name":"Magnesiumoxide,min","smiles":"O=[Mg]"}
-{"cas":"7439-95-4","id":"cas:7439-95-4","name":"Magnesium","smiles":"[Mg]"}
+{"aliases":[{"type":"abbreviation","value":"Mg"}],"cas":"7439-95-4","id":"cas:7439-95-4","name":"Magnesium","smiles":"[Mg]"}
 {"cas":"12007-62-4","id":"cas:12007-62-4","name":"Magnesiumtetraborate","smiles":"[B].[O-2].[Mg+2]"}
 {"cas":"37267-86-0","id":"cas:37267-86-0","name":"Metaphosphoric acid","smiles":"OP(=O)=O"}
 {"cas":"558-25-8","id":"cas:558-25-8","name":"Methanesulfonylfluoride"}
@@ -27134,7 +27134,7 @@
 {"cas":"13472-30-5","id":"cas:13472-30-5","name":"Sodium orthosilicate","smiles":"O[Si](O)(O)O"}
 {"cas":"1313-59-3","id":"cas:1313-59-3","name":"Sodium oxide"}
 {"cas":"10486-00-7","id":"cas:10486-00-7","name":"Sodium perborate tetrahydrate","smiles":"O=BOO"}
-{"cas":"7790-28-5","id":"cas:7790-28-5","name":"Sodium periodate","smiles":"[Na+].[O-][I+3]([O-])([O-])[O-]"}
+{"aliases":[{"type":"abbreviation","value":"NaIO4"},{"type":"smiles","value":"[Na+].[O-]I(=O)(=O)=O"}],"cas":"7790-28-5","id":"cas:7790-28-5","name":"Sodium periodate","smiles":"[Na+].[O-][I+3]([O-])([O-])[O-]"}
 {"aliases":[{"language":"en","type":"common_name","value":"Trisodium phosphate, anhydrous"},{"language":"en","type":"legacy_name","value":"Na3PO4"}],"cas":"7601-54-9","id":"cas:7601-54-9","name":"Sodium phosphate","smiles":"[Na+][Na+][Na+].[O-]P(=O)([O-])[O-]"}
 {"aliases":[{"type":"abbreviation","value":"NaH2PO4"}],"cas":"13472-35-0","id":"cas:13472-35-0","name":"Sodium phosphate monobasic dihydrate"}
 {"cas":"10101-89-0","id":"cas:10101-89-0","name":"Sodium phosphate tribasic dodecahydrate"}
@@ -27154,7 +27154,7 @@
 {"cas":"91742-21-1","id":"cas:91742-21-1","name":"Sodiumbis(trifluoromethylsulfonyl)imide"}
 {"cas":"7789-38-0","id":"cas:7789-38-0","name":"Sodium bromate","smiles":"[O-]Br(=O)=O.[Na+]"}
 {"cas":"7775-09-9","id":"registry-row:27157","name":"Sodium chlorate","smiles":"[O-]Cl(=O)=O.[Na+]"}
-{"cas":"7758-19-2","id":"cas:7758-19-2","name":"Sodium chlorite","smiles":"[O-]Cl=O.[Na+]"}
+{"aliases":[{"type":"abbreviation","value":"NaClO2"}],"cas":"7758-19-2","id":"cas:7758-19-2","name":"Sodium chlorite","smiles":"[O-]Cl=O.[Na+]"}
 {"cas":"10049-21-5","id":"cas:10049-21-5","name":"Sodiumdihydrogenphosphatemonohydrate,ACS,98.0-","smiles":"O.OP(=O)(O)[O-].[Na+]"}
 {"cas":"19583-77-8","id":"cas:19583-77-8","name":"Sodiumhexachloroplatinate(IV)hexahydrate","smiles":"[Li+].[Li+].[O-][Te](=O)(=O)[O-]"}
 {"cas":"21324-39-0","id":"cas:21324-39-0","name":"Sodiumhexafluorophosphate","smiles":"F[P-](F)(F)(F)(F)F.[Na+]"}
@@ -27205,7 +27205,7 @@
 {"cas":"12044-79-0","id":"cas:12044-79-0","name":"sulfanylarsenic","smiles":"S=[As]"}
 {"cas":"12014-93-6","id":"cas:12014-93-6","name":"sulfanylidene[(sulfanylidenecerio)sulfanyl]cerium","smiles":"[Ce+3].[Ce+3].[S-2].[S-2].[S-2]"}
 {"cas":"12031-49-1","id":"cas:12031-49-1","name":"sulfanylidene[(sulfanylidenelanthanio)sulfanyl]lanthanum","smiles":"[La+3].[La+3].[S-2].[S-2].[S-2]"}
-{"aliases":[{"type":"abbreviation","value":"H2SO4"}],"cas":"7664-93-9","id":"cas:7664-93-9","name":"sulfuric acid","smiles":"OS(=O)(=O)O"}
+{"aliases":[{"type":"abbreviation","value":"H2SO4"},{"type":"database_id","value":"MFCD00064589"}],"cas":"7664-93-9","id":"cas:7664-93-9","name":"sulfuric acid","smiles":"OS(=O)(=O)O"}
 {"cas":"8014-95-7","id":"cas:8014-95-7","name":"Sulfuricacid,fuming,12-freeSO","smiles":"OS(=O)(=O)O.O=S(=O)=O"}
 {"cas":"7782-99-2","id":"cas:7782-99-2","name":"Sulfurousacid,ACS,SO","smiles":"OS(=O)O"}
 {"cas":"7791-25-5","id":"cas:7791-25-5","name":"Sulfurylchloride,1Msoln.indichloromethane","smiles":"O=S(=O)(Cl)Cl"}
@@ -27267,7 +27267,7 @@
 {"cas":"1314-95-0","id":"cas:1314-95-0","name":"Tin(II)sulfide","smiles":"S=[SnH2]"}
 {"cas":"2800-96-6","id":"cas:2800-96-6","name":"Tin(IV) acetate","smiles":"[Sn+4]"}
 {"cas":"7789-67-5","id":"cas:7789-67-5","name":"Tin(IV) bromide","smiles":"[Br][Sn]([Br])([Br])[Br]"}
-{"cas":"7646-78-8","id":"cas:7646-78-8","name":"Tin(IV) chloride","smiles":"[Cl][Sn]([Cl])([Cl])[Cl]"}
+{"aliases":[{"type":"abbreviation","value":"SnCl4"}],"cas":"7646-78-8","id":"cas:7646-78-8","name":"Tin(IV) chloride","smiles":"[Cl][Sn]([Cl])([Cl])[Cl]"}
 {"cas":"7790-47-8","id":"cas:7790-47-8","name":"Tin(IV) iodide","smiles":"[I][Sn]([I])([I])[I]"}
 {"cas":"7783-62-2","id":"cas:7783-62-2","name":"Tin(IV)fluoride,(metalsbasis)","smiles":"[F-].[F-].[F-].[F-].[Sn+4]"}
 {"cas":"13517-12-9","id":"cas:13517-12-9","name":"tribromosamarium hexahydrate","smiles":"[Br][Sm]([Br])[Br]"}
@@ -27297,7 +27297,7 @@
 {"aliases":[{"type":"abbreviation","value":"PIDA"}],"cas":"3240-34-4","id":"cas:3240-34-4","name":"(Diacetoxy)iodobenzene","roles":["oxidant"],"smiles":"CC(=O)OI(OC(C)=O)c1ccccc1"}
 {"cas":"1829-26-1","id":"cas:1829-26-1","name":"1-Acetoxy-1,2-benziodoxol-3-one","roles":["oxidant"]}
 {"aliases":[{"type":"abbreviation","value":"MnO2"},{"type":"smiles","value":"[Mn+4].[O-2].[O-2]"}],"cas":"1313-13-9","id":"cas:1313-13-9","name":"Manganese dioxide","roles":["oxidant"],"smiles":"O=[Mn]=O"}
-{"aliases":[{"type":"abbreviation","value":"(NH4)2S2O8"}],"cas":"7727-54-0","id":"cas:7727-54-0","name":"Ammonium persulfate","roles":["oxidant"],"smiles":"O=S(=O)(O)OOS(=O)(=O)O"}
+{"aliases":[{"type":"abbreviation","value":"(NH4)2S2O8"}],"cas":"7727-54-0","id":"cas:7727-54-0","name":"Ammonium persulfate","roles":["oxidant"],"smiles":"[NH4+].[NH4+].[O-]S(=O)(=O)OOS(=O)(=O)[O-]"}
 {"aliases":[{"type":"abbreviation","value":"DDQ"}],"cas":"84-58-2","id":"cas:84-58-2","name":"DDQ (2,3-dichloro-5,6-dicyano-1,4-benzoquinone)","roles":["oxidant"],"smiles":"C(#N)C1=C(C(=O)C(=C(C1=O)Cl)Cl)C#N"}
 {"aliases":[{"type":"abbreviation","value":"DMP"}],"cas":"87413-09-0","id":"cas:87413-09-0","name":"Dess--artin periodinane","roles":["oxidant"],"smiles":"CC(=O)OI1(OC(C)=O)(OC(C)=O)OC(=O)c2ccccc21"}
 {"aliases":[{"type":"abbreviation","value":"Oxone"}],"cas":"37222-66-5","id":"cas:37222-66-5","name":"Oxone (2KHSO5HSO42SO4)","roles":["oxidant"]}
@@ -27307,11 +27307,11 @@
 {"aliases":[{"type":"abbreviation","value":"TBHP"}],"cas":"75-91-2","id":"cas:75-91-2","name":"tert-Butyl hydroperoxide (neat / in solution)","roles":["oxidant"],"smiles":"CC(C)(C)OO"}
 {"aliases":[{"type":"abbreviation","value":"SOCl2"}],"cas":"7719-09-7","id":"registry-row:27309","name":"Thionyl chloride","smiles":"ClS(Cl)=O"}
 {"aliases":[{"type":"abbreviation","value":"[Cu(CH3CN)4]PF6"}],"id":"registry-row:27310","name":"tetrakis(acetonitrile)copper(I) hexafluorophosphate"}
-{"cas":"3277-26-7","id":"cas:3277-26-7","name":"1,1,3,3-Tetramethyldisiloxane","roles":["reductant"],"smiles":"C[Si](C)O[Si](C)C"}
+{"aliases":[{"type":"abbreviation","value":"TMDS"}],"cas":"3277-26-7","id":"cas:3277-26-7","name":"1,1,3,3-Tetramethyldisiloxane","roles":["reductant"],"smiles":"C[SiH](C)O[SiH](C)C"}
 {"cas":"1149-23-1","id":"cas:1149-23-1","name":"Hantzsch ester","roles":["reductant"],"smiles":"CCOC(=O)C1=C(C)N=C(C)C(C(=O)OCC)C1"}
 {"aliases":[{"type":"abbreviation","value":"H2"},{"type":"smiles","value":"[HH]"}],"cas":"1333-74-0","id":"cas:1333-74-0","name":"Hydrogen (g)","roles":["reductant"],"smiles":"[H][H]"}
 {"aliases":[{"type":"abbreviation","value":"Fe"}],"cas":"7439-89-6","id":"cas:7439-89-6","name":"Iron","roles":["reductant"],"smiles":"[Fe]"}
-{"aliases":[{"type":"abbreviation","value":"LiAlH4"},{"type":"smiles","value":"[Al+3].[H-].[H-].[H-].[H-].[Li+]"}],"cas":"16853-85-3","id":"cas:16853-85-3","name":"Lithium aluminum hydride","roles":["reductant"],"smiles":"[AlH4-].[Li+]"}
+{"aliases":[{"type":"abbreviation","value":"LiAlH4"},{"type":"smiles","value":"[Al+3].[H-].[H-].[H-].[H-].[Li+]"},{"type":"abbreviation","value":"LAH"}],"cas":"16853-85-3","id":"cas:16853-85-3","name":"Lithium aluminum hydride","roles":["reductant"],"smiles":"[AlH4-].[Li+]"}
 {"aliases":[{"type":"abbreviation","value":"Mn"}],"cas":"7439-96-5","id":"cas:7439-96-5","name":"Manganese powder","roles":["reductant"],"smiles":"[Mn]"}
 {"aliases":[{"type":"abbreviation","value":"PMHS"}],"cas":"63148-57-2","id":"cas:63148-57-2","name":"Polymethylhydrosiloxane","roles":["reductant"]}
 {"aliases":[{"type":"abbreviation","value":"NaBH4"}],"cas":"16940-66-2","id":"cas:16940-66-2","name":"Sodium borohydride","roles":["reductant"],"smiles":"[BH4-].[Na+]"}
@@ -27511,7 +27511,7 @@
 {"cas":"134-81-6","id":"cas:134-81-6","name":"Benzil","smiles":"O=C(c2ccccc2)C(=O)c1ccccc1"}
 {"cas":"7727-37-9","id":"cas:7727-37-9","name":"Nitrogen","smiles":"N#N"}
 {"cas":"124-38-9","id":"cas:124-38-9","name":"Carbon dioxide","smiles":"O=C=O"}
-{"cas":"10028-15-6","id":"cas:10028-15-6","name":"Ozone","smiles":"O=[O+][O-]"}
+{"aliases":[{"type":"abbreviation","value":"O3"}],"cas":"10028-15-6","id":"cas:10028-15-6","name":"Ozone","smiles":"O=[O+][O-]"}
 {"cas":"7790-99-0","id":"cas:7790-99-0","name":"Iodine monochloride","smiles":"ClI"}
 {"aliases":[{"type":"abbreviation","value":"CataCXiumA Pd(allyl)Cl"}],"cas":"2703751-81-7","id":"cas:2703751-81-7","name":"(cataCXium A)Pd(allyl)Cl","roles":["metal_catalyst"]}
 {"id":"material:pd-alphos-cod","name":"[(AlPhosPd)2·COD]","roles":["metal_catalyst"]}

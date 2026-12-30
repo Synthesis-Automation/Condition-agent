@@ -1,6 +1,7 @@
 {
   "schema_version": "substance_similarity.v1",
-  "definition_version": "substance_similarity.v1@1.0",
+  "definition_version": "substance_similarity.v1@1.1",
+  "count_fingerprint_roles": ["additive"],
   "morgan": {"radius": 2, "fpSize": 2048, "includeChirality": true},
   "donor_max_valence": {"N": 3, "O": 2, "P": 3, "S": 2},
   "molecular_elements": ["H", "B", "C", "N", "O", "F", "Si", "P", "S", "Cl", "Br", "I"],
@@ -9,9 +10,18 @@
     "neutral": {
       "ligand": {"mass": 400, "tpsa": 80, "rotatable": 10, "fraction_sp3": 1, "rings": 6},
       "base": {"mass": 150, "tpsa": 50, "hba": 3, "hbd": 2, "fraction_sp3": 1},
+      "condensation_agent": {"mass": 250, "tpsa": 80, "rotatable": 8, "rings": 5},
+      "oxidant": {"mass": 200, "tpsa": 80, "hbd": 2},
+      "reductant": {"mass": 200, "rotatable": 8, "fraction_sp3": 1},
+      "acid": {"mass": 150, "tpsa": 50, "hbd": 2},
+      "additive": {"mass": 200, "tpsa": 80, "hba": 5, "hbd": 2, "rings": 5},
       "solvent": {"mass": 100, "tpsa": 50, "hba": 2, "hbd": 1, "logp": 4}
     },
     "ionic": {
+      "condensation_agent": {"mass": 250, "anion_size": 6, "anion_charge": 2, "cation_count": 2, "waters": 1},
+      "oxidant": {"mass": 200, "anion_size": 6, "anion_charge": 2, "cation_count": 2, "waters": 1},
+      "reductant": {"mass": 200, "anion_size": 6, "anion_charge": 2, "cation_count": 2, "waters": 1},
+      "additive": {"mass": 200, "anion_size": 6, "anion_charge": 2, "cation_count": 2, "waters": 1},
       "base": {"mass": 250, "anion_size": 6, "anion_charge": 2, "cation_count": 2, "waters": 1}
     }
   }

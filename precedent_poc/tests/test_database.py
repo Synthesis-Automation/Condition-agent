@@ -355,3 +355,41 @@ def test_coverage_counts_unique_observations_and_verifies_bytes(tmp_path: Path) 
     assert report["by_source"]["lab"]["resolved"] == 1
     with pytest.raises(ValueError, match="Archived source"):
         _coverage(tmp_path, dict(manifest, content_sha256="changed"), sites)
+
+def test_reported_material_examples_verify_all_claims_and_exact_reactant(
+    snapshot: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from shutil import copyfile
+    from reagent_poc import demand, reported_uses
+    from reagent_poc.enrich import CatalogStore
+    from reagent_poc.pipeline import compile_catalog
+
+    monkeypatch.setattr(demand, "SCOPES", ("full",))
+    root = tmp_path / "full"
+    root.mkdir()
+    copyfile(snapshot, root / "precedents.sqlite")
+    stats, groups = demand._snapshot(snapshot, "full", None, set(), None)
+    store = CatalogStore(tmp_path)
+    payload = {"schema_version": "reagent_demand.v1", "sources": {"full": stats}, "rows": groups}
+    board = store.publish(compile_catalog(payload,portfolio=tmp_path / "absent"))
+    result = reported_uses("EtOH", board=board, data=tmp_path, reactant="c1ccc(N)cc1")
+    (source,) = result.sources
+    (example,) = source.examples
+    assert not source.truncated and not source.issue
+    assert example.observation_id == "a" and example.outcomes[0]["value"] == 0
+    assert example.warnings == ("ambiguous source",)
+    assert example.components[0]["identifiers"][0]["value"] == " 64-17-5 "
+    assert example.conditions["procedure_text"] == "Stage 1"
+    assert not reported_uses("EtOH", board=board, data=tmp_path, reactant="CC").sources[0].examples
+    with pytest.raises(ValueError, match="one concrete"):
+        reported_uses("EtOH", board=board, data=tmp_path, reactant="CC.N")
+    with pytest.raises(ValueError, match="undisputed"):
+        reported_uses("BINAP", board=board, data=tmp_path)
+    # A matching token never overrides extra or inconsistent co-reported IDs.
+    groups[0]["identifiers"] = [{"identifier_type":"cas","value":"64-17-5"}]
+    partial = store.publish(compile_catalog(payload,portfolio=tmp_path / "absent"))
+    assert not reported_uses("EtOH", board=partial, data=tmp_path).sources[0].examples
+    stats["sha256"] = "different"
+    stale = store.publish(compile_catalog(payload,portfolio=tmp_path / "absent"))
+    rejected = reported_uses("EtOH", board=stale, data=tmp_path).sources[0]
+    assert rejected.issue and not rejected.examples

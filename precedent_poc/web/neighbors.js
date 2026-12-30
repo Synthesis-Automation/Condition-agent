@@ -1,6 +1,9 @@
 // Compare one resolved ingredient at a time. The server owns eligibility and ranking.
 import { el, button, picture } from './ui.js';
 
+export const roleName = r => r === 'condensation_agent' ? 'coupling reagent' : r;
+export const graphOnly = r => ['acid', 'oxidant', 'reductant'].includes(r);
+
 const axes = {
   structure: ['Structure', 'Molecular structure', 'Chiral Morgan fingerprint similarity (Tanimoto, radius 2).'],
   donor_similarity: ['Donors', 'Donor environments', 'Exact overlap of potential donor atom environments. Binding sites remain unassigned.'],
@@ -23,7 +26,7 @@ function select(name, options, value) {
 
 export function neighborView({ anchor, svg, roles, qualifier, panel }, actions) {
   const node = el('div', 'rg-report');
-  const role = select('role', roles.map(r => [r, r]), roles[0]);
+  const role = select('role', roles.map(r => [r, roleName(r)]), roles[0]);
   if (roles.length > 1) role.add(new Option('Choose role', '', true, true), 0);
   const sort = select('sort', Object.entries(axes).map(([key, [, title]]) => [key, title]),
     anchor.smiles ? 'structure' : 'context');
@@ -36,7 +39,7 @@ export function neighborView({ anchor, svg, roles, qualifier, panel }, actions) 
   const results = el('div', 'rg-neighbors');
   results.setAttribute('aria-live', 'polite');
   const title = el('div', 'rg-row', el('h2', '', 'Alternatives to ' + anchor.name),
-    roles.length === 1 ? el('span', 'tag', roles[0]) : '');
+    roles.length === 1 ? el('span', 'tag', roleName(roles[0])) : '');
   node.append(el('div', 'rg-profile rg-anchor', el('div', 'rg-main', title,
     qualifier ? hint(qualifier) : '', controls), svg ? picture(svg, anchor.name) : ''), results);
 
@@ -44,6 +47,11 @@ export function neighborView({ anchor, svg, roles, qualifier, panel }, actions) 
     const donor = sort.querySelector('[value=donor_similarity]');
     donor.hidden = donor.disabled = role.value !== 'ligand';
     if (donor.disabled && sort.value === donor.value) sort.value = 'structure';
+    for (const key of ['context', 'outcome']) {
+      const option = sort.querySelector('[value=' + key + ']');
+      option.hidden = option.disabled = graphOnly(role.value);
+      if (option.disabled && sort.value === option.value) sort.value = 'structure';
+    }
     minimum.parentNode.hidden = !role.value || sort.value !== 'outcome';
     sort.disabled = linked.disabled = !role.value;
     if (!role.value) {
@@ -92,7 +100,7 @@ function ranked(data, qualifier, panel, actions) {
   return result;
 }
 
-function candidateRow(candidate, { anchor, available_sorts, sort }, actions) {
+function candidateRow(candidate, { anchor, available_sorts, sort, precedents_available }, actions) {
   const { name, substance_id, svg, products, supplier_status, behavior } = candidate;
   const title = button(name, '', () => actions.lookup(substance_id), 'rg-chip');
   const meta = el('div', 'rg-identity', title, hint([candidate.formula, supplier_status].filter(Boolean).join(' · ')));
@@ -122,6 +130,7 @@ function candidateRow(candidate, { anchor, available_sorts, sort }, actions) {
   if (candidate.components.length) details.append(descriptorTable(candidate.components),
     hint('Property similarity averages available scores. A score drops linearly from 1 at equal values to 0 at the listed gap.'));
   if (behavior && !screenFirst) details.append(screenEvidence(behavior));
+  if (precedents_available) details.append(actions.precedentExamples(substance_id, actions));
   return el('article', 'rg-item rg-neighbor', el('div', 'rg-thumb', svg ? picture(svg, name) : 'No structure'),
     meta, scores, details);
 }

@@ -8,7 +8,7 @@ from types import MappingProxyType
 
 from condition_registry.similarity import morgan_tanimoto
 
-DEFINITION_VERSION = "hte_selection.v1@1.1"
+DEFINITION_VERSION = "hte_selection.v1@1.2"
 OBJECTIVES = ("balanced", "performance", "exploration")
 _PATH = Path(__file__).with_name("definitions") / "hte_selection.v1.json"
 
@@ -145,6 +145,7 @@ def select_alternatives(
     candidates: tuple[PanelCandidate, ...],
     *,
     budget: int,
+    role: str = "",
     objective: str = "balanced",
     minimum_experiments: int = DEFAULT_MINIMUM_EXPERIMENTS,
 ) -> tuple[PanelPick, ...]:
@@ -156,14 +157,14 @@ def select_alternatives(
     """
     validate_budget(budget, minimum_experiments)
     validate_objective(objective)
-    if morgan_tanimoto(reference_smiles, reference_smiles) is None:
+    if morgan_tanimoto(reference_smiles, reference_smiles, role=role) is None:
         raise ValueError("A scorable reference graph is required.")
     if len({c.substance_id for c in candidates}) != len(candidates):
         raise ValueError("Panel candidates must have distinct substance IDs.")
 
     structure = {}
     for candidate in candidates:
-        score = morgan_tanimoto(reference_smiles, candidate.smiles)
+        score = morgan_tanimoto(reference_smiles, candidate.smiles, role=role)
         if score is not None and score < 1:
             structure[candidate] = score
     distance = {c: 1 - s for c, s in structure.items()}
@@ -189,7 +190,7 @@ def select_alternatives(
                 return tuple(picks)
             # A fingerprint collision adds no diversity, even across distinct IDs.
             for c in tuple(distance):
-                score = morgan_tanimoto(best.smiles, c.smiles)
+                score = morgan_tanimoto(best.smiles, c.smiles, role=role)
                 if score is None or score == 1:
                     del distance[c]
                 else:

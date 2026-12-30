@@ -13,6 +13,7 @@ from rdkit import rdBase
 
 from condition_registry import get_registry
 from condition_registry.identity import MaterialIdentity
+from condition_registry.screening import REAGENT_ROLES, screening_anchor_issue, screening_issue
 from condition_registry.similarity import (
     Descriptor,
     DescriptorComparison,
@@ -23,6 +24,7 @@ from condition_registry.similarity import (
 )
 
 from .behavior import (
+    ROCHE_ROLES,
     BehaviorEvidence,
     BehaviorIndex,
     BehaviorSourceError,
@@ -35,7 +37,7 @@ from .source import DEFAULT_SOURCE
 if TYPE_CHECKING:
     from .workbench import ReviewBoard
 
-ROLES = ("ligand", "base", "solvent")
+ROLES = ("ligand", "base", "solvent", *REAGENT_ROLES)
 SORTS = ("structure", "donor_similarity", "properties", "context", "outcome")
 
 
@@ -53,7 +55,9 @@ def similarity_roles(report: ReagentReport) -> tuple[str, ...]:
         return ()
     if any(form.substance_id == substance.substance_id for form in report.bound_forms):
         return ()
-    return tuple(role for role in ROLES if role in substance.possible_roles)
+    return tuple(role for role in ROLES if role in substance.possible_roles
+                 and (role not in REAGENT_ROLES or not screening_anchor_issue(
+                     substance_profile(substance.smiles, role))))
 
 
 @dataclass(frozen=True)
@@ -252,7 +256,7 @@ class SimilarityEngine:
         if not roles or chemical is None:
             raise ValueError(
                 f"Cannot compare this material ({report.status}). Look up a single "
-                "undisputed ligand, base or solvent. For a complex, select its ligand."
+                "undisputed material with a supported screening role. For a complex, select its ligand."
             )
         if not role and len(roles) == 1:
             role = roles[0]
@@ -260,15 +264,18 @@ class SimilarityEngine:
             raise ValueError(
                 "Choose a supported role for this material from " + ", ".join(roles)
             )
-        axes = tuple(s for s in SORTS if role == "ligand" or s != "donor_similarity")
+        axes = tuple(s for s in SORTS if (role == "ligand" or s != "donor_similarity")
+                     and (role in ROCHE_ROLES or s not in {"context", "outcome"}))
         if sort not in axes:
             raise ValueError("Choose a comparison from " + ", ".join(axes))
 
         profile = substance_profile(chemical.smiles, role)
         anchor = Material(**self._material(chemical, profile))
-        index = self.behavior_index()
+        index = self.behavior_index() if role in ROCHE_ROLES else None
         warnings = []
-        if index:
+        if role not in ROCHE_ROLES:
+            warnings.append("No dedicated Roche field for this role. Only graph comparisons are available.")
+        elif index:
             warnings.append(
                 "Only matching readout labels qualify for LC area comparisons. "
                 "Missing labels exclude nearly all zero-area wells, biasing results toward positive readings."
@@ -284,8 +291,10 @@ class SimilarityEngine:
         eligible = 0
         rows = []
         for other in self.role_candidates(role, anchor.substance_id, linked_only):
-            eligible += 1
             right = substance_profile(other.smiles, role)
+            if role in REAGENT_ROLES and screening_issue(profile, right):
+                continue
+            eligible += 1
             if profile.smiles and profile.smiles == right.smiles:
                 # The graph cannot describe what distinguishes these identities.
                 comparison = ProfileComparison(

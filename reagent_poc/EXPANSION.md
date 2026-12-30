@@ -1,7 +1,7 @@
 # Commercial reagent workbench v0.2
 
-For the latest measurements using the same demand and panel, see
-[High-frequency chemical identities](FREQUENT_IDENTITIES.md).
+See the [complete audit](COMPLETE_AUDIT.md) for current measurements.
+The [earlier identity report](FREQUENT_IDENTITIES.md) used a limited extraction.
 
 The workbench answers three questions. Which materials do the local precedents
 use most often? Where do the identifiers disagree? Which exact commercial
@@ -109,8 +109,10 @@ open a product gap. Run the next build to enrich newly mapped IDs.
 
 - **Demand** counts each observation once per corpus, source role and exact
   set of typed claims. The extractor preserves repeated mentions separately.
-  It keeps all Roche groups and the busiest 2,500 groups per precedent
-  snapshot. The first occurrence wins for duplicate observation IDs in the
+  The default includes every group. For a preview use
+  `--limit 2500 --output results/ai_native/preview.json` with the extractor.
+  The limit applies per precedent snapshot and keeps all Roche groups.
+  The first occurrence wins for duplicate observation IDs in the
   order full, expanded, patent routes. Other cross-corpus overlap can remain.
 - **Identity** uses the existing condition registry. Field percentages use
   included occurrences. Identity details also show distinct groups. An
@@ -123,7 +125,7 @@ open a product gap. Run the next build to enrich newly mapped IDs.
   role are chosen first, then remaining places are filled by demand. A panel
   role is a reporting group. A substance can have other possible roles.
   The [frozen panel](commercial_panel.v1.json) contains IDs, roles and hashes
-  only. An identical fresh extraction reproduces the original group. Later
+  only. Both the original and complete extraction hashes replay this cohort. Later
   builds keep existing members even if the registry changes. Only use
   `build --refreeze` to start a new benchmark and record the changed hash.
 - **Commercial coverage** counts distinct panel materials with an exact linked

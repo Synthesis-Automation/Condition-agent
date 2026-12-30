@@ -1,6 +1,6 @@
 {
   "schema_version": "hte_selection.v1",
-  "definition_version": "hte_selection.v1@1.1",
+  "definition_version": "hte_selection.v1@1.2",
   "objectives": {
     "balanced": ["close", "matched", "diverse"],
     "performance": ["higher_area", "frequent", "nearest"],

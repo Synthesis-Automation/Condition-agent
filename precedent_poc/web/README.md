@@ -72,7 +72,7 @@ level and optional joint library access. **Web search** resets after each send.
 With `--no-agent`, submit a structure to start a local search. Precedent
 search, saved sources, reagent lookup and HTE design all work without a model.
 
-## Identify reagents and compare ligands
+## Identify reagents and compare alternatives
 
 Open the [Reagent library](http://127.0.0.1:8017/#reagents) or click an ingredient in
 a source record or a two-source comparison. Closing the library returns to
@@ -94,7 +94,13 @@ precedent database.
   Select a supplier code to check its identity. An active ingredient link
   covers only the chemical in a formulation. **Check stock** separately
   checks offline structure matches. Live availability and quantity remain unknown.
-- **Find alternatives** on a resolved ligand, base or solvent compares that
+- **Reported uses in Precedent Lab** checks the original condition components
+  across local corpora. Enter one optional exact reactant SMILES. With a
+  published catalog, `POST /api/reagents/precedents` and
+  `reagents.reported_uses(query, reactant=smiles, limit=3)` return the same
+  per-corpus examples. Inspect sample limits and source warnings. Reported
+  yields stay separate from paired Roche measurements.
+- **Find alternatives** on a resolved material with a supported role compares that
   substance with other registry entries in the same role. Change **Order by**
   to explore molecular structures, local donor environments, calculated
   properties, Roche usage or matched LC areas. Open **Compare details**
@@ -105,8 +111,9 @@ precedent database.
 - **HTE designer** in the sidebar opens directly to reference selection.
   Identify the reference before choosing alternatives. You can also use
   **Design HTE panel** from a supported lookup or its alternatives.
-  Vary a ligand, base or primary solvent and set the total well budget
-  including the reference. A preformed complex locks the precursor.
+  Vary a ligand, base, primary solvent, coupling reagent, additive, acid,
+  oxidant or reductant. The last three have structural selection only.
+  Set the total well budget including the reference. A preformed complex locks the precursor.
   Choose a name under **Proposed materials** to jump to the corresponding
   well and inspect the evidence behind the selection.
   **Balanced** mixes close, matched and diverse candidates. **Performance**

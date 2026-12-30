@@ -53,6 +53,12 @@ class _Search(_Body):
     stock: bool = False
 
 
+class _Precedents(_Body):
+    query: str = Field(min_length=1, max_length=1024)
+    reactant: str = Field(default="", max_length=4096)
+    limit: int = Field(default=3, ge=1, le=20)
+
+
 class _Neighbors(_Body):
     query: str = Field(min_length=1, max_length=1024)
     role: str = ""
@@ -347,6 +353,8 @@ def reagent_router(review_home: Path | None = None) -> APIRouter:
         )
         result["panel_ligand"] = data.panel_ligand(report)
         result["similarity_roles"] = data.domain.similarity_roles(report)
+        result["precedents_available"] = bool(board and sid and report.substance
+                                                and not report.substance.caution)
         options = data.domain.hte_options(report, library)
         result["hte_options"] = asdict(options) if options else None
         if payload.ligand.strip():
@@ -382,10 +390,19 @@ def reagent_router(review_home: Path | None = None) -> APIRouter:
             well.update(svg=svg, svg_kind=kind if svg else "")
         return result
 
+    @router.post("/precedents")
+    def precedents(payload: _Precedents) -> dict:
+        data = session()
+        return asdict(data.domain.reported_uses(
+            board=data.board(required=True), **payload.model_dump()
+        ))
+
     @router.post("/neighbors")
     def neighbors(payload: _Neighbors) -> dict:
-        engine = session().comparisons()
+        data = session()
+        engine = data.comparisons()
         result = asdict(engine.neighbors(**payload.model_dump()))
+        result["precedents_available"] = data.board() is not None
         for material in (result["anchor"], *result["neighbors"]):
             material["svg"] = _illustration(material["smiles"])
         return result

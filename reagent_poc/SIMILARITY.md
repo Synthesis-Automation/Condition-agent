@@ -1,10 +1,23 @@
 # Comparing reagents for an HTE screen
 
-The v0.8 pilot answers “What else should I investigate, and why?” Start with a
+The comparison tool answers “What else should I investigate, and why?” Start with a
 resolved ingredient, choose a role and inspect several kinds of evidence
 independently. A structural neighbor can lack experimental data. A pair with
 similar LC areas may have performed poorly in both wells. Check the reaction,
 partners, precursor, reagent form and compatibility before proposing experiments.
+
+## Additional roles in v0.12
+
+For coupling reagents, oxidants, reductants, acids and additives, the
+[screening rules](../condition_registry/definitions/screening.v1.json) require
+an assigned possible role and a single supported family of reactive sites.
+Their counts, material form and hydration must agree. Crown ether ring size
+can vary. Additive similarity and panel diversity use Morgan count fingerprints
+to distinguish repeated features. Other roles retain binary fingerprints.
+A shared motif alone cannot establish equivalent reactivity or selectivity.
+
+See the [complete audit](COMPLETE_AUDIT.md) for scope and experiment counts.
+The historical examples below describe the original ligand, base and solvent screens.
 
 ## Try it in Precedent Lab
 

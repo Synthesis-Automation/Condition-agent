@@ -21,6 +21,7 @@ from .hte import (
 )
 from .hte_csv import panel_csv
 from .library import ReagentLibrary, source_marker
+from .precedents import reported_uses
 from .products import FORMS, PRODUCTS_PATH, product_changes
 from .screens import LigandReport, available_contexts, compare_ligands
 from .similarity import ROLES, SORTS, SimilarityEngine
@@ -195,10 +196,16 @@ def main() -> None:
     commands.add_parser(
         "panel", help="List seed ligands, registry IDs and exact precatalysts"
     )
+    uses = commands.add_parser(
+        "precedents", help="Inspect original condition records for one published identity"
+    )
+    uses.add_argument("query", help="Resolved material name or registry ID")
+    uses.add_argument("--reactant", default="", help="Exact reactant SMILES")
+    uses.add_argument("--limit", type=int, default=3, help="Examples per corpus")
     neighbors = commands.add_parser(
         "neighbors",
         parents=[common],
-        help="Compare one resolved ligand, base or solvent across the registry",
+        help="Compare alternatives within a supported reagent role",
     )
     neighbors.add_argument("query", help="Name, ID or CAS number")
     neighbors.add_argument("--scope", default="")
@@ -246,7 +253,7 @@ def main() -> None:
         "--partners", nargs=2, default=(), help="Both reported partner labels"
     )
     hte.add_argument(
-        "--catalyst", default="", help="Reported fixed catalyst for a base or solvent"
+        "--catalyst", default="", help="Reported fixed catalyst for a base, solvent, coupling reagent or additive"
     )
     hte.add_argument(
         "--ligand", default="", help="Ligand label reported with the fixed catalyst"
@@ -295,7 +302,9 @@ def main() -> None:
         if args.command == "fetch":
             print(fetch_source(args.source))
             return
-        if args.command == "record":
+        if args.command == "precedents":
+            result = asdict(reported_uses(args.query, reactant=args.reactant, limit=args.limit))
+        elif args.command == "record":
             result = _record(args)
         elif args.command == "changes":
             result = [asdict(c) for c in product_changes(args.previous, args.current)]

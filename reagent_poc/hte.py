@@ -25,7 +25,7 @@ from condition_recommender.hte_selection import (
     validate_objective,
 )
 
-from .behavior import BehaviorEvidence
+from .behavior import ROCHE_ROLES, BehaviorEvidence
 from .library import CatalystForm, Chemical, ReagentLibrary, ReagentReport
 from .panel_context import PanelContext, PanelContexts, context_menu, scope_evidence
 from .products import Product
@@ -384,7 +384,7 @@ def _reference(
     options = hte_options(report, library)
     if not options:
         raise ValueError(
-            "Choose a resolved ligand, base, solvent or mapped complex with an "
+            "Choose a resolved material or mapped complex with an "
             "undisputed, supported structure for the varied ingredient."
         )
     if not role and len(options.roles) == 1:
@@ -420,7 +420,7 @@ def panel_contexts(
     """Discover reported pairs and fixed catalyst systems for this reference."""
     engine = engine or SimilarityEngine()
     _, role, precursor, reference, _ = _reference(engine, query, scope, role, precursor)
-    index = None if role == "ligand" and not precursor else engine.behavior_index()
+    index = None if role not in ROCHE_ROLES or (role == "ligand" and not precursor) else engine.behavior_index()
     return context_menu(
         index, role, reference.axis.substance_id, precursor, reaction_smiles
     )
@@ -463,7 +463,7 @@ def design_panel(
     excluded = _resolve_exclusions(library, exclude, reference, scope)
     free = role == "ligand" and not precursor
     index, context = scope_evidence(
-        None if free else engine.behavior_index(),
+        None if free or role not in ROCHE_ROLES else engine.behavior_index(),
         role,
         axis.substance_id,
         precursor,
@@ -509,6 +509,7 @@ def design_panel(
     picks = select_alternatives(
         profile.smiles,
         tuple(choices),
+        role=role,
         budget=budget,
         objective=objective,
         minimum_experiments=minimum_experiments,
@@ -546,6 +547,8 @@ def design_panel(
         warnings.append(
             "Free ligands have no matched data here. Roche reports bound ligands in complexes."
         )
+    elif role not in ROCHE_ROLES:
+        warnings.append("No dedicated Roche field for this role. Selection uses structure only.")
     elif index:
         warnings.append(
             "Roche support counts matched backgrounds. Missing readout labels exclude nearly all zero-area wells. "

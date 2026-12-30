@@ -512,10 +512,18 @@ class ReviewBoard:
             whole_graphs=self._whole_graphs,
         )
 
+    def resolved_groups(self, sid: str) -> tuple[dict, ...]:
+        """Return the source groups currently assigned to one whole substance."""
+        return tuple(
+            row for group in self.tasks.values() for row in group
+            if not row.get("supplemental") and self._effective(row) == ("resolved", sid)
+        )
+
     def coverage(self) -> dict[str, Any]:
         """Count retained occurrences, distinct review items and frozen IDs separately."""
         fields = defaultdict(Counter)
         by_status = defaultdict(Counter)
+        corpora = defaultdict(Counter)
         by_group = defaultdict(Counter)
         totals = Counter(
             dict.fromkeys(("pending", "accepted", "rejected", "corrected"), 0)
@@ -528,6 +536,17 @@ class ReviewBoard:
                 status, sid = self._effective(row)
                 field = fields[row["scope"], row["role"]]
                 n = row["occurrences"]
+                source = corpora[row["scope"], row["corpus"], row["role"]]
+                resolved = status == "resolved"
+                material = self.materials.get(sid, {})
+                usable = resolved and material.get("status") in {
+                    "matched", "no_match", "missing_index"
+                }
+                source.update(
+                    labels=1, resolved_groups=int(resolved), graph_groups=int(usable),
+                    occurrences=n, resolved=n * resolved, graph_uses=n * usable,
+                    components=n * (status == "components"), linked=n * (sid in self.linked),
+                )
                 field["labels"] += 1
                 field["occurrences"] += n
                 by_status[row["scope"], row["role"]][status] += n
@@ -585,6 +604,10 @@ class ReviewBoard:
                 for (s, r), v in sorted(fields.items())
             ],
             "sources": sources,
+            "corpus_fields": [
+                dict(scope=s, corpus=c, role=r, **counts)
+                for (s, c, r), counts in sorted(corpora.items())
+            ],
             "panel": [dict(role=r, **v) for r, v in sorted(panel.items())],
             "catalog_size": len(self.library.listings),
             "stale_decisions": self.stale,

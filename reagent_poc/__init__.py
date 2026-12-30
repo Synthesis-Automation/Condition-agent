@@ -2,6 +2,7 @@
 
 from .catalog import load_catalog, structural_neighbors
 from .library import ReagentLibrary, ReagentReport
+from .precedents import PrecedentReport, reported_uses
 from .products import product_changes
 from .audit import audit_roche, ligand_observation
 from .screens import available_contexts, compare_ligands
@@ -10,6 +11,8 @@ from .hte import HtePanel, PanelContexts, design_panel, hte_options, panel_conte
 from .hte_csv import panel_csv
 
 __all__ = [
+    "PrecedentReport",
+    "reported_uses",
     "ReagentLibrary",
     "ReagentReport",
     "NeighborReport",

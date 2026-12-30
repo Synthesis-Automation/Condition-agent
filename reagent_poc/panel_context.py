@@ -6,7 +6,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from .behavior import BehaviorIndex, ContextSupport
+from .behavior import ROCHE_ROLES, BehaviorIndex, ContextSupport
 from .screens import Context
 
 if TYPE_CHECKING:
@@ -140,6 +140,8 @@ def context_menu(
     reason = ""
     if role == "ligand" and not precursor:
         reason = "Choose a precursor to compare reported complexes. Free ligands have no Roche evidence."
+    elif role not in ROCHE_ROLES:
+        reason = "No dedicated Roche field for this role. Only structural picks are available."
     elif index is None:
         reason = "The Roche screen is unavailable. Only structural picks are available."
     elif not choices:
@@ -185,7 +187,7 @@ def scope_evidence(
         raise ValueError("Select the source reaction and both partner labels together.")
     if (catalyst or ligand) and (role == "ligand" or not catalyst or not reaction):
         raise ValueError(
-            "Choose a reported catalyst system within a base or solvent context."
+            "Choose a reported catalyst system within a base, solvent, coupling reagent or additive context."
         )
     handles = _handles(reaction_smiles)
     if not reaction and not handles:

@@ -1,10 +1,20 @@
 # Designing a one-factor HTE panel
 
-Use the v0.11 designer to choose alternatives for a ligand, base or primary
-solvent. One reference and up to 95 alternatives share a total well budget.
+Choose a ligand, base, primary solvent, coupling reagent, additive, acid,
+oxidant or reductant as the variable. One reference and up to 95 alternatives
+share a total well budget.
 Keep every other condition fixed. Each row is a proposal for chemist review.
 The tool does not specify amounts, create a robot procedure, check stock or
 verify compatibility with a particular reaction.
+
+## Additional roles in v0.12
+
+Use `condensation_agent` for coupling reagents. These and additives have
+dedicated Roche fields. The designer matches every other background field
+and readout label. Acids, oxidants and reductants have no dedicated field.
+For these roles the designer uses structure alone, even with the performance
+objective. [Measured support](COMPLETE_AUDIT.md) is limited. Inspect **Reported
+uses in Precedent Lab** separately to check exact substrate examples.
 
 ## Restrict evidence to a reaction
 

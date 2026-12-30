@@ -279,7 +279,7 @@ export function supplierEvidence(check, source) {
   return block;
 }
 
-function coverage({ sources, fields, totals, panel, catalog_size, stale_decisions,
+function coverage({ sources, fields, corpus_fields = [], totals, panel, catalog_size, stale_decisions,
   panel_sha256, proposals = 0, supplier_summary, supplier_verification, salt_recovery }, actions) {
   const { visit } = actions;
   const open = options => visit('review', options);
@@ -299,6 +299,16 @@ function coverage({ sources, fields, totals, panel, catalog_size, stale_decision
         dataset.sha256 ? fold('Source details', hint(count(dataset.returned_groups) + ' of ' +
           count(dataset.groups) + ' identifier groups included.'), el('p', 'mono', dataset.sha256)) : ''),
         identitySummary(entries));
+      const breakdown = corpus_fields.filter(f => f.scope === dataset.scope);
+      if (breakdown.length) data.append(fold('Identity and structure by corpus',
+        hint('Groups count distinct sets of reported identifiers per field. Graph counts require a unique, balanced registry structure.'),
+        ...breakdown.map(f => el('div', 'rv-line',
+          el('span', '', el('strong', '', human(f.role)), hint(f.corpus.replaceAll('_', ' '))),
+          fraction('Groups resolved', f.resolved_groups, f.labels),
+          fraction('Uses resolved', f.resolved, f.occurrences),
+          fraction('Groups with graph', f.graph_groups, f.labels),
+          fraction('Uses with graph', f.graph_uses, f.occurrences)))));
+
       for (const f of entries) {
         const line = button('', '', () => open({ scope: f.scope, role: f.role }), 'rv-line');
         line.title = 'Open pending reviews for ' + human(f.role) + ' in ' + f.scope;

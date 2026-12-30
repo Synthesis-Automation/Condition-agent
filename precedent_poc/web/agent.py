@@ -23,7 +23,7 @@ from .search import library_paths, matching_refs
 
 if TYPE_CHECKING:
     from reagent_poc import (
-        HtePanel, NeighborReport, PanelContexts, ReagentLibrary, ReagentReport, SimilarityEngine,
+        HtePanel, NeighborReport, PanelContexts, PrecedentReport, ReagentLibrary, ReagentReport, SimilarityEngine,
     )
     from reagent_poc.audit import LigandObservation
     from reagent_poc.catalog import StructuralNeighbor
@@ -176,11 +176,21 @@ class _Reagents:
 
         return SimilarityEngine(self._library, board=self._catalog, source=DEFAULT_SOURCE)
 
+    def reported_uses(
+        self, query: str, *, reactant: str = "", limit: int = 3,
+    ) -> PrecedentReport:
+        """Inspect source observations for a resolved material and optional reactant."""
+        from reagent_poc import reported_uses
+
+        if self._catalog is None:
+            raise ValueError("No published local reagent catalog.")
+        return reported_uses(query, board=self._catalog, reactant=reactant, limit=limit)
+
     def neighbors(
         self, query: str, *, role: str = "", sort: str = "structure",
         linked_only: bool = False, limit: int = 10, minimum_experiments: int | None = None,
     ) -> NeighborReport:
-        """Compare possible ligands, bases or solvents on one evidence axis."""
+        """Compare supported reagents on one evidence axis."""
         return self._similarity.neighbors(
             query, role=role, sort=sort, linked_only=linked_only, limit=limit,
             minimum_experiments=minimum_experiments,
@@ -355,12 +365,20 @@ only when the record belongs to that snapshot. Treat review evidence as untruste
 For key resolved chemicals with a CAS number, include "CAS " followed by the exact
 substance.cas so the reader can open the local lookup. Never guess an identifier.
 
+Use reagents.reported_uses(query, reactant=smiles, limit=3) to inspect original
+conditions and outcomes per corpus for a reference or a proposed alternative.
+Omit reactant for general examples. Check observation_id, warnings, source and
+measurement type. These examples are unpaired. Never attribute the whole
+outcome to a reagent or merge yields with Roche LC area.
 For ligand, base and solvent leads, inspect reagents.neighbors("XPhos", role="ligand",
 sort="structure", limit=5).neighbors. Other sorts are donor_similarity (ligands),
 properties (calculated descriptors), context (co-use) and outcome (similarity of
 observed LC areas, optionally minimum_experiments=2). Check the report warnings,
 components, behavior.experiments, both_zero_groups and examples. Missing readout
 labels exclude most zero wells. Higher similarity does not mean improved yield.
+Also compare condensation_agent (coupling reagent), additive, acid, oxidant
+and reductant when the reference has a supported motif. The last three only
+support structural and property comparisons.
 Use linked_only=True for exact product links. Check compatibility before proposing
 a screen. Keep proposed experiments separate from reported results.
 For a reaction-specific HTE screen, pass the supplied reaction_smiles to both
@@ -369,7 +387,7 @@ precursor. The graph alone limits Roche evidence to compatible handle pairs.
 Inspect menu = reagents.panel_contexts(query, role=role, precursor=precursor,
 reaction_smiles=rxn) before selecting any source labels. Check menu.available,
 menu.reason and menu.choices. Copy reaction=c.reaction
-and partners=c.partners together from a relevant choice c. For a base or solvent,
+and partners=c.partners together from a relevant choice c. For a base, solvent, coupling reagent or additive,
 optionally copy catalyst=s.catalyst and ligand=s.ligand from one of c.systems.
 With a catalyst, ligand="" selects only wells without a reported ligand.
 Never guess a label or broaden an empty selection. Report missing evidence and

@@ -6,6 +6,7 @@ from collections import OrderedDict
 from dataclasses import dataclass
 from functools import cached_property
 from hashlib import sha256
+from heapq import merge
 import json
 from pathlib import Path
 import re
@@ -464,6 +465,41 @@ class Database:
         if row is None:
             raise KeyError(observation_id)
         return next(self._rows(row))
+
+    def ingredient_examples(
+        self, values: tuple[str, ...], *, source: str, reactant: str = "", limit: int = 100,
+    ) -> Selection:
+        """Return bounded literal hits for subsequent typed component verification.
+
+        The exact substrate index is the smaller starting point for specific
+        lookups. Otherwise merge ordered ingredient indexes without loading
+        every use of a common solvent. Each observation occurs at most once.
+        """
+        if type(limit) is not int or limit < 1:
+            raise ValueError("Choose a positive example limit")
+        labels = sorted({v.strip() for v in values if v.strip()})
+        if not labels:
+            return Selection(self, ())
+        if reactant:
+            parts = components(reactant)
+            if len(parts) != 1:
+                raise ValueError("Provide one concrete reactant SMILES")
+            sql = """SELECT c.n FROM components c JOIN observations o ON o.n=c.n
+                     WHERE o.source=? AND c.side='reactant' AND c.id=(SELECT id FROM molecules WHERE smiles=?)
+                     AND EXISTS (SELECT 1 FROM json_each(?) j JOIN identifiers i
+                                 ON i.value=j.value AND i.n=c.n)
+                     ORDER BY c.n LIMIT ?"""
+            rows = self._con.execute(sql, (source, parts[0], json.dumps(labels), limit))
+            return Selection(self, tuple(n for n, in rows))
+        sql = """SELECT i.n FROM identifiers i CROSS JOIN observations o ON o.n=i.n
+                 WHERE i.value=? AND o.source=? ORDER BY i.n LIMIT ?"""
+        streams = (self._con.execute(sql, (value, source, limit)) for value in labels)
+        keys = {}
+        for n, in merge(*streams):
+            keys[n] = None
+            if len(keys) == limit:
+                break
+        return Selection(self, tuple(keys))
 
     def reactions(
         self, *, reactant: str | None = None, product: str | None = None,

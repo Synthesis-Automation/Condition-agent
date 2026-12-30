@@ -96,6 +96,10 @@ def test_grouped_demand_coverage_and_no_fragment_promotion(store: CatalogStore) 
     assert board
     report = board.coverage()
     assert report["sources"][0]["included"] == 50
+    detail = next(r for r in report["corpus_fields"] if r["role"] == "reported")
+    assert (detail["labels"], detail["occurrences"]) == (9, 45)
+    assert (detail["resolved_groups"], detail["resolved"]) == (3, 15)
+    assert (detail["graph_groups"], detail["graph_uses"]) == (3, 15)
     assert report["totals"]["materials"] == 2  # EtOH and XPhos
     assert report["totals"]["linked"] == 1
     assert report["totals"]["matched"] == 0
@@ -288,11 +292,12 @@ def test_catalog_retains_holds_on_the_exact_disputed_names_and_graphs() -> None:
     )
 
 
-def test_frozen_panel_replays_only_for_the_original_inputs() -> None:
+def test_frozen_panel_replays_only_for_registered_extractions() -> None:
     data = json.loads(BENCHMARK.read_text("utf-8"))
     panel = benchmark_panel(data["demand_sha256"], 300)
     assert panel and len(panel["members"]) == 300
     assert digest(panel) == data["panel_sha256"]
+    assert benchmark_panel(data["complete_demand_sha256"], 300) == panel
     assert benchmark_panel("changed", 300) is None
     assert benchmark_panel(data["demand_sha256"], 10) is None
 

@@ -7,12 +7,50 @@ establish reaction compatibility, dosing, commercial form or availability.
 from __future__ import annotations
 
 from functools import lru_cache
+import json
+
+from reactive_taxonomy.chemistry.smarts_cache import compile_smarts_batch
+from .loader import DEFINITIONS_DIR
 
 from rdkit import Chem
 
 from .similarity import SubstanceProfile, substance_profile
 
-DEFINITION_VERSION = "screening.v1@1.0"
+DEFINITION_VERSION = "screening.v1@1.1"
+REAGENT_ROLES = ("condensation_agent", "oxidant", "reductant", "acid", "additive")
+
+
+@lru_cache(maxsize=1)
+def _motifs() -> dict[str, tuple[tuple[str, Chem.Mol], ...]]:
+    """Load the curated reactive motifs once. Never infer a role from a match."""
+    data = json.loads((DEFINITIONS_DIR / "screening.v1.json").read_text("utf8"))
+    if (data.get("schema_version") != "screening.v1"
+            or data.get("definition_version") != DEFINITION_VERSION
+            or set(data["motifs"]) != set(REAGENT_ROLES)):
+        raise ValueError("Incompatible reagent screening definition")
+    rules = {}
+    for role, motifs in data["motifs"].items():
+        if not isinstance(motifs, dict) or not motifs or not all(motifs):
+            raise ValueError("Missing screening motif")
+        if any(not isinstance(s, str) or not s.strip() for s in motifs.values()):
+            raise ValueError("Missing screening SMARTS")
+        rules[role] = tuple(compile_smarts_batch(motifs, validate=True).items())
+    return rules
+
+
+def _reagent_boundary(profile: SubstanceProfile, mol: Chem.Mol) -> tuple[str, tuple]:
+    """Require an unambiguous reactive motif and preserve form and hydration."""
+    if profile.form not in {"neutral", "ionic"}:
+        return "unsupported_form", ()
+    matches = [(key, len(mol.GetSubstructMatches(pattern)))
+               for key, pattern in _motifs()[profile.role]
+               if mol.HasSubstructMatch(pattern)]
+    if len(matches) != 1:
+        return "ambiguous_motif" if matches else "unsupported_motif", ()
+    waters = sum(part == "O" for part in profile.smiles.split("."))
+    key, count = matches[0]
+    # Ring size is the intended variable in a crown-ether comparison.
+    return "", (profile.form, waters, key, 1 if key == "crown_ether" else count)
 
 
 def _oxo_center(atom: Chem.Atom) -> bool:
@@ -112,7 +150,7 @@ def _anion_sites(mol: Chem.Mol) -> tuple:
 
 @lru_cache(maxsize=2048)
 def _boundary(profile: SubstanceProfile) -> tuple[str, tuple]:
-    if profile.role not in {"ligand", "base", "solvent"}:
+    if profile.role not in {"ligand", "base", "solvent", *REAGENT_ROLES}:
         return "unsupported_role", ()
     if not profile.smiles:
         return "missing_structure", ()
@@ -121,6 +159,8 @@ def _boundary(profile: SubstanceProfile) -> tuple[str, tuple]:
     mol = Chem.MolFromSmiles(profile.smiles)
     if any(atom.GetIsotope() for atom in mol.GetAtoms()):
         return "isotope_label", ()
+    if profile.role in REAGENT_ROLES:
+        return _reagent_boundary(profile, mol)
     if profile.role == "ligand":
         if profile.form != "neutral" and not _ferrocene(mol):
             return "unsupported_ligand_form", ()
@@ -158,6 +198,8 @@ def screening_issue(anchor: SubstanceProfile, candidate: SubstanceProfile) -> st
     problem, other = _boundary(candidate)
     if issue or problem:
         return issue or problem
+    if anchor.role in REAGENT_ROLES:
+        return "" if reference == other else "reagent_motif_mismatch"
     if anchor.role == "ligand":
         return "" if reference == other else "ligand_donor_mismatch"
     if anchor.form != candidate.form:

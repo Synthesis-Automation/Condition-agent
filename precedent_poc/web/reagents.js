@@ -252,7 +252,7 @@ export function reagentLibrary(api, { getDraftAction, filterPrecedents, onOpen, 
         chip(query, () => visit(tool, { query }))));
       if (designer) {
         form.append(el('h3', '', 'Choose a reference for your screen'),
-          hint('Enter a ligand, preformed complex, base or solvent. The designer varies one factor at a time.'));
+          hint('Enter a reagent, ligand or preformed complex. The designer varies one factor at a time.'));
       }
       form.append(line, more, examples);
     } else {
@@ -303,7 +303,7 @@ export function reagentLibrary(api, { getDraftAction, filterPrecedents, onOpen, 
   }
 
   const actions = {
-    visit, request, getDraftAction, filterPrecedents, renderInto, source, cautions, draft,
+    visit, request, getDraftAction, filterPrecedents, renderInto, source, cautions, draft, precedentExamples,
     async original(library, sha256, ref) {
       const [row] = await api('evidence', { library, sha256, refs: [ref] });
       if (row?.id !== ref) throw new Error('The original ID does not match the requested observation.');
@@ -469,6 +469,45 @@ function screenContext(data, params, origin) {
   return { activeOnly, qualifier, panel };
 }
 
+function precedentExamples(query, actions) {
+  const reactant = input('reactant', 'Optional exact reactant SMILES');
+  const form = el('form', 'rg-row', field('Reactant', reactant), submit('Find reported uses'));
+  const target = el('div', 'rg-report');
+  form.onsubmit = event => {
+    event.preventDefault();
+    const params = { query, reactant: reactant.value.trim() };
+    actions.renderInto(target, () => actions.request('precedents', params), data => {
+      const view = el('div', 'rg-report', ...data.warnings.map(hint));
+      for (const source of data.sources) {
+        const block = section(source.corpus.replaceAll('_', ' '));
+        if (source.issue) block.append(warning(source.issue));
+        else if (!source.examples.length) block.append(hint('No matching examples found in this search.'));
+        for (const item of source.examples) {
+          const outcomes = item.outcomes.map(o => [label(o.outcome_type || 'reported value'),
+            o.value ?? o.raw_value ?? 'unreported', o.unit].filter(v => v != null).join(' '));
+          const roles = [...new Set(item.components.map(c => c.source_role_hint || 'unspecified'))];
+          const ingredients = item.conditions.components.map(c =>
+            c.identifiers.map(i => i.value).join(' / ') || 'unknown').join(' + ');
+          block.append(fold(outcomes.join(' · ') || 'No reported outcome',
+            hint(item.reference || item.source_record_id),
+            hint('Reported field · ' + roles.join(', ') + ' · Graph ' + item.graph_status),
+            el('p', 'mono', item.reaction_smiles || 'Reaction structure unavailable'),
+            hint('Reported components · ' + ingredients),
+            ...item.warnings.map(warning), el('p', 'mono', item.observation_id),
+            copyButton(item.observation_id, 'Copy observation ID'),
+            fold('Original conditions and outcomes', el('p', 'mono', JSON.stringify({
+              conditions: item.conditions, outcomes: item.outcomes,
+            }, null, 2)))));
+        }
+        if (source.truncated) block.append(hint('Showing a sample in source order. Narrow by reactant for more specific examples.'));
+        view.append(block);
+      }
+      return view;
+    });
+  };
+  return fold('Reported uses in Precedent Lab', form, target);
+}
+
 function reportView(data, params, origin, actions, context = screenContext(data, params, origin)) {
   const { lookup, visit } = actions;
   const c = data.substance;
@@ -521,6 +560,7 @@ function reportView(data, params, origin, actions, context = screenContext(data,
   }
   main.append(identityEvidence(data, origin, actions));
   view.append(el('div', 'rg-profile', main, data.svg && !held ? picture(data.svg, title) : ''));
+  if (data.precedents_available) view.append(precedentExamples(c.substance_id, actions));
   if (data.source_review) view.append(graphReview(data.source_review, source));
   for (const key of warnings) {
     if (data.source_review && key === 'SOURCE_GRAPH_REVIEW') continue;

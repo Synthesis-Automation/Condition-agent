@@ -6,6 +6,23 @@ names or explore a Pd ligand screen. The Python API and JSON CLI work offline
 from the repository root with RDKit and PyArrow installed. The Roche audit,
 well comparisons and demand extraction use the separate dataset.
 
+The [complete coverage audit](COMPLETE_AUDIT.md) measures all 49,720 identifier
+groups, separates identity from structure coverage, and gives the number of
+references with alternatives and matched evidence in each new role.
+
+## Check reported uses for a material
+
+In **Identify**, open **Reported uses in Precedent Lab**. Optionally enter
+one exact reactant SMILES. The same check is available under **Compare details**
+for a proposed alternative. Read the original components, reaction, outcome
+type, warnings and observation ID before transferring an experimental result.
+The [local workbench build](EXPANSION.md#rebuild-locally) supplies the identities.
+
+```powershell
+python -m reagent_poc precedents XPhos --limit 2
+python -m reagent_poc precedents HATU --reactant 'NCc1ccccc1'
+```
+
 ## Design a one-factor HTE panel
 
 Open **HTE designer** in the Precedent Lab sidebar and identify
@@ -29,19 +46,22 @@ python -m reagent_poc hte 'XPhos Pd(crotyl)Cl' --budget 8 --sourcing linked
 python -m reagent_poc hte THF --published --objective performance --sourcing supported --budget 8 --csv thf-review.csv
 ```
 
-The [v0.11 HTE guide](HTE.md) covers reaction context, objectives, fallbacks and limitations.
+The [HTE guide](HTE.md) covers reaction context, objectives, fallbacks and limitations.
 Review reaction compatibility before using a proposal in the lab.
 
-## Find alternatives for a ligand, base or solvent
+## Find alternatives for a supported role
 
 Open **Reagent library → Identify** in Precedent Lab, look up `XPhos`, `K2CO3` or
 `THF` and choose **Find alternatives**. Compare by structure, potential donor
 environments, calculated properties, usage context or measured LC area.
 Each ordering uses a single kind of evidence. **Compare details** shows the
-calculations, support and source wells. The [v0.8 comparison guide](SIMILARITY.md)
+calculations, support and source wells. The [comparison guide](SIMILARITY.md)
 covers the methods, data gaps and examples.
 
 ```powershell
+python -m reagent_poc neighbors HATU --role condensation_agent
+python -m reagent_poc neighbors PIDA --role oxidant
+python -m reagent_poc hte '18-Crown-6' --role additive --budget 3
 python -m reagent_poc neighbors XPhos --role ligand --limit 4
 python -m reagent_poc neighbors K2CO3 --sort properties --linked-only
 python -m reagent_poc neighbors THF --sort outcome --minimum-experiments 5

@@ -1,8 +1,8 @@
 """Extract raw material demand from Roche wells and local precedent snapshots.
 
 Run `python -m reagent_poc.demand` to rebuild the local review artifact. Scan
-every observation once, then retain all Roche groups and the busiest groups per
-precedent snapshot. Claims remain grouped, typed and unnormalized. Source roles
+every observation once and retain every group unless a preview limit is given.
+Claims remain grouped, typed and unnormalized. Source roles
 are descriptive only. Counts do not establish an identity or a dosing quantity.
 """
 
@@ -36,7 +36,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "precedent_poc" / "data"
 SCOPES = ("full", "expanded-conditions", "patent-routes")
 OUTPUT = ROOT / "results/ai_native/reagent_v02/demand.json"
-DEFAULT_LIMIT = 2500
+DEFAULT_LIMIT = None
 Claims = tuple[tuple[str, str], ...]
 Key = tuple[str, str, Claims]
 Progress = Callable[[str], None]
@@ -192,7 +192,7 @@ def _claims(component: dict) -> Claims:
 def _snapshot(
     path: Path,
     scope: str,
-    limit: int,
+    limit: int | None,
     seen: set[str],
     progress: Progress | None,
     contexts: IonContexts | None = None,
@@ -243,13 +243,13 @@ def _snapshot(
 
 def build_demand(
     *,
-    limit: int = DEFAULT_LIMIT,
+    limit: int | None = DEFAULT_LIMIT,
     data: Path = DATA,
     roche: Path = DEFAULT_SOURCE,
     progress: Progress | None = None,
 ) -> dict[str, Any]:
     """Build deterministic demand groups, preferring earlier snapshots on exact overlap."""
-    if limit < 1:
+    if limit is not None and limit < 1:
         raise ValueError("Use a positive per-snapshot limit")
     stats, rows = _roche(roche)
     sources = {ROCHE_SCOPE: stats}
@@ -269,7 +269,11 @@ def build_demand(
         "roche_fields": list(FIELDS),
         "method": {
             "unit": "One observation per corpus, source role and exact set of typed claims. Mentions include repeats.",
-            "coverage": "All Roche groups. Top precedent groups by occurrences, then parents, then lexical key.",
+            "coverage": (
+                "All Roche and precedent groups."
+                if limit is None
+                else "All Roche groups. Top precedent groups by occurrences, then parents, then lexical key."
+            ),
             "overlap": "Keep the first occurrence of an observation ID across full, expanded-conditions and patent-routes. Other cross-corpus overlap may remain.",
             "parents": "ELN, patent, notebook, route, citation or source record. These are provenance groups, not independent experiments.",
             "examples": "Up to two distinct parents, in source order. Roche ELN:plate:coordinate or exact observation ID.",
@@ -283,7 +287,8 @@ def build_demand(
 def main() -> None:
     """Rebuild the local artifact and print source totals."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--limit", type=int, default=DEFAULT_LIMIT)
+    parser.add_argument("--limit", type=int, default=DEFAULT_LIMIT,
+                        help="Preview only the busiest N groups per precedent snapshot. Default: all.")
     parser.add_argument("--output", type=Path, default=OUTPUT)
     args = parser.parse_args()
     if args.output.suffix.lower() != ".json":

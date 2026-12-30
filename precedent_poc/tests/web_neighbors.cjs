@@ -63,9 +63,17 @@ async function run(browser) {
   await expect(first.locator('img')).toBeVisible();
   await expect(first.locator('.rg-scores strong')).toHaveCount(5);
   await shot('structure');
-  await first.locator('summary').click();
+  await first.locator('.rg-neighbor-detail > summary').click();
   await expect(first.locator('.rg-descriptors')).toContainText('Molar mass');
   await expect(first).toContainText('donor environments');
+  if (ligand.precedents_available) {
+    await first.getByText('Reported uses in Precedent Lab', { exact: true }).click();
+    const lookup = page.waitForResponse('**/api/reagents/precedents');
+    await first.getByRole('button', { name: 'Find reported uses' }).click();
+    const evidence = await (await lookup).json();
+    assert.equal(evidence.substance_id, ligand.neighbors[0].substance_id);
+    await expect(first).toContainText('Examples are in source order');
+  }
   await first.locator('.rg-chip').click();
   await expect(results.locator('.rg-main h2')).toHaveText(ligand.neighbors[0].name);
   await back();
@@ -81,7 +89,7 @@ async function run(browser) {
   assert.ok(outcome.neighbors.every(n => n.behavior.experiments >= 3));
   if (outcome.source_sha256) {
     assert.ok(contexts.neighbors.some(n => n.behavior.shared_contexts));
-    await first.locator('summary').click();
+    await first.locator('.rg-neighbor-detail > summary').click();
     await expect(first).toContainText('ELN');
     await expect(first).toContainText('Matched precursor forms');
     await expect(first).toContainText('missing readout labels');
@@ -98,7 +106,7 @@ async function run(browser) {
   const bases = await sort('properties');
   assert.ok(bases.neighbors.length > 0);
   await expect(first.locator('.rg-scores strong')).toHaveCount(4);
-  await first.locator('summary').click();
+  await first.locator('.rg-neighbor-detail > summary').click();
   await expect(first.locator('.rg-descriptors')).toContainText('Cations per formula');
   await shot('base');
   const linked = await compare(() => control('linked_only').check());
@@ -125,11 +133,11 @@ async function run(browser) {
   const exploratory = await compare(() => control('minimum_experiments').selectOption('1'));
   if (exploratory.source_sha256) {
     const single = cards.filter({ hasText: '1 experiment only' }).first();
-    await single.locator('summary').click();
+    await single.locator('.rg-neighbor-detail > summary').click();
     await expect(single.locator('.rg-warning').filter({ hasText: 'limited support' })).toBeVisible();
   }
   await sort('properties');
-  await first.locator('summary').click();
+  await first.locator('.rg-neighbor-detail > summary').click();
   await expect(first.locator('.rg-descriptors')).toContainText('Calculated logP');
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 800 });
