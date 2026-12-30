@@ -845,6 +845,13 @@ Pages contain up to five records (`limit=3` by default); follow `page.next_offse
 Disconnection lookup retains at most the canonical top 20 template records;
 assessment lookup is limited to its saved matches. Neither is a corpus-wide search.
 
+For development investigations with a local [scope review snapshot](../../scope_poc/REVIEW.md),
+use `python -m scope_poc.review <index> saved <workspace> <source_ref>` to inspect
+all realizations in a completed disconnection, including displaced alternatives.
+This optional report separates exact observations, recipe-specific assay conflicts
+and related substrates at a fixed reacting site. It leaves the saved ranking intact.
+Use the recorded workspace inspections for published answer references.
+
 Attach each inspection artifact to the corresponding answer step using
 `precedent_refs: [event.artifact_ref]`. The service checks canonical reactant and
 product identity, including specified stereo, before publication. The web UI draws

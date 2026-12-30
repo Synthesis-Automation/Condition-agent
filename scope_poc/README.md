@@ -1,5 +1,8 @@
 # Reaction scope pilot
 
+For the follow-up on new targets and saved retrosynthesis proposals, see
+[Review precursor evidence](REVIEW.md) and the [interactive examples](../results/ai_native/scope_review_20261230/index.html).
+
 [Results](RESULTS.md) · [Initial plan](PLAN.md) · [Local interactive viewer](../results/ai_native/scope_study_20261229/index.html)
 
 This is a standalone development experiment. It reads the existing reaction core and condition series, then adds a layer of matched experimental evidence. It does not modify catalog data, generate a production library, or change the search order. All generated observations and reports stay in a local scientific workspace.

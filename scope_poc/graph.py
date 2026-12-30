@@ -113,3 +113,37 @@ def environment(marked: str) -> dict[str, int]:
 def scaffold(smiles: str) -> str:
     """Hold all acyclic molecules together."""
     return MurckoScaffold.MurckoScaffoldSmiles(mol=molecule(smiles)) or "acyclic"
+
+
+@lru_cache(maxsize=2048)
+def _reacting(site: Site) -> tuple[Chem.Mol, int]:
+    mol = Chem.MolFromSmiles(site.marked)
+    (idx,) = [a.GetIdx() for a in mol.GetAtoms() if a.GetAtomMapNum() == 1]
+    mol.GetAtomWithIdx(idx).SetAtomMapNum(0)
+    if Chem.MolToSmiles(mol) != site.smiles:
+        raise ValueError("Mismatched site and structure")
+    return mol, idx
+
+
+@lru_cache(maxsize=10000)
+def screened_product(aryl: Site, amine: Site) -> tuple[str, str, str]:
+    """Recover the screened target from the verified sites, independent of yield."""
+    a, carbon = _reacting(aryl)
+    b, nitrogen = _reacting(amine)
+    atom = a.GetAtomWithIdx(carbon)
+    if (
+        atom.GetAtomicNum() != 6
+        or not atom.GetIsAromatic()
+        or b.GetAtomWithIdx(nitrogen).GetAtomicNum() != 7
+    ):
+        raise ValueError("Invalid C–N reaction center")
+    (hal,) = [
+        h
+        for h in atom.GetNeighbors()
+        if h.GetSymbol() in ("I", "Br", "Cl", "F") and h.GetDegree() == 1
+    ]
+    target = _make_product(a, b, carbon, hal.GetIdx(), nitrogen)
+    if not target:
+        raise ValueError("Invalid assay graph")
+    family = Chem.MolToSmiles(molecule(target), isomericSmiles=False)
+    return target, family, hal.GetSymbol()

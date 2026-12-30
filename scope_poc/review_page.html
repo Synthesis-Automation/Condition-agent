@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reaction scope · Evidence review</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f3;color:#19363d;font:15px/1.45 system-ui,sans-serif}
+main{width:min(1360px,96%);margin:26px auto 44px}h1,h2,h3,p{margin:0 0 10px}h1{font:42px/1.08 Georgia,serif;letter-spacing:-.03em}
+h2{font-size:22px;line-height:1.25}h3{font-size:16px;margin-top:12px}
+.kicker,th{font-size:12px;text-transform:uppercase;letter-spacing:.08em;font-weight:650;color:#537076}
+.kicker{color:#08685e;margin:0 0 9px}small,.hint{font-size:13px;color:#516872;display:block}
+nav,.line,.figs{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+nav{margin:18px 0}.line{justify-content:space-between}
+button,select{cursor:pointer;background:white;border:1px solid #cdd9d7;border-radius:7px;padding:8px 14px;font:inherit;color:inherit}
+button:hover,select:hover{border-color:#148875}
+nav button[aria-pressed=true]{background:#144b49;color:white;border-color:#144b49}
+label{display:flex;align-items:center;gap:6px;cursor:pointer}input{accent-color:#08685e}
+nav button{max-width:100%;overflow-wrap:anywhere}
+.grid{display:grid;grid-template-columns:310px minmax(0,1fr);gap:18px;align-items:start}
+aside,article{background:white;border-radius:12px;border:1px solid #d5dfdc;min-width:0;padding:20px}
+aside{padding:14px;position:sticky;top:8px;max-height:calc(100vh - 16px);overflow:auto}
+aside button{display:block;width:100%;margin:7px 0;padding:9px 10px;text-align:left;border-left:4px solid #d6dfdf}
+aside button[aria-pressed=true]{background:#e2f4ee;border-color:#08806f}
+aside button.hit{border-left-color:#04836d}aside button.risk{border-left-color:#be5b25}
+aside label{margin:7px 0 14px}small,code,td,summary,p{overflow-wrap:anywhere}
+code{font:12px/1.4 Consolas,monospace}summary{cursor:pointer;color:#166764}
+details{margin:9px 0}details small{margin:6px 0}.figs{display:grid;grid-template-columns:1fr 30px 1fr;border-bottom:1px solid #e0e7e5;padding:12px 0}
+.pair{display:flex;align-items:center;justify-content:center;flex-wrap:wrap}
+img{width:100%;height:auto;max-height:165px;object-fit:contain;display:block}
+.pair img{width:50%;min-width:120px}.arrow{font-size:25px;color:#357970}.figs small{text-align:center}
+.positive,.hit{color:#08685e}.conflicting,.low,.zero,.risk{color:#9e451a}
+.notes{margin:12px 0;padding:10px 14px;background:#f7f5eb;border-radius:8px;border-left:3px solid #dba747}
+.notes p:last-child{margin:0}.scroll{max-height:370px;overflow:auto}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;min-width:520px}
+td,th{text-align:left;padding:9px 10px;vertical-align:top;border-bottom:1px solid #e2e8e5}
+th{position:sticky;top:0;background:#f0f5f4}td:first-child{width:17%}td:last-child{width:26%}
+td details{margin:0}section{border-top:1px solid #d4dfdb;margin-top:18px;padding-top:10px}
+.example{display:grid;grid-template-columns:160px minmax(0,1fr);gap:12px;align-items:center;border-top:1px solid #edf1ef;padding:8px 0}
+.example img{max-height:90px}.tag{color:#087565;font-weight:650}.hint{margin:8px 0}
+@media(max-width:870px){.grid{grid-template-columns:1fr}aside{position:static;max-height:300px}article{padding:12px}h1{font-size:34px}.figs{grid-template-columns:1fr 17px 1fr}.pair img{width:100%}.example{grid-template-columns:105px minmax(0,1fr)}}
+</style></head>
+<body><main>
+<div class="kicker">Condition agent &nbsp; / &nbsp; Experimental retrosynthesis</div>
+<h1>Which precursors have been tested?</h1>
+<p>Inspect direct measurements first. An analogue can reveal a risk, but it does not establish a yield for the proposed pair.</p>
+<nav id="tabs" aria-label="Review sets"></nav>
+<div class="grid"><aside><div class="line"><strong id="total"></strong><small>Original order</small></div>
+<label><input type="checkbox" id="filter">Direct records only</label><div id="list"></div></aside>
+<article id="detail"></article></div>
+<details><summary>Snapshot and review limits</summary><div id="meta"></div></details>
+</main><script>
+const {pages,pictures,labels}=__PAYLOAD__,get=id=>document.getElementById(id);
+let page=0,index=0;
+function add(parent,tag,value,cls){
+ const el=document.createElement(tag);if(value!==undefined)el.textContent=value;if(cls)el.className=cls;parent.append(el);return el
+}
+function img(parent,key){const i=add(parent,"img");i.src=pictures[key];i.alt=key;i.title=key}
+function note(parent,title,body){const d=add(parent,"details");add(d,"summary",title);add(d,"small",body);return d}
+function num(v){return v===null?"unreported":Number(v.toFixed(3)).toString()}
+function values(row){return row.values.map(num).join(" / ")}
+function record(el,row){
+ const d=note(el,row.source,(row.reaction_ids||[row.reaction_id]).filter(Boolean).join(" · "));
+ for(const field of ["ids","citation","reference","series","recipe","quality"]){
+  const v=row[field];if(v&&v.length)add(d,"small",Array.isArray(v)?v.join(" · "):v)
+ }
+ if(row.components)add(d,"small",row.components.map(x=>x.raw_identifier).join(" · "));
+ if(row.time_h!==undefined)add(d,"small","Time (h) "+(row.time_h??"unknown")+" · Temperature (°C) "+(row.temperature_c??"unknown"))
+}
+function experiments(parent,s){
+ add(parent,"h3","Direct evidence · "+s.exact.records+" records in "+s.exact.protocols+" protocol groups");
+ if(s.recipe)add(parent,"small","Filtered to "+s.recipe+" · "+s.exact.other_recipe_records+" records in other recipes");
+ if(!s.exact.records)return;
+ const rows=s.exact.observations,bar=add(parent,"div",undefined,"line");
+ const cap=add(bar,"small","Readings in percent. UV area is a separate signal.");
+ const select=add(bar,"select");select.setAttribute("aria-label","Reading type");
+ for(const k of ["All readings",...Object.keys(s.exact.counts)]){
+ const op=add(select,"option",k==="All readings"?k:k.replaceAll("_"," ")+" ("+s.exact.counts[k]+")");op.value=k}
+ const scroll=add(parent,"div",undefined,"scroll"),table=add(scroll,"table"),head=add(add(table,"thead"),"tr");
+ for(const title of ["Reading","Listed conditions","Source"])add(head,"th",title);
+ const body=add(table,"tbody");
+ function fill(){
+  body.replaceChildren();const sorted=rows.filter(r=>select.selectedIndex===0||r.status===select.value)
+    .sort((a,b)=>a.measure.localeCompare(b.measure)||Math.max(...b.values)-Math.max(...a.values));
+  for(const r of sorted){
+   const tr=add(body,"tr"),td=add(tr,"td");add(td,"strong",values(r),r.status);
+   add(td,"small",r.measure==="uv_area_yield_pct"?"UV area":"Yield");add(td,"small",r.status.replaceAll("_"," "));
+   add(tr,"td",r.description||r.recipe);record(add(tr,"td"),r)
+  }
+  scroll.scrollTop=0
+ }
+ select.onchange=fill;fill()
+}
+function analogue(parent,title,r){
+ const row=add(parent,"div",undefined,"example");img(row,r.variable);
+ const text=add(row,"div");add(text,"strong",title+" · "+values(r)+" "+(r.values.every(x=>x===null)?"":"%"));
+ add(text,"small",r.description||r.recipe);add(text,"code",r.variable);
+ if(r.query_only?.length)add(text,"small","Only in proposal · "+r.query_only.join(", "));
+ if(r.source_only?.length)add(text,"small","Only in example · "+r.source_only.join(", "));
+ if(r.context_warning)add(text,"small",r.context_warning);
+ record(text,r)
+}
+function detail(){
+ const c=pages[page].rows[index],s=c.scope,parent=get("detail");parent.replaceChildren();
+ add(parent,"div",s.proposal.status==="replayed"?"Graph replay matched":s.proposal.status.replaceAll("_"," "),"kicker");
+ add(parent,"h2",labels[s.tier]);
+ const figs=add(parent,"div",undefined,"figs"),left=add(figs,"div"),pair=add(left,"div",undefined,"pair");
+ c.inputs.forEach(k=>img(pair,k));add(left,"small","Proposed precursors");add(figs,"div","→","arrow");
+ const right=add(figs,"div");img(right,c.target);add(right,"small","Intended target");
+ add(parent,"code",s.proposal.reaction);
+ if(s.proposal.sites.length)add(parent,"small","Teal marks the reacting atoms. The drawing shows a proposal.");
+ if(s.cautions.length||c.selectivity_warnings?.length){
+ const box=add(parent,"div",undefined,"notes");for(const v of s.cautions)add(box,"p",v);
+ for(const v of c.selectivity_warnings||[])add(box,"p",v.message||JSON.stringify(v))
+ }
+ experiments(parent,s);
+ if(s.other_sites.length){
+  add(parent,"h3","Same inputs, different reacting site");
+  for(const other of s.other_sites){
+    const box=add(parent,"div",undefined,"example"),target=other.reaction.split(">>")[1];
+    img(box,target);const text=add(box,"div");
+    add(text,"strong",values(other)+(other.status==="missing"?"":"% yield"));
+    add(text,"small",other.same_listed_protocol?"Same listed protocol":"No shared protocol established");
+    add(text,"code",target);add(text,"small",other.description||other.recipe);record(text,other)
+  }
+ }
+ if(s.environmental_association){
+ const a=s.environmental_association;add(parent,"h3","Environment association");add(parent,"p",a.description);
+ for(const [src,r] of Object.entries(a.bromide_comparisons))
+ add(parent,"small",src+" · "+r.change.toFixed(1)+" points across "+r.distinct+" distinct swaps")
+ }
+ for(const axis of s.axes){
+ const group=add(parent,"section");add(group,"h3","Fixed partner · "+axis.fixed);
+ add(group,"p","Variable substrate · "+axis.variable);
+ add(group,"small",axis.favourable_structures+" distinct comparable substrates reached the cutoff. "+axis.repeated_protocols+" protocol groups have repeated support.");
+ note(group,"Environment and counts",axis.features.join(" · ")+" / "+JSON.stringify(axis.counts));
+ for(const r of axis.same_protocol_controls)analogue(group,"Same protocol, changed substrate",r);
+ if(axis.matched_contrast){
+  analogue(group,"Matched higher result",axis.matched_contrast.positive);
+  analogue(group,"Matched lower result",axis.matched_contrast.adverse);
+ }
+ for(const [k,v] of Object.entries(axis.examples)){
+  const d=add(group,"details");add(d,"summary","Inspect examples · "+k.replaceAll("_"," "));
+  for(const r of v)analogue(d,r.status,r)
+ }
+ }
+ const d=note(parent,"Graph validation and search provenance",s.proposal.edits.join(" · "));
+ add(d,"small",s.proposal.warnings.join(" · "));
+ if(c.template_id)for(const v of [c.template_id,c.strategy_id,c.realization_id,pages[page].ref,JSON.stringify(c.gates),
+ "Template records · "+c.template_sources.join(", ")])add(d,"small",v)
+}
+function show(){
+ const rows=pages[page].rows;const el=get("list");el.replaceChildren();const n=rows.filter(r=>r.scope.exact.records).length;
+ get("total").textContent=rows.length+" proposals · "+n+" with records";
+ const shown=[];
+ rows.forEach((c,i)=>{
+  const s=c.scope;if(get("filter").checked&&!s.exact.records)return;
+  shown.push(i);
+  const title=c.pool==="step"?"Submitted step":(c.pool==="displaced_baseline"?"Displaced ":"Strategy ")+c.strategy_rank+"."+c.realization_rank;
+  const btn=add(el,"button",undefined,s.exact.records?"hit":s.tier.includes("caution")?"risk":"");
+  add(btn,"strong",title+" · "+s.exact.records+" direct");add(btn,"small",s.proposal.reaction.split(">")[0]);
+  btn.dataset.id=i;btn.onclick=()=>{index=i;activate()}
+ });
+ function activate(){
+  for(const b of el.children)b.setAttribute("aria-pressed",Number(b.dataset.id)===index);
+  detail()
+ }
+ if(!shown.length){add(el,"p","No direct records in this snapshot.");get("detail").replaceChildren();return}
+ if(!shown.includes(index))index=shown[0];activate();
+ const meta=get("meta");meta.replaceChildren();
+ add(meta,"p","The review cutoff is "+pages[page].policy.reported_yield_threshold_pct+"% yield. Zero, low yield, conflict and missing readings remain distinct. The list preserves all saved alternatives. HiTEA files may overlap. The snapshot covers selected sources only.");
+ add(meta,"small",JSON.stringify(pages[page].snapshot));
+ if(pages[page].warnings?.length)add(meta,"small",JSON.stringify(pages[page].warnings))
+}
+pages.forEach((p,i)=>{
+ const b=add(get("tabs"),"button",(p.ref?"Search ":"Step ")+(i+1)+" · "+p.rows[0].target);
+ b.onclick=()=>{page=i;index=0;get("filter").checked=false;
+ Array.from(get("tabs").children).forEach((e,j)=>e.setAttribute("aria-pressed",j===i));show()}
+});
+get("filter").onchange=show;get("tabs").children[0].click();
+</script></body></html>

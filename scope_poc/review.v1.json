@@ -1,0 +1,6 @@
+{
+    "version": "scope_review.v1",
+    "reported_yield_threshold_pct": 20,
+    "minimum_variable_structures": 2,
+    "max_examples_per_category": 2
+}
