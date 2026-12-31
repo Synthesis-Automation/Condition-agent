@@ -151,7 +151,8 @@ def test_source_names_resolve_to_existing_substances(query: str, expected_id: st
     assert result.status == "resolved"
     assert result.substance.substance_id == expected_id
     if expected_id == "cas:74-88-4":
-        assert result.substance.roles == ()  # Identity alias does not invent a contextual role.
+        # A recently curated transfer capability is independent of the alias used.
+        assert [cap.role_id for cap in result.substance.roles] == ["alkylating_agent"]
 
 
 def test_exact_substance_id_resolution_is_available_to_definitions() -> None:

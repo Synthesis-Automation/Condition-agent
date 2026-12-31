@@ -300,14 +300,16 @@ function coverage({ sources, fields, corpus_fields = [], totals, panel, catalog_
           count(dataset.groups) + ' identifier groups included.'), el('p', 'mono', dataset.sha256)) : ''),
         identitySummary(entries));
       const breakdown = corpus_fields.filter(f => f.scope === dataset.scope);
-      if (breakdown.length) data.append(fold('Identity and structure by corpus',
-        hint('Groups count distinct sets of reported identifiers per field. Graph counts require a unique, balanced registry structure.'),
-        ...breakdown.map(f => el('div', 'rv-line',
+      if (breakdown.length) data.append(fold('Identity, structure and role by corpus',
+        hint('Each group has one set of reported identifiers. Graph counts require a unique, balanced registry structure. A possible role describes a capability. Its use in this experiment still needs evidence.'),
+        ...breakdown.map(f => el('div', 'rv-line rv-corpus',
           el('span', '', el('strong', '', human(f.role)), hint(f.corpus.replaceAll('_', ' '))),
           fraction('Groups resolved', f.resolved_groups, f.labels),
           fraction('Uses resolved', f.resolved, f.occurrences),
           fraction('Groups with graph', f.graph_groups, f.labels),
-          fraction('Uses with graph', f.graph_uses, f.occurrences)))));
+          fraction('Uses with graph', f.graph_uses, f.occurrences),
+          fraction('Groups with graph and role', f.graph_role_groups, f.labels),
+          fraction('Uses with graph and role', f.graph_role_uses, f.occurrences)))));
 
       for (const f of entries) {
         const line = button('', '', () => open({ scope: f.scope, role: f.role }), 'rv-line');

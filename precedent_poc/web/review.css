@@ -30,6 +30,10 @@
   align-items:center; gap:8px 18px; border-bottom:1px solid var(--line); padding:10px 8px;
   font-weight:400; text-align:left; font-variant-numeric:tabular-nums; border-radius:3px}
 .rv-line strong {font-size:14px; color:var(--accent)}
+.rv-corpus {grid-template-columns:minmax(0,1.3fr) repeat(3,minmax(0,1fr)); overflow-wrap:anywhere}
+.rv-corpus>span:first-child {grid-row:span 2}
+.rv-corpus>.rv-rate:nth-child(3) {grid-column:2; grid-row:2}
+.rv-corpus>.rv-rate:nth-child(5) {grid-column:3; grid-row:2}
 .rv-line .hint, .rv-small, .rv-choice .hint, .rv-summary .hint {color:var(--sub); font-size:12px}
 .rv-rate {display:grid; gap:1px}
 .rv-rate progress {width:100%; min-width:0; height:5px; background:var(--line);
@@ -77,6 +81,8 @@
   .rv-detail {padding:12px}
   .rv-choice {gap:1px; padding:8px 10px}
   .rv-line {grid-template-columns:repeat(2,minmax(0,1fr)); padding-inline:2px}
+  .rv-corpus>span:first-child {grid-row:auto}
+  .rv-corpus>.rv-rate:nth-child(3), .rv-corpus>.rv-rate:nth-child(5) {grid-area:auto}
   .rv-line>span:first-child {grid-column:1/-1; display:flex; flex-wrap:wrap; align-items:center; gap:3px 7px}
 }
 @container reagent (max-width:550px) {

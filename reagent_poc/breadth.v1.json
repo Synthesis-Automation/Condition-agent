@@ -1,0 +1,6 @@
+{
+  "schema_version": "reagent_breadth_policy.v1",
+  "target_percent": 90,
+  "minimum_parents": 10,
+  "excluded_fields": ["", "unspecified", "solvent"]
+}

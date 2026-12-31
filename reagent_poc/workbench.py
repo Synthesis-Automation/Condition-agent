@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import Counter, defaultdict
+from collections.abc import Iterable
 from dataclasses import asdict, replace
 from datetime import date
 from functools import lru_cache
@@ -21,6 +22,7 @@ from .products import Product, link_product
 from .verification import CHECK_VERSION
 
 _STATES = {"accept": "accepted", "reject": "rejected", "correct": "corrected"}
+USABLE_GRAPH_STATES = frozenset({"matched", "no_match", "missing_index"})
 _FIELDS = {"supplier", "code", "form", "name", "cas", "details", "url", "as_of"}
 _CHECK_FILTERS = {
     "supplier_matches": "corroborated",
@@ -512,14 +514,18 @@ class ReviewBoard:
             whole_graphs=self._whole_graphs,
         )
 
+    def reported_groups(self) -> Iterable[tuple[str, str, dict]]:
+        """Yield effective status, selected ID and original demand, excluding panel extras."""
+        for group in self.tasks.values():
+            for row in group:
+                if not row.get("supplemental"):
+                    status, sid = self._effective(row)
+                    yield status, sid, row
+
     def resolved_materials(self) -> tuple[tuple[str, dict], ...]:
         """List effective single-material assignments for a derived evidence index."""
         return tuple(
-            (sid, row)
-            for group in self.tasks.values()
-            for row in group
-            if not row.get("supplemental")
-            for status, sid in (self._effective(row),)
+            (sid, row) for status, sid, row in self.reported_groups()
             if status == "resolved" and sid
         )
 
@@ -550,12 +556,12 @@ class ReviewBoard:
                 source = corpora[row["scope"], row["corpus"], row["role"]]
                 resolved = status == "resolved"
                 material = self.materials.get(sid, {})
-                usable = resolved and material.get("status") in {
-                    "matched", "no_match", "missing_index"
-                }
+                usable = resolved and material.get("status") in USABLE_GRAPH_STATES
+                complete = usable and bool(get_registry().resolve_id(sid).substance.roles)
                 source.update(
                     labels=1, resolved_groups=int(resolved), graph_groups=int(usable),
                     occurrences=n, resolved=n * resolved, graph_uses=n * usable,
+                    graph_role_groups=int(complete), graph_role_uses=n * complete,
                     components=n * (status == "components"), linked=n * (sid in self.linked),
                 )
                 field["labels"] += 1

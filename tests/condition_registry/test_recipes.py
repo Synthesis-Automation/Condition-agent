@@ -158,7 +158,7 @@ def test_role_resolution_definition_references_known_roles_and_buckets() -> None
     taxonomy_roles = {item["id"] for item in load_role_definitions()["roles"]}
     rules = load_role_resolution_rules()
 
-    assert set(rules["role_buckets"]) <= taxonomy_roles
+    assert set(rules["role_buckets"]) == taxonomy_roles
     assert set(rules["source_role_fallbacks"].values()) <= taxonomy_roles
     assert set(rules["role_buckets"].values()) == {
         "catalysts",
@@ -170,6 +170,7 @@ def test_role_resolution_definition_references_known_roles_and_buckets() -> None
         "reductants",
         "additives",
         "solvents",
+        "other_components",
     }
 
 

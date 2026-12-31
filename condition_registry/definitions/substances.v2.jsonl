@@ -4093,7 +4093,7 @@
 {"cas":"1099-02-1","id":"cas:1099-02-1","name":"({4-[bis(carboxymethyl)amino]phenyl}(carboxymethyl)amino)acetic acid","smiles":"O=C(O)CN(CC(=O)O)c1ccc(N(CC(=O)O)CC(=O)O)cc1"}
 {"cas":"941-98-0","id":"cas:941-98-0","name":"1'-Acetonaphthone","smiles":"CC(=O)c1cccc2ccccc12"}
 {"cas":"35193-63-6","id":"cas:35193-63-6","name":"1'-Binaphthyl-2,2'-diylhydrogenphosphate","smiles":"C1=CC=C2C(=C1)C=CC3=C2C4=C(C=CC5=CC=CC=C54)OP(=O)(O3)O"}
-{"aliases":[{"language":"en","type":"common_name","value":"Dichloro[1,1′-bis(di-tert-butylphosphino)ferrocene]palladium(II)"},{"language":"en","type":"legacy_name","value":"dtbpfPdCl2"},{"type":"database_id","value":"MFCD08064219"}],"cas":"95408-45-0","id":"cas:95408-45-0","name":"1'-Bis(di-tert-butylphosphino)ferrocenepalladiumdichloride","smiles":"CC(C)(C)P(c1ccc[cH-]1)C(C)(C)C.CC(C)(C)P(c1ccc[cH-]1)C(C)(C)C.[Cl][Pd][Cl].[Fe+2]"}
+{"aliases":[{"language":"en","type":"common_name","value":"Dichloro[1,1′-bis(di-tert-butylphosphino)ferrocene]palladium(II)"},{"language":"en","type":"legacy_name","value":"dtbpfPdCl2"},{"type":"database_id","value":"MFCD08064219"},{"type":"abbreviation","value":"PdCl2(dtbpf)"}],"cas":"95408-45-0","id":"cas:95408-45-0","name":"Dichloro[1,1'-bis(di-tert-butylphosphino)ferrocene]palladium(II)","roles":["metal_catalyst"],"smiles":"CC(C)(C)P(c1ccc[cH-]1)C(C)(C)C.CC(C)(C)P(c1ccc[cH-]1)C(C)(C)C.[Cl][Pd][Cl].[Fe+2]"}
 {"cas":"2670-67-9","id":"cas:2670-67-9","name":"1'-Diethyl-2,2'-carbocyaninebromide","smiles":"CCN1C(=CC=CC2=[N+](C3=CC=CC=C3C=C2)CC)C=CC4=CC=CC=C41.[Br-]"}
 {"cas":"977-96-8","id":"cas:977-96-8","name":"1'-Diethyl-2,2'-cyanineiodide","smiles":"CC1=C(C=CC(=C1)C2=CC(=C(C=C2)NC(=O)CC(=O)C)C)NC(=O)CC(=O)C"}
 {"cas":"78-54-6","id":"cas:78-54-6","name":"1'-Ethynylenedicyclohexanol","smiles":"C1CCC(CC1)(C#CC2(CCCCC2)O)O"}
@@ -8437,7 +8437,7 @@
 {"cas":"617-73-2","id":"cas:617-73-2","name":"2-hydroxyoctanoic acid","smiles":"CCCCCCC(O)C(=O)O"}
 {"cas":"89466-08-0","id":"cas:89466-08-0","name":"2-Hydroxyphenylboronic acid","smiles":"OB(O)c1ccccc1O"}
 {"cas":"27813-02-1","id":"cas:27813-02-1","name":"2-hydroxypropyl methacrylate","smiles":"C=C(C)C(=O)OC(C)CO"}
-{"cas":"13161-30-3","id":"cas:13161-30-3","name":"2-hydroxypyridine N-oxide","smiles":"O=c1ccccn1O"}
+{"cas":"13161-30-3","id":"cas:13161-30-3","name":"2-hydroxypyridine N-oxide","roles":["additive"],"smiles":"O=c1ccccn1O"}
 {"cas":"59-31-4","id":"cas:59-31-4","name":"2-Hydroxyquinoline","smiles":"O=c1ccc2ccccc2[nH]1"}
 {"cas":"1196-57-2","id":"cas:1196-57-2","name":"2-Hydroxyquinoxaline","smiles":"O=c1cnc2ccccc2[nH]1"}
 {"cas":"1653-31-2","id":"cas:1653-31-2","name":"2-hydroxytridecane","smiles":"CCCCCCCCCCCC(C)O"}
@@ -8480,7 +8480,7 @@
 {"cas":"304-91-6","id":"cas:304-91-6","name":"2-Iodosobenzoic Acid","smiles":"O=Ic1ccccc1C(=O)O"}
 {"cas":"33775-94-9","id":"cas:33775-94-9","name":"2-Iodothioanisole","smiles":"CSc1ccccc1I"}
 {"cas":"615-37-2","id":"cas:615-37-2","name":"2-Iodotoluene","smiles":"Cc1ccccc1I"}
-{"cas":"61717-82-6","id":"cas:61717-82-6","name":"2-Iodoxybenzoic acid","smiles":"O=C1OI(=O)(O)c2ccccc21"}
+{"cas":"61717-82-6","id":"cas:61717-82-6","name":"2-Iodoxybenzoic acid","roles":["oxidant"],"smiles":"O=C1OI(=O)(O)c2ccccc21"}
 {"cas":"36176-31-5","id":"cas:36176-31-5","name":"2-iso-Propylphenyl isothiocyanate","smiles":"CC(C)c1ccccc1N=C=S"}
 {"cas":"24683-00-9","id":"cas:24683-00-9","name":"2-Isobutyl-3-methoxypyrazine","smiles":"COc1nccnc1CC(C)C"}
 {"cas":"29460-92-2","id":"cas:29460-92-2","name":"2-isobutylpyrazine","smiles":"CC(C)Cc1cnccn1"}
@@ -13131,7 +13131,7 @@
 {"cas":"529-84-0","id":"cas:529-84-0","name":"4-Methylesculetin","smiles":"Cc1cc(=O)oc2cc(O)c(O)cc12"}
 {"cas":"822-36-6","id":"cas:822-36-6","name":"4-Methylimidazole","smiles":"Cc1c[nH]cn1"}
 {"cas":"16096-32-5","id":"cas:16096-32-5","name":"4-Methylindole","smiles":"Cc1cccc2[nH]ccc12"}
-{"aliases":[{"type":"abbreviation","value":"NMO"}],"cas":"7529-22-8","id":"cas:7529-22-8","name":"4-Methylmorpholine N-Oxide","smiles":"C[N+]1([O-])CCOCC1"}
+{"aliases":[{"type":"abbreviation","value":"NMO"}],"cas":"7529-22-8","id":"cas:7529-22-8","name":"4-Methylmorpholine N-Oxide","roles":["oxidant"],"smiles":"C[N+]1([O-])CCOCC1"}
 {"cas":"70187-32-5","id":"cas:70187-32-5","name":"4-Methylmorpholine N-oxide monohydrate"}
 {"cas":"154170-44-2","id":"cas:154170-44-2","name":"4-methylnonan-5-ol","smiles":"CCCCC(O)C(C)CCC"}
 {"cas":"35900-26-6","id":"cas:35900-26-6","name":"4-methylnonan-5-one","smiles":"CCCCC(=O)C(C)CCC"}
@@ -15488,10 +15488,10 @@
 {"cas":"660-88-8","id":"cas:660-88-8","name":"Aminovalericacid","smiles":"C(CCN)CC(=O)O"}
 {"cas":"627-95-2","id":"cas:627-95-2","name":"Aminovalericacidhydrochloride","smiles":"C(CCN)CC(=O)O.Cl"}
 {"cas":"55870-50-3","id":"cas:55870-50-3","name":"Ammonium (-)-3-bromo-8-camphorsulfonate","smiles":"CC12CCC(C(Br)C1=O)C2(C)CS(=O)(=O)O"}
-{"cas":"631-61-8","id":"cas:631-61-8","name":"Ammonium acetate","smiles":"[NH4+].CC(=O)[O-]"}
+{"cas":"631-61-8","id":"cas:631-61-8","name":"Ammonium acetate","roles":["nitrogen_source","additive"],"smiles":"[NH4+].CC(=O)[O-]"}
 {"cas":"12124-97-9","id":"cas:12124-97-9","name":"Ammonium bromide"}
 {"cas":"506-87-6","id":"cas:506-87-6","name":"Ammonium carbonate","smiles":"O=C([O-])[O-].[NH4+].[NH4+]"}
-{"cas":"540-69-2","id":"cas:540-69-2","name":"Ammonium formate","smiles":"O=C[O-].[NH4+]"}
+{"cas":"540-69-2","id":"cas:540-69-2","name":"Ammonium formate","roles":["reductant","nitrogen_source"],"smiles":"O=C[O-].[NH4+]"}
 {"cas":"2235-54-3","id":"cas:2235-54-3","name":"Ammonium lauryl sulfate","smiles":"CCCCCCCCCCCCOS(=O)(=O)O"}
 {"cas":"1762-95-4","id":"cas:1762-95-4","name":"Ammonium thiocyanate","smiles":"N#CS"}
 {"cas":"1863-63-4","id":"cas:1863-63-4","name":"Ammoniumbenzoate","smiles":"C1=CC=C(C=C1)C(=O)[O-].[NH4+]"}
@@ -16158,7 +16158,7 @@
 {"cas":"18306-29-1","id":"cas:18306-29-1","name":"Bis(trimethylsilyl)sulfate","smiles":"C[Si](C)(C)OS(=O)(=O)O[Si](C)(C)C"}
 {"aliases":[{"language":"en","type":"legacy_name","value":"(TMS)2S"}],"cas":"3385-94-2","id":"cas:3385-94-2","name":"Bis(trimethylsilyl)sulfide","smiles":"C[Si](C)(C)S[Si](C)(C)C"}
 {"cas":"4712-51-0","id":"cas:4712-51-0","name":"Bis(trimethylsilylmethyl) sulphide","smiles":"C[Si](C)(C)CSC[Si](C)(C)C"}
-{"aliases":[{"language":"en","type":"common_name","value":"Bis(triphenylphosphine)palladium(II) dichloride"},{"language":"en","type":"legacy_name","value":"PPh3)2PdCl2"},{"type":"abbreviation","value":"PdCl2(PPh3)2"},{"type":"smiles","value":"[Cl][Pd]([Cl])([P](c1ccccc1)(c1ccccc1)c1ccccc1)[P](c1ccccc1)(c1ccccc1)c1ccccc1"}],"cas":"13965-03-2","id":"cas:13965-03-2","name":"Bis(triphenylphosphine) Palladium (II) Chloride","smiles":"[Cl][Pd][Cl].c1ccc(P(c2ccccc2)c2ccccc2)cc1.c1ccc(P(c2ccccc2)c2ccccc2)cc1"}
+{"aliases":[{"language":"en","type":"common_name","value":"Bis(triphenylphosphine)palladium(II) dichloride"},{"language":"en","type":"legacy_name","value":"PPh3)2PdCl2"},{"type":"abbreviation","value":"PdCl2(PPh3)2"},{"type":"smiles","value":"[Cl][Pd]([Cl])([P](c1ccccc1)(c1ccccc1)c1ccccc1)[P](c1ccccc1)(c1ccccc1)c1ccccc1"}],"cas":"13965-03-2","id":"cas:13965-03-2","name":"Bis(triphenylphosphine) Palladium (II) Chloride","roles":["metal_catalyst"],"smiles":"[Cl][Pd][Cl].c1ccc(P(c2ccccc2)c2ccccc2)cc1.c1ccc(P(c2ccccc2)c2ccccc2)cc1"}
 {"cas":"21050-13-5","id":"cas:21050-13-5","name":"Bis(triphenylphosphine)iminium chloride","smiles":"c1ccc(P(=N[P+](c2ccccc2)(c2ccccc2)c2ccccc2)(c2ccccc2)c2ccccc2)cc1"}
 {"cas":"14264-16-5","id":"cas:14264-16-5","name":"Bis(triphenylphosphine)nickel(II)chloride"}
 {"cas":"1262-21-1","id":"cas:1262-21-1","name":"Bis(triphenyltin)oxide","smiles":"C1=CC=C(C=C1)[Sn+](C2=CC=CC=C2)C3=CC=CC=C3.C1=CC=C(C=C1)[Sn+](C2=CC=CC=C2)C3=CC=CC=C3.[O-2]"}
@@ -17884,7 +17884,7 @@
 {"cas":"5392-40-5","id":"cas:5392-40-5","name":"Citral,cis+trans","smiles":"CC(=CCCC(=CC=O)C)C"}
 {"cas":"99-11-6","id":"cas:99-11-6","name":"Citrazinicacid","smiles":"C1=C(C=C(NC1=O)O)C(=O)O"}
 {"cas":"5949-29-1","id":"cas:5949-29-1","name":"Citric acid monohydrate"}
-{"cas":"77-92-9","id":"cas:77-92-9","name":"Citricacid","smiles":"C(C(=O)O)C(CC(=O)O)(C(=O)O)O"}
+{"cas":"77-92-9","id":"cas:77-92-9","name":"Citric acid","roles":["acid","additive"],"smiles":"C(C(=O)O)C(CC(=O)O)(C(=O)O)O"}
 {"cas":"3012-65-5","id":"cas:3012-65-5","name":"Citricaciddiammoniumsalt,ACS,98.0-","smiles":"C(C(=O)[O-])C(CC(=O)[O-])(C(=O)O)O.[NH4+].[NH4+]"}
 {"cas":"502-47-6","id":"cas:502-47-6","name":"Citronellic Acid","smiles":"CC(C)=CCCC(C)CC(=O)O"}
 {"cas":"150-84-5","id":"cas:150-84-5","name":"citronellyl acetate","smiles":"CC(=O)OCCC(C)CCC=C(C)C"}
@@ -18362,7 +18362,7 @@
 {"cas":"1210-34-0","id":"cas:1210-34-0","name":"Dibenzosuberol","smiles":"OC1c2ccccc2CCc2ccccc21"}
 {"cas":"1210-35-1","id":"cas:1210-35-1","name":"Dibenzosuberone","smiles":"O=C1c2ccccc2CCc2ccccc21"}
 {"cas":"132-65-0","id":"cas:132-65-0","name":"Dibenzothiophene","smiles":"c1ccc2c(c1)sc1ccccc12"}
-{"cas":"94-36-0","id":"cas:94-36-0","name":"Dibenzoyl peroxide","smiles":"O=C(OOC(=O)c1ccccc1)c1ccccc1"}
+{"cas":"94-36-0","id":"cas:94-36-0","name":"Dibenzoyl peroxide","roles":["radical_initiator","oxidant"],"smiles":"O=C(OOC(=O)c1ccccc1)c1ccccc1"}
 {"cas":"2743-38-6","id":"cas:2743-38-6","name":"Dibenzoyl-L-tartaric acid","smiles":"O=C(OC(C(=O)O)C(OC(=O)c1ccccc1)C(=O)O)c1ccccc1"}
 {"cas":"120-46-7","id":"cas:120-46-7","name":"Dibenzoylmethane","smiles":"O=C(CC(=O)c1ccccc1)c1ccccc1"}
 {"cas":"103-29-7","id":"cas:103-29-7","name":"Dibenzyl","smiles":"c1ccc(CCc2ccccc2)cc1"}
@@ -18459,7 +18459,7 @@
 {"cas":"1067-87-4","id":"cas:1067-87-4","name":"Diethyl Allylphosphonate","smiles":"C=CCP(=O)(OCC)OCC"}
 {"cas":"13433-00-6","id":"cas:13433-00-6","name":"Diethyl aminomalonate hydrochloride","smiles":"CCOC(=O)C(N)C(=O)OCC"}
 {"cas":"6296-99-7","id":"cas:6296-99-7","name":"Diethyl aminomethylenemalonate","smiles":"CCOC(=O)C(C=N)C(=O)OCC"}
-{"aliases":[{"language":"en","type":"common_name","value":"Diethyl azodicarboxylate"},{"language":"en","type":"legacy_name","value":"DEAD"}],"cas":"1972-28-7","id":"cas:1972-28-7","name":"diethyl azodiformate","smiles":"CCOC(=O)N=NC(=O)OCC"}
+{"aliases":[{"language":"en","type":"common_name","value":"Diethyl azodicarboxylate"},{"language":"en","type":"legacy_name","value":"DEAD"},{"type":"smiles","value":"CCOC(=O)/N=N/C(=O)OCC"}],"cas":"1972-28-7","id":"cas:1972-28-7","name":"diethyl azodiformate","roles":["oxidant"],"smiles":"CCOC(=O)N=NC(=O)OCC"}
 {"cas":"16798-45-1","id":"cas:16798-45-1","name":"diethyl benzamidomalonate","smiles":"CCOC(=O)C(NC(=O)c1ccccc1)C(=O)OCC"}
 {"cas":"5292-53-5","id":"cas:5292-53-5","name":"Diethyl Benzylidenemalonate","smiles":"CCOC(=O)C(=Cc1ccccc1)C(=O)OCC"}
 {"cas":"607-81-8","id":"cas:607-81-8","name":"Diethyl Benzylmalonate","smiles":"CCOC(=O)C(Cc1ccccc1)C(=O)OCC"}
@@ -18606,11 +18606,11 @@
 {"cas":"544-02-5","id":"cas:544-02-5","name":"Diisopentylsulfide","smiles":"CC(C)CCSCCC(C)C"}
 {"cas":"110-97-4","id":"cas:110-97-4","name":"Diisopropanolamine","smiles":"CC(CNCC(C)O)O"}
 {"cas":"21658-95-7","id":"cas:21658-95-7","name":"Diisopropyl (cyanomethyl)phosphonate","smiles":"CC(C)OP(=O)(CC#N)OC(C)C"}
-{"cas":"2446-83-5","id":"cas:2446-83-5","name":"Diisopropyl azodicarboxylate","smiles":"CC(C)OC(=O)N=NC(=O)OC(C)C"}
+{"aliases":[{"type":"abbreviation","value":"DIAD"},{"type":"smiles","value":"CC(C)OC(=O)/N=N/C(=O)OC(C)C"}],"cas":"2446-83-5","id":"cas:2446-83-5","name":"Diisopropyl azodicarboxylate","roles":["oxidant"],"smiles":"CC(C)OC(=O)N=NC(=O)OC(C)C"}
 {"cas":"98432-80-5","id":"cas:98432-80-5","name":"diisopropyl bromomethylphosphonate","smiles":"CC(C)OP(=O)(CBr)OC(C)C"}
 {"cas":"1445-75-6","id":"cas:1445-75-6","name":"Diisopropyl methylphosphonate","smiles":"CC(C)OP(C)(=O)OC(C)C"}
 {"cas":"1809-20-7","id":"cas:1809-20-7","name":"diisopropyl phosphite","smiles":"CC(C)O[PH](=O)OC(C)C"}
-{"cas":"108-18-9","id":"cas:108-18-9","name":"Diisopropylamine","smiles":"CC(C)NC(C)C"}
+{"cas":"108-18-9","id":"cas:108-18-9","name":"Diisopropylamine","roles":["base"],"smiles":"CC(C)NC(C)C"}
 {"cas":"565-80-0","id":"cas:565-80-0","name":"Diisopropylketone","smiles":"CC(C)C(=O)C(C)C"}
 {"cas":"36238-99-0","id":"cas:36238-99-0","name":"Diisopropylphenylphosphonite","smiles":"CC(C)OP(C1=CC=CC=C1)OC(C)C"}
 {"cas":"105-74-8","id":"cas:105-74-8","name":"Dilauroyl peroxide","smiles":"CCCCCCCCCCCC(=O)OOC(=O)CCCCCCCCCCC"}
@@ -18961,7 +18961,7 @@
 {"cas":"139177-62-1","id":"cas:139177-62-1","name":"Dysprosium(III) trifluoromethanesulfonate","smiles":"O=S(=O)([O-])C(F)(F)F.O=S(=O)([O-])C(F)(F)F.O=S(=O)([O-])C(F)(F)F.[Dy+3]"}
 {"cas":"161395-96-6","id":"cas:161395-96-6","name":"E-2-(1-pentenyl)-4,4,5,5-tetramethyl-1,3,2-dioxaborolane","smiles":"CCCC=CB1OC(C)(C)C(C)(C)O1"}
 {"cas":"42599-18-8","id":"cas:42599-18-8","name":"E-hexen-1-ylboronic acid","smiles":"CCCCC=CB(O)O"}
-{"cas":"1892-57-5","id":"cas:1892-57-5","name":"EDC","smiles":"CCN=C=NCCCN(C)C"}
+{"cas":"1892-57-5","id":"cas:1892-57-5","name":"EDC","roles":["condensation_agent"],"smiles":"CCN=C=NCCCN(C)C"}
 {"cas":"25102-12-9","id":"cas:25102-12-9","name":"EDTA dipotassium salt dihydrate","smiles":"O=C(O)CN(CCN(CC(=O)O)CC(=O)O)CC(=O)O"}
 {"cas":"65501-24-8","id":"cas:65501-24-8","name":"EDTA tripotassium salt","smiles":"O=C([O-])CN(CCN(CC(=O)[O-])CC(=O)O)CC(=O)[O-]"}
 {"cas":"112-95-8","id":"cas:112-95-8","name":"Eicosane","smiles":"CCCCCCCCCCCCCCCCCCCC"}
@@ -19385,7 +19385,7 @@
 {"cas":"105-39-5","id":"cas:105-39-5","name":"Ethyl chloroacetate","smiles":"CCOC(=O)CCl"}
 {"cas":"383-62-0","id":"cas:383-62-0","name":"Ethyl Chlorodifluoroacetate","smiles":"CCOC(=O)C(F)(F)Cl"}
 {"cas":"401-56-9","id":"cas:401-56-9","name":"Ethyl chlorofluoroacetate","smiles":"CCOC(=O)C(F)Cl"}
-{"cas":"541-41-3","id":"cas:541-41-3","name":"ethyl chloroformate","smiles":"CCOC(=O)Cl"}
+{"cas":"541-41-3","id":"cas:541-41-3","name":"ethyl chloroformate","roles":["acylating_agent","condensation_agent"],"smiles":"CCOC(=O)Cl"}
 {"cas":"4755-77-5","id":"cas:4755-77-5","name":"Ethyl chlorooxoacetate","smiles":"CCOC(=O)C(=O)Cl"}
 {"cas":"103-36-6","id":"cas:103-36-6","name":"Ethyl cinnamate","smiles":"CCOC(=O)C=Cc1ccccc1"}
 {"cas":"2396-83-0","id":"cas:2396-83-0","name":"ethyl cis-3-hexenoate","smiles":"CCC=CCC(=O)OCC"}
@@ -20649,7 +20649,7 @@
 {"cas":"75-03-6","id":"cas:75-03-6","name":"Iodoethane,,stab.withcopper","smiles":"CCI"}
 {"cas":"624-76-0","id":"cas:624-76-0","name":"Iodoethanol,,stab.withcopper","smiles":"C(CI)O"}
 {"cas":"75-47-8","id":"cas:75-47-8","name":"Iodoform","smiles":"IC(I)I"}
-{"aliases":[{"type":"common_name","value":"Methyl iodide"},{"type":"abbreviation","value":"MeI"}],"cas":"74-88-4","id":"cas:74-88-4","name":"Iodomethane","smiles":"CI"}
+{"aliases":[{"type":"common_name","value":"Methyl iodide"},{"type":"abbreviation","value":"MeI"}],"cas":"74-88-4","id":"cas:74-88-4","name":"Iodomethane","roles":["alkylating_agent"],"smiles":"CI"}
 {"cas":"27935-87-1","id":"cas:27935-87-1","name":"Iodomethylcyclopentane","smiles":"ICC1CCCC1"}
 {"cas":"39741-91-8","id":"cas:39741-91-8","name":"iodomethyltrimethylammonium iodide","smiles":"C[N+](C)(C)CI"}
 {"cas":"146-68-9","id":"cas:146-68-9","name":"Iodonitrotetrazolium chloride","smiles":"O=[N+]([O-])c1ccc(-[n+]2nc(-c3ccccc3)nn2-c2ccc(I)cc2)cc1"}
@@ -21001,7 +21001,7 @@
 {"cas":"553-54-8","id":"cas:553-54-8","name":"Lithium benzoate","smiles":"O=C([O-])c1ccccc1.[Li+]"}
 {"cas":"85144-11-2","id":"cas:85144-11-2","name":"Lithium chloride hydrate"}
 {"cas":"65567-96-6","id":"cas:65567-96-6","name":"Lithium chloride/potassium chloride eutectic"}
-{"aliases":[{"type":"legacy_name","value":"LDA"},{"type":"smiles","value":"CC(C)N([Li])C(C)C"}],"cas":"4111-54-0","id":"cas:4111-54-0","name":"Lithium diisopropylamide","smiles":"CC(C)[N-]C(C)C.[Li+]"}
+{"aliases":[{"type":"legacy_name","value":"LDA"},{"type":"smiles","value":"CC(C)N([Li])C(C)C"}],"cas":"4111-54-0","id":"cas:4111-54-0","name":"Lithium diisopropylamide","roles":["base"],"smiles":"CC(C)[N-]C(C)C.[Li+]"}
 {"cas":"85017-80-7","id":"cas:85017-80-7","name":"Lithium iodide hydrate"}
 {"cas":"27848-80-2","id":"cas:27848-80-2","name":"Lithium L-Lactate","smiles":"CC(O)C(=O)O"}
 {"cas":"865-34-9","id":"cas:865-34-9","name":"Lithium methoxide","smiles":"C[O-].[Li+]"}
@@ -23335,7 +23335,7 @@
 {"cas":"74844-91-0","id":"cas:74844-91-0","name":"N-BOC-trans-4-Hydroxy-L-proline methyl ester","smiles":"COC(=O)C1CC(O)CN1C(=O)OC(C)(C)C"}
 {"cas":"2439-83-0","id":"cas:2439-83-0","name":"N-Bromo-O-caprolactam","smiles":"C1CCC(=O)N(CC1)Br"}
 {"cas":"2439-85-2","id":"cas:2439-85-2","name":"N-Bromophthalimide","smiles":"O=C1c2ccccc2C(=O)N1Br"}
-{"aliases":[{"type":"abbreviation","value":"NBS"}],"cas":"128-08-5","id":"cas:128-08-5","name":"N-Bromosuccinimide","smiles":"BrN1C(=O)CCC1=O"}
+{"aliases":[{"type":"abbreviation","value":"NBS"}],"cas":"128-08-5","id":"cas:128-08-5","name":"N-Bromosuccinimide","roles":["halogenating_agent","oxidant"],"smiles":"BrN1C(=O)CCC1=O"}
 {"cas":"197245-13-9","id":"cas:197245-13-9","name":"N-Bsmoc-glycine","smiles":"C1=CC=C2C(=C1)C=C(S2(=O)=O)COC(=O)NCC(=O)O"}
 {"cas":"197245-15-1","id":"cas:197245-15-1","name":"N-bsmoc-L-alanine","smiles":"CC(NC(=O)OCC1=Cc2ccccc2S1(=O)=O)C(=O)O"}
 {"cas":"197245-31-1","id":"cas:197245-31-1","name":"N-Bsmoc-L-asparagine","smiles":"C1=CC=C2C(=C1)C=C(S2(=O)=O)COC(=O)NC(CC(=O)N)C(=O)O"}
@@ -23419,7 +23419,7 @@
 {"cas":"6319-96-6","id":"cas:6319-96-6","name":"N-Chloroacetylglycine","smiles":"O=C(O)CNC(=O)CCl"}
 {"cas":"318280-69-2","id":"cas:318280-69-2","name":"N-Chloroacetylisonipecoticacid","smiles":"C1CN(CCC1C(=O)O)C(=O)CCl"}
 {"cas":"17564-64-6","id":"cas:17564-64-6","name":"N-Chloromethylphthalimide","smiles":"O=C1c2ccccc2C(=O)N1CCl"}
-{"aliases":[{"type":"abbreviation","value":"NCS"}],"cas":"128-09-6","id":"cas:128-09-6","name":"N-Chlorosuccinimide","smiles":"ClN1C(=O)CCC1=O"}
+{"aliases":[{"type":"abbreviation","value":"NCS"}],"cas":"128-09-6","id":"cas:128-09-6","name":"N-Chlorosuccinimide","roles":["halogenating_agent","oxidant"],"smiles":"ClN1C(=O)CCC1=O"}
 {"cas":"2267-95-0","id":"cas:2267-95-0","name":"N-Cyclohexyl-2-fluorobenzamide","smiles":"C1CCC(CC1)NC(=O)C2=CC=CC=C2F"}
 {"cas":"807339-41-9","id":"cas:807339-41-9","name":"N-Cyclohexyl-2-fluorobenzylamine","smiles":"C1CCC(CC1)NCC2=CC=CC=C2F"}
 {"cas":"947935-14-0","id":"cas:947935-14-0","name":"N-Cyclohexyl-2-methoxy-N-methylbenzamide","smiles":"CN(C1CCCCC1)C(=O)C2=CC=CC=C2OC"}
@@ -24611,7 +24611,7 @@
 {"cas":"2179-79-5","id":"cas:2179-79-5","name":"Phenylselenocyanate","smiles":"N#C[Se]c1ccccc1"}
 {"cas":"645-96-5","id":"cas:645-96-5","name":"phenylselenol","smiles":"[SeH]c1ccccc1"}
 {"cas":"34837-55-3","id":"cas:34837-55-3","name":"Phenylselenyl bromide","smiles":"Br[Se]c1ccccc1"}
-{"cas":"694-53-1","id":"cas:694-53-1","name":"Phenylsilane","smiles":"C1=CC=C(C=C1)[SiH3]"}
+{"cas":"694-53-1","id":"cas:694-53-1","name":"Phenylsilane","roles":["reductant","silylating_agent"],"smiles":"C1=CC=C(C=C1)[SiH3]"}
 {"cas":"1131-15-3","id":"cas:1131-15-3","name":"Phenylsuccinic anhydride","smiles":"Oc1cc(-c2ccccc2)c(O)o1"}
 {"cas":"1073372-04-9","id":"cas:1073372-04-9","name":"Phenylsulfonyl-1H-pyrazole-4-boronicacidpinacolester","smiles":"CC(=O)NC1C(CC(OC1C(C(CO)O)O)(C(=O)O)O)O"}
 {"cas":"886547-94-0","id":"cas:886547-94-0","name":"Phenylsulfonyl-7-azaindole-3-boronicacidpinacolester","smiles":"C1CN(CCC1O)CC2=CC=C(C=C2)CN"}
@@ -24858,7 +24858,7 @@
 {"cas":"868-14-4","id":"cas:868-14-4","name":"PotassiumhydrogenL-tartrate","smiles":"C(C(C(=O)O)O)(C(=O)O)O"}
 {"id":"registry-row:24860","name":"Potassiumiodate,0.1NStandardizedSolution","smiles":"C=CCOC(=O)C(=C)C#N"}
 {"cas":"6831-82-9","id":"cas:6831-82-9","name":"Potassiumisopropoxide,(metalsbasis),w/vin","smiles":"CC(C)[O-].[K+]"}
-{"aliases":[{"language":"en","type":"common_name","value":"Potassium tert-amylate"},{"language":"en","type":"legacy_name","value":"KOtPent"},{"type":"database_id","value":"MFCD00064808"},{"type":"abbreviation","value":"KOtPn"},{"type":"abbreviation","value":"KOPnt"}],"cas":"41233-93-6","id":"cas:41233-93-6","name":"Potassium tert-pentoxide","smiles":"CCC(C)(C)[O-].[K+]"}
+{"aliases":[{"language":"en","type":"common_name","value":"Potassium tert-amylate"},{"language":"en","type":"legacy_name","value":"KOtPent"},{"type":"database_id","value":"MFCD00064808"},{"type":"abbreviation","value":"KOtPn"},{"type":"abbreviation","value":"KOPnt"}],"cas":"41233-93-6","id":"cas:41233-93-6","name":"Potassium tert-pentoxide","roles":["base"],"smiles":"CCC(C)(C)[O-].[K+]"}
 {"cas":"14680-77-4","id":"cas:14680-77-4","name":"Potassiumtetrakis(4-chlorophenyl)borate","smiles":"[B-](C1=CC=C(C=C1)Cl)(C2=CC=C(C=C2)Cl)(C3=CC=C(C=C3)Cl)C4=CC=C(C=C4)Cl.[K+]"}
 {"cas":"850623-57-3","id":"cas:850623-57-3","name":"Potassiumtrifluoro(2-fluoro-4-biphenylyl)borate","smiles":"[B-](C1=CC(=C(C=C1)C2=CC=CC=C2)F)(F)(F)F.[K+]"}
 {"cas":"2923-16-2","id":"cas:2923-16-2","name":"Potassiumtrifluoroacetate","smiles":"C(=O)(C(F)(F)F)[O-].[K+]"}
@@ -24994,7 +24994,7 @@
 {"cas":"100-55-0","id":"cas:100-55-0","name":"Pyridinemethanol","smiles":"C1=CC(=CN=C1)CO"}
 {"cas":"170449-34-0","id":"cas:170449-34-0","name":"Pyridinesulfonylacetonitrile","smiles":"C1=CC=NC(=C1)S(=O)(=O)CC#N"}
 {"cas":"52193-54-1","id":"cas:52193-54-1","name":"Pyridinium trifluoromethanesulfonate","smiles":"C1=CC(=CC=C1C(=O)N)I"}
-{"aliases":[{"type":"abbreviation","value":"PPTS"}],"cas":"24057-28-1","id":"cas:24057-28-1","name":"Pyridinium p-toluenesulfonate","smiles":"Cc1ccc(S(=O)(=O)[O-])cc1.c1cc[nH+]cc1"}
+{"aliases":[{"type":"abbreviation","value":"PPTS"}],"cas":"24057-28-1","id":"cas:24057-28-1","name":"Pyridinium p-toluenesulfonate","roles":["acid"],"smiles":"Cc1ccc(S(=O)(=O)[O-])cc1.c1cc[nH+]cc1"}
 {"cas":"1086386-77-7","id":"cas:1086386-77-7","name":"Pyrido[1,2-a]pyrrolo[2,3-d]pyrimidine-2-carboxylicacid, 1,4-dihydro-1-(3-methoxypropyl)-4-oxo-","smiles":"COCCCn1c(C(=O)O)cc2c(=O)n3ccccc3nc21"}
 {"cas":"1086386-75-5","id":"cas:1086386-75-5","name":"Pyrido[1,2-a]pyrrolo[2,3-d]pyrimidine-2-carboxylicacid, 1-butyl-1,4-dihydro-4-oxo-","smiles":"CCCCn1c(C(=O)O)cc2c(=O)n3ccccc3nc21"}
 {"cas":"322-46-3","id":"cas:322-46-3","name":"Pyrido[2,3-b]pyrazine","smiles":"C1=CC2=NC=CN=C2N=C1"}
@@ -25237,12 +25237,12 @@
 {"cas":"6131-90-4","id":"cas:6131-90-4","name":"Sodium Acetate Trihydrate"}
 {"cas":"1066-26-8","id":"cas:1066-26-8","name":"Sodium acetylide","smiles":"[C-]#C"}
 {"cas":"9005-38-3","id":"cas:9005-38-3","name":"Sodium alginate","smiles":"CC1C(c2ccccc2)OCCN1C"}
-{"cas":"134-03-2","id":"cas:134-03-2","name":"Sodium ascorbate","smiles":"O=C1O[C@H]([C@@H](O)CO)C([O-])=C1O.[Na+]"}
+{"cas":"134-03-2","id":"cas:134-03-2","name":"Sodium ascorbate","roles":["reductant"],"smiles":"O=C1O[C@H]([C@@H](O)CO)C([O-])=C1O.[Na+]"}
 {"cas":"873-55-2","id":"cas:873-55-2","name":"Sodium benzenesulfinate","smiles":"O=S([O-])c1ccccc1"}
 {"cas":"25932-11-0","id":"cas:25932-11-0","name":"Sodium Benzenesulfinate Dihydrate","smiles":"O=S(O)c1ccccc1"}
 {"cas":"515-42-4","id":"cas:515-42-4","name":"sodium benzenesulfonate","smiles":"O=S(=O)(O)c1ccccc1"}
 {"cas":"22722-98-1","id":"cas:22722-98-1","name":"sodium bis(2-methoxyethoxy)aluminumhydride","smiles":"COCC[O-].COCC[O-].[AlH2+].[Na+]"}
-{"aliases":[{"type":"legacy_name","value":"NaHMDS"}],"cas":"1070-89-9","id":"cas:1070-89-9","name":"Sodium bis(trimethylsilyl)amide","smiles":"C[Si](C)(C)[N-][Si](C)(C)C.[Na+]"}
+{"aliases":[{"type":"legacy_name","value":"NaHMDS"}],"cas":"1070-89-9","id":"cas:1070-89-9","name":"Sodium bis(trimethylsilyl)amide","roles":["base"],"smiles":"C[Si](C)(C)[N-][Si](C)(C)C.[Na+]"}
 {"cas":"1068-52-6","id":"cas:1068-52-6","name":"sodium bromoacetate","smiles":"O=C([O-])CBr"}
 {"cas":"9004-32-4","id":"cas:9004-32-4","name":"Sodium carboxymethyl cellulose","smiles":"O=C(C(O)CO)C(O)C(O)CO"}
 {"cas":"3926-62-3","id":"cas:3926-62-3","name":"Sodium chloroacetate","smiles":"O=C([O-])CCl"}
@@ -25250,7 +25250,7 @@
 {"cas":"206986-87-0","id":"cas:206986-87-0","name":"sodium cholate hydrate","smiles":"CC(CCC(=O)[O-])C1CCC2C3C(O)CC4CC(O)CCC4(C)C3CC(O)C12C"}
 {"cas":"71519-72-7","id":"cas:71519-72-7","name":"Sodium creatine phosphate dibasic tetrahydrate","smiles":"CN(CC(=O)[O-])C(=N)NP(=O)([O-])O"}
 {"cas":"143-33-9","id":"cas:143-33-9","name":"sodium cyanide","smiles":"[C-]#N.[Na+]"}
-{"cas":"25895-60-7","id":"cas:25895-60-7","name":"Sodium cyanoborohydride","smiles":"[BH3-]C#N.[Na+]"}
+{"cas":"25895-60-7","id":"cas:25895-60-7","name":"Sodium cyanoborohydride","roles":["reductant"],"smiles":"[BH3-]C#N.[Na+]"}
 {"cas":"61886-29-1","id":"cas:61886-29-1","name":"Sodium cyclohexanebutyrate","smiles":"O=C([O-])CCCC1CCCCC1"}
 {"cas":"2156-56-1","id":"cas:2156-56-1","name":"sodium dichloroacetate","smiles":"O=C([O-])C(Cl)Cl"}
 {"cas":"1934-75-4","id":"cas:1934-75-4","name":"Sodium Dicyanamide","smiles":"N#C[N-]C#N"}
@@ -25542,7 +25542,7 @@
 {"cas":"874289-51-7","id":"cas:874289-51-7","name":"tert-Butylcarbamoyl-2-fluorobenzeneboronicacid","smiles":"B(C1=C(C=CC(=C1)C(=O)NC(C)(C)C)F)(O)O"}
 {"cas":"874289-18-6","id":"cas:874289-18-6","name":"tert-Butylcarbamoyl-3-fluorobenzeneboronicacid"}
 {"cas":"3178-22-1","id":"cas:3178-22-1","name":"tert-Butylcyclohexane","smiles":"CC(C)(C)C1CCCCC1"}
-{"aliases":[{"type":"abbreviation","value":"TBSCl"}],"cas":"18162-48-6","id":"cas:18162-48-6","name":"tert-Butyldimethylsilyl chloride","smiles":"CC(C)(C)[Si](C)(C)Cl"}
+{"aliases":[{"type":"abbreviation","value":"TBSCl"}],"cas":"18162-48-6","id":"cas:18162-48-6","name":"tert-Butyldimethylsilyl chloride","roles":["silylating_agent","protecting_agent"],"smiles":"CC(C)(C)[Si](C)(C)Cl"}
 {"cas":"7400-27-3","id":"cas:7400-27-3","name":"tert-Butylhydrazine hydrochloride","smiles":"CC(C)(C)NN"}
 {"cas":"40052-13-9","id":"cas:40052-13-9","name":"tert-Butylhydrogenmalonate","smiles":"CC(C)(C)OC(=O)CC(=O)O"}
 {"cas":"1948-33-0","id":"cas:1948-33-0","name":"tert-Butylhydroquinone","smiles":"CC(C)(C)C1=C(C=CC(=C1)O)O"}
@@ -26123,7 +26123,7 @@
 {"cas":"78-40-0","id":"cas:78-40-0","name":"Triethylphosphate","smiles":"CCOP(=O)(OCC)OCC"}
 {"cas":"597-50-2","id":"cas:597-50-2","name":"Triethylphosphine oxide","smiles":"CCP(=O)(CC)CC"}
 {"cas":"867-13-0","id":"cas:867-13-0","name":"Triethylphosphonoacetate","smiles":"CCOCCOCCO"}
-{"cas":"617-86-7","id":"cas:617-86-7","name":"Triethylsilane","smiles":"CC[SiH](CC)CC"}
+{"cas":"617-86-7","id":"cas:617-86-7","name":"Triethylsilane","roles":["reductant","silylating_agent"],"smiles":"CC[SiH](CC)CC"}
 {"cas":"597-52-4","id":"cas:597-52-4","name":"Triethylsilanol","smiles":"CC[Si](O)(CC)CC"}
 {"cas":"1047660-72-9","id":"cas:1047660-72-9","name":"Triethylsilyl-1-heptyne","smiles":"CCCCCC#C[Si](CC)(CC)CC"}
 {"cas":"160194-29-6","id":"cas:160194-29-6","name":"Triethylsilyl-3-butyn-1-ol","smiles":"CC[Si](CC)(CC)C#CCCO"}
@@ -26185,7 +26185,7 @@
 {"cas":"136459-72-8","id":"cas:136459-72-8","name":"trimethyl[4-(2-phenylethynyl)phenyl]silane","smiles":"C[Si](C)(C)c1ccc(C#Cc2ccccc2)cc1"}
 {"cas":"630-19-3","id":"cas:630-19-3","name":"Trimethylacetaldehyde","smiles":"CC(C)(C)C=O"}
 {"cas":"1538-75-6","id":"cas:1538-75-6","name":"Trimethylacetic anhydride","smiles":"CC(C)(C)C(=O)OC(=O)C(C)(C)C"}
-{"aliases":[{"type":"abbreviation","value":"AlMe3"}],"cas":"75-24-1","id":"cas:75-24-1","name":"Trimethylaluminium","smiles":"C[Al](C)C"}
+{"aliases":[{"type":"abbreviation","value":"AlMe3"}],"cas":"75-24-1","id":"cas:75-24-1","name":"Trimethylaluminium","roles":["acid","alkylating_agent"],"smiles":"C[Al](C)C"}
 {"cas":"75-22-9","id":"cas:75-22-9","name":"trimethylamine borane","smiles":"[B][N+](C)(C)C"}
 {"cas":"62637-93-8","id":"cas:62637-93-8","name":"Trimethylamine N-oxide dihydrate","smiles":"C[N+](C)(C)[O-]"}
 {"cas":"593-81-7","id":"cas:593-81-7","name":"Trimethylaminehydrochloride"}
@@ -26500,7 +26500,7 @@
 {"cas":"12034-41-2","id":"cas:12034-41-2","name":"(sodiotellanyl)sodium","smiles":"[Na][Te][Na]"}
 {"cas":"395-23-3","id":"cas:395-23-3","name":"(Trifluoromethyl)benzhydrol","smiles":"[OH-].[OH-].[OH-].[Ce+3]"}
 {"cas":"25764-15-2","id":"cas:25764-15-2","name":"1,2,3-triaza-4-gadolinatricyclo[1.1.0.02,?]butane","smiles":"[N]#[Gd]"}
-{"aliases":[{"type":"abbreviation","value":"1-Methylimidazole"},{"type":"abbreviation","value":"NMI"}],"cas":"616-47-7","id":"cas:616-47-7","name":"1-Methylimidazole","smiles":"Cn1ccnc1"}
+{"aliases":[{"type":"abbreviation","value":"1-Methylimidazole"},{"type":"abbreviation","value":"NMI"}],"cas":"616-47-7","id":"cas:616-47-7","name":"1-Methylimidazole","roles":["base","organo_catalyst"],"smiles":"Cn1ccnc1"}
 {"cas":"12044-54-1","id":"cas:12044-54-1","name":"[(tellanylidenearsanyl)tellanyl]arsanetellone","smiles":"[Te]=[As][Te][As]=[Te]"}
 {"cas":"932-16-1","id":"cas:932-16-1","name":"Acetyl-1-methylpyrrole"}
 {"cas":"22831-42-1","id":"cas:22831-42-1","name":"aluminium arsenide","smiles":"[Al+3].[As-3]"}
@@ -26520,7 +26520,7 @@
 {"cas":"11145-27-0","id":"cas:11145-27-0","name":"aluminum silicon","smiles":"[AlH3].[SiH4]"}
 {"cas":"7784-26-1","id":"cas:7784-26-1","name":"Aluminumammoniumsulfatedodecahydrate,ReagentGrade","smiles":"[NH4+].O.O.O.O.O.O.O.O.O.O.O.O.[O-]S(=O)(=O)[O-].[O-]S(=O)(=O)[O-].[Al+3]"}
 {"cas":"7727-15-3","id":"cas:7727-15-3","name":"Aluminumbromide","smiles":"[Al](Br)(Br)Br"}
-{"aliases":[{"type":"smiles","value":"[Al+3].[Cl-].[Cl-].[Cl-]"},{"type":"abbreviation","value":"AlCl3"}],"cas":"7446-70-0","id":"cas:7446-70-0","name":"Aluminum chloride","smiles":"[Al](Cl)(Cl)Cl"}
+{"aliases":[{"type":"smiles","value":"[Al+3].[Cl-].[Cl-].[Cl-]"},{"type":"abbreviation","value":"AlCl3"}],"cas":"7446-70-0","id":"cas:7446-70-0","name":"Aluminum chloride","roles":["acid"],"smiles":"[Al](Cl)(Cl)Cl"}
 {"cas":"7784-13-6","id":"cas:7784-13-6","name":"Aluminumchloridehexahydrate,ReagentGrade","smiles":"O.O.O.O.O.O.[Al](Cl)(Cl)Cl"}
 {"cas":"7784-18-1","id":"cas:7784-18-1","name":"Aluminumfluoride,anhydrous","smiles":"F[Al](F)F"}
 {"cas":"32823-06-6","id":"cas:32823-06-6","name":"Aluminummetaphosphate,AlO","smiles":"[O-]P1(=O)OP(=O)(OP(=O)(O1)[O-])[O-].[Al+3]"}
@@ -26645,7 +26645,7 @@
 {"cas":"7440-42-8","id":"cas:7440-42-8","name":"Boronpowder,amorphous,APS<5micron,94-,Mg","smiles":"B"}
 {"cas":"12008-29-6","id":"cas:12008-29-6","name":"Boronsilicide,(metalsbasis)","smiles":"B12B3B4B1[Si]45B2B53"}
 {"id":"registry-row:26648","name":"Borontrifluoride","smiles":"B(F)(F)F"}
-{"aliases":[{"type":"abbreviation","value":"Br2"}],"cas":"7726-95-6","id":"cas:7726-95-6","name":"Bromine","smiles":"BrBr"}
+{"aliases":[{"type":"abbreviation","value":"Br2"}],"cas":"7726-95-6","id":"cas:7726-95-6","name":"Bromine","roles":["halogenating_agent","oxidant"],"smiles":"BrBr"}
 {"cas":"7787-69-1","id":"cas:7787-69-1","name":"Caesium bromide","smiles":"[Cs+]"}
 {"cas":"7647-17-8","id":"cas:7647-17-8","name":"Caesium chloride","smiles":"[Cs+]"}
 {"cas":"10294-54-9","id":"cas:10294-54-9","name":"Caesium sulfate","smiles":"[Cs+].[Cs+]"}
@@ -26827,10 +26827,10 @@
 {"cas":"13775-80-9","id":"cas:13775-80-9","name":"Hydrazine Monohydrobromide"}
 {"cas":"10034-93-2","id":"cas:10034-93-2","name":"Hydrazine sulfate"}
 {"cas":"7782-79-8","id":"cas:7782-79-8","name":"Hydrazoic acid","smiles":"[N-]=[N+]=N"}
-{"cas":"10035-10-6","id":"cas:10035-10-6","name":"Hydrobromic acid","smiles":"Br[H]"}
+{"cas":"10035-10-6","id":"cas:10035-10-6","name":"Hydrobromic acid","roles":["acid","halogenating_agent"],"smiles":"Br[H]"}
 {"cas":"7664-39-3","id":"cas:7664-39-3","name":"Hydrofluoricacid,ACS,48-","smiles":"F"}
 {"cas":"16950-06-4","id":"cas:16950-06-4","name":"Hydrogen hexafluoroantimonate(V)","smiles":"F.[F][Sb]([F])([F])([F])[F]"}
-{"aliases":[{"type":"abbreviation","value":"H2O2"}],"cas":"7722-84-1","id":"cas:7722-84-1","name":"Hydrogen peroxide","smiles":"OO"}
+{"aliases":[{"type":"abbreviation","value":"H2O2"}],"cas":"7722-84-1","id":"cas:7722-84-1","name":"Hydrogen peroxide","roles":["oxidant"],"smiles":"OO"}
 {"cas":"16872-11-0","id":"cas:16872-11-0","name":"Tetrafluoroboric acid","smiles":"F[B-](F)(F)F.[H+]"}
 {"cas":"12167-74-7","id":"cas:12167-74-7","name":"Hydroxyapatite"}
 {"cas":"7803-49-8","id":"cas:7803-49-8","name":"Hydroxylamine","smiles":"NO"}
@@ -26861,7 +26861,7 @@
 {"cas":"12030-24-9","id":"cas:12030-24-9","name":"Indium(III) sulfide","smiles":"[In+3].[In+3].[S-2].[S-2].[S-2]"}
 {"cas":"1312-43-2","id":"cas:1312-43-2","name":"Indium(III)oxide,min(metalsbasis)","smiles":"[O-2].[O-2].[O-2].[In+3].[In+3]"}
 {"cas":"7782-68-5","id":"cas:7782-68-5","name":"Iodic acid","smiles":"[O-][I+2]([O-])O"}
-{"aliases":[{"type":"abbreviation","value":"I2"}],"cas":"7553-56-2","id":"cas:7553-56-2","name":"Iodine","smiles":"II"}
+{"aliases":[{"type":"abbreviation","value":"I2"}],"cas":"7553-56-2","id":"cas:7553-56-2","name":"Iodine","roles":["halogenating_agent","oxidant"],"smiles":"II"}
 {"cas":"64742-47-8","id":"cas:64742-47-8","name":"Kerosene, Low Odor"}
 {"cas":"7631-86-9","id":"cas:7631-86-9","name":"Kieselguhr","smiles":"O[Si](=O)O"}
 {"cas":"69403-12-9","id":"cas:69403-12-9","name":"L-PHENYLALANINE DEHYDROGENASE"}
@@ -26904,7 +26904,7 @@
 {"cas":"1309-60-0","id":"cas:1309-60-0","name":"Lead(IV) oxide","smiles":"[Pb+4]"}
 {"cas":"12627-53-1","id":"cas:12627-53-1","name":"LeishmanStain"}
 {"cas":"12003-67-7","id":"cas:12003-67-7","name":"Lithium aluminate","smiles":"[Al+3]"}
-{"aliases":[{"type":"abbreviation","value":"LiBH4"}],"cas":"16949-15-8","id":"cas:16949-15-8","name":"lithium borohydride","smiles":"[BH4-].[Li+]"}
+{"aliases":[{"type":"abbreviation","value":"LiBH4"}],"cas":"16949-15-8","id":"cas:16949-15-8","name":"lithium borohydride","roles":["reductant"],"smiles":"[BH4-].[Li+]"}
 {"cas":"16712-20-2","id":"cas:16712-20-2","name":"lithium chloride hydrate","smiles":"[Li+].[Cl-].O"}
 {"cas":"13587-16-1","id":"cas:13587-16-1","name":"lithium deuteride","smiles":"[Li+].[2H-]"}
 {"cas":"7789-24-4","id":"cas:7789-24-4","name":"Lithium fluoride","smiles":"[F-]"}
@@ -26960,7 +26960,7 @@
 {"cas":"1309-42-8","id":"cas:1309-42-8","name":"Magnesium hydroxide","smiles":"[OH-].[OH-].[Mg+2]"}
 {"cas":"10377-60-3","id":"cas:10377-60-3","name":"Magnesiumnitratehydrate,Puratronic(R),(metals","smiles":"[N+](=O)([O-])[O-].[N+](=O)([O-])[O-].[Mg+2]"}
 {"cas":"1309-48-4","id":"cas:1309-48-4","name":"Magnesiumoxide,min","smiles":"O=[Mg]"}
-{"aliases":[{"type":"abbreviation","value":"Mg"}],"cas":"7439-95-4","id":"cas:7439-95-4","name":"Magnesium","smiles":"[Mg]"}
+{"aliases":[{"type":"abbreviation","value":"Mg"}],"cas":"7439-95-4","id":"cas:7439-95-4","name":"Magnesium","roles":["reductant"],"smiles":"[Mg]"}
 {"cas":"12007-62-4","id":"cas:12007-62-4","name":"Magnesiumtetraborate","smiles":"[B].[O-2].[Mg+2]"}
 {"cas":"37267-86-0","id":"cas:37267-86-0","name":"Metaphosphoric acid","smiles":"OP(=O)=O"}
 {"cas":"558-25-8","id":"cas:558-25-8","name":"Methanesulfonylfluoride"}
@@ -27107,7 +27107,7 @@
 {"cas":"7789-66-4","id":"cas:7789-66-4","name":"Silicon(IV) bromide","smiles":"Br[Si](Br)(Br)Br"}
 {"cas":"13465-84-4","id":"cas:13465-84-4","name":"Silicon(IV) iodide","smiles":"I[Si](I)(I)I"}
 {"cas":"7440-21-3","id":"cas:7440-21-3","name":"Siliconpowder,crystalline,APS350nm,,Laser","smiles":"[SiH4]"}
-{"cas":"7440-23-5","id":"cas:7440-23-5","name":"Sodium","smiles":"[Na]"}
+{"cas":"7440-23-5","id":"cas:7440-23-5","name":"Sodium","roles":["reductant"],"smiles":"[Na]"}
 {"cas":"34521-09-0","id":"cas:34521-09-0","name":"sodium (2R,3R)-2,3-dihydroxy-4-oxo-4-[(oxostibanyl)oxy]butanoate","smiles":"[Sb+3].[Sb+3]"}
 {"cas":"15432-85-6","id":"cas:15432-85-6","name":"Sodium antimonate","smiles":"[O]=[Sb]([O-])([O-])[O-]"}
 {"cas":"12232-99-4","id":"cas:12232-99-4","name":"Sodium bismuthate","smiles":"[Bi+5]"}
@@ -27130,11 +27130,11 @@
 {"cas":"6834-92-0","id":"cas:6834-92-0","name":"Sodium Metasilicate","smiles":"O=[Si]([O-])[O-]"}
 {"cas":"10213-79-3","id":"cas:10213-79-3","name":"Sodium metasilicate pentahydrate","smiles":"O=[Si](O)O"}
 {"cas":"7631-99-4","id":"cas:7631-99-4","name":"sodium nitrate"}
-{"aliases":[{"type":"abbreviation","value":"NaNO2"}],"cas":"7632-00-0","id":"cas:7632-00-0","name":"sodium nitrite","smiles":"O=N[O-].[Na+]"}
+{"aliases":[{"type":"abbreviation","value":"NaNO2"}],"cas":"7632-00-0","id":"cas:7632-00-0","name":"sodium nitrite","roles":["nitrosating_agent"],"smiles":"O=N[O-].[Na+]"}
 {"cas":"13472-30-5","id":"cas:13472-30-5","name":"Sodium orthosilicate","smiles":"O[Si](O)(O)O"}
 {"cas":"1313-59-3","id":"cas:1313-59-3","name":"Sodium oxide"}
 {"cas":"10486-00-7","id":"cas:10486-00-7","name":"Sodium perborate tetrahydrate","smiles":"O=BOO"}
-{"aliases":[{"type":"abbreviation","value":"NaIO4"},{"type":"smiles","value":"[Na+].[O-]I(=O)(=O)=O"}],"cas":"7790-28-5","id":"cas:7790-28-5","name":"Sodium periodate","smiles":"[Na+].[O-][I+3]([O-])([O-])[O-]"}
+{"aliases":[{"type":"abbreviation","value":"NaIO4"},{"type":"smiles","value":"[Na+].[O-]I(=O)(=O)=O"}],"cas":"7790-28-5","id":"cas:7790-28-5","name":"Sodium periodate","roles":["oxidant"],"smiles":"[Na+].[O-][I+3]([O-])([O-])[O-]"}
 {"aliases":[{"language":"en","type":"common_name","value":"Trisodium phosphate, anhydrous"},{"language":"en","type":"legacy_name","value":"Na3PO4"}],"cas":"7601-54-9","id":"cas:7601-54-9","name":"Sodium phosphate","smiles":"[Na+][Na+][Na+].[O-]P(=O)([O-])[O-]"}
 {"aliases":[{"type":"abbreviation","value":"NaH2PO4"}],"cas":"13472-35-0","id":"cas:13472-35-0","name":"Sodium phosphate monobasic dihydrate"}
 {"cas":"10101-89-0","id":"cas:10101-89-0","name":"Sodium phosphate tribasic dodecahydrate"}
@@ -27177,7 +27177,7 @@
 {"cas":"10378-49-1","id":"cas:10378-49-1","name":"Sodiumtetrabromoaurate(III)hydrate,Premion(R)"}
 {"cas":"7784-16-9","id":"cas:7784-16-9","name":"Sodiumtetrachloroaluminate","smiles":"[Na+].[Al-](Cl)(Cl)(Cl)Cl"}
 {"cas":"10489-48-2","id":"cas:10489-48-2","name":"Sodiumthiophosphatehydrate","smiles":"O.OP(=S)(O)O.[Na]"}
-{"cas":"7772-98-7","id":"cas:7772-98-7","name":"Sodium thiosulfate","smiles":"[O-]S(=O)(=S)[O-].[Na+].[Na+]"}
+{"cas":"7772-98-7","id":"cas:7772-98-7","name":"Sodium thiosulfate","roles":["reductant"],"smiles":"[O-]S(=O)(=S)[O-].[Na+].[Na+]"}
 {"cas":"18282-10-5","id":"cas:18282-10-5","name":"Stannic oxide","smiles":"[Sn+4]"}
 {"cas":"10025-69-1","id":"cas:10025-69-1","name":"stannous chloride dihydrate","smiles":"Cl[Sn]Cl.O.O"}
 {"cas":"52262-58-5","id":"cas:52262-58-5","name":"Stannous fluorophosphate","smiles":"O=P([O-])([O-])F.[Sn+2]"}
@@ -27205,7 +27205,7 @@
 {"cas":"12044-79-0","id":"cas:12044-79-0","name":"sulfanylarsenic","smiles":"S=[As]"}
 {"cas":"12014-93-6","id":"cas:12014-93-6","name":"sulfanylidene[(sulfanylidenecerio)sulfanyl]cerium","smiles":"[Ce+3].[Ce+3].[S-2].[S-2].[S-2]"}
 {"cas":"12031-49-1","id":"cas:12031-49-1","name":"sulfanylidene[(sulfanylidenelanthanio)sulfanyl]lanthanum","smiles":"[La+3].[La+3].[S-2].[S-2].[S-2]"}
-{"aliases":[{"type":"abbreviation","value":"H2SO4"},{"type":"database_id","value":"MFCD00064589"}],"cas":"7664-93-9","id":"cas:7664-93-9","name":"sulfuric acid","smiles":"OS(=O)(=O)O"}
+{"aliases":[{"type":"abbreviation","value":"H2SO4"},{"type":"database_id","value":"MFCD00064589"}],"cas":"7664-93-9","id":"cas:7664-93-9","name":"sulfuric acid","roles":["acid","dehydrating_agent"],"smiles":"OS(=O)(=O)O"}
 {"cas":"8014-95-7","id":"cas:8014-95-7","name":"Sulfuricacid,fuming,12-freeSO","smiles":"OS(=O)(=O)O.O=S(=O)=O"}
 {"cas":"7782-99-2","id":"cas:7782-99-2","name":"Sulfurousacid,ACS,SO","smiles":"OS(=O)O"}
 {"cas":"7791-25-5","id":"cas:7791-25-5","name":"Sulfurylchloride,1Msoln.indichloromethane","smiles":"O=S(=O)(Cl)Cl"}
@@ -27257,7 +27257,7 @@
 {"cas":"12040-02-7","id":"cas:12040-02-7","name":"Tin telluride","smiles":"[SnH2]=[Te]"}
 {"cas":"638-39-1","id":"cas:638-39-1","name":"Tin(II) Acetate","smiles":"[Sn+2]"}
 {"cas":"10031-24-0","id":"cas:10031-24-0","name":"Tin(II) bromide","smiles":"[Br][Sn][Br]"}
-{"cas":"7772-99-8","id":"cas:7772-99-8","name":"tin(II) chloride","smiles":"[Cl][Sn][Cl]"}
+{"cas":"7772-99-8","id":"cas:7772-99-8","name":"tin(II) chloride","roles":["reductant"],"smiles":"[Cl][Sn][Cl]"}
 {"cas":"7783-47-3","id":"cas:7783-47-3","name":"Tin(II) fluoride","smiles":"[F-].[F-].[Sn+2]"}
 {"cas":"10294-70-9","id":"cas:10294-70-9","name":"Tin(II) iodide","smiles":"[I][Sn][I]"}
 {"cas":"53408-94-9","id":"cas:53408-94-9","name":"Tin(II) methanesulfonate","smiles":"[Sn+2]"}
@@ -27305,7 +27305,7 @@
 {"aliases":[{"type":"abbreviation","value":"K2S2O8"}],"cas":"7727-21-1","id":"cas:7727-21-1","name":"Potassium persulfate","roles":["oxidant"],"smiles":"O=S(=O)([O-])OOS(=O)(=O)[O-].[K+].[K+]"}
 {"cas":"140681-55-6","id":"cas:140681-55-6","name":"Selectfluor","roles":["oxidant"],"smiles":"F[B-](F)(F)F.F[B-](F)(F)F.F[N+]12CC[N+](CCl)(CC1)CC2"}
 {"aliases":[{"type":"abbreviation","value":"TBHP"}],"cas":"75-91-2","id":"cas:75-91-2","name":"tert-Butyl hydroperoxide (neat / in solution)","roles":["oxidant"],"smiles":"CC(C)(C)OO"}
-{"aliases":[{"type":"abbreviation","value":"SOCl2"}],"cas":"7719-09-7","id":"registry-row:27309","name":"Thionyl chloride","smiles":"ClS(Cl)=O"}
+{"aliases":[{"type":"abbreviation","value":"SOCl2"}],"cas":"7719-09-7","id":"registry-row:27309","name":"Thionyl chloride","roles":["halogenating_agent","dehydrating_agent"],"smiles":"ClS(Cl)=O"}
 {"aliases":[{"type":"abbreviation","value":"[Cu(CH3CN)4]PF6"}],"id":"registry-row:27310","name":"tetrakis(acetonitrile)copper(I) hexafluorophosphate"}
 {"aliases":[{"type":"abbreviation","value":"TMDS"}],"cas":"3277-26-7","id":"cas:3277-26-7","name":"1,1,3,3-Tetramethyldisiloxane","roles":["reductant"],"smiles":"C[SiH](C)O[SiH](C)C"}
 {"cas":"1149-23-1","id":"cas:1149-23-1","name":"Hantzsch ester","roles":["reductant"],"smiles":"CCOC(=O)C1=C(C)N=C(C)C(C(=O)OCC)C1"}
@@ -27399,7 +27399,7 @@
 {"aliases":[{"language":"en","type":"common_name","value":"4,4\u2032-Dimethoxy-2,2\u2032-bipyridine"},{"language":"en","type":"systematic_name","value":"4-methoxy-2-(4-methoxy-2-pyridinyl)pyridine"},{"language":"en","type":"common_name","value":"RefChem:506660"},{"language":"en","type":"common_name","value":"628-568-0"},{"language":"en","type":"common_name","value":"4-methoxy-2-(4-methoxypyridin-2-yl)pyridine"},{"language":"en","type":"common_name","value":"MFCD00233880"},{"language":"en","type":"common_name","value":"4-methoxy-2-(4-methoxy-2-pyridyl)pyridine"},{"language":"en","type":"common_name","value":"CHEMBL2205808"},{"language":"en","type":"common_name","value":"MeO-bpy"},{"language":"en","type":"common_name","value":"2,2'-Bipyridine, 4,4'-dimethoxy-"},{"language":"en","type":"common_name","value":"SCHEMBL182529"},{"language":"en","type":"common_name","value":"SCHEMBL29395249"},{"language":"en","type":"common_name","value":"4,4'-dimethoxy-2,2'-bipyridin"},{"language":"en","type":"legacy_name","value":"44\u2032-Dimethoxy-22\u2032-bipyridyl"}],"cas":"17217-57-1","id":"cas:17217-57-1","name":"4,4'-Dimethoxy-2,2'-bipyridyl","smiles":"COc1ccnc(-c2cc(OC)ccn2)c1"}
 {"aliases":[{"language":"en","type":"common_name","value":"1,3-Bis(2,4,6-trimethylphenyl)imidazolinium chloride (SIMes\u00b7HCl)"},{"language":"en","type":"systematic_name","value":"1,3-bis(2,4,6-trimethylphenyl)-4,5-dihydroimidazol-1-ium chloride"},{"language":"en","type":"common_name","value":"RefChem:413924"},{"language":"en","type":"common_name","value":"627-865-2"},{"language":"en","type":"common_name","value":"1,3-dimesityl-4,5-dihydro-1H-imidazol-3-ium chloride"},{"language":"en","type":"common_name","value":"MFCD09039279"},{"language":"en","type":"common_name","value":"C21H27ClN2"},{"language":"en","type":"common_name","value":"1,3-Bis(2,4,6-trimethylphenyl)-4,5-dihydroimidazolium chloride"},{"language":"en","type":"common_name","value":"SIMes.HCl"},{"language":"en","type":"common_name","value":"SCHEMBL442699"},{"language":"en","type":"common_name","value":"SCHEMBL12504936"},{"language":"en","type":"common_name","value":"AKOS025213338"},{"language":"en","type":"common_name","value":"AS-10095"}],"cas":"173035-10-4","id":"cas:173035-10-4","name":"1,3-Bis(2,4,6-trimethylphenyl)imidazolinium Chloride","smiles":"Cc1cc(C)c(N2C=[N+](c3c(C)cc(C)cc3C)CC2)c(C)c1.[Cl-]"}
 {"aliases":[{"language":"en","type":"common_name","value":"IPr Pd(tBuInd)Cl"},{"language":"en","type":"systematic_name","value":"1,3-bis[2,6-di(propan-2-yl)phenyl]-2H-imidazol-2-ide;1-tert-butyl-1,2-dihydroinden-2-ide;chloropalladium(1+)"},{"language":"en","type":"common_name","value":"(1,3-Bis(2,6-diisopropylphenyl)-2,3-dihydro-1H-imidazol-2-yl)(1-(tert-butyl)-1H-inden-2-yl)chloropalladate(II)"},{"language":"en","type":"common_name","value":"[(IPr)Pd(1-tBu-Ind)Cl]"},{"language":"en","type":"common_name","value":"MFCD29037171"},{"language":"en","type":"common_name","value":"CS-0506304"},{"language":"en","type":"common_name","value":"(3-1-t-Butyl-indenyl)[1,3-bis(2,6-diisopropylphenyl)imidazol-2-ylidene]chloropalladium(II)"},{"language":"en","type":"common_name","value":"Chloro(1-tert-butylindenyl)[1,3-bis(2,6-di-i-propylphenyl)imidazol-2-yl]palladium(II)"}],"cas":"1779569-04-8","id":"cas:1779569-04-8","name":"Chloro(1-t-butylindenyl)[1,3-bis(2,6-di-i-propylphenyl)imidazol-2-yl]palladium(II)","smiles":"CC(C)(C)C1[C-]=Cc2ccccc21.CC(C)c1cccc(C(C)C)c1N1C=CN(c2c(C(C)C)cccc2C(C)C)[CH-]1.[Cl][Pd+]"}
-{"aliases":[{"language":"en","type":"legacy_name","value":"BippyPhos Pd(allyl)OTf"},{"language":"en","type":"systematic_name","value":"ditert-butyl-[2-(1,3,5-triphenylpyrazol-4-yl)pyrazol-3-yl]phosphane;palladium(2+);prop-1-ene;trifluoromethanesulfonate"}],"cas":"1798782-33-8","id":"cas:1798782-33-8","name":"[PD(Allyl)(bippyphos)]otf","smiles":"C=C[CH2-].CC(C)(C)P(c1ccnn1-c1c(-c2ccccc2)nn(-c2ccccc2)c1-c1ccccc1)C(C)(C)C.O=S(=O)([O-])C(F)(F)F.[Pd+2]"}
+{"aliases":[{"language":"en","type":"legacy_name","value":"BippyPhos Pd(allyl)OTf"},{"language":"en","type":"systematic_name","value":"ditert-butyl-[2-(1,3,5-triphenylpyrazol-4-yl)pyrazol-3-yl]phosphane;palladium(2+);prop-1-ene;trifluoromethanesulfonate"}],"cas":"1798782-33-8","id":"cas:1798782-33-8","name":"[PD(Allyl)(bippyphos)]otf","roles":["metal_catalyst"],"smiles":"C=C[CH2-].CC(C)(C)P(c1ccnn1-c1c(-c2ccccc2)nn(-c2ccccc2)c1-c1ccccc1)C(C)(C)C.O=S(=O)([O-])C(F)(F)F.[Pd+2]"}
 {"aliases":[{"language":"en","type":"common_name","value":"[Pd(allyl)(JohnPhos)] triflate"},{"language":"en","type":"systematic_name","value":"ditert-butyl-(2-phenylphenyl)phosphane;palladium;prop-1-ene;trifluoromethanesulfonic acid"},{"language":"en","type":"common_name","value":"SY404672"},{"type":"common_name","value":"[Pd(allyl)(JohnPhos)]OTf"}],"cas":"1846556-43-1","id":"cas:1846556-43-1","name":"[PD(Allyl)(johnphos)]otf","smiles":"C=CC.CC(C)(C)P(c1ccccc1-c1ccccc1)C(C)(C)C.O=S(=O)(O)C(F)(F)F.[Pd]"}
 {"aliases":[{"language":"en","type":"common_name","value":"(S)-DM-SEGPHOS"},{"language":"en","type":"systematic_name","value":"[4-[5-bis(3,5-dimethylphenyl)phosphanyl-1,3-benzodioxol-4-yl]-1,3-benzodioxol-5-yl]-bis(3,5-dimethylphenyl)phosphane"},{"language":"en","type":"common_name","value":"4,4'-Bi-1,3-benzodioxole-5,5'-diylbis(bis(3,5-dimethylphenyl)phosphine)"},{"language":"en","type":"common_name","value":"RefChem:407700"},{"language":"en","type":"common_name","value":"811-356-9"},{"language":"en","type":"common_name","value":"813-047-4"},{"language":"en","type":"common_name","value":"(R)-DM-SEGPHOS"},{"language":"en","type":"common_name","value":"(R)-5,5'-Bis[di(3,5-xylyl)phosphino]-4,4'-bi-1,3-benzodioxole"},{"language":"en","type":"common_name","value":"MFCD09753008"},{"language":"en","type":"common_name","value":"5,5'-bis(bis(3,5-dimethylphenyl)phosphanyl)-4,4'-bibenzo[d][1,3]dioxole"}],"cas":"210169-57-6","id":"cas:210169-57-6","name":"(S)-(-)-5,5'-Bis(di(3,5-xylyl)phosphino)-4,4'-bi-1,3-benzodioxole","smiles":"Cc1cc(C)cc(P(c2cc(C)cc(C)c2)c2ccc3c(c2-c2c(P(c4cc(C)cc(C)c4)c4cc(C)cc(C)c4)ccc4c2OCO4)OCO3)c1"}
 {"aliases":[{"language":"en","type":"systematic_name","value":"bis[3,5-bis(trifluoromethyl)phenyl]-[3,6-dimethoxy-2-[2,4,6-tri(propan-2-yl)phenyl]phenyl]phosphane;methanesulfonic acid;palladium;2-phenylaniline"},{"language":"en","type":"common_name","value":"MFCD22572672"},{"language":"en","type":"common_name","value":"JackiePhos Pd G3, 95%"},{"language":"en","type":"common_name","value":"JackiePhos Palladacycle, 98%"},{"language":"en","type":"common_name","value":"E81044"}],"cas":"2102544-35-2","id":"cas:2102544-35-2","name":"JackiePhos Pd G3","smiles":"COc1ccc(OC)c(P(c2cc(C(F)(F)F)cc(C(F)(F)F)c2)c2cc(C(F)(F)F)cc(C(F)(F)F)c2)c1-c1c(C(C)C)cc(C(C)C)cc1C(C)C.CS(=O)(=O)O.Nc1ccccc1-c1[c-]cccc1.[Pd]"}
@@ -27418,7 +27418,7 @@
 {"aliases":[{"language":"en","type":"systematic_name","value":"difluoro(morpholin-4-yl)sulfanium tetrafluoroborate"},{"language":"en","type":"common_name","value":"RefChem:902380"},{"language":"en","type":"common_name","value":"687-129-1"},{"language":"en","type":"common_name","value":"Difluoro(morpholino)sulfonium tetrafluoroborate"},{"language":"en","type":"common_name","value":"XtalFluor-M&reg;"},{"language":"en","type":"common_name","value":"Morpholinodifluorosulfinium tetrafluoroborate"},{"language":"en","type":"common_name","value":"MFCD15144878"},{"language":"en","type":"common_name","value":"Difluoro-4-morpholinylsulfonium tetrafluoroborate"},{"language":"en","type":"common_name","value":"Morpho-DAST difluorosulfinium salt"},{"language":"en","type":"common_name","value":"XTALFLUOR-M(R)"},{"language":"en","type":"common_name","value":"C4H8BF6NOS"}],"cas":"63517-33-9","id":"cas:63517-33-9","name":"XtalFluor-M","smiles":"F[B-](F)(F)F.F[S+](F)N1CCOCC1"}
 {"aliases":[{"language":"en","type":"legacy_name","value":"iPrMgCl.LiCl"},{"language":"en","type":"systematic_name","value":"lithium;magnesium;propane;dichloride"}],"cas":"745038-86-2","id":"cas:745038-86-2","name":"Isopropylmagnesium chloride lithium chloride complex","smiles":"C[CH-]C.[Cl-].[Cl-].[Li+].[Mg+2]"}
 {"cas":"75-12-7","id":"cas:75-12-7","name":"Formamide","smiles":"NC=O"}
-{"aliases":[{"language":"en","type":"legacy_name","value":"N-Methyldicyclohexylamin"},{"language":"en","type":"systematic_name","value":"N-cyclohexyl-N-methylcyclohexanamine"},{"language":"en","type":"common_name","value":"N,N-Dicyclohexylmethylamine"},{"language":"en","type":"common_name","value":"Cyclohexanamine, N-cyclohexyl-N-methyl-"},{"language":"en","type":"common_name","value":"Dicyclohexylamine, N-methyl-"},{"language":"en","type":"common_name","value":"methyldicyclohexylamine"},{"language":"en","type":"common_name","value":"HSDB 4370"},{"language":"en","type":"common_name","value":"N-Cyclohexyl-N-methylcyclohexylamine"},{"language":"en","type":"common_name","value":"EINECS 231-453-4"},{"language":"en","type":"common_name","value":"RI95G6J8FF"},{"language":"en","type":"common_name","value":"BRN 2074991"},{"language":"en","type":"common_name","value":"DTXCID4024727"},{"language":"en","type":"common_name","value":"METHYLDICYCLOHEXYLAMINE, N-"},{"language":"en","type":"common_name","value":"N-Methyldicyclohexylamine"},{"type":"database_id","value":"MFCD00014289"},{"type":"abbreviation","value":"Cy2NMe"}],"cas":"7560-83-0","id":"cas:7560-83-0","name":"N-Methyl dicyclohexylamine","smiles":"CN(C1CCCCC1)C1CCCCC1"}
+{"aliases":[{"language":"en","type":"legacy_name","value":"N-Methyldicyclohexylamin"},{"language":"en","type":"systematic_name","value":"N-cyclohexyl-N-methylcyclohexanamine"},{"language":"en","type":"common_name","value":"N,N-Dicyclohexylmethylamine"},{"language":"en","type":"common_name","value":"Cyclohexanamine, N-cyclohexyl-N-methyl-"},{"language":"en","type":"common_name","value":"Dicyclohexylamine, N-methyl-"},{"language":"en","type":"common_name","value":"methyldicyclohexylamine"},{"language":"en","type":"common_name","value":"HSDB 4370"},{"language":"en","type":"common_name","value":"N-Cyclohexyl-N-methylcyclohexylamine"},{"language":"en","type":"common_name","value":"EINECS 231-453-4"},{"language":"en","type":"common_name","value":"RI95G6J8FF"},{"language":"en","type":"common_name","value":"BRN 2074991"},{"language":"en","type":"common_name","value":"DTXCID4024727"},{"language":"en","type":"common_name","value":"METHYLDICYCLOHEXYLAMINE, N-"},{"language":"en","type":"common_name","value":"N-Methyldicyclohexylamine"},{"type":"database_id","value":"MFCD00014289"},{"type":"abbreviation","value":"Cy2NMe"}],"cas":"7560-83-0","id":"cas:7560-83-0","name":"N-Methyl dicyclohexylamine","roles":["base"],"smiles":"CN(C1CCCCC1)C1CCCCC1"}
 {"aliases":[{"language":"en","type":"common_name","value":"(R)-BINAP"},{"language":"en","type":"systematic_name","value":"[1-(2-diphenylphosphanylnaphthalen-1-yl)naphthalen-2-yl]-diphenylphosphane"},{"language":"en","type":"common_name","value":"2,2'-BIS(DIPHENYLPHOSPHINO)-1,1'-BINAPHTHYL"},{"language":"en","type":"common_name","value":"(1,1'-Binaphthalene)-2,2'-diylbis(diphenylphosphine)"},{"language":"en","type":"common_name","value":"970O8508MB"},{"language":"en","type":"common_name","value":"Phosphine, 1,1'-(1,1'-binaphthalene)-2,2'-diylbis(1,1-diphenyl-"},{"language":"en","type":"common_name","value":"RefChem:1079872"},{"language":"en","type":"common_name","value":"DTXCID701020048"},{"language":"en","type":"common_name","value":"(R)-(+)-2,2'-Bis(diphenylphosphino)-1,1'-binaphthyl"},{"language":"en","shared":true,"type":"common_name","value":"BINAP"},{"language":"en","type":"common_name","value":"2,2'-Bis(diphenylphosphino)-1,1'-binaphthalene"}],"cas":"76189-55-4","id":"cas:76189-55-4","name":"(R)-BINAP","smiles":"c1ccc(P(c2ccccc2)c2ccc3ccccc3c2-c2c(P(c3ccccc3)c3ccccc3)ccc3ccccc23)cc1"}
 {"aliases":[{"language":"en","type":"common_name","value":"Dipotassium hydrogen phosphate"},{"language":"en","type":"legacy_name","value":"K2HPO4"},{"language":"en","type":"common_name","value":"DIPOTASSIUM PHOSPHATE"},{"language":"en","type":"common_name","value":"Dibasic potassium phosphate"},{"language":"en","type":"common_name","value":"Phosphoric acid, dipotassium salt"},{"language":"en","type":"common_name","value":"Potassium dibasic phosphate"},{"language":"en","type":"common_name","value":"Dipotassium monophosphate"},{"language":"en","type":"common_name","value":"Potassium monophosphate"},{"language":"en","type":"common_name","value":"Dipotassium orthophosphate"},{"language":"en","type":"common_name","value":"Dipotassium monohydrogen phosphate"},{"language":"en","type":"common_name","value":"Hydrogen dipotassium phosphate"},{"type":"database_id","value":"MFCD00011383"}],"cas":"7758-11-4","id":"cas:7758-11-4","name":"Potassium Phosphate, Dibasic","smiles":"O=P([O-])([O-])O.[K+].[K+]"}
 {"aliases":[{"language":"en","type":"legacy_name","value":"P1-tBu"},{"language":"en","type":"systematic_name","value":"N-[tert-butylimino-bis(dimethylamino)-lambda5-phosphanyl]-N-methylmethanamine"},{"language":"en","type":"common_name","value":"RefChem:369987"},{"language":"en","type":"common_name","value":"DTXCID40351523"},{"language":"en","type":"common_name","value":"tert-Butylimino-tris(dimethylamino)phosphorane"},{"language":"en","type":"common_name","value":"N'''-tert-butyl-N,N,N',N',N'',N''-hexamethylphosphorimidic triamide"},{"language":"en","type":"common_name","value":"Phos- Phasen"},{"language":"en","type":"common_name","value":"SCHEMBL246865"},{"language":"en","type":"common_name","value":"GEO-04829"},{"language":"en","type":"common_name","value":"MFCD00145111"},{"language":"en","type":"common_name","value":"[(tert-butylimino)bis(dimethylamino)-"},{"language":"en","type":"common_name","value":"Phosphazene base P1-t-Bu, >=97.0% (GC)"},{"language":"en","type":"common_name","value":"H55510"}],"cas":"81675-81-2","id":"cas:81675-81-2","name":"Phosphazene base P1-t-Bu","smiles":"CN(C)P(=NC(C)(C)C)(N(C)C)N(C)C"}
@@ -27449,15 +27449,15 @@
 {"aliases":[{"type":"common_name","value":"PEPPSI-IPent"},{"type":"common_name","value":"PEPPSI-IPENT"}],"cas":"1158652-41-5","id":"cas:1158652-41-5","name":"Pd-PEPPSI-IPent","roles":["metal_catalyst"],"smiles":"CCC(CC)c1cccc(C(CC)CC)c1-n1ccn(-c2c(C(CC)CC)cccc2C(CC)CC)[c]1=[Pd]([Cl])[Cl].Clc1cccnc1"}
 {"aliases":[{"type":"common_name","value":"JosiphosSL-J009-1"},{"type":"database_id","value":"MFCD08543435"}],"cas":"158923-11-6","id":"cas:158923-11-6","name":"Josiphos SL-J009-1","roles":["ligand"]}
 {"aliases":[{"type":"abbreviation","value":"P(tBu)(Cy)2"},{"type":"abbreviation","value":"tBuPCy2"}],"cas":"93634-87-8","id":"cas:93634-87-8","name":"tert-Butyldicyclohexylphosphine","roles":["ligand"],"smiles":"CC(C)(C)P(C1CCCCC1)C1CCCCC1"}
-{"aliases":[{"type":"abbreviation","value":"KOPiv"}],"cas":"19455-23-3","id":"cas:19455-23-3","name":"Potassium pivalate","smiles":"CC(C)(C)C(=O)[O-].[K+]"}
+{"aliases":[{"type":"abbreviation","value":"KOPiv"}],"cas":"19455-23-3","id":"cas:19455-23-3","name":"Potassium pivalate","roles":["base","additive"],"smiles":"CC(C)(C)C(=O)[O-].[K+]"}
 {"aliases":[{"type":"trade_name","value":"Brij L23"}],"id":"material:brij-35","name":"Brij 35","roles":["additive"]}
 {"aliases":[{"type":"trade_name","value":"TPGS-750M"}],"cas":"1309573-60-1","id":"cas:1309573-60-1","name":"TPGS-750-M","roles":["additive"]}
-{"aliases":[{"type":"abbreviation","value":"IBX"}],"cas":"64297-64-9","id":"cas:64297-64-9","name":"2-Iodoxybenzoic acid (IBX)","smiles":"C1=CC=C(C(=C1)C(=O)O)I(=O)=O"}
-{"cas":"7757-83-7","id":"cas:7757-83-7","name":"Sodium sulfite","smiles":"[Na+].[Na+].[O-]S([O-])=O"}
-{"aliases":[{"type":"abbreviation","value":"FeCl3"}],"cas":"7705-08-0","id":"cas:7705-08-0","name":"Iron(III) chloride","smiles":"Cl[Fe](Cl)Cl"}
+{"aliases":[{"type":"abbreviation","value":"IBX"}],"cas":"64297-64-9","id":"cas:64297-64-9","name":"2-Iodoxybenzoic acid (IBX)","roles":["oxidant"],"smiles":"C1=CC=C(C(=C1)C(=O)O)I(=O)=O"}
+{"cas":"7757-83-7","id":"cas:7757-83-7","name":"Sodium sulfite","roles":["reductant"],"smiles":"[Na+].[Na+].[O-]S([O-])=O"}
+{"aliases":[{"type":"abbreviation","value":"FeCl3"}],"cas":"7705-08-0","id":"cas:7705-08-0","name":"Iron(III) chloride","roles":["acid","oxidant","metal_catalyst"],"smiles":"Cl[Fe](Cl)Cl"}
 {"aliases":[{"type":"abbreviation","value":"CoCl2"}],"cas":"7646-79-9","id":"cas:7646-79-9","name":"Cobalt(II) chloride","smiles":"Cl[Co]Cl"}
 {"cas":"10544-50-0","id":"cas:10544-50-0","name":"Cyclooctasulfur","smiles":"S1SSSSSSS1"}
-{"cas":"302-01-2","id":"cas:302-01-2","name":"Hydrazine","smiles":"NN"}
+{"cas":"302-01-2","id":"cas:302-01-2","name":"Hydrazine","roles":["nitrogen_source","reductant","deprotecting_agent"],"smiles":"NN"}
 {"cas":"301224-40-8","id":"cas:301224-40-8","name":"Hoveyda-Grubbs second-generation catalyst","roles":["metal_catalyst"]}
 {"aliases":[{"type":"database_id","value":"MFCD00013808"},{"type":"abbreviation","value":"AIBN"}],"cas":"78-67-1","id":"cas:78-67-1","name":"2,2'-Azobis(2-methylpropionitrile)","smiles":"CC(C)(\\N=N\\C(C)(C)C#N)C#N"}
 {"cas":"94928-86-6","id":"cas:94928-86-6","name":"Tris(2-phenylpyridinato)iridium(III)","roles":["metal_catalyst"]}
@@ -27468,7 +27468,7 @@
 {"cas":"21351-79-1","id":"cas:21351-79-1","name":"Cesium hydroxide","smiles":"[OH-].[Cs+]"}
 {"cas":"24650-42-8","id":"cas:24650-42-8","name":"2,2-Dimethoxy-2-phenylacetophenone","smiles":"COC(OC)(C(=O)c1ccccc1)c2ccccc2"}
 {"cas":"17979-81-6","id":"cas:17979-81-6","name":"Sodium triethylborohydride","smiles":"[Na+].[H][B-](CC)(CC)CC"}
-{"cas":"7440-06-4","id":"cas:7440-06-4","name":"Platinum","smiles":"[Pt]"}
+{"cas":"7440-06-4","id":"cas:7440-06-4","name":"Platinum","roles":["metal_catalyst"],"smiles":"[Pt]"}
 {"cas":"12018-79-0","id":"cas:12018-79-0","name":"Copper ferrite (CuFe2O4)"}
 {"cas":"73468-85-6","id":"cas:73468-85-6","name":"Hydroxy(cyclooctadiene)rhodium(I) dimer","roles":["metal_catalyst"]}
 {"cas":"919778-41-9","id":"cas:919778-41-9","name":"(R,R)-(+)-1,2-Bis(tert-butylmethylphosphino)benzene","roles":["ligand"]}
@@ -27481,7 +27481,7 @@
 {"cas":"7428-60-6","id":"cas:7428-60-6","name":"Tris(trimethylsilyl)silanol","smiles":"[Si]([Si](C)(C)C)([Si](C)(C)C)([Si](C)(C)C)O"}
 {"cas":"140853-10-7","id":"cas:140853-10-7","name":"(DHQD)2PHAL","roles":["ligand"],"smiles":"CC[C@H]1CN2CC[C@H]1C[C@@H]2[C@H](C3=C4C=C(C=CC4=NC=C3)OC)OC5=NN=C(C6=CC=CC=C65)O[C@H]([C@H]7C[C@@H]8CCN7C[C@@H]8CC)C9=C1C=C(C=CC1=NC=C9)OC"}
 {"cas":"7631-90-5","id":"cas:7631-90-5","name":"Sodium bisulfite","smiles":"[Na+].OS([O-])=O"}
-{"cas":"7440-09-7","id":"cas:7440-09-7","name":"Potassium","smiles":"[K]"}
+{"cas":"7440-09-7","id":"cas:7440-09-7","name":"Potassium","roles":["reductant"],"smiles":"[K]"}
 {"cas":"56421-82-0","id":"cas:56421-82-0","name":"5-Methyl-2-(3-thienyl)pyridine","smiles":"[s]1cc(cc1)c2ncc(cc2)C"}
 {"cas":"7782-50-5","id":"cas:7782-50-5","name":"Chlorine","smiles":"ClCl"}
 {"cas":"131457-46-0","id":"cas:131457-46-0","name":"(-)-2,2'-Isopropylidenebis[(4S)-4-phenyl-2-oxazoline]","roles":["ligand"],"smiles":"CC(C)(C1=N[C@H](CO1)c2ccccc2)C3=N[C@H](CO3)c4ccccc4"}

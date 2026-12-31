@@ -1,6 +1,6 @@
 {
   "schema_version": "roles.v2",
-  "definition_id": "condition_roles.v2",
+  "definition_id": "condition_roles.v2.1",
   "roles": [
     {"id": "ligand", "priority": 0},
     {"id": "metal_catalyst", "priority": 1},
@@ -12,6 +12,22 @@
     {"id": "additive", "priority": 7},
     {"id": "solvent", "priority": 8},
     {"id": "organo_catalyst", "priority": 9},
-    {"id": "enzyme", "priority": 10}
+    {"id": "enzyme", "priority": 10},
+    {"id": "halogenating_agent", "priority": 11},
+    {"id": "alkylating_agent", "priority": 12},
+    {"id": "acylating_agent", "priority": 13},
+    {"id": "sulfonylating_agent", "priority": 14},
+    {"id": "silylating_agent", "priority": 15},
+    {"id": "borylating_agent", "priority": 16},
+    {"id": "nitrosating_agent", "priority": 17},
+    {"id": "cyanating_agent", "priority": 18},
+    {"id": "nitrogen_source", "priority": 19},
+    {"id": "olefination_agent", "priority": 20},
+    {"id": "organometallic_reagent", "priority": 21},
+    {"id": "radical_initiator", "priority": 22},
+    {"id": "dehydrating_agent", "priority": 23},
+    {"id": "drying_agent", "priority": 24},
+    {"id": "protecting_agent", "priority": 25},
+    {"id": "deprotecting_agent", "priority": 26}
   ]
 }

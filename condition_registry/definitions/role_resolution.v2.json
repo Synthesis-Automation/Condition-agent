@@ -1,9 +1,17 @@
 {
   "schema_version": "2.0",
-  "definition_id": "role_resolution.v2",
+  "definition_id": "role_resolution.v2.1",
   "source_role_preferences": {
     "catalyst_cas": ["metal_catalyst", "organo_catalyst", "enzyme", "ligand"],
-    "reagent_cas": ["base", "acid", "condensation_agent", "oxidant", "reductant", "additive", "ligand", "metal_catalyst", "solvent"],
+    "reagent_cas": [
+      "base", "acid", "condensation_agent", "oxidant", "reductant", "additive",
+      "ligand", "metal_catalyst", "solvent", "organo_catalyst",
+      "halogenating_agent", "alkylating_agent", "acylating_agent",
+      "sulfonylating_agent", "silylating_agent", "borylating_agent",
+      "nitrosating_agent", "cyanating_agent", "nitrogen_source",
+      "olefination_agent", "organometallic_reagent", "radical_initiator",
+      "dehydrating_agent", "drying_agent", "protecting_agent", "deprotecting_agent"
+    ],
     "solvent_cas": ["solvent"]
   },
   "source_role_fallbacks": {},
@@ -29,6 +37,22 @@
     "oxidant": "oxidants",
     "reductant": "reductants",
     "additive": "additives",
-    "solvent": "solvents"
+    "solvent": "solvents",
+    "halogenating_agent": "other_components",
+    "alkylating_agent": "other_components",
+    "acylating_agent": "other_components",
+    "sulfonylating_agent": "other_components",
+    "silylating_agent": "other_components",
+    "borylating_agent": "other_components",
+    "nitrosating_agent": "other_components",
+    "cyanating_agent": "other_components",
+    "nitrogen_source": "other_components",
+    "olefination_agent": "other_components",
+    "organometallic_reagent": "other_components",
+    "radical_initiator": "other_components",
+    "dehydrating_agent": "other_components",
+    "drying_agent": "other_components",
+    "protecting_agent": "other_components",
+    "deprotecting_agent": "other_components"
   }
 }

@@ -7,8 +7,10 @@ from contextlib import closing
 import json
 from pathlib import Path
 import sqlite3
+from tempfile import NamedTemporaryFile
 from threading import RLock
 
+from .breadth import build_breadth
 from .pipeline import (
     HOME,
     PROPOSALS,
@@ -180,6 +182,42 @@ def build(
     return store.publish(snapshot)
 
 
+def export_breadth(
+    board: ReviewBoard,
+    *,
+    output: Path,
+    previous: Path | None = None,
+    references: Path | None = None,
+) -> dict:
+    """Write a local queue atomically and return compact counts for the terminal."""
+    if output.suffix.lower() != ".json":
+        raise ValueError("Choose a JSON file for the breadth report")
+    if output.exists() and (previous is None or not output.samefile(previous)):
+        raise ValueError("Choose a new report path or use this report as --previous")
+    prior = json.loads(previous.read_text(encoding="utf-8-sig")) if previous else None
+    data = build_breadth(board, references=references, previous=prior)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    temp = None
+    try:
+        with NamedTemporaryFile(
+            "w", encoding="utf-8", dir=output.parent, delete=False
+        ) as handle:
+            temp = Path(handle.name)
+            handle.write(encode(data) + "\n")
+        temp.replace(output)
+    finally:
+        if temp is not None:
+            temp.unlink(missing_ok=True)
+    return {
+        **{k: data[k] for k in (
+            "schema_version", "catalog_revision", "all", "core", "task_counts",
+            "candidate_groups", "with_reference",
+        )},
+        "changes": {k: len(v) for k, v in data["changes"].items()},
+        "output": str(output),
+    }
+
+
 def main() -> None:
     """Publish a catalog or inspect local coverage and evidence for the next review."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -195,6 +233,10 @@ def main() -> None:
         "--refreeze", action="store_true", help="Replace the existing evaluation panel"
     )
     commands.add_parser("coverage")
+    breadth = commands.add_parser("breadth", help="Export common material review tasks")
+    breadth.add_argument("--output", type=Path, required=True)
+    breadth.add_argument("--previous", type=Path, help="Compare with a prior breadth report")
+    breadth.add_argument("--references", type=Path, help="Local CAS search evidence in JSONL")
     queue = commands.add_parser("queue")
     for flag in ("scope", "role", "kind", "text"):
         queue.add_argument("--" + flag, default="")
@@ -212,7 +254,10 @@ def main() -> None:
         )
         if board is None:
             raise ValueError("Run python -m reagent_poc.enrich build first.")
-        result = board.queue(**options) if action == "queue" else board.coverage()
+        if action == "breadth":
+            result = export_breadth(board, **options)
+        else:
+            result = board.queue(**options) if action == "queue" else board.coverage()
     except (ValueError, KeyError, TypeError, OSError, sqlite3.Error) as exc:
         parser.error(str(exc))
     print(json.dumps(result, indent=2))

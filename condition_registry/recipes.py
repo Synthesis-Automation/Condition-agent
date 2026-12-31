@@ -182,7 +182,8 @@ def build_resolved_recipe_from_components(
 ) -> ResolvedConditionRecipe:
     """Build a canonical recipe from already resolved, role-aware components."""
     rules = load_role_resolution_rules()
-    bucket_names = tuple(sorted(set(rules["role_buckets"].values())))
+    # Keep the optional catch-all absent from IDs for unaffected recipes.
+    bucket_names = tuple(sorted(set(rules["role_buckets"].values()) - {"other_components"}))
     buckets: Dict[str, list[ResolvedConditionComponent]] = {
         name: [] for name in bucket_names
     }
