@@ -465,7 +465,7 @@ function screenContext(data, params, origin) {
   const activeOnly = data.substance && params.supplier && data.listings.some(e => e.status === 'active_ingredient');
   const qualifier = origin?.inferredIons ? 'The proposed salt grouping in ' + origin.ref + ' remains unconfirmed.'
     : activeOnly ? 'Compare the active ingredient alone. Check the original formulation separately.' : '';
-  const panel = data.hte_options && { options: data.hte_options, name: data.substance.name, qualifier };
+  const panel = data.hte_options && { options: data.hte_options, name: data.substance.name, qualifier, precedents: data.precedents_available };
   return { activeOnly, qualifier, panel };
 }
 

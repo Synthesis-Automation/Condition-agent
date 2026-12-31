@@ -1,6 +1,7 @@
 {
   "schema_version": "screening.v1",
-  "definition_version": "screening.v1@1.1",
+  "definition_version": "screening.v1@1.2",
+  "amide_activation_motifs": ["guanidinium_n_oxide", "phosphonium_oxy", "carbodiimide"],
   "motifs": {
     "condensation_agent": {
       "carbodiimide": "[#6]-N=C=N-[#6]",

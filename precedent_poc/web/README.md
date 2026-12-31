@@ -135,6 +135,13 @@ precedent database.
   and download the current proposal as a CSV. Open the
   [HTE guide](../../reagent_poc/HTE.md) for the selection rules, supplier
   filters and limitations. The chat helper offers `reagents.design_panel(...)`.
+- **Reaction precedents** in the HTE objective list requires the
+  [local reaction index](../../reagent_poc/REACTION_PANELS.md).
+  Enter a reaction SMILES including its product and select **Find supported
+  alternatives**. Inspect each cited observation before exporting CSV.
+  The same proposal is available through `reagents.reaction_panel(...)` or
+  `POST /api/reagents/reaction-panel`. The **Frequency** objective uses Roche
+  well counts and can run without this index.
 - **Compare ligands** opens the Pd panel for a supported free ligand or
   complex. Try `XPhos Pd(crotyl)Cl`, select the Suzuki-Miyaura context with
   `ArB(OH)2` and `ArBr`, then open **Matched wells** under SPhos. The

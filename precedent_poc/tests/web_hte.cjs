@@ -312,6 +312,9 @@ async function run(browser) {
   const exploration = await select('objective', 'exploration');
   assert.ok(exploration.wells.slice(1).every(w => w.strategy === 'diverse'));
   await expect(control('minimum_experiments')).toBeHidden();
+  const frequent = await select('objective', 'frequency');
+  assert.ok(frequent.wells.slice(1).every(w => ['frequent', 'nearest'].includes(w.strategy)));
+  await expect(control('minimum_experiments')).toBeHidden();
   const performance = await select('objective', 'performance');
   assert.equal(performance.minimum_experiments, 5);
   await expect(results.getByLabel('Min. experiments for LC gains')).toHaveValue('5');

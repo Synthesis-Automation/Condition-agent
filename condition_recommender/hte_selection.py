@@ -8,8 +8,8 @@ from types import MappingProxyType
 
 from condition_registry.similarity import morgan_tanimoto
 
-DEFINITION_VERSION = "hte_selection.v1@1.2"
-OBJECTIVES = ("balanced", "performance", "exploration")
+DEFINITION_VERSION = "hte_selection.v1@1.3"
+OBJECTIVES = ("balanced", "performance", "exploration", "frequency")
 _PATH = Path(__file__).with_name("definitions") / "hte_selection.v1.json"
 
 
@@ -34,6 +34,7 @@ def _load_rules(path: Path) -> tuple[Mapping[str, tuple[str, ...]], float, int, 
         or not all(isinstance(s, str) for s in modes["balanced"])
         or sorted(modes["balanced"]) != ["close", "diverse", "matched"]
         or modes["performance"] != ["higher_area", "frequent", "nearest"]
+        or modes["frequency"] != ["frequent", "nearest"]
         or modes["exploration"] != ["diverse"]
         or type(data["minimum_close"]) not in (float, int)
         or not 0 <= data["minimum_close"] < 1
@@ -195,7 +196,7 @@ def select_alternatives(
                     del distance[c]
                 else:
                     distance[c] = min(distance[c], 1 - score)
-            if objective == "performance":
+            if objective in {"performance", "frequency"}:
                 # Restart at the strongest evidence tier for every well.
                 break
     return tuple(picks)

@@ -83,7 +83,7 @@ def test_unchecked_rows_are_distinct_from_absent_supplier_matches(
     tmp_path: Path,
     portfolio: Path,
 ) -> None:
-    inputs = ["unknown", "cas:1798781-99-3", "cas:98327-87-8", "registry-row:27035"]
+    inputs = ["unknown", "cas:1219080-77-9", "cas:98327-87-8", "registry-row:27035"]
     report = enrich_suppliers(inputs, portfolio=portfolio)
     assert [e["status"] for e in report["rows"]] == [
         "unknown_id",

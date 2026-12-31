@@ -6,7 +6,12 @@ names or explore a Pd ligand screen. The Python API and JSON CLI work offline
 from the repository root with RDKit and PyArrow installed. The Roche audit,
 well comparisons and demand extraction use the separate dataset.
 
-The [complete coverage audit](COMPLETE_AUDIT.md) measures all 49,720 identifier
+Use **HTE designer → Reaction precedents** to find alternatives for a
+complete reaction. The [reaction panel guide](REACTION_PANELS.md) covers
+the local build, catalyst structures, original examples and benchmark limits.
+For a Roche solvent screen, **Frequency** prioritizes the most tested options.
+
+The [v0.12 coverage audit](COMPLETE_AUDIT.md) measures all 49,720 identifier
 groups, separates identity from structure coverage, and gives the number of
 references with alternatives and matched evidence in each new role.
 

@@ -16,7 +16,7 @@ from rdkit import Chem
 
 from .similarity import SubstanceProfile, substance_profile
 
-DEFINITION_VERSION = "screening.v1@1.1"
+DEFINITION_VERSION = "screening.v1@1.2"
 REAGENT_ROLES = ("condensation_agent", "oxidant", "reductant", "acid", "additive")
 
 
@@ -24,9 +24,11 @@ REAGENT_ROLES = ("condensation_agent", "oxidant", "reductant", "acid", "additive
 def _motifs() -> dict[str, tuple[tuple[str, Chem.Mol], ...]]:
     """Load the curated reactive motifs once. Never infer a role from a match."""
     data = json.loads((DEFINITIONS_DIR / "screening.v1.json").read_text("utf8"))
-    if (data.get("schema_version") != "screening.v1"
-            or data.get("definition_version") != DEFINITION_VERSION
-            or set(data["motifs"]) != set(REAGENT_ROLES)):
+    if (
+        data.get("schema_version") != "screening.v1"
+        or data.get("definition_version") != DEFINITION_VERSION
+        or set(data["motifs"]) != set(REAGENT_ROLES)
+    ):
         raise ValueError("Incompatible reagent screening definition")
     rules = {}
     for role, motifs in data["motifs"].items():
@@ -42,9 +44,11 @@ def _reagent_boundary(profile: SubstanceProfile, mol: Chem.Mol) -> tuple[str, tu
     """Require an unambiguous reactive motif and preserve form and hydration."""
     if profile.form not in {"neutral", "ionic"}:
         return "unsupported_form", ()
-    matches = [(key, len(mol.GetSubstructMatches(pattern)))
-               for key, pattern in _motifs()[profile.role]
-               if mol.HasSubstructMatch(pattern)]
+    matches = [
+        (key, len(mol.GetSubstructMatches(pattern)))
+        for key, pattern in _motifs()[profile.role]
+        if mol.HasSubstructMatch(pattern)
+    ]
     if len(matches) != 1:
         return "ambiguous_motif" if matches else "unsupported_motif", ()
     waters = sum(part == "O" for part in profile.smiles.split("."))
@@ -188,6 +192,26 @@ def _boundary(profile: SubstanceProfile) -> tuple[str, tuple]:
 def screening_anchor_issue(profile: SubstanceProfile) -> str:
     """Return a stable reason for an unsupported anchor, or an empty string."""
     return _boundary(profile)[0]
+
+
+def coupling_motif(profile: SubstanceProfile) -> str:
+    """Return the single verified activation motif for an unhydrated reagent."""
+    issue, boundary = _boundary(profile)
+    if issue or profile.role != "condensation_agent":
+        return ""
+    _, waters, key, count = boundary
+    if waters or count != 1 or key not in _activation_motifs():
+        return ""
+    return key
+
+
+@lru_cache(maxsize=1)
+def _activation_motifs() -> frozenset[str]:
+    data = json.loads((DEFINITIONS_DIR / "screening.v1.json").read_text("utf8"))
+    keys = data["amide_activation_motifs"]
+    if not keys or not set(keys) <= set(data["motifs"]["condensation_agent"]):
+        raise ValueError("Invalid amide activation motifs")
+    return frozenset(keys)
 
 
 def screening_issue(anchor: SubstanceProfile, candidate: SubstanceProfile) -> str:

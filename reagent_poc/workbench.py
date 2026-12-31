@@ -512,6 +512,17 @@ class ReviewBoard:
             whole_graphs=self._whole_graphs,
         )
 
+    def resolved_materials(self) -> tuple[tuple[str, dict], ...]:
+        """List effective single-material assignments for a derived evidence index."""
+        return tuple(
+            (sid, row)
+            for group in self.tasks.values()
+            for row in group
+            if not row.get("supplemental")
+            for status, sid in (self._effective(row),)
+            if status == "resolved" and sid
+        )
+
     def resolved_groups(self, sid: str) -> tuple[dict, ...]:
         """Return the source groups currently assigned to one whole substance."""
         return tuple(

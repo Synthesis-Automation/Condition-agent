@@ -1,5 +1,8 @@
 # Reagent coverage and screening audit, 30 December 2026
 
+This is the frozen v0.12 baseline. See [reaction panels](REACTION_PANELS.md)
+for the catalyst update and the repeated Roche comparison.
+
 **The registry resolves 4,912,382 of 6,542,556 uses (75.08%).** The previous
 registry resolved 4,885,772 on the same uncapped extraction. The gain of
 26,610 uses covers 118 additional groups. No previously resolved use lost

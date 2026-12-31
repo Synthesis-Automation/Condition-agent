@@ -6,6 +6,7 @@ import csv
 from io import StringIO
 
 from .hte import HtePanel
+from .reaction_panel import ReactionPanel
 
 
 def _cell(value: object) -> object:
@@ -141,6 +142,85 @@ def panel_csv(panel: HtePanel) -> str:
                     else "",
                     context.handles.signature_id if context and context.handles else "",
                     context.schema_version if context else "",
+                ),
+            )
+        )
+    return stream.getvalue()
+
+
+def reaction_panel_csv(panel: ReactionPanel) -> str:
+    """Export the decision and source locators without flattening incompatible outcomes."""
+    stream = StringIO(newline="")
+    writer = csv.writer(stream)
+    writer.writerow(
+        (
+            "Proposed well",
+            "Role",
+            "Material",
+            "Substance ID",
+            "CAS",
+            "Fixed precursor",
+            "Activation motif",
+            "Cross-motif proposal",
+            "Parent groups",
+            "Exact reaction groups",
+            "Near groups",
+            "Example observation IDs",
+            "Selection basis",
+            "General use only (groups)",
+            "General use observation ID",
+            "Frequency fallback enabled",
+            "Supplier evidence",
+            "Reaction SMILES",
+            "Edit signature",
+            "Warnings",
+            "Catalog revision",
+            "Selection rules",
+            "Screening rules",
+            "Schema",
+        )
+    )
+    for well in panel.wells:
+        writer.writerow(
+            map(
+                _cell,
+                (
+                    well.number,
+                    panel.role,
+                    well.material.name,
+                    well.material.substance_id,
+                    well.material.cas,
+                    panel.precursor,
+                    well.motif,
+                    well.cross_motif,
+                    well.parents,
+                    well.exact_parents,
+                    well.near_parents,
+                    " | ".join(e.reported.observation_id for e in well.examples),
+                    "Reference"
+                    if well.number == 1
+                    else (
+                        "General use only"
+                        if well.general_parents
+                        else "Matching reaction"
+                    ),
+                    well.general_parents or "",
+                    well.general_example.observation_id if well.general_example else "",
+                    panel.frequency_fallback,
+                    well.material.supplier_status,
+                    panel.reaction_smiles,
+                    panel.context.signature,
+                    " | ".join(
+                        (
+                            *panel.warnings,
+                            *panel.context.warnings,
+                            *well.material.warnings,
+                        )
+                    ),
+                    panel.revision,
+                    panel.context.version,
+                    panel.screening_version,
+                    panel.schema_version,
                 ),
             )
         )

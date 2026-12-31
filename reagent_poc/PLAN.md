@@ -1,5 +1,8 @@
 # Commercial reagent and catalyst knowledge base
 
+[Reaction panels](REACTION_PANELS.md) document the v0.13–v0.15 catalyst
+structure review, transfer by edited sites and ranking evaluation.
+
 The [v0.7 supplier checks](SUPPLIER_CHECKS.md) now cover the first 40
 pending listings. Use the fixed panel to compare graph coverage and
 keep human approvals separate from source matches.

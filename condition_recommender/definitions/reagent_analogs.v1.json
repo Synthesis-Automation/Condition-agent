@@ -1,0 +1,6 @@
+{
+  "schema_version": "reagent_analogs.v1",
+  "version": "reagent_analogs.v1@1.1",
+  "radius": 3,
+  "near_threshold": 0.5
+}

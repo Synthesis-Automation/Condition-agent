@@ -19,7 +19,8 @@ from .hte import (
     design_panel,
     panel_contexts,
 )
-from .hte_csv import panel_csv
+from .hte_csv import panel_csv, reaction_panel_csv
+from .reaction_panel import reaction_panel
 from .library import ReagentLibrary, source_marker
 from .precedents import reported_uses
 from .products import FORMS, PRODUCTS_PATH, product_changes
@@ -196,6 +197,21 @@ def main() -> None:
     commands.add_parser(
         "panel", help="List seed ligands, registry IDs and exact precatalysts"
     )
+    transfer = commands.add_parser(
+        "reaction-panel", help="Propose a panel supported by matching reaction edits"
+    )
+    transfer.add_argument("query", help="Resolved reference or preformed complex")
+    transfer.add_argument("--reaction-smiles", required=True)
+    transfer.add_argument("--role", choices=ROLES, default="")
+    transfer.add_argument("--precursor", default="")
+    transfer.add_argument("--budget", type=int, default=4)
+    transfer.add_argument(
+        "--frequency-fallback", action="store_true",
+        help="Fill open wells by general use, labelled separately from matching precedents",
+    )
+    transfer.add_argument("--sourcing", choices=SOURCING, default="all")
+    transfer.add_argument("--exclude", action="append", default=[])
+    transfer.add_argument("--csv", type=Path)
     uses = commands.add_parser(
         "precedents", help="Inspect original condition records for one published identity"
     )
@@ -302,7 +318,20 @@ def main() -> None:
         if args.command == "fetch":
             print(fetch_source(args.source))
             return
-        if args.command == "precedents":
+        if args.command == "reaction-panel":
+            proposal = reaction_panel(
+                args.query, args.reaction_smiles, role=args.role, precursor=args.precursor,
+                frequency_fallback=args.frequency_fallback,
+                budget=args.budget, sourcing=args.sourcing, exclude=tuple(args.exclude),
+            )
+            if args.csv:
+                if args.csv.suffix.lower() != ".csv" or args.csv.exists():
+                    raise ValueError("Provide a new .csv file for the reaction panel.")
+                args.csv.parent.mkdir(parents=True, exist_ok=True)
+                with args.csv.open("x", encoding="utf-8-sig", newline="") as output:
+                    output.write(reaction_panel_csv(proposal))
+            result = asdict(proposal)
+        elif args.command == "precedents":
             result = asdict(reported_uses(args.query, reactant=args.reactant, limit=args.limit))
         elif args.command == "record":
             result = _record(args)

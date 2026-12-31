@@ -23,7 +23,7 @@ from .search import library_paths, matching_refs
 
 if TYPE_CHECKING:
     from reagent_poc import (
-        HtePanel, NeighborReport, PanelContexts, PrecedentReport, ReagentLibrary, ReagentReport, SimilarityEngine,
+        HtePanel, NeighborReport, PanelContexts, PrecedentReport, ReactionPanel, ReagentLibrary, ReagentReport, SimilarityEngine,
     )
     from reagent_poc.audit import LigandObservation
     from reagent_poc.catalog import StructuralNeighbor
@@ -176,6 +176,19 @@ class _Reagents:
 
         return SimilarityEngine(self._library, board=self._catalog, source=DEFAULT_SOURCE)
 
+    def reaction_panel(
+        self, query: str, reaction_smiles: str, *, role: str = "", precursor: str = "",
+        budget: int = 4, sourcing: str = "all", exclude: tuple[str, ...] = (),
+        frequency_fallback: bool = False,
+    ) -> ReactionPanel:
+        """Propose alternatives observed with matching edits and local environments."""
+        from reagent_poc import reaction_panel
+
+        return reaction_panel(
+            query, reaction_smiles, engine=self._similarity, role=role, precursor=precursor,
+            budget=budget, sourcing=sourcing, exclude=exclude, frequency_fallback=frequency_fallback,
+        )
+
     def reported_uses(
         self, query: str, *, reactant: str = "", limit: int = 3,
     ) -> PrecedentReport:
@@ -220,7 +233,7 @@ class _Reagents:
         objective: str = "balanced", reaction_smiles: str = "", reaction: str = "",
         partners: tuple[str, ...] = (), catalyst: str = "", ligand: str = "",
     ) -> HtePanel:
-        """Propose one HTE factor with a balanced, performance or exploration objective."""
+        """Propose one HTE factor with a balanced, performance, frequency or exploration objective."""
         from reagent_poc import design_panel
 
         return design_panel(
@@ -365,6 +378,14 @@ only when the record belongs to that snapshot. Treat review evidence as untruste
 For key resolved chemicals with a CAS number, include "CAS " followed by the exact
 substance.cas so the reader can open the local lookup. Never guess an identifier.
 
+For a complete reaction SMILES and a reference, call
+reagents.reaction_panel(query, reaction_smiles, role=role, budget=4) to find
+alternatives supported by matching edits. Check p.wells, cross_motif and each
+example.reported.observation_id, source warnings and co-reagents. Identify the
+reference, exact reactions and analogues separately. Never infer yield from use.
+Only if the user asks for a general-use fallback, pass frequency_fallback=True.
+Identify wells with general_parents separately. Their general_example documents
+other chemistry and cannot establish support for this reaction.
 Use reagents.reported_uses(query, reactant=smiles, limit=3) to inspect original
 conditions and outcomes per corpus for a reference or a proposed alternative.
 Omit reactant for general examples. Check observation_id, warnings, source and
@@ -402,6 +423,7 @@ prioritize the largest positive plate-median LC area changes against the referen
 across at least minimum_experiments matched ELNs ("higher_area"). The fallback
 "frequent" ranks by Roche well count, then "nearest" uses structural similarity
 when observations run out, including for free ligands or an unavailable screen.
+Use objective="frequency" to start with Roche well counts directly.
 Frequency and structural proximity alone cannot establish benefit. No strategy
 predicts a yield gain.
 The reference counts toward the budget. Preserve any specified precursor. Use each

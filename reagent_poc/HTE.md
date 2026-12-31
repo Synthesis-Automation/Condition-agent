@@ -7,6 +7,11 @@ Keep every other condition fixed. Each row is a proposal for chemist review.
 The tool does not specify amounts, create a robot procedure, check stock or
 verify compatibility with a particular reaction.
 
+Choose [Reaction precedents](REACTION_PANELS.md) to retrieve original
+reports for a bond change across four Precedent Lab corpora. This separate
+mode requires a complete reaction SMILES. The Roche filters, readouts and
+selection rules below apply to the four ordinary panel objectives.
+
 ## Additional roles in v0.12
 
 Use `condensation_agent` for coupling reagents. These and additives have
@@ -103,6 +108,7 @@ all context arguments.
 | --- | --- | --- |
 | **Balanced** (default) | Start a first screen | Alternate between a close structure, an experimentally matched option and a diverse structure. Skip unavailable strategies. |
 | **Performance** | Follow up historical improvements over a reference | Rank positive matched LC area changes first. Then use Roche well counts, then structural similarity. Each fallback has its own label. |
+| **Frequency** | Use options common in Roche screens | Rank by observed well count in the selected context, then use structural proximity for remaining places. |
 | **Exploration** | Cover more structural space | At each step choose the alternative farthest from its nearest earlier pick, including the reference. |
 
 Switching objectives keeps the budget, exclusions, precursor and supplier
@@ -171,6 +177,7 @@ python -m reagent_poc hte XPhos --precursor 'Pd(crotyl)Cl' --exclude SPhos
 python -m reagent_poc hte XPhos --published --sourcing supported --csv xphos-review.csv
 python -m reagent_poc hte K2CO3 --role base --budget 4
 python -m reagent_poc hte THF --objective performance --minimum-experiments 5 --budget 4
+python -m reagent_poc hte THF --objective frequency --budget 4
 python -m reagent_poc hte THF --objective exploration --budget 4
 ```
 
@@ -212,7 +219,7 @@ copy `catalyst` and `ligand` from one of that choice's `systems`. Supply the
 same reaction SMILES to both requests if the graph should constrain the panel.
 
 `POST /api/reagents/lookup` returns `hte_options.objectives` for a usable
-reference. Use `balanced`, `performance` or `exploration` in the same
+reference. Use `balanced`, `performance`, `frequency` or `exploration` in the same
 `objective` argument in Python, in chat or in the web request.
 The session-protected `POST /api/reagents/hte` accepts a JSON request such as
 
@@ -278,7 +285,7 @@ short of the requested sourcing level.
 **Fill the budget.** The [versioned selector](../condition_recommender/definitions/hte_selection.v1.json)
 uses the strategies below. Balanced cycles through the first three.
 Exploration repeats Diverse. Performance exhausts Higher LC area, then
-Frequent use, then Nearest structure.
+Frequent use, then Nearest structure. Frequency uses the last two strategies.
 
 | Strategy | Decision |
 | --- | --- |
@@ -364,7 +371,7 @@ eligible choices. These came from 56 experiments.
 | Balanced | 82.8% | 68.6% | 0.88 | 0.939 |
 | Performance | 82.6% | 66.9% | 1.10 | 0.938 |
 | Exploration | 74.2% | 66.3% | 1.56 | 0.958 |
-| Three most frequent | 87.4% | 68.7% | 0.69 | 0.929 |
+| Frequency (three most frequent) | 87.4% | 68.7% | 0.69 | 0.929 |
 | Three closest structures | 69.5% | 61.9% | 1.95 | 0.909 |
 
 The replay held out entire experiments in five folds. For each fold it

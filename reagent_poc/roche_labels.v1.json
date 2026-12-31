@@ -12,6 +12,24 @@
   },
   "forms": [
     {
+      "id": "cas:1798782-15-6",
+      "ligand": "tBuBrettPhos",
+      "ligand_id": "cas:1160861-53-9",
+      "precursor": "Pd(allyl)OTf"
+    },
+    {
+      "id": "cas:1651823-59-4",
+      "ligand": "CataCXiumA",
+      "ligand_id": "cas:321921-71-5",
+      "precursor": "Pd G3"
+    },
+    {
+      "id": "cas:1702311-34-9",
+      "ligand": "JosiphosSL-J009-1",
+      "ligand_id": "cas:158923-11-6",
+      "precursor": "Pd G3"
+    },
+    {
       "id": "cas:2703751-81-7",
       "ligand": "CataCXiumA",
       "ligand_id": "cas:321921-71-5",

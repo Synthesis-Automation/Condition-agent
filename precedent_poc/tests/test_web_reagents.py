@@ -62,7 +62,7 @@ def test_optional_dependency_is_lazy_and_all_methods_require_the_token(
     ) as browser:
         for endpoint in (
             "lookup", "products", "search", "ligand", "compare", "neighbors", "hte",
-            "hte-contexts", "precedents",
+            "hte-contexts", "precedents", "reaction-panel",
         ):
             assert browser.post(_PREFIX + endpoint, json={}).status_code == 403
         assert not attempts
@@ -84,6 +84,8 @@ def test_request_validation_and_no_filesystem_controls(client: TestClient) -> No
         ("search", {"text": "Pd", "offset": -1}),
         ("neighbors", {"query": "K2CO3", "source": "other.parquet"}),
         ("neighbors", {"query": "THF", "limit": 26}),
+        ("reaction-panel", {"query": "THF", "reaction_smiles": "CC>>CC", "index_path": "other"}),
+        ("reaction-panel", {"query": "THF", "reaction_smiles": " "}),
         ("precedents", {"query": "THF", "data": "untrusted"}),
         ("precedents", {"query": "THF", "limit": 100}),
         ("neighbors", {"query": "THF", "linked_only": "yes"}),
@@ -157,7 +159,7 @@ def test_lookup_uses_resolved_identities_and_illustrates_registered_graphs(
     assert free["substance"]["name"] == free["panel_ligand"] == "XPhos"
     assert free["similarity_roles"] == ["ligand"]
     assert "Pd(crotyl)Cl" in free["hte_options"]["precursors"]
-    assert set(free["hte_options"]["objectives"]) == {"balanced", "exploration", "performance"}
+    assert set(free["hte_options"]["objectives"]) == {"balanced", "exploration", "performance", "frequency"}
     assert not free["hte_options"]["locked_precursor"]
     assert free["svg"].startswith("<svg")
     complex_ = _post(
@@ -292,7 +294,8 @@ def test_hte_returns_only_actual_materials_and_labels_ligand_drawings(
     assert data["objective"] == "balanced" and data["schema_version"] == "reagent_hte.v1"
     assert not data["source_sha256"]
     assert data["unfilled"] == 4 and len(data["wells"]) == 4
-    assert data["wells"][0]["svg_kind"] == "ligand"
+    assert data["wells"][0]["svg_kind"] == "material"
+    assert "[Pd]" in data["wells"][0]["material"]["smiles"]
     assert all(w["svg"].startswith("<svg") for w in data["wells"])
     rows = list(csv.DictReader(io.StringIO(data["csv"])))
     assert {row["Objective"] for row in rows} == {"balanced"}
@@ -302,7 +305,7 @@ def test_hte_returns_only_actual_materials_and_labels_ligand_drawings(
     assert base["wells"][0]["svg_kind"] == "material"
     assert base["exclude"] == ["cas:534-17-8"]
     assert all(w["material"]["substance_id"] not in base["exclude"] for w in base["wells"])
-    for objective, strategy in (("exploration", "diverse"), ("performance", "nearest")):
+    for objective, strategy in (("exploration", "diverse"), ("performance", "nearest"), ("frequency", "nearest")):
         panel = _post(
             client, "hte", query="XPhos Pd(crotyl)Cl", budget=8,
             sourcing="linked", objective=objective,

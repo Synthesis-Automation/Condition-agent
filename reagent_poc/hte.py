@@ -10,6 +10,7 @@ from condition_registry import get_registry
 from condition_registry.identity import MaterialIdentity
 from condition_registry.screening import (
     DEFINITION_VERSION as SCREENING_VERSION,
+    coupling_motif,
     screening_anchor_issue,
     screening_issue,
 )
@@ -269,6 +270,8 @@ def _pool(
     forms: dict[tuple[str, str], CatalystForm],
     exclude: set[str],
     counts: Counter[str],
+    *,
+    amide_transfer: bool = False,
 ) -> Iterator[_Entry]:
     """Apply constraints before any fingerprint or screen comparisons."""
     for axis in engine.role_candidates(profile.role, reference.axis.substance_id):
@@ -281,7 +284,12 @@ def _pool(
             counts["excluded"] += 1
             continue
         other = substance_profile(axis.smiles, profile.role)
-        issue = _axis_issue(axis, other) or screening_issue(profile, other)
+        issue = _axis_issue(axis, other)
+        if not issue:
+            if amide_transfer and coupling_motif(profile):
+                issue = "" if coupling_motif(other) else "unsupported_activation_motif"
+            else:
+                issue = screening_issue(profile, other)
         if issue:
             counts[issue] += 1
             continue

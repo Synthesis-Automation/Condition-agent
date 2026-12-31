@@ -12,6 +12,7 @@ const strategy = {
 const methods = {
   balanced: 'Mix close structures, candidates with matched measurements and diverse alternatives.',
   performance: 'Historical LC area gains come first. Frequent use and structural similarity are fallback criteria with no proven benefit.',
+  frequency: 'Prioritize Roche well counts within the selected context. Use structural proximity for remaining slots. Well counts describe historical use.',
   exploration: 'Maximize structural diversity by choosing the material farthest from its nearest earlier pick.',
 };
 const sources = { all: 'All eligible materials', supported: 'Linked or corroborated', linked: 'Linked products only' };
@@ -117,12 +118,13 @@ function reactionContext(query, actions, update) {
   return { node, read };
 }
 
-export function hteView({ name, options, qualifier, role, sourcing = 'all', minimum = 3 }, actions) {
+export function hteView({ name, options, qualifier, precedents, role, sourcing = 'all', minimum = 3 }, actions) {
   const { query, roles, precursors, locked_precursor: locked } = options;
   const axis = select('role', Object.fromEntries(roles.map(r => [r, roleName(r)])), role || roles[0]);
   if (roles.length > 1 && !role) axis.add(new Option('Choose role', '', true, true), 0);
   const precursor = select('precursor', { '': 'Free ligand', ...Object.fromEntries(precursors.map(p => [p, p])) }, locked);
   const choices = options.objectives.map(key => [key, key[0].toUpperCase() + key.slice(1)]);
+  if (precedents) choices.push(['precedents', 'Reaction precedents']);
   const objective = select('objective', Object.fromEntries(choices), 'balanced');
   const budget = Object.assign(el('input'), { name: 'budget', type: 'number', required: true, min: 1, max: 96, value: 8 });
   const supplier = select('sourcing', sources, sourcing);
@@ -141,7 +143,19 @@ export function hteView({ name, options, qualifier, role, sourcing = 'all', mini
   const excluded = new Map(), restore = row(), results = el('div', 'rg-hte-results');
   results.setAttribute('aria-live', 'polite');
   const context = reactionContext(query, actions, update);
-  const node = el('div', 'rg-section', title, qualifier ? warning(qualifier) : '', controls, context.node, restore, results);
+  const reaction = Object.assign(el('input'), {
+    name: 'precedent_reaction', placeholder: 'Reactants>>product', spellcheck: false, maxLength: 4096,
+  });
+  const apply = button('Find supported alternatives', 'filter', () => update(apply), 'secondary');
+  const fallback = Object.assign(el('input'), { name: 'frequency_fallback', type: 'checkbox' });
+  fallback.onchange = () => update(fallback);
+  const transfer = el('div', 'rg-section', hint('Search verified bond changes in literature, USPTO-Condition, CbyD and HiTEA.'),
+    el('label', 'check', fallback, 'Fill open wells by general use when reaction matches run out'),
+    el('div', 'rg-order', el('label', '', 'Reaction SMILES', reaction), apply));
+  reaction.oninput = () => update(reaction);
+  reaction.onkeydown = event => { if (event.key === 'Enter') apply.click(); };
+  let submitted = '';
+  const node = el('div', 'rg-section', title, qualifier ? warning(qualifier) : '', controls, context.node, transfer, restore, results);
 
   function exclude(material) {
     excluded.set(material.substance_id, material.name);
@@ -161,9 +175,14 @@ export function hteView({ name, options, qualifier, role, sourcing = 'all', mini
       if (excluded.size > 1) restore.append(button('Restore all', '', () => { excluded.clear(); update(); }, 'secondary'));
     }
     const form = axis.value === 'ligand' ? locked || precursor.value : '';
+    const byReaction = objective.value === 'precedents';
+    context.node.hidden = byReaction;
+    transfer.hidden = !byReaction;
     const filter = context.read(axis.value, form);
+    if (changed === objective && byReaction && !reaction.value) reaction.value = filter?.reaction_smiles || '';
+    if (changed === apply) submitted = reaction.value.trim();
     precursor.parentNode.hidden = axis.value !== 'ligand' || !!locked || !precursors.length;
-    threshold.hidden = !axis.value || graphOnly(axis.value) || objective.value === 'exploration' || (axis.value === 'ligand' && !form);
+    threshold.hidden = byReaction || !axis.value || graphOnly(axis.value) || ['exploration', 'frequency'].includes(objective.value) || (axis.value === 'ligand' && !form);
     threshold.firstChild.textContent = objective.value === 'performance'
       ? 'Min. experiments for LC gains' : 'Min. experiments for matched picks';
     if (!axis.value) {
@@ -172,6 +191,23 @@ export function hteView({ name, options, qualifier, role, sourcing = 'all', mini
     }
     if (!budget.validity.valid) {
       results.replaceChildren(warning('Enter a whole number from 1 to 96 wells, including the reference.'));
+      return;
+    }
+    if (byReaction) {
+      apply.disabled = !reaction.value.trim();
+      if (!submitted || reaction.value.trim() !== submitted) {
+        results.replaceChildren(hint('Enter a complete reaction and choose Find supported alternatives.'));
+        return;
+      }
+      const params = { query, role: axis.value, reaction_smiles: submitted, precursor: form,
+        frequency_fallback: fallback.checked,
+        budget: budget.valueAsNumber, sourcing: supplier.value, exclude: [...excluded.keys()] };
+      const run = () => actions.renderInto(results, () => actions.request('reaction-panel', params),
+        data => precedentPanel(data, actions, exclude));
+      if (changed === budget) {
+        results.replaceChildren();
+        timer = setTimeout(run, 250);
+      } else run();
       return;
     }
     if (!filter) {
@@ -199,6 +235,49 @@ export function hteView({ name, options, qualifier, role, sourcing = 'all', mini
   budget.oninput = () => update(budget);
   update();
   return node;
+}
+
+function precedentPanel(data, actions, exclude) {
+  const view = el('section', 'rg-section',
+    row(el('h3', '', data.wells.length + ' of ' + data.budget + ' wells'),
+      button('Download CSV', 'download', () => download({ ...data, objective: 'precedents' }), 'secondary')),
+    hint('Exact reactions first, then source groups with similar sites, then similarity-weighted support. Each source group gets one vote.'),
+    el('details', '', el('summary', '', 'Matched bond changes and graph checks'),
+      ...data.context.anchors.map(a => el('p', 'mono', a)), ...data.context.warnings.map(warning),
+      ...Object.entries(data.exclusions).map(([k, n]) => hint(n + ' · ' + k.replaceAll('_', ' ')))));
+  for (const well of data.wells) {
+    const m = well.material;
+    const title = row(el('strong', '', well.number === 1 ? '1 · Reference' : 'Well ' + well.number),
+      button(m.name, '', () => actions.lookup(m.substance_id), 'rg-chip'));
+    if (well.number > 1) title.append(button('Exclude', 'close', () => exclude(m), 'secondary'));
+    const block = el('article', 'rg-item', title,
+      hint([m.cas, m.supplier_status, well.motif.replaceAll('_', ' ')].filter(Boolean).join(' · ')),
+      hint(well.parents + ' source groups · ' + well.exact_parents + ' exact · ' +
+        well.near_parents + ' with local similarity ≥ ' + data.near_threshold.toFixed(2)),
+      ...m.warnings.map(warning));
+    if (well.cross_motif) block.append(warning('Different activation chemistry. Review the full recipe.'));
+    if (well.general_parents) block.append(warning('General use only · ' + well.general_parents +
+      ' source groups for other reactions. No matching reaction precedent.'));
+    const examples = well.general_example ? [{ reported: well.general_example }] : well.examples;
+    for (const ex of examples) {
+      const r = ex.reported;
+      const outcome = r.outcomes.map(o => [o.outcome_type, o.value ?? o.raw_value, o.unit].filter(x => x != null).join(' ')).join(' · ');
+      const record = el('details', '', el('summary', '',
+        well.general_example ? 'Example from other chemistry' :
+          ex.corpus.replaceAll('_', ' ') + ' · ' + (ex.exact_reaction ? 'Exact reaction' : 'Local similarity ' + ex.similarity.toFixed(2))),
+        hint(r.reference || r.source_record_id), el('p', 'mono', r.reaction_smiles),
+        hint('Reported components · ' + r.conditions.components.map(c =>
+          c.identifiers.map(i => i.value).join(' / ') || 'unknown').join(' + ')),
+        hint(outcome || 'No reported outcome'), ...r.warnings.map(warning),
+        el('p', 'mono', r.observation_id),
+        el('details', '', el('summary', '', 'Original conditions and outcomes'),
+          el('p', 'mono', JSON.stringify({ conditions: r.conditions, outcomes: r.outcomes }, null, 2))));
+      block.append(record);
+    }
+    view.append(block);
+  }
+  view.append(...data.warnings.map(warning));
+  return view;
 }
 
 function download(data) {

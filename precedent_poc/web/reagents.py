@@ -75,13 +75,21 @@ class _HteContexts(_Body):
     reaction_smiles: str = Field(default="", max_length=4096, pattern=r"^$|\S")
 
 
+class _ReactionPanel(_HteContexts):
+    frequency_fallback: bool = False
+    reaction_smiles: str = Field(min_length=1, max_length=4096, pattern=r"\S")
+    budget: int = Field(default=4, ge=1, le=96)
+    sourcing: str = "all"
+    exclude: list[str] = Field(default_factory=list, max_length=200)
+
+
 class _Hte(_HteContexts):
     reaction: str = Field(default="", pattern=r"^$|\S")
     partners: list[str] = Field(default_factory=list, min_length=2, max_length=2)
     catalyst: str = Field(default="", pattern=r"^$|\S")
     ligand: str = Field(default="", pattern=r"^$|\S")
     budget: int = Field(default=8, ge=1, le=96)
-    objective: Literal["balanced", "performance", "exploration"] = "balanced"
+    objective: Literal["balanced", "performance", "exploration", "frequency"] = "balanced"
     sourcing: str = "all"
     minimum_experiments: int = Field(default=3, ge=1)
     exclude: list[str] = Field(default_factory=list, max_length=200)
@@ -363,6 +371,15 @@ def reagent_router(review_home: Path | None = None) -> APIRouter:
                 data.domain.ligand_observation(report, other)
             )
         return result
+
+    @router.post("/reaction-panel")
+    def reaction_panel(payload: _ReactionPanel) -> dict:
+        data = session()
+        proposal = data.domain.reaction_panel(
+            engine=data.comparisons(), exclude=tuple(payload.exclude),
+            **payload.model_dump(exclude={"exclude"}),
+        )
+        return {**asdict(proposal), "csv": data.domain.reaction_panel_csv(proposal)}
 
     @router.post("/hte-contexts")
     def hte_contexts(payload: _HteContexts) -> dict:
