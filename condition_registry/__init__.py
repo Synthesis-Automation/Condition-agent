@@ -8,10 +8,13 @@ from .api import (
     resolve_substance_id,
 )
 from .contextual_roles import resolve_contextual_component
+from .material_forms import FormComponent, MaterialForm, get_material_forms
 from .identity import (
     IdentityResolver,
     MaterialIdentity,
     NameDecision,
+    PairedName,
+    get_paired_names,
     make_name_decision,
     read_name_decisions,
 )
@@ -88,7 +91,12 @@ from .validation import validate_registry
 __all__ = [
     "IdentityResolver",
     "MaterialIdentity",
+    "FormComponent",
+    "MaterialForm",
+    "get_material_forms",
     "NameDecision",
+    "PairedName",
+    "get_paired_names",
     "make_name_decision",
     "read_name_decisions",
     "ContextualRoleAssignment",

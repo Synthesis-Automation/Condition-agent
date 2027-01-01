@@ -11,6 +11,7 @@ from tempfile import NamedTemporaryFile
 from threading import RLock
 
 from .breadth import build_breadth
+from .demand import DATA
 from .pipeline import (
     HOME,
     PROPOSALS,
@@ -182,20 +183,14 @@ def build(
     return store.publish(snapshot)
 
 
-def export_breadth(
-    board: ReviewBoard,
-    *,
-    output: Path,
-    previous: Path | None = None,
-    references: Path | None = None,
-) -> dict:
-    """Write a local queue atomically and return compact counts for the terminal."""
+def _check_path(output: Path, previous: Path | None = None) -> None:
     if output.suffix.lower() != ".json":
-        raise ValueError("Choose a JSON file for the breadth report")
+        raise ValueError("Choose a JSON file for the report")
     if output.exists() and (previous is None or not output.samefile(previous)):
-        raise ValueError("Choose a new report path or use this report as --previous")
-    prior = json.loads(previous.read_text(encoding="utf-8-sig")) if previous else None
-    data = build_breadth(board, references=references, previous=prior)
+        raise ValueError("Choose a new report path")
+
+
+def _write_report(output: Path, data: dict) -> None:
     output.parent.mkdir(parents=True, exist_ok=True)
     temp = None
     try:
@@ -208,14 +203,42 @@ def export_breadth(
     finally:
         if temp is not None:
             temp.unlink(missing_ok=True)
-    return {
+
+
+def export_breadth(
+    board: ReviewBoard,
+    *,
+    output: Path,
+    previous: Path | None = None,
+    references: Path | None = None,
+    record_data: Path | None = None,
+    roles: bool = False,
+) -> dict:
+    """Write a local queue atomically and return compact counts for the terminal."""
+    _check_path(output, previous)
+    prior = json.loads(previous.read_text(encoding="utf-8-sig")) if previous else None
+    data = build_breadth(
+        board, references=references, previous=prior, record_data=record_data, roles=roles,
+    )
+    _write_report(output, data)
+    summary = {
         **{k: data[k] for k in (
             "schema_version", "catalog_revision", "all", "core", "task_counts",
             "candidate_groups", "with_reference",
         )},
         "changes": {k: len(v) for k, v in data["changes"].items()},
+        "reference_audit": {
+            k: v for k, v in data["reference_audit"].items() if k != "checks"
+        },
         "output": str(output),
     }
+    if roles:
+        summary["role_coverage"] = data["role_coverage"]["all"]
+    if record_data is not None:
+        summary["record_totals"] = data["record_coverage"]["totals"]
+        if roles:
+            summary["record_roles"] = data["record_coverage"]["role_counts"]
+    return summary
 
 
 def main() -> None:
@@ -236,7 +259,24 @@ def main() -> None:
     breadth = commands.add_parser("breadth", help="Export common material review tasks")
     breadth.add_argument("--output", type=Path, required=True)
     breadth.add_argument("--previous", type=Path, help="Compare with a prior breadth report")
-    breadth.add_argument("--references", type=Path, help="Local CAS search evidence in JSONL")
+    breadth.add_argument("--references", type=Path, help="Local CAS and MDL search evidence in JSONL")
+    breadth.add_argument(
+        "--roles", action="store_true",
+        help="Audit unique, ambiguous and conflicting role choices for graph-bearing identities",
+    )
+    breadth.add_argument(
+        "--records", type=Path, nargs="?", const=DATA, dest="record_data", metavar="DATA_DIR",
+        help="Replay original wells and observations to measure complete records and task impact",
+    )
+    contributors = commands.add_parser(
+        "contributors", help="Compare contributing reactants with reported conditions"
+    )
+    contributors.add_argument("--output", type=Path, required=True)
+    contributors.add_argument("--data", type=Path, default=DATA)
+    contributors.add_argument(
+        "--substance-id", action="append", dest="substance_ids", default=[],
+        help="Inspect a registry ID instead of the default panel. Repeat for several IDs.",
+    )
     queue = commands.add_parser("queue")
     for flag in ("scope", "role", "kind", "text"):
         queue.add_argument("--" + flag, default="")
@@ -256,6 +296,19 @@ def main() -> None:
             raise ValueError("Run python -m reagent_poc.enrich build first.")
         if action == "breadth":
             result = export_breadth(board, **options)
+        elif action == "contributors":
+            from .contributors import build_contributors
+
+            output = options["output"]
+            _check_path(output)
+            report = build_contributors(
+                board, data=options["data"], substance_ids=tuple(options["substance_ids"])
+            )
+            _write_report(output, report)
+            result = {
+                "schema_version": report["schema_version"], "catalog_revision": board.revision,
+                "summary": report["summary"], "output": str(output),
+            }
         else:
             result = board.queue(**options) if action == "queue" else board.coverage()
     except (ValueError, KeyError, TypeError, OSError, sqlite3.Error) as exc:

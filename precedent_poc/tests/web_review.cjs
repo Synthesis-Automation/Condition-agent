@@ -72,7 +72,12 @@ async function run(browser) {
     item('Demo ID', 'identifier', { warnings: ['CHARGED_FRAGMENT_CHECK_WHOLE_FORM'] }),
     item('Demo product', 'product', { ...target, in_panel: true, offers: [lead], proposed_product: proposal }),
     item('Demo covered', 'covered', { ...target, in_panel: true, state: 'accepted' }),
-    item('Demo partial', 'identifier', { status: 'partial', occurrences: 15 }),
+    item('Demo partial', 'identifier', { status: 'partial', occurrences: 15,
+      reported_form: { name: 'Sodium hydroxide in water', kind: 'solution', sources: [],
+        components: [{ kind: 'solute', name: 'Sodium hydroxide', substance_id: 'cas:1310-73-2' }],
+        component_claims: [{ value: 'MFCD00003548', candidates: ['cas:1310-73-2'] }],
+        caution: 'Concentration unspecified.' },
+      warnings: ['FORM_EVIDENCE_ONLY'] }),
     ...Array.from({ length: 4 }, (_, i) => item('Extra ' + i, 'name')),
   ];
   const revision = () => 'test-revision-' + decisions.length;
@@ -87,6 +92,9 @@ async function run(browser) {
         ['patent-routes', 'expanded-conditions'].map(key =>
           ({ scope: key, sha256: key + '-hash', occurrences: 0, included: 0, groups: 0, returned_groups: 0 })) : [])],
       fields: [{ scope, role, occurrences: 110, labels: 11, resolved: 80, components: 2, linked: 3, review: 28 }],
+      corpus_fields: [{ scope, role, corpus: 'demo_corpus', labels: 11, occurrences: 110,
+        resolved_groups: 9, resolved: 80, graph_groups: 8, graph_uses: 69, graph_role_groups: 7,
+        graph_role_uses: 55, form_uses: 15, form_component_uses: 12 }],
       totals: { pending: 10 - decisions.length, accepted: 0, rejected: 0, corrected: 0, materials: 2,
         linked: 1, proposed: 1, matched: 2, missing_graph: 0, with_any_evidence: 2 },
       panel: [{ role, materials: 2, linked: 1, proposed: 1, matched: 2, missing_graph: 0 }], catalog_size: 37,
@@ -133,13 +141,22 @@ async function run(browser) {
     await expect(input('state')).toHaveValue('pending');
     await expect(gapHint).toBeVisible();
     await expect(at('.rv-choice')).toHaveCount(8);
-    await expect(at('.rv-choice strong')).toContainText(['Demo alternatives', 'Demo partial', 'Demo conflict', 'Demo alias']);
+    await expect(at('.rv-choice strong')).toContainText([
+      'Demo alternatives', 'Sodium hydroxide in water', 'Demo conflict', 'Demo alias'
+    ]);
     await expect(at('.rv-list')).not.toContainText('Demo ID');
     await expect(at('.rv-list')).not.toContainText('Demo product');
     await expect(at('.rv-detail h3').first()).toHaveText('Demo alternatives');
   };
   await page.goto(base + '/#gaps');
   await checkGaps();
+  await at('.rv-choice').filter({ hasText: 'Sodium hydroxide in water' }).click();
+  await expect(at('.rv-detail')).toContainText('Sodium hydroxide in water');
+  await expect(at('.rv-detail')).toContainText('MFCD00003548');
+  await expect(at('.rv-detail')).toContainText('Product unconfirmed');
+  await expect(at('.rv-detail')).not.toContainText('FORM_EVIDENCE_ONLY');
+  await fits(320);
+  await fits(1366);
   await at('.rv-choice').filter({ hasText: 'Demo conflict' }).click();
   await action('Check recorded identifiers').click();
   await expect(input('mfcd')).toHaveValue('MFCD00012453');
@@ -164,6 +181,13 @@ async function run(browser) {
   await expect(root).toContainText('110 of 140');
   await expect(root).toContainText('2 panel materials have at least one source');
   await expect(root).toContainText('72.7% single identity · 80 of 110 uses · 2 component lists · 28 unresolved uses');
+  await root.getByText('Identity, structure and role by corpus').click();
+  await expect(at('.rv-corpus')).toContainText('Reported form in 15 uses');
+  await expect(at('.rv-corpus')).toContainText('12 have a separate identifier for a component');
+  await expect(at('.rv-corpus .rv-rate')).toHaveCount(6);
+  await expect(at('.rv-corpus .rv-rate').last()).toContainText('50.0% · 55');
+  await fits(320);
+  await fits(1366);
   await expect(root.getByText('Inferred salt candidates')).toHaveCount(0);
   await expect(root).toContainText('1 of 5 materials');
   await action('On hold · 1').click();

@@ -25,7 +25,7 @@ class SourceGraphReview:
 def _holds() -> tuple[
     dict[tuple[str, str], dict],
     dict[tuple[str, str], dict],
-    dict[str, SourceGraphReview],
+    dict[tuple[str, str], SourceGraphReview],
 ]:
     data = json.loads(
         Path(__file__).with_name("graph_checks.v1.json").read_text("utf-8")
@@ -33,6 +33,14 @@ def _holds() -> tuple[
     if data["version"] != "graph_checks.1":
         raise ValueError("Unsupported graph checks")
     holds = {}
+    for entry in data["missing_graphs"]:
+        key = entry["sid"], ""
+        if (
+            key in holds or not entry["sid"] or not entry["reason"].strip()
+            or not entry["source"].startswith("https://")
+        ):
+            raise ValueError("Invalid or repeated missing graph caution")
+        holds[key] = entry
     for entry in data["checks"]:
         molecule = Chem.MolFromSmiles(entry["held_smiles"])
         if (
@@ -54,26 +62,42 @@ def _holds() -> tuple[
     reviews = {}
     for row in data["source_reviews"]:
         graph = normalize_smiles(row["smiles"])
+        scopes = row.get("single_claim_scopes")
         if (
             not graph
-            or graph in reviews
             or not row["title"].strip()
             or not row["reason"].strip()
             or not row["sources"]
             or not all(url.startswith("https://") for url in row["sources"])
+            or (
+                "single_claim_scopes" in row
+                and (
+                    not isinstance(scopes, list) or not scopes
+                    or not all(isinstance(s, str) and s and s == s.strip() for s in scopes)
+                )
+            )
         ):
             raise ValueError("Invalid or repeated source graph review")
-        reviews[graph] = SourceGraphReview(
+        review = SourceGraphReview(
             row["title"], row["reason"], tuple(row["sources"])
         )
+        for scope in scopes or ("",):
+            if (scope, graph) in reviews:
+                raise ValueError("Repeated source graph review")
+            reviews[scope, graph] = review
     return holds, names, reviews
 
 
 @lru_cache(maxsize=16384)
-def source_graph_review(smiles: str) -> SourceGraphReview | None:
-    """Match only the entire reported graph, preserving connectivity and ions."""
+def source_graph_review(
+    smiles: str, *, single_claim_scope: str = "",
+) -> SourceGraphReview | None:
+    """Apply whole-graph holds and, for bare source drawings, dataset cautions."""
     graph = normalize_smiles(smiles)
-    return _holds()[2].get(graph) if graph else None
+    if not graph:
+        return None
+    reviews = _holds()[2]
+    return reviews.get(("", graph)) or reviews.get((single_claim_scope, graph))
 
 
 def identity_conflict(sid: str, name: str) -> dict | None:
@@ -92,6 +116,9 @@ def hold_evidence(
         return hold["conflict"], tuple(
             hold[k] for k in ("url", "conflict_url") if k in hold
         )
+    if not smiles and (sid, "") in _holds()[0]:
+        entry = _holds()[0][sid, ""]
+        return entry["reason"], (entry["source"],)
     if smiles and graph_warning(sid, smiles) == "DISPUTED_REGISTRY_GRAPH":
         entry = _holds()[0][sid, Chem.MolToSmiles(Chem.MolFromSmiles(smiles))]
         return entry["reason"], (entry["source"],)
@@ -102,7 +129,7 @@ def hold_evidence(
 def graph_warning(sid: str, smiles: str | None) -> str:
     """Check only the supplied record, allowing a later corrected graph to be used."""
     if not smiles:
-        return ""
+        return "INCOMPLETE_REGISTRY_GRAPH" if (sid, "") in _holds()[0] else ""
     mol = Chem.MolFromSmiles(smiles)
     if mol is None or Chem.GetFormalCharge(mol) != 0:
         return "INCOMPLETE_REGISTRY_GRAPH"

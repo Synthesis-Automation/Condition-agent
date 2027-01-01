@@ -123,6 +123,22 @@ export function graphReview(review, source) {
   return el('div', 'rg-warning', el('strong', '', review.title), el('p', '', review.reason), row(...links));
 }
 
+export function reportedForm(form, source) {
+  const links = form.sources.map((url, i) => source(url, 'Reference ' + (i + 1)));
+  const title = [form.name, form.concentration, form.loading].filter(Boolean).join(' · ');
+  const parts = form.components.map(c => {
+    const ids = (form.component_claims || []).filter(claim =>
+      claim.candidates.includes(c.substance_id)).map(claim => claim.value);
+    return tag([human(c.kind), c.name, ...ids].join(' · '));
+  });
+  const conflicts = (form.conflicting_claims || []).map(c => c.value);
+  return el('div', 'rg-warning', el('strong', '', title),
+    el('p', '', 'Reported ' + human(form.kind) + ' · Product unconfirmed'),
+    conflicts.length ? el('p', '', 'These identifiers disagree with the reported composition. ' +
+      conflicts.join(', ')) : '',
+    parts.length ? row(...parts) : '', el('p', '', form.caution), row(...links));
+}
+
 function mixedFields(report, snapshots, actions) {
   const mixed = report.mixed_ions;
   const supported = mixed.corroborated_uses + mixed.whole_graph_uses;
@@ -303,7 +319,9 @@ function coverage({ sources, fields, corpus_fields = [], totals, panel, catalog_
       if (breakdown.length) data.append(fold('Identity, structure and role by corpus',
         hint('Each group has one set of reported identifiers. Graph counts require a unique, balanced registry structure. A possible role describes a capability. Its use in this experiment still needs evidence.'),
         ...breakdown.map(f => el('div', 'rv-line rv-corpus',
-          el('span', '', el('strong', '', human(f.role)), hint(f.corpus.replaceAll('_', ' '))),
+          el('span', '', el('strong', '', human(f.role)), hint(f.corpus.replaceAll('_', ' ')),
+            f.form_uses ? hint('Reported form in ' + count(f.form_uses) + ' uses. ' +
+              count(f.form_component_uses || 0) + ' have a separate identifier for a component.') : ''),
           fraction('Groups resolved', f.resolved_groups, f.labels),
           fraction('Uses resolved', f.resolved, f.occurrences),
           fraction('Groups with graph', f.graph_groups, f.labels),
@@ -450,7 +468,7 @@ function queue(data, params, actions) {
       };
       for (const item of items) {
         const trigger = button('', '', () => select(item, trigger, true), 'rv-choice');
-        const title = item.name || item.source_review?.title || item.label;
+        const title = item.name || item.reported_form?.name || item.source_review?.title || item.label;
         trigger.append(row(tag(filters.kind === 'gaps' || item.kind === 'name' ? human(item.status) : taskTitle(item),
           item.kind === 'conflict' || item.status === 'ambiguous'), hint(human(item.role))),
           el('strong', '', title),
@@ -507,8 +525,10 @@ function itemView(item, revision, actions, saved, reload) {
   if (item.examples.length) info.append(fold('Source examples · ' + item.examples.length,
     ...item.examples.map(example => el('p', 'mono', example))));
   if (item.source_review) info.append(graphReview(item.source_review, actions.source));
+  if (item.reported_form) info.append(reportedForm(item.reported_form, actions.source));
   for (const note of item.warnings) {
     if (item.source_review && note === 'SOURCE_GRAPH_REVIEW') continue;
+    if (item.reported_form && ['FORM_EVIDENCE_ONLY', 'FORM_COMPONENT_CONFLICT'].includes(note)) continue;
     info.append(el('p', 'rg-warning', actions.cautions[note] || human(note)));
   }
   if (item.bound_examples?.length) {

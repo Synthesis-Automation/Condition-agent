@@ -7,8 +7,12 @@ import json
 import re
 from dataclasses import asdict, dataclass
 from datetime import date
+from functools import lru_cache
 from pathlib import Path
 from typing import Iterable, Mapping
+from urllib.parse import urlsplit
+
+from rdkit import Chem
 
 from .api import get_registry
 from .models import Substance
@@ -104,6 +108,58 @@ def read_name_decisions(path: Path) -> tuple[NameDecision, ...]:
     return tuple(result)
 
 
+PAIRED_NAMES = Path(__file__).with_name("definitions") / "paired_names.v1.json"
+
+
+@dataclass(frozen=True)
+class PairedName:
+    """Require one exact whole drawing, by default the target's primary graph."""
+
+    scope: str
+    label: str
+    substance_id: str
+    target_hash: str
+    reason: str
+    source: str
+    alternate_smiles: str | None = None
+
+    def __post_init__(self) -> None:
+        if any(
+            not isinstance(v, str) or not v or v != v.strip()
+            for key, v in asdict(self).items()
+            if key != "alternate_smiles" or v is not None
+        ):
+            raise ValueError("Paired name fields must be nonempty trimmed strings")
+        url = urlsplit(self.source)
+        if (
+            url.scheme != "https" or not url.hostname or url.username is not None
+            or any(c.isspace() for c in self.source)
+            or not re.fullmatch(r"[a-f0-9]{64}", self.target_hash)
+        ):
+            raise ValueError("Invalid source or target hash for paired name")
+
+
+def load_paired_names(path: Path = PAIRED_NAMES) -> tuple[PairedName, ...]:
+    """Load declarative evidence. IdentityResolver validates all targets on use."""
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if (
+        not isinstance(data, dict) or set(data) != {"schema_version", "names"}
+        or data["schema_version"] != "paired_names.v1"
+        or not isinstance(data["names"], list) or not data["names"]
+    ):
+        raise ValueError("Invalid paired name definitions")
+    try:
+        return tuple(PairedName(**row) for row in data["names"])
+    except TypeError as exc:
+        raise ValueError("Invalid paired name fields") from exc
+
+
+@lru_cache(maxsize=1)
+def get_paired_names() -> tuple[PairedName, ...]:
+    """Return the packaged rules for datasets that opt into source-specific evidence."""
+    return load_paired_names()
+
+
 @dataclass(frozen=True)
 class IdentityClaim:
     """An independent lookup, preserving its original spelling and candidates."""
@@ -127,6 +183,7 @@ class MaterialIdentity:
     decisions: tuple[NameDecision, ...] = ()
     warnings: tuple[str, ...] = ()
     schema_version: str = "condition_identity.v1"
+    paired_name: PairedName | None = None
 
 
 class IdentityResolver:
@@ -138,6 +195,7 @@ class IdentityResolver:
         *,
         registry: ConditionRegistry | None = None,
         source_names: Mapping[tuple[str, str], str] | None = None,
+        paired_names: Iterable[PairedName] = (),
     ) -> None:
         self.registry = registry or get_registry()
         self._source_names = dict(source_names or {})
@@ -145,6 +203,27 @@ class IdentityResolver:
             if not scope.strip() or not label.strip() or label != label.strip():
                 raise ValueError("Source names need a scope and an exact trimmed label")
             _require_substance(self.registry, target)
+        self._pairs: dict[tuple[str, str], tuple[PairedName, str]] = {}
+        for rule in paired_names:
+            key = rule.scope, rule.label
+            target = _require_substance(self.registry, rule.substance_id)
+            graph = normalize_smiles(target.smiles or "")
+            alternate = normalize_smiles(rule.alternate_smiles) if rule.alternate_smiles else None
+            # A second depiction must already be an independently indexed,
+            # unique whole-graph identifier for the same substance. Never
+            # repair, strip or reassemble an incoming drawing to match it.
+            if (
+                key in self._source_names or key in self._pairs
+                or not graph or _target_hash(target) != rule.target_hash
+                or (rule.alternate_smiles and (not alternate or alternate == graph))
+                or any(
+                    Chem.GetFormalCharge(Chem.MolFromSmiles(drawing)) != 0
+                    or self._claim("smiles", drawing).candidates != (rule.substance_id,)
+                    for drawing in (graph, alternate) if drawing
+                )
+            ):
+                raise ValueError(f"Stale, ambiguous or repeated paired name {key}")
+            self._pairs[key] = rule, alternate or graph
         self._by_label: dict[tuple[str, str], list[NameDecision]] = {}
         for row in decisions:
             _require_substance(self.registry, row.substance_id)
@@ -208,6 +287,14 @@ class IdentityResolver:
             claims += (
                 IdentityClaim("source_name", name, "resolved", (target_id,), scope),
             )
+        paired = None
+        if smiles and (pair := self._pairs.get(key)):
+            rule, expected = pair
+            if normalize_smiles(smiles) == expected:
+                paired = rule
+                claims += (
+                    IdentityClaim("source_name", name, "resolved", (rule.substance_id,), scope),
+                )
         decisions = tuple(self._by_label.get(key, ()))
         rejected = set()
         stale = False
@@ -280,4 +367,5 @@ class IdentityResolver:
             suggestions,
             decisions,
             tuple(warnings),
+            paired_name=paired,
         )

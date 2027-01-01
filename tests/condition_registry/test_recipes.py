@@ -81,6 +81,59 @@ def test_platinum_identity_does_not_infer_a_role_from_the_source_column() -> Non
     assert "REGISTRY_IDENTITY_WITHOUT_ROLE" in recipe.warnings
 
 
+def test_phase_transfer_is_possible_without_forcing_an_additive_into_catalysts() -> None:
+    generic = resolve_contextual_component("TBAB", source_field="reagent_cas")
+    assert generic.role_status == "ambiguous" and generic.primary_role is None
+    assert {r.role_id for r in generic.roles} == {"phase_transfer_catalyst", "additive"}
+    catalyst = build_resolved_recipe({"catalyst_cas": ("1643-19-2",)})
+    component, = catalyst.catalysts
+    assert component.primary_role == "phase_transfer_catalyst"
+    assert component.substance_id == generic.substance_id
+    assert "curated_role_capability" in component.roles[0].evidence
+    for hint, expected in (("additive", "additive"), ("catalyst", "phase_transfer_catalyst")):
+        selected = resolve_contextual_component(
+            "TBAB", source_field="addition", source_role_hint=hint,
+        )
+        assert selected.primary_role == expected
+    held = resolve_contextual_component(
+        "TBAB", source_field="ligand", source_role_hint="ligand",
+    )
+    assert held.role_status == "conflicting" and held.primary_role is None
+
+
+def test_transfer_capability_is_retained_and_incompatible_source_stays_open() -> None:
+    recipe = build_resolved_recipe({"reagent_cas": ("74-88-4",)})
+    component, = recipe.other_components
+    assert component.primary_role == "alkylating_agent"
+    assert "curated_role_capability" in component.roles[0].evidence
+    assert not recipe.catalysts and not recipe.additives
+    for label in ("MeI", "methyl iodide", "iodomethane"):
+        named = resolve_contextual_component(
+            label, source_field="reagent", identifier_type="name"
+        )
+        assert named.primary_role == component.primary_role
+        assert named.substance_id == component.substance_id
+    conflict = build_resolved_recipe({"catalyst_cas": ("74-88-4",)})
+    held, = conflict.other_components
+    assert held.role_status == "conflicting" and held.primary_role is None
+    assert "SOURCE_ROLE_CONFLICT" in conflict.warnings and not conflict.catalysts
+
+
+def test_ambiguous_capabilities_and_precursor_are_not_forced_into_recipe_roles() -> None:
+    reagent = resolve_contextual_component("NBS", source_field="reagent", identifier_type="name")
+    assert reagent.role_status == "ambiguous" and reagent.primary_role is None
+    assert {r.role_id for r in reagent.roles} == {"oxidant", "halogenating_agent"}
+    salt = resolve_contextual_component(
+        "IPr.HCl", source_field="ligand", identifier_type="name", source_role_hint="ligand"
+    )
+    assert salt.identity_status == "resolved" and salt.role_status == "conflicting"
+    assert salt.primary_role is None
+    assert [r.role_id for r in salt.roles] == ["ligand_precursor"]
+    explicit = build_resolved_recipe({"reagent_cas": ("250285-32-6",)})
+    assert explicit.other_components[0].primary_role == "ligand_precursor"
+    assert not explicit.ligands
+
+
 def test_unresolved_identity_is_retained_in_other_components() -> None:
     recipe = build_resolved_recipe(
         {"catalyst_cas": ("9999999-99-5",)},

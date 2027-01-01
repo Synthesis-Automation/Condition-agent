@@ -349,15 +349,20 @@ eligible positive matched change for 14 of 29 complex references, 18 of 51
 base references and 32 of 59 solvent references. For all 81 free-ligand
 references, the Roche data could support no free-ligand outcome comparisons.
 
-The [review holds](graph_checks.v1.json) apply to the exact disputed registry
-records. The [CAS entry for 52364-71-3](https://echa.europa.eu/substance-information/-/substanceinfo/100.052.597)
+These historical results used [review holds](graph_checks.v1.json) on the
+disputed registry records. The [CAS entry for 52364-71-3](https://echa.europa.eu/substance-information/-/substanceinfo/100.052.597)
 and its graph describe a carbonitrile, while the
 [MeO-BIPHEP ligand](https://onlinelibrary.wiley.com/doi/abs/10.1002/hlca.19910740215)
 is a diphosphine. Holding this record removed one free-ligand reference that
 had no eligible alternatives. The [2-methylpiperidine listing](https://www.sigmaaldrich.com/US/en/product/aldrich/m72803)
-also conflicts with the nitrogen-free registry drawing for CAS 109-05-7.
-That drawing already failed the base check. Neither record is used to
-suggest alternatives or infer the user's intended structure.
+also conflicted with the nitrogen-free registry drawing for CAS 109-05-7.
+That drawing already failed the base check.
+
+The [later registry review](BREADTH.md) corrected the 2-methylpiperidine
+graph and retained the carbonitrile under its own name, without a ligand
+role. MeO-BIPHEP stereoisomers remain separate identities awaiting adequate
+axial stereochemistry. The historical benchmark above has not been rerun
+as an independent evaluation.
 
 ## Four-well retrospective check
 

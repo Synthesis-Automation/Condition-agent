@@ -69,9 +69,11 @@ def test_free_panel_is_unique_deterministic_and_excludable(offline):
     )
     assert len({w.material.substance_id for w in p.wells}) == 8
     assert {w.strategy for w in p.wells} == {"reference", "close", "diverse"}
-    assert p.wells[1].material.name == "RuPhos"
+    assert p.wells[1].material.name == "EPhos"
+    assert p.wells[1].material.substance_id == "cas:2118959-55-8"
     assert all(w.behavior is None and w.ligand is None for w in p.wells)
-    revised = design_panel("XPhos", engine=offline, exclude=("RuPhos",))
+    revised = design_panel("XPhos", engine=offline, exclude=("EPhos",))
+    assert revised.wells[1].material.name == "RuPhos"
     assert revised.exclude == (p.wells[1].material.substance_id,)
     assert revised.exclusions["excluded"] == 1
     assert len(revised.wells) == 8
@@ -98,10 +100,10 @@ def test_exclude_complex_or_bound_ligand_by_resolved_identity(offline):
         ("THF", dict(role="base")),
         ("TMEDA", {}),
         ("BINAP", {}),
-        ("CyMPhos", {}),
+        ("cas:229184-98-9", {}),
         ("S-BINAP", {}),
         ("AmPhos Pd(crotyl)Cl", {}),
-        ("cas:594-09-2", {}),
+        ("cas:528814-26-8", {}),
         ("K2CO3", dict(exclude=("BINAP",))),
         ("THF", dict(exclude=("THF",))),
         ("XPhos Pd G2", dict(exclude=("XPhos",))),
@@ -121,17 +123,36 @@ def test_bad_request_never_relaxes_constraints(query, kwargs, offline):
 
 @pytest.mark.parametrize(
     "label, cas",
-    [("MeO-BIPHEP", "52364-71-3"), ("2-Methylpiperidine", "109-05-7")],
+    [("(R)-MeO-BIPHEP", "133545-16-1"), ("(S)-MeO-BIPHEP", "133545-17-2")],
 )
-def test_disputed_structures_are_withheld_by_name_and_identifier(label, cas, offline):
+def test_unspecified_axial_structures_are_withheld_by_name_and_id(label, cas, offline):
     for query in (label, cas, "cas:" + cas):
         report = offline.library.lookup(query)
-        assert "DISPUTED_REGISTRY_GRAPH" in report.warnings
+        assert "INCOMPLETE_REGISTRY_GRAPH" in report.warnings
         assert report.substance.caution and report.substance.sources
         assert not report.substance.smiles
         assert hte_options(report, offline.library) is None
         with pytest.raises(ValueError, match="undisputed"):
             design_panel(query, engine=offline)
+
+
+def test_repaired_base_and_removed_phosphine_identity(offline):
+    from reagent_poc.graph_checks import graph_warning
+
+    assert graph_warning("cas:109-05-7", "OC(=O)CCCC(=O)O") == "DISPUTED_REGISTRY_GRAPH"
+    assert graph_warning("cas:594-09-2", "C#CC(CCC(=O)O)N") == "DISPUTED_REGISTRY_GRAPH"
+    phosphine = offline.library.lookup("cas:594-09-2")
+    assert phosphine.substance.smiles == "CP(C)C"
+    assert "ligand" in hte_options(phosphine, offline.library).roles
+    for query in ("2-Methylpiperidine", "109-05-7", "cas:109-05-7"):
+        report = offline.library.lookup(query)
+        assert report.substance.smiles == "CC1CCCCN1"
+        assert "base" in report.substance.possible_roles
+        assert "DISPUTED_REGISTRY_GRAPH" not in report.warnings
+    nitrile = offline.library.lookup("52364-71-3")
+    assert "ligand" not in nitrile.substance.possible_roles
+    assert hte_options(nitrile, offline.library) is None
+    assert offline.library.lookup("MeO-BIPHEP", cas="52364-71-3").status == "conflict"
 
 
 def test_base_and_solvent_compatibility_before_diversity(offline):

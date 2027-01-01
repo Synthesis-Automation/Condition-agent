@@ -1760,7 +1760,7 @@
     {
       "supplier": "TCI",
       "code": "C0119",
-      "name": "1,1---Carbonyldiimidazole",
+      "name": "1,1'-Carbonyldiimidazole",
       "cas": "530-62-1",
       "url": "https://www.tcichemicals.com/US/en/p/C0119",
       "as_of": "2026-12-26",
@@ -1950,7 +1950,7 @@
     {
       "supplier": "TCI",
       "code": "I0089",
-      "name": "amyl nitrite",
+      "name": "Isoamyl nitrite",
       "cas": "110-46-3",
       "url": "https://www.tcichemicals.com/US/en/p/I0089",
       "as_of": "2026-12-26",
@@ -2110,10 +2110,10 @@
     {
       "supplier": "TCI",
       "code": "D2045",
-      "name": "Dess--artin periodinane",
+      "name": "Dess-Martin Periodinane",
       "cas": "87413-09-0",
       "url": "https://www.tcichemicals.com/US/en/p/D2045",
-      "as_of": "2026-12-26",
+      "as_of": "2027-01-01",
       "form": "substance",
       "details": "Solid Dess-Martin periodinane, purity over 95%."
     },
@@ -2820,10 +2820,10 @@
     {
       "supplier": "Sigma-Aldrich",
       "code": "230235",
-      "name": "Diphenylphosphoryl chloride",
+      "name": "Diphenylphosphinic chloride",
       "cas": "1499-21-4",
       "url": "https://www.sigmaaldrich.com/US/en/product/aldrich/230235",
-      "as_of": "2026-12-26",
+      "as_of": "2027-01-01",
       "form": "substance",
       "details": "Liquid diphenylphosphinic chloride, 98%."
     },

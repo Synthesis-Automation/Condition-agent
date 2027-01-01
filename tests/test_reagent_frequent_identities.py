@@ -1,6 +1,8 @@
 """High-use graph collisions, study-specific labels, and repeated source claims."""
 
 import pytest
+from rdkit import Chem
+from rdkit.Chem.rdMolDescriptors import CalcMolFormula
 
 from condition_registry import IdentityResolver, make_name_decision
 from reagent_poc.library import ROCHE_SCOPE, ReagentLibrary
@@ -89,7 +91,11 @@ def test_dichlorinated_donor_is_neither_salt_nor_precatalyst(
     assert library.lookup("IPENT Cl").substance is None
     donor = library.lookup("IPENT Cl", scope=ROCHE_SCOPE)
     assert donor.substance.substance_id == "material:ipent-cl"
-    assert not donor.substance.cas and not donor.substance.smiles
+    assert not donor.substance.cas
+    mol = Chem.MolFromSmiles(donor.substance.smiles)
+    assert CalcMolFormula(mol) == "C35H50Cl2N2"
+    assert len(Chem.GetMolFrags(mol)) == 1
+    assert all(a.GetDegree() == 1 for a in mol.GetAtoms() if a.GetSymbol() == "Cl")
     assert (
         library.lookup("IPENT Cl", scope=ROCHE_SCOPE, cas="1157867-61-2").status
         == "conflict"

@@ -18,9 +18,11 @@ from condition_registry.identity import (
     IdentityResolver,
     MaterialIdentity,
     NameDecision,
+    get_paired_names,
     read_name_decisions,
 )
 from condition_registry.normalization import normalize_chemical_name
+from condition_registry.material_forms import MaterialForm, get_material_forms
 
 from .catalog import load_catalog
 from .graph_checks import (
@@ -131,6 +133,7 @@ class ReagentReport:
     reviews_version: str
     schema_version: str = "reagent_lookup.v1"
     source_review: SourceGraphReview | None = None
+    reported_form: MaterialForm | None = None
 
 
 def _chemical(identity: str) -> Chemical:
@@ -146,7 +149,7 @@ def _chemical(identity: str) -> Chemical:
         substance.cas,
         None if graph_warning(identity, substance.smiles) else substance.smiles,
         tuple(role.role_id for role in substance.roles),
-        _sources().get(identity, ()) + evidence,
+        tuple(dict.fromkeys(_sources().get(identity, ()) + evidence)),
         tuple(
             identifier.value
             for identifier in substance.identifiers
@@ -208,19 +211,20 @@ def _roche_definitions() -> tuple[dict[tuple[str, str], str], tuple[CatalystForm
 
 def _forms(listings: tuple[Listing, ...]) -> tuple[CatalystForm, ...]:
     panel = load_catalog()
+    scoped_names, roche_forms = _roche_definitions()
     panel_ids = {item.name: item.substance_id for item in panel.ligands}
     forms = {}
     for ligand in panel.ligands:
         for precursor, name in ligand.forms:
             forms[name] = CatalystForm(
                 name,
-                _identifier(name),
+                scoped_names.get((ROCHE_SCOPE, name)) or _identifier(name),
                 ligand.name,
                 ligand.substance_id,
                 precursor,
                 panel.version,
             )
-    for form in _roche_definitions()[1]:
+    for form in roche_forms:
         if form.name in forms or any(
             f.substance_id == form.substance_id for f in forms.values()
         ):
@@ -277,7 +281,7 @@ class ReagentLibrary:
         if any(source_marker(row.scope, row.label) for row in decisions):
             raise ValueError("A source control or missing label cannot become an alias")
         self.resolver = IdentityResolver(
-            decisions, source_names=_roche_definitions()[0]
+            decisions, source_names=_roche_definitions()[0], paired_names=get_paired_names()
         )
         self.listings = load_products(products)
         keys = {(e.product.supplier.casefold(), e.product.code) for e in self.listings}
@@ -289,6 +293,7 @@ class ReagentLibrary:
             self.listings += (entry,)
             keys.add(key)
         self.forms = _forms(self.listings)
+        self.material_forms = get_material_forms()
         self.registry_version = condition_registry_definition_versions()[
             "substances.v2.jsonl"
         ]
@@ -300,6 +305,7 @@ class ReagentLibrary:
             "sha256:"
             + hashlib.sha256(
                 Path(__file__).with_name("roche_labels.v1.json").read_bytes()
+                + condition_registry_definition_versions()["paired_names.v1.json"].encode()
                 + json.dumps([asdict(d) for d in decisions], sort_keys=True).encode()
             ).hexdigest()
         )
@@ -526,7 +532,10 @@ class ReagentLibrary:
         identity, listings, warnings = self._identity(
             query, scope=scope, supplier=supplier, cas=cas, smiles=smiles, mfcd=mfcd
         )
-        review = source_graph_review(smiles) if smiles else None
+        review = None
+        if smiles:
+            standalone = len(identity.claims) == 1 and identity.claims[0].kind == "smiles"
+            review = source_graph_review(smiles, single_claim_scope=scope if standalone else "")
         if review:
             warnings.append("SOURCE_GRAPH_REVIEW")
             if identity.status not in {"conflict", "invalid_identifier"}:
@@ -556,6 +565,17 @@ class ReagentLibrary:
                 warnings.append("RATIO_AND_PREMIX_UNKNOWN")
                 if any("PRODUCT_CONFLICT" in c.warnings for c in components):
                     warnings.append("PRODUCT_CONFLICT")
+        reported_form = None if supplier else self.material_forms.match(identity, scope)
+        if reported_form and not sid:
+            warnings.append("FORM_EVIDENCE_ONLY")
+            if reported_form.conflicting_claims:
+                status = "conflict"
+                warnings.append("FORM_COMPONENT_CONFLICT")
+            elif status == "unresolved":
+                status = "review"
+        if scope != ROCHE_SCOPE and (ROCHE_SCOPE, literal) in _roche_definitions()[0]:
+            # A Roche spelling cannot establish a relationship outside Roche.
+            literal = ""
         bound, alternatives = self._relationships(sid, literal)
         if bound:
             warnings.append("BOUND_LIGAND_IS_NOT_AN_EXTRA_ADDITION")
@@ -592,4 +612,5 @@ class ReagentLibrary:
             self.product_version,
             self.reviews_version,
             source_review=review,
+            reported_form=reported_form,
         )

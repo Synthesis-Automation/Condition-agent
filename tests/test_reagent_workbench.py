@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from reagent_poc import ReagentLibrary
+from reagent_poc.breadth import build_breadth
 from reagent_poc.enrich import CatalogStore, StaleReview, build
 from reagent_poc.graph_checks import graph_warning, identity_conflict
 from reagent_poc.pipeline import BENCHMARK, benchmark_panel, compile_catalog, digest
@@ -117,6 +118,25 @@ def test_grouped_demand_coverage_and_no_fragment_promotion(store: CatalogStore) 
         assert not item["substance_id"]
     assert board.library.lookup(smiles="[Na+].[Cl-]").status != "invalid_identifier"
     assert board.library.lookup("EtOH", smiles="CO").status == "conflict"
+
+
+def test_breadth_applies_scoped_review_to_every_reported_field(store: CatalogStore) -> None:
+    board = store.current()
+    before = build_breadth(board)
+    tasks = [
+        t["task_id"] for t in before["tasks"]
+        if t["groups"][0]["label"] == "review_label"
+    ]
+    assert len(tasks) == 2
+    store.decide(**_decision(
+        board, _choose(board, "review_label"), "correct", substance_id="cas:64-17-5"
+    ))
+    current = store.current()
+    replay = build_breadth(current, previous=before)
+    assert replay["catalog_revision"] == current.revision
+    assert sorted(tasks) == replay["changes"]["left_queue"]
+    assert replay["all"]["complete"] == before["all"]["complete"] + 10
+    assert replay["all"]["uses"] == before["all"]["uses"]
 
 
 def test_replay_preserves_scoped_review_and_detects_concurrent_changes(

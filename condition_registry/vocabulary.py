@@ -12,6 +12,8 @@ from .loader import load_role_definitions
 
 _DEFINITION_DIR = Path(__file__).with_name("definitions")
 _ACTIVE_DEFINITION_NAMES = {
+    "material_forms.v1.json",
+    "paired_names.v1.json",
     "quantity_consistency.v1.json",
     "quantity_normalization.v1.json",
     "recipe_templates.v1.json",

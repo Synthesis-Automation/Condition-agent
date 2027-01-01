@@ -1,23 +1,26 @@
 {
   "schema_version": "2.0",
-  "definition_id": "role_resolution.v2.1",
+  "definition_id": "role_resolution.v2.3",
   "source_role_preferences": {
-    "catalyst_cas": ["metal_catalyst", "organo_catalyst", "enzyme", "ligand"],
+    "catalyst_cas": ["metal_catalyst", "organo_catalyst", "phase_transfer_catalyst", "enzyme", "ligand", "ligand_precursor"],
     "reagent_cas": [
       "base", "acid", "condensation_agent", "oxidant", "reductant", "additive",
-      "ligand", "metal_catalyst", "solvent", "organo_catalyst",
+      "ligand", "metal_catalyst", "solvent", "organo_catalyst", "phase_transfer_catalyst",
       "halogenating_agent", "alkylating_agent", "acylating_agent",
       "sulfonylating_agent", "silylating_agent", "borylating_agent",
       "nitrosating_agent", "cyanating_agent", "nitrogen_source",
       "olefination_agent", "organometallic_reagent", "radical_initiator",
-      "dehydrating_agent", "drying_agent", "protecting_agent", "deprotecting_agent"
+      "dehydrating_agent", "drying_agent", "protecting_agent", "deprotecting_agent",
+      "ligand_precursor", "inert_atmosphere", "sulfur_source",
+      "carbonylating_agent", "azidating_agent", "selenium_source", "one_carbon_source"
     ],
     "solvent_cas": ["solvent"]
   },
   "source_role_fallbacks": {},
   "source_role_hint_preferences": {
-    "catalyst": ["metal_catalyst", "organo_catalyst", "enzyme"],
+    "catalyst": ["metal_catalyst", "organo_catalyst", "phase_transfer_catalyst", "enzyme"],
     "ligand": ["ligand"],
+    "ligand_precursor": ["ligand_precursor"],
     "base": ["base"],
     "acid": ["acid"],
     "solvent": ["solvent"],
@@ -29,6 +32,7 @@
   "role_buckets": {
     "metal_catalyst": "catalysts",
     "organo_catalyst": "catalysts",
+    "phase_transfer_catalyst": "catalysts",
     "enzyme": "catalysts",
     "ligand": "ligands",
     "base": "bases",
@@ -53,6 +57,13 @@
     "dehydrating_agent": "other_components",
     "drying_agent": "other_components",
     "protecting_agent": "other_components",
-    "deprotecting_agent": "other_components"
+    "deprotecting_agent": "other_components",
+    "ligand_precursor": "other_components",
+    "inert_atmosphere": "other_components",
+    "sulfur_source": "other_components",
+    "carbonylating_agent": "other_components",
+    "azidating_agent": "other_components",
+    "selenium_source": "other_components",
+    "one_carbon_source": "other_components"
   }
 }

@@ -7,13 +7,16 @@ import io
 import json
 from pathlib import Path
 import sqlite3
+import sys
 
 import pytest
 from precedent_poc.build import build
 from reagent_poc import demand, reaction_panel, reaction_panel_csv, SimilarityEngine
-from reagent_poc.enrich import CatalogStore
+from reagent_poc.contributors import build_contributors
+from reagent_poc.enrich import CatalogStore, main
 from reagent_poc.pipeline import compile_catalog
-from reagent_poc.reaction_index import build_index
+from reagent_poc.reaction_index import SCOPES, build_index
+from reagent_poc.workbench import ReviewBoard
 
 _AMIDE = "CC(=O)O.NCc1ccccc1>>CC(=O)NCc1ccccc1"
 _ANALOGUE = "CCC(=O)O.NCc1ccccc1>>CCC(=O)NCc1ccccc1"
@@ -58,34 +61,11 @@ def _build_source(path: Path, specs: list[tuple]) -> None:
     build(path, workers=1)
 
 
-@pytest.fixture(scope="module")
-def local_panel(tmp_path_factory):
-    root = tmp_path_factory.mktemp("reaction_panel")
-    index = root / "index.sqlite"
-    scopes = ("full", "expanded-conditions")
-    first = ("ref", _AMIDE, "148893-10-1", 1, "paper")
-    _build_source(
-        root / scopes[0],
-        [
-            first,
-            ("a", _ANALOGUE, "538-75-0", 1, "other"),
-            ("b", _ANALOGUE, "538-75-0", 1, "other"),
-            ("conflict", _AMIDE, "693-13-0", 1, "conflict"),
-            ("multi", _AMIDE, "693-13-0", 2, "pooled"),
-        ],
-    )
-    _build_source(
-        root / scopes[1],
-        [
-            first,
-            ("exact", _AMIDE, "94790-37-1", None, "patent"),
-            ("chloride", _OTHER, "693-13-0", 1, "another"),
-        ],
-    )
+def _catalog(root: Path) -> ReviewBoard:
     seen = set()
     sources = {}
     groups = []
-    for scope in scopes:
+    for scope in SCOPES:
         stats, rows = demand._snapshot(
             root / scope / "precedents.sqlite", scope, None, seen, None
         )
@@ -96,14 +76,112 @@ def local_panel(tmp_path_factory):
         "sources": sources,
         "rows": groups,
     }
-    board = CatalogStore(root).publish(
-        compile_catalog(payload, portfolio=root / "absent")
+    return CatalogStore(root).publish(compile_catalog(payload, portfolio=root / "absent"))
+
+
+@pytest.fixture(scope="module")
+def local_panel(tmp_path_factory):
+    root = tmp_path_factory.mktemp("reaction_panel")
+    index = root / "index.sqlite"
+    first = ("ref", _AMIDE, "148893-10-1", 1, "paper")
+    _build_source(
+        root / SCOPES[0],
+        [
+            first,
+            ("a", _ANALOGUE, "538-75-0", 1, "other"),
+            ("b", _ANALOGUE, "538-75-0", 1, "other"),
+            ("conflict", _AMIDE, "693-13-0", 1, "conflict"),
+            ("multi", _AMIDE, "693-13-0", 2, "pooled"),
+        ],
     )
+    _build_source(
+        root / SCOPES[1],
+        [
+            first,
+            ("exact", _AMIDE, "94790-37-1", None, "patent"),
+            ("chloride", _OTHER, "693-13-0", 1, "another"),
+        ],
+    )
+    board = _catalog(root)
     counts = build_index(board, path=index, data=root)
     assert counts["duplicate"] == 1 and counts["multistage"] == 1
     return dict(
         engine=SimilarityEngine(board=board, source=None), index_path=index, data=root
     )
+
+
+def test_reactant_contributions_keep_source_maps_and_conditions_separate(tmp_path: Path) -> None:
+    methyl = "cas:74-88-4"
+    amine = "cas:74-89-5"
+    chloride = "cas:75-36-5"
+    mapped = "[CH3:1]I.[NH2:2][CH3:3]>>[CH3:1][NH:2][CH3:3]"
+    reverse = "[NH2:2][CH3:3].[CH3:1]I>>[CH3:1][NH:2][CH3:3]"
+    extra = ("first", mapped, "74-88-4", 1, "one")
+    _build_source(tmp_path / SCOPES[0], [
+        extra, ("second", reverse, "64-17-5", 1, "two"),
+        ("conflict", mapped, "74-88-4", 1, "two"),
+        ("multistage", mapped, "74-88-4", 2, "three"),
+        ("bad", mapped.replace("NH2:2", "NH2:1"), "64-17-5", 1, "four"),
+        ("isotope", mapped.replace("CH3:1", "13CH3:1"), "64-17-5", 1, "five"),
+    ])
+    _build_source(tmp_path / SCOPES[1], [
+        extra, ("spectator", "CC(=O)Cl.NC.CI>>CC(=O)NC", "64-17-5", 1, "six"),
+        ("inferred", "CC(=O)Cl.NC>>CC(=O)NC", "75-36-5", 1, "seven"),
+    ])
+    board = _catalog(tmp_path)
+    before = board.coverage()
+    ids = (methyl, amine, chloride, methyl, "cas:26628-22-8")
+    report = build_contributors(board, data=tmp_path, substance_ids=ids)
+    assert board.coverage() == before
+    assert report == build_contributors(board, data=tmp_path, substance_ids=ids[::-1])
+    assert report["skipped"] == {"cas:26628-22-8": "disconnected_or_invalid"}
+    assert report["summary"]["selected"] == 3
+    rows = {r["substance_id"]: r for r in report["materials"]}
+    assert rows[methyl]["counts"] == {
+        "no_resolved_condition": 2, "also_in_conditions": 1, "unverified": 1,
+        "no_eligible_formed_bond": 1, "multistage": 1,
+    }
+    absent = rows[methyl]["retained"]["no_resolved_condition"]
+    assert absent["parents"] == 1 and absent["mapped"] == 2
+    sample, = absent["examples"]
+    assert sample["observation_id"] == "second" and not sample["fields"]
+    bond, = sample["bonds"]
+    assert bond["evidence"] == "supplied_atom_mapping" and bond["mapped"]
+    assert [a["atom_map_number"] for a in bond["before"]] == [1, 2]
+    assert [a["atom_map_number"] for a in bond["after"]] == [1, 2]
+    assert bond["before"][0]["component_index"] == 1
+    assert rows[methyl]["retained"]["also_in_conditions"]["examples"][0]["fields"] == ("reagent",)
+    assert rows[amine]["counts"]["no_resolved_condition"] == 6
+    also = rows[chloride]["retained"]["also_in_conditions"]
+    assert also["mapped"] == 0 and also["inferred_or_mixed"] == 1
+    assert "INFERRED_GLOBAL_ATOM_CORRESPONDENCE" in also["examples"][0]["warnings"]
+    assert report["summary"]["retained"]["no_resolved_condition"]["records"] == 6
+    with pytest.raises(ValueError, match="Unknown"):
+        build_contributors(board, data=tmp_path, substance_ids=("bad-id",))
+    board.snapshot["sources"]["full"]["sha256"] = "stale"
+    with pytest.raises(ValueError, match="differs"):
+        build_contributors(board, data=tmp_path, substance_ids=(methyl,))
+
+
+def test_contributor_cli_does_not_replace_an_existing_report(
+    local_panel, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = str(local_panel["data"])
+    out = tmp_path / "report.json"
+    monkeypatch.setattr(sys, "argv", [
+        "enrich", "--home", root, "contributors", "--data", root,
+        "--output", str(out), "--substance-id", "cas:75-36-5",
+    ])
+    main()
+    before = out.read_bytes()
+    report = json.loads(before)
+    sample = report["materials"][0]["retained"]["no_resolved_condition"]
+    assert sample["pairs"] == sample["inferred_or_mixed"] == 1
+    assert sample["mapped_without_quality_review"] == 0
+    assert sample["examples"][0]["observation_id"] == "chloride"
+    with pytest.raises(SystemExit) as exc:
+        main()
+    assert exc.value.code != 0 and out.read_bytes() == before
 
 
 def test_exact_and_cross_motif_analogues_are_auditable(local_panel):

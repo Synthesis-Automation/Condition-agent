@@ -40,6 +40,7 @@ DEFAULT_LIMIT = None
 Claims = tuple[tuple[str, str], ...]
 Key = tuple[str, str, Claims]
 Progress = Callable[[str], None]
+ObservationVisitor = Callable[[str, tuple[str, str], frozenset[Key]], None]
 
 
 @dataclass(slots=True)
@@ -54,9 +55,12 @@ class _Counts:
 class _Demand:
     """Keep distinct counts using integer keys, never storing complete source rows."""
 
-    def __init__(self, scope: str, sha256: str) -> None:
+    def __init__(
+        self, scope: str, sha256: str, visit: ObservationVisitor | None = None,
+    ) -> None:
         self.scope = scope
         self.sha256 = sha256
+        self.visit = visit
         self.groups: dict[Key, _Counts] = {}
         self.records: dict[tuple[str, str], int] = {}
         self.parents: dict[tuple[str, str, str], int] = {}
@@ -93,6 +97,8 @@ class _Demand:
             if len(counts.examples) < 2 and parent_no not in counts.parents:
                 counts.examples.append(ref)
             counts.parents.add(parent_no)
+        if self.visit is not None:
+            self.visit(corpus, (basis, parent), frozenset(observed))
 
     def export(self, limit: int | None) -> tuple[dict, list[dict]]:
         ordered = sorted(
@@ -132,9 +138,11 @@ class _Demand:
         }, rows
 
 
-def _roche(path: Path) -> tuple[dict, list[dict]]:
+def _roche(
+    path: Path, *, visit: ObservationVisitor | None = None,
+) -> tuple[dict, list[dict]]:
     source = read_source(path)
-    demand = _Demand(ROCHE_SCOPE, SOURCE_SHA256)
+    demand = _Demand(ROCHE_SCOPE, SOURCE_SHA256, visit)
     pairs: dict[str, Counter[str]] = defaultdict(Counter)
     columns = ("ELN_ID", "PLATENUMBER", "Coordinate", *FIELDS)
     for batch in source.select(columns).to_batches(max_chunksize=4096):
@@ -196,6 +204,8 @@ def _snapshot(
     seen: set[str],
     progress: Progress | None,
     contexts: IonContexts | None = None,
+    *,
+    visit: ObservationVisitor | None = None,
 ) -> tuple[dict, list[dict]]:
     with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
         db.execute("PRAGMA query_only=ON")
@@ -204,7 +214,7 @@ def _snapshot(
         if metadata["schema"] != "precedent_poc.v1":
             raise ValueError(f"Unsupported precedent schema for {scope}")
         expected = int(metadata["rows"])
-        demand = _Demand(scope, metadata["sample_sha256"])
+        demand = _Demand(scope, metadata["sample_sha256"], visit)
         # Ingredient indexes flatten sibling claims or lose types. Read only the
         # compressed original rows, in primary-key order, without loading graphs.
         for (payload,) in db.execute("SELECT payload FROM originals ORDER BY n"):

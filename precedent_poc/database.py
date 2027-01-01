@@ -213,6 +213,15 @@ class Observation:
         for edit, before, after in query.iter_matches(self.graph):
             yield SiteMatch(self, edit, before, after)
 
+    def retained_bonds(self) -> Iterator[SiteMatch]:
+        """Yield each resolved new intercomponent bond once in graph edit order.
+
+        Both endpoints are retained in a product. Inspect the edit evidence and
+        graph warnings before interpreting the origin of either endpoint.
+        """
+        for edit, before, after in _eligible_sites(self.graph):
+            yield SiteMatch(self, edit, before, after)
+
     @property
     def reactants(self) -> tuple[Chem.Mol, ...]:
         """Fresh RDKit molecules in the graph's component and atom order."""
@@ -226,7 +235,7 @@ class Observation:
 
 @dataclass(frozen=True, repr=False)
 class SiteMatch:
-    """One retained bond with endpoints in left/right reactant query order.
+    """One retained bond, in reactant query order or edit order without a query.
 
     Both pairs refer to the same atoms before and after the edit. The original
     edit may have the opposite orientation. Pass an endpoint to observation.atom()

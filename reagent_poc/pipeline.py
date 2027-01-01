@@ -10,8 +10,9 @@ import json
 from pathlib import Path
 from typing import Any
 
-from condition_registry import get_registry
+from condition_registry import condition_registry_definition_versions, get_registry
 from condition_registry.ionic_groups import ION_GROUP_VERSION
+from condition_registry.material_forms import get_material_forms
 
 from .audit import ligand_observation
 from .graph_checks import identity_conflict
@@ -108,7 +109,11 @@ def resolve_demand(row: dict, library: ReagentLibrary) -> dict:
     report = library.lookup(**args, scope=scope)
     if report.source_review:
         result["source_review"] = asdict(report.source_review)
+    if report.reported_form:
+        result["reported_form"] = asdict(report.reported_form)
     identity = report.identity
+    if identity.paired_name:
+        result["paired_name"] = asdict(identity.paired_name)
     conflicts = [
         asdict(e.product)
         for part in (report, *report.components)
@@ -141,6 +146,7 @@ def resolve_demand(row: dict, library: ReagentLibrary) -> dict:
     elif (
         args.get("query")
         and not report.components
+        and not report.reported_form
         and not report.listings
         and not {
             "CHARGED_FRAGMENT_CHECK_WHOLE_FORM",
@@ -308,7 +314,10 @@ def compile_catalog(
 def definition_digest() -> str:
     """Invalidate published evidence when a panel relationship or hold changes."""
     return digest(
-        [ION_GROUP_VERSION, PARTITION_VERSION, CHECK_VERSION]
+        [
+            ION_GROUP_VERSION, PARTITION_VERSION, CHECK_VERSION, get_material_forms().version,
+            condition_registry_definition_versions()["paired_names.v1.json"],
+        ]
         + [
             json.loads(Path(__file__).with_name(filename).read_text("utf-8"))
             for filename in (

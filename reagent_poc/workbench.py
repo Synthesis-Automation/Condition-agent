@@ -461,6 +461,10 @@ class ReviewBoard:
                     ]
                     if review := row.get("source_review"):
                         terms.append(review["title"])
+                    if form := row.get("reported_form"):
+                        terms.extend((form["name"], form["kind"]))
+                        terms.extend(form[k] for k in ("concentration", "loading") if form.get(k))
+                        terms.extend(c["name"] for c in form["components"])
                     terms.extend(i["value"] for i in row["identifiers"])
                     terms.extend(e["supplier_record_id"] for e in self.offers(sid))
                     terms.extend(e["code"] for e in self.proposals.get(sid, []))
@@ -542,6 +546,7 @@ class ReviewBoard:
         by_status = defaultdict(Counter)
         corpora = defaultdict(Counter)
         by_group = defaultdict(Counter)
+        capabilities: dict[str, bool] = {}
         totals = Counter(
             dict.fromkeys(("pending", "accepted", "rejected", "corrected"), 0)
         )
@@ -557,11 +562,16 @@ class ReviewBoard:
                 resolved = status == "resolved"
                 material = self.materials.get(sid, {})
                 usable = resolved and material.get("status") in USABLE_GRAPH_STATES
-                complete = usable and bool(get_registry().resolve_id(sid).substance.roles)
+                if usable and sid not in capabilities:
+                    item = get_registry().resolve_id(sid).substance
+                    capabilities[sid] = bool(item and item.roles)
+                complete = usable and capabilities[sid]
                 source.update(
                     labels=1, resolved_groups=int(resolved), graph_groups=int(usable),
                     occurrences=n, resolved=n * resolved, graph_uses=n * usable,
                     graph_role_groups=int(complete), graph_role_uses=n * complete,
+                    form_uses=n * bool(row.get("reported_form")),
+                    form_component_uses=n * bool(row.get("reported_form", {}).get("component_claims")),
                     components=n * (status == "components"), linked=n * (sid in self.linked),
                 )
                 field["labels"] += 1

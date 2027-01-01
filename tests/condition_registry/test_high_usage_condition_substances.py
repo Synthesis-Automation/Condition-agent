@@ -11,6 +11,15 @@ from condition_registry import ConditionRegistry, get_registry
     ("NaBH4", "16940-66-2", "H4BNa", "B"),
     ("LiAlH4", "16853-85-3", "H4AlLi", "[AlH3]"),
     ("KNO2", "7758-09-0", "KNO2", "O=N[O-]"),
+    ("MeLi", "917-54-4", "CH3Li", "[Li+]"),
+    ("CrO3", "1333-82-0", "CrO3", "[Cr+6]"),
+    ("CuSO4", "7758-98-7", "CuO4S", "[Cu+2]"),
+    ("CuO", "1317-38-0", "CuO", "[Cu+2]"),
+    ("NiBr2.dme", "28923-39-9", "C4H10Br2NiO2", "Br[Ni]Br"),
+    ("Cu(OMe)2", "1184-54-9", "C2H6CuO2", "[Cu]"),
+    ("EDC.HCl", "25952-53-8", "C8H18ClN3", "CCN=C=NCCCN(C)C"),
+    ("Fe3O4", "1317-61-9", "Fe3O4", "[Fe+2].[Fe+3].[Fe+3]"),
+    ("[Cp*RhCl2]2", "12354-85-7", "C20H30Cl4Rh2", "Cl[Rh]Cl"),
     ("NaNO2", "7632-00-0", "NNaO2", "O=NO"),
     ("Ir[dF(CF3)ppy]2(dtbbpy)PF6", "870987-63-6", "C42H34F16IrN4P", "F[P-](F)(F)(F)(F)F"),
     ("Pd2dba3", "51364-51-3", "C51H42O3Pd2", "P(c1ccccc1)(c1ccccc1)c1ccccc1"),
@@ -67,7 +76,7 @@ def test_verified_dmso_graph_alias_preserves_ordinary_and_isotope_identities(
     assert result.status == "resolved" and result.substance.cas == cas
 
 
-@pytest.mark.parametrize("cas", ["917-54-4", "97-93-8", "1148148-01-9"])
+@pytest.mark.parametrize("cas", ["97-93-8", "1148148-01-9"])
 def test_uncertain_graphs_remain_resolvable_by_cas(cas: str) -> None:
     identity = get_registry().resolve(cas=cas)
     assert identity.status == "resolved"

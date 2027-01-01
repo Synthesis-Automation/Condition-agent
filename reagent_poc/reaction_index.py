@@ -11,15 +11,16 @@ from tempfile import NamedTemporaryFile
 from typing import Iterator
 
 from condition_recommender.reagent_analogs import DEFINITION_SHA, edit_context
-from precedent_poc.database import Database
+from precedent_poc.database import Database, Observation
 from precedent_poc.graphs import chemistry_key
-from .demand import DATA, _claims, _parent
-from .enrich import CatalogStore, HOME
+from .demand import Claims, DATA, _claims, _parent
+from .pipeline import HOME
 from .workbench import ReviewBoard
 
 INDEX = HOME / "reaction_uses.sqlite"
 SCOPES = ("full", "expanded-conditions")
 SCHEMA = "reaction_uses.v1"
+Assignments = dict[tuple[str, str, str, Claims], str]
 
 
 def _manifest(board: ReviewBoard) -> dict[str, str]:
@@ -41,6 +42,36 @@ def _manifest(board: ReviewBoard) -> dict[str, str]:
     return meta
 
 
+def _assignments(board: ReviewBoard) -> Assignments:
+    return {
+        (r["scope"], r["corpus"], r["role"], _claims(r)): sid
+        for sid, r in board.resolved_materials()
+        if r["scope"] in SCOPES
+    }
+
+
+def _reported_inputs(
+    scope: str, row: Observation, raw: dict, keys: Assignments,
+) -> set[tuple[str, str]] | None:
+    """Use whole reported claims. Return None for a pooled stage, an empty set for no matches."""
+    if raw["observation_id"] != row.observation_id or raw["source"]["corpus_id"] != row.source:
+        raise ValueError("Source and observation index disagree.")
+    conditions = raw["conditions"]
+    flags = (*raw.get("warnings", ()), *conditions.get("warnings", ()))
+    if conditions.get("declared_stage_count") not in (None, 1) or any(
+        "MULTISTAGE" in f for f in flags
+    ):
+        return None
+    resolved = set()
+    for component in conditions["components"]:
+        field = component.get("source_role_hint")
+        if field in {"catalyst", "solvent", "ligand", "reagent"}:
+            sid = keys.get((scope, row.source, field, _claims(component)))
+            if sid:
+                resolved.add((sid, field))
+    return resolved
+
+
 def _populate(
     target: sqlite3.Connection, board: ReviewBoard, data: Path
 ) -> dict[str, int]:
@@ -51,11 +82,7 @@ def _populate(
             features TEXT, scope TEXT, corpus TEXT, parent TEXT, oid TEXT UNIQUE);
         CREATE TABLE uses(n INTEGER, sid TEXT, field TEXT, PRIMARY KEY(n,sid,field)) WITHOUT ROWID;
     """)
-    keys = {
-        (r["scope"], r["corpus"], r["role"], _claims(r)): sid
-        for sid, r in board.resolved_materials()
-        if r["scope"] in SCOPES
-    }
+    keys = _assignments(board)
     counts = Counter()
     seen = set()
     for scope in SCOPES:
@@ -73,21 +100,10 @@ def _populate(
                     continue
                 raw = row.raw
                 source = raw["source"]
-                if raw["observation_id"] != oid or source["corpus_id"] != row.source:
-                    raise ValueError("Source and observation index disagree.")
-                conditions = raw["conditions"]
-                flags = (*raw.get("warnings", ()), *conditions.get("warnings", ()))
-                if conditions.get("declared_stage_count") not in (None, 1) or any(
-                    "MULTISTAGE" in f for f in flags
-                ):
+                resolved = _reported_inputs(scope, row, raw, keys)
+                if resolved is None:
                     counts["multistage"] += 1
                     continue
-                resolved = set()
-                for component in conditions["components"]:
-                    field = component.get("source_role_hint")
-                    sid = keys.get((scope, row.source, field, _claims(component)))
-                    if sid and field in {"catalyst", "solvent", "ligand", "reagent"}:
-                        resolved.add((sid, field))
                 if not resolved:
                     counts["no_material"] += 1
                     continue
@@ -165,6 +181,8 @@ def open_index(board: ReviewBoard, path: Path = INDEX) -> Iterator[sqlite3.Conne
 
 
 if __name__ == "__main__":
+    from .enrich import CatalogStore
+
     current = CatalogStore().current()
     if current is None:
         raise SystemExit("Publish the local reagent catalog first.")

@@ -8,7 +8,17 @@
     "AlphosPd)2cod": "material:pd-alphos-cod",
     "DiMeIHept Cl": "material:dimeihept-cl",
     "IHept Cl": "material:ihept-cl",
-    "IPENT Cl": "material:ipent-cl"
+    "IPENT Cl": "material:ipent-cl",
+    "IPent Pd(tBuInd)Cl]": "cas:3071159-66-2",
+    "(CyMPhos)PdCl2": "material:pdcl2-cymphos",
+    "Piperidinyl-amino-pincer": "material:piperidinyl-amino-pincer",
+    "Piperidinyl-amino-pincer PdCl": "cas:955035-37-7",
+    "Me3(OMe)-tBuXPhos": "material:me3-ome-tbuxphos",
+    "cBridP Pd(allyl)Cl": "material:cbridp-pd-allyl-cl",
+    "DPEPhos Pd(allyl)Cl": "material:dpephos-pd-allyl-cl",
+    "dppdtbpf)PdCl2": "material:pdcl2-dppdtbpf",
+    "P(tBu)(Cy)2)2PdCl2": "material:pdcl2-bis-tbupcy2",
+    "P(tBu)2Ph)2PdCl2": "cas:34409-44-4"
   },
   "forms": [
     {
@@ -86,14 +96,44 @@
     {
       "id": "material:me3-ome-tbuxphos-pd-g3",
       "ligand": "Me3(OMe)-tBuXPhos",
-      "ligand_id": null,
+      "ligand_id": "material:me3-ome-tbuxphos",
       "precursor": "Pd G3"
+    },
+    {
+      "id": "material:cbridp-pd-allyl-cl",
+      "ligand": "cBridP",
+      "ligand_id": "cas:742103-27-1",
+      "precursor": "Pd(allyl)Cl"
+    },
+    {
+      "id": "material:dpephos-pd-allyl-cl",
+      "ligand": "DPEphos",
+      "ligand_id": "cas:166330-10-5",
+      "precursor": "Pd(allyl)Cl"
     },
     {
       "id": "material:dimeihept-cl-pd-cinnamyl-cl",
       "ligand": "DiMeIHept Cl",
       "ligand_id": "material:dimeihept-cl",
       "precursor": "Pd(cinnamyl)Cl"
+    },
+    {
+      "id": "cas:955035-37-7",
+      "ligand": "Piperidinyl-amino-pincer",
+      "ligand_id": "material:piperidinyl-amino-pincer",
+      "precursor": "Cyclopalladated PCP chloride"
+    },
+    {
+      "id": "cas:3071159-66-2",
+      "ligand": "IPent",
+      "ligand_id": "material:ipent",
+      "precursor": "Pd(tBuInd)Cl"
+    },
+    {
+      "id": "material:pd-peppsi-ipent-cl-3-chloropyridine",
+      "ligand": "IPENT Cl",
+      "ligand_id": "material:ipent-cl",
+      "precursor": "Pd-PEPPSI 3-chloropyridine"
     },
     {
       "id": "material:pd-peppsi-ipent-cl-2-methylpyridine",

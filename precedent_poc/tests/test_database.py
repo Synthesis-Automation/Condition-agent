@@ -180,6 +180,21 @@ def test_site_search_preserves_scope_order_and_duplicate_observations(snapshot: 
         assert rows.at_site(query).preview(1)[0]["stages"] is None
 
 
+def test_retained_bonds_keep_the_stored_orientation_and_provenance(snapshot: Path) -> None:
+    with Database(snapshot) as db:
+        for key in ("a", "s"):
+            obs = db.get(key)
+            hit, = obs.retained_bonds()
+            assert hit.observation is obs
+            assert hit.reactant_atoms == (hit.edit.atom_1, hit.edit.atom_2)
+            assert hit.product_atoms == (hit.edit.product_atom_1, hit.edit.product_atom_2)
+            assert hit.edit.edit_type == "formed"
+            for before, after in zip(hit.reactant_atoms, hit.product_atoms):
+                assert obs.atom(before).GetSymbol() == obs.atom(after).GetSymbol()
+        for key in ("unresolved", "conflict", "invalid", "stereo"):
+            assert not list(db.get(key).retained_bonds())
+
+
 def test_large_site_search_never_truncates_or_discards_unindexed_sides(tmp_path: Path) -> None:
     _sample(tmp_path, [(str(i), _CN) for i in range(525)] + [("other", _SUZUKI)])
     path = build(tmp_path, workers=1)

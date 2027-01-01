@@ -54,9 +54,10 @@ def test_panel_parity_beyond_one_page_and_no_inferred_bound_products(engine):
         "BINAP",
         "unknown chemical",
         "XPhos Pd(crotyl)Cl",
-        "cas:594-09-2",
+        "cas:528814-26-8",
         "MeO-BIPHEP",
-        "2-Methylpiperidine",
+        "(R)-MeO-BIPHEP",
+        "cas:52364-71-3",
     ],
 )
 def test_unresolved_held_and_precatalyst_queries_fail_closed(engine, query):
@@ -112,9 +113,18 @@ def test_salt_property_limits_and_preserved_calculation(engine):
 
 
 def test_absent_graph_is_not_zero_or_a_guess(engine):
-    report = engine.neighbors("CyMPhos")
+    report = engine.neighbors("cas:229184-98-9")
     assert not report.neighbors and report.scored == 0 < report.eligible
     assert report.anchor.smiles is None and report.anchor.warnings
+
+
+@pytest.mark.parametrize("query,identity", [
+    ("CyMPhos", "material:cymphos"), ("PMe3", "cas:594-09-2"),
+])
+def test_repaired_phosphines_are_compared_as_free_ligands(engine, query, identity):
+    report = engine.neighbors(query, role="ligand")
+    assert report.anchor.substance_id == identity
+    assert report.anchor.smiles and report.neighbors
 
 
 @pytest.mark.parametrize("sort", ["structure", "donor_similarity", "properties"])

@@ -1,6 +1,6 @@
 {
   "schema_version": "roles.v2",
-  "definition_id": "condition_roles.v2.1",
+  "definition_id": "condition_roles.v2.3",
   "roles": [
     {"id": "ligand", "priority": 0},
     {"id": "metal_catalyst", "priority": 1},
@@ -28,6 +28,14 @@
     {"id": "dehydrating_agent", "priority": 23},
     {"id": "drying_agent", "priority": 24},
     {"id": "protecting_agent", "priority": 25},
-    {"id": "deprotecting_agent", "priority": 26}
+    {"id": "deprotecting_agent", "priority": 26},
+    {"id": "ligand_precursor", "priority": 27},
+    {"id": "inert_atmosphere", "priority": 28},
+    {"id": "sulfur_source", "priority": 29},
+    {"id": "carbonylating_agent", "priority": 30},
+    {"id": "azidating_agent", "priority": 31},
+    {"id": "selenium_source", "priority": 32},
+    {"id": "one_carbon_source", "priority": 33},
+    {"id": "phase_transfer_catalyst", "priority": 34}
   ]
 }

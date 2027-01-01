@@ -1,0 +1,22 @@
+{
+  "schema_version": "reagent_contributor_panel.v1",
+  "roles": [
+    "acylating_agent",
+    "alkylating_agent",
+    "azidating_agent",
+    "borylating_agent",
+    "carbonylating_agent",
+    "cyanating_agent",
+    "halogenating_agent",
+    "nitrogen_source",
+    "nitrosating_agent",
+    "olefination_agent",
+    "one_carbon_source",
+    "organometallic_reagent",
+    "protecting_agent",
+    "selenium_source",
+    "silylating_agent",
+    "sulfonylating_agent",
+    "sulfur_source"
+  ]
+}

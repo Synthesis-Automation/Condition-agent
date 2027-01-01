@@ -83,13 +83,19 @@ def test_unchecked_rows_are_distinct_from_absent_supplier_matches(
     tmp_path: Path,
     portfolio: Path,
 ) -> None:
-    inputs = ["unknown", "cas:1219080-77-9", "cas:98327-87-8", "registry-row:27035"]
+    # Water content remains open for hydrated RuCl3. Me-DalPhos now has
+    # a complete drawing, so the empty result for it is a checked miss.
+    inputs = [
+        "unknown", "cas:14898-67-0", "cas:98327-87-8", "registry-row:27035",
+        "cas:1219080-77-9",
+    ]
     report = enrich_suppliers(inputs, portfolio=portfolio)
     assert [e["status"] for e in report["rows"]] == [
         "unknown_id",
         "missing_graph",
         "ambiguous_graph",
         "incomplete_graph",
+        "no_match",
     ]
     assert not any(e["offers"] for e in report["rows"])
     index = tmp_path / "missing.sqlite"
@@ -173,6 +179,8 @@ def test_seed_proposals_validate_independently_of_supplier_graph_index(
     assert by_code["526460"]["substance_id"] == "cas:161265-03-8"
     assert by_code["745979"]["product"]["ligand"] == "tBuBrettPhos"
     assert by_code["745979"]["substance_id"] == "cas:1536473-72-9"
+    assert by_code["230235"]["product"]["name"] == "Diphenylphosphinic chloride"
+    assert by_code["230235"]["substance_id"] == "cas:1499-21-4"
     for row in report["proposals"]:
         assert (
             row["status"] == "linked" and row["substance_id"] and not row["collision"]

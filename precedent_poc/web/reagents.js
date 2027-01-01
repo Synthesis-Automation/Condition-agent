@@ -1,6 +1,6 @@
 // Shared resolver, product catalog, Pd panel and local review workspace.
 import { $, el, button, picture, components, loading, copyButton } from './ui.js';
-import { graphReview, reviewWorkspace, supplierEvidence, supplierLeads } from './review.js';
+import { graphReview, reportedForm, reviewWorkspace, supplierEvidence, supplierLeads } from './review.js';
 
 const label = (value) => value.replaceAll('_', ' ').toLowerCase();
 const hint = (text) => el('p', 'hint', text);
@@ -437,6 +437,11 @@ function identityEvidence(data, origin, actions) {
   for (const claim of data.identity.claims)
     details.append(hint([claim.kind, claim.value, label(claim.status), label(claim.matched_as || ''),
       ...claim.candidates].filter(Boolean).join(' · ')));
+  if (data.identity.paired_name) {
+    const pair = data.identity.paired_name;
+    details.append(hint('This source spelling requires the exact structure. ' + pair.reason),
+      source(pair.source, 'Reference for the structure ↗'));
+  }
   details.append(hint('Registry ' + data.registry_version + ' · ' + data.product_version));
   return details;
 }
@@ -562,8 +567,10 @@ function reportView(data, params, origin, actions, context = screenContext(data,
   view.append(el('div', 'rg-profile', main, data.svg && !held ? picture(data.svg, title) : ''));
   if (data.precedents_available) view.append(precedentExamples(c.substance_id, actions));
   if (data.source_review) view.append(graphReview(data.source_review, source));
+  if (data.reported_form) view.append(reportedForm(data.reported_form, source));
   for (const key of warnings) {
     if (data.source_review && key === 'SOURCE_GRAPH_REVIEW') continue;
+    if (data.reported_form && ['FORM_EVIDENCE_ONLY', 'FORM_COMPONENT_CONFLICT'].includes(key)) continue;
     // These are explained beside their associated products and forms below.
     if (['BOUND_LIGAND_IS_NOT_AN_EXTRA_ADDITION', 'FORM_MATCH_ONLY_COMPATIBILITY_UNTESTED',
       'FORMULATION_DISTINCT_FROM_ACTIVE_INGREDIENT'].includes(key)) continue;

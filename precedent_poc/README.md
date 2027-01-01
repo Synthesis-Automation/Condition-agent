@@ -323,6 +323,7 @@ with Database() as db:
 | `db.substructure(smarts, side="reactant")`                 | Required keyword `side` accepts `"reactant"` or `"product"`. Matches one component with RDKit chirality checks enabled.                                |
 | `hits.at_site(smarts)`                                     | Match two reactant motifs and their retained product bond together.                                                                                          |
 | `hits.site_matches(smarts)`                                | Iterate matching bonds with the observation, original edit, and both endpoint pairs in reactant query order.                                                 |
+| `row.retained_bonds()`                                      | Inspect each new intercomponent bond once in graph edit order, including both retained product endpoints. Check the edit evidence and graph warnings. |
 | `hits.site_coverage(smarts)`                               | Partition the current selection into `matched`, `unmatched`, `unresolved` and `out_of_scope`. Each remains a Python selection.                       |
 | `hits[:k]`, `a & b`, `hits.filter(fn)`                 | Slice, intersect selections from this open database, or run ordinary Python.                                                                                 |
 | `hits.preview(k)`                                          | Up to 20 display rows. The default is five. Set `compact=True` to replace `id` with `ref`. Ellipses indicate shortened text.                           |

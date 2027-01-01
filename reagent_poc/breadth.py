@@ -13,12 +13,14 @@ from pathlib import Path
 from typing import Iterable
 
 from condition_registry import get_registry
-from condition_registry.normalization import normalize_cas
+from condition_registry.normalization import normalize_cas, normalize_smiles
 from rdkit import rdBase
 
 from .demand import _claims
 from .pipeline import digest
-from .references import load_references
+from .record_coverage import replay_records
+from .references import load_references, reference_key
+from .role_coverage import build_role_coverage
 from .workbench import ReviewBoard, USABLE_GRAPH_STATES
 
 POLICY = Path(__file__).with_name("breadth.v1.json")
@@ -47,6 +49,7 @@ class BreadthPolicy:
             or data["minimum_parents"] < 1
             or not isinstance(data["excluded_fields"], list)
             or not all(isinstance(s, str) and s == s.strip().casefold() for s in data["excluded_fields"])
+            or len(set(data["excluded_fields"])) != len(data["excluded_fields"])
         ):
             raise ValueError("Invalid reagent breadth policy")
         return cls(
@@ -56,6 +59,8 @@ class BreadthPolicy:
 
 def _selection(groups: list[dict], policy: BreadthPolicy) -> tuple[int, list[dict]]:
     """Include every tied group at the frequency boundary, then apply the reuse rule."""
+    if not groups:
+        return 0, []
     ordered = sorted(groups, key=lambda g: (-g["uses"], g["group_id"]))
     required = sum(g["uses"] for g in ordered) * policy.target_percent
     used = 0
@@ -72,9 +77,10 @@ def _selection(groups: list[dict], policy: BreadthPolicy) -> tuple[int, list[dic
 
 def _evidence(board: ReviewBoard, status: str, row: dict) -> dict:
     """Surface the exact unsupported claim, never a suggestion from text similarity."""
-    if status != "review" or "UNCORROBORATED_IDENTIFIER" not in row["warnings"]:
-        return {}
-    if row["conflicts"] or row["warnings"] != ["UNCORROBORATED_IDENTIFIER"]:
+    if (
+        status != "review" or row["conflicts"] or row.get("reported_form")
+        or row["warnings"] != ["UNCORROBORATED_IDENTIFIER"]
+    ):
         return {}
     result = board.library.lookup(scope=row["mapping_scope"], **row["params"])
     if result.status != "review" or result.identity.warnings != ("UNCORROBORATED_IDENTIFIER",):
@@ -82,13 +88,31 @@ def _evidence(board: ReviewBoard, status: str, row: dict) -> dict:
     claims = result.identity.claims
     pools = [set(c.candidates) for c in claims if c.candidates]
     common = set.intersection(*pools) if pools else set()
-    if len(common) != 1:
+    if len(common) != 1 or not any(not c.candidates for c in claims):
         return {}
     return {
         "candidate_only": next(iter(common)),
         "supported_by": sorted({c.kind for c in claims if c.candidates}),
         "unconfirmed": sorted({c.kind for c in claims if not c.candidates}),
     }
+
+
+def _shared_graph(board: ReviewBoard, sid: str, references: dict[str, list[dict]]) -> dict:
+    """Expose competing identities, including ones outside the selected source data."""
+    entry = board.materials.get(sid, {})
+    if entry.get("status") != "ambiguous_graph":
+        return {}
+    competitors = []
+    for other in sorted(set(entry.get("candidates", ())) - {sid}):
+        rival = get_registry().resolve_id(other).substance
+        if not rival:
+            raise ValueError(f"Unknown shared-graph candidate {other}")
+        competitors.append({
+            "substance_id": other, "name": rival.canonical_name, "cas": rival.cas,
+            "primary_graph": normalize_smiles(rival.smiles or "") == entry["canonical_smiles"],
+            "references": references.get(rival.cas or "", []),
+        })
+    return {"shared_graph": competitors}
 
 
 def _detail(
@@ -109,10 +133,14 @@ def _detail(
     raw = _claims(row)
     field = row["scope"], row["corpus"], row["role"]
     key = digest([field, raw])
-    cas = {v.strip() for k, v in raw if k == "cas" and normalize_cas(v)}
+    queries = {v.strip() for k, v in raw if k == "cas" and normalize_cas(v)}
+    queries.update(
+        v.strip().upper() for k, v in raw
+        if k == "mfcd" and v.strip().isascii() and v.strip().upper().startswith("MFCD")
+    )
     if material and material.cas:
-        cas.add(material.cas)
-    evidence = [ref for number in sorted(cas) for ref in references.get(number, ())]
+        queries.add(material.cas)
+    evidence = [ref for number in sorted(queries) for ref in references.get(number, ())]
     return {
         "group_id": key,
         "workbench_id": row["id"],
@@ -127,13 +155,21 @@ def _detail(
         "warnings": sorted(row["warnings"]),
         "conflicts": row["conflicts"], "source_review": row.get("source_review"),
         "candidate_ids": sorted(row["candidate_ids"]),
+        **{
+            k: row[k] for k in ("component_ids", "bound_examples", "reported_form", "paired_name")
+            if row.get(k)
+        },
         "references": evidence,
+        **_shared_graph(board, sid, references),
         **_evidence(board, status, row),
     }
 
 
 def _counts(groups: Iterable[dict]) -> dict[str, int]:
-    counts = Counter(dict.fromkeys(("groups", "uses", "resolved", "graph", "complete"), 0))
+    counts = Counter(dict.fromkeys((
+        "groups", "uses", "resolved", "graph", "complete", "form_evidence", "form_only",
+        "form_component_uses", "form_conflict_uses",
+    ), 0))
     for group in groups:
         n = group["uses"]
         counts["groups"] += 1
@@ -141,7 +177,17 @@ def _counts(groups: Iterable[dict]) -> dict[str, int]:
         counts["resolved"] += n * bool(group["substance_id"])
         counts["graph"] += n * (group["graph_status"] in USABLE_GRAPH_STATES)
         counts["complete"] += n * (not group["gap"])
+        if group.get("reported_form"):
+            form = group["reported_form"]
+            counts["form_component_uses"] += n * bool(form.get("component_claims"))
+            counts["form_conflict_uses"] += n * bool(form.get("conflicting_claims"))
+            counts["form_evidence"] += n
+            counts["form_only"] += n * (not group["substance_id"])
     return dict(counts)
+
+
+def _undated(rows: list[dict]) -> list[dict]:
+    return [{k: v for k, v in row.items() if k != "as_of"} for row in rows]
 
 
 def _fingerprint(groups: list[dict]) -> str:
@@ -152,9 +198,21 @@ def _fingerprint(groups: list[dict]) -> str:
             k: v for k, v in group.items()
             if k not in {"uses", "parents", "examples", "workbench_id", "references"}
         }
-        record["references"] = [
-            {k: v for k, v in row.items() if k != "as_of"} for row in group["references"]
-        ]
+        record["references"] = _undated(group["references"])
+        if "shared_graph" in record:
+            record["shared_graph"] = [
+                dict(rival, references=_undated(rival["references"]))
+                for rival in record["shared_graph"]
+            ]
+        if "reported_form" in record:
+            record["reported_form"] = {
+                k: v for k, v in record["reported_form"].items() if k != "definition_version"
+            }
+        if "bound_examples" in record:
+            record["bound_examples"] = sorted(
+                ({k: v for k, v in e.items() if k != "wells"} for e in record["bound_examples"]),
+                key=digest,
+            )
         records.append(record)
     return digest(records)
 
@@ -178,6 +236,44 @@ def _tasks(core: list[dict]) -> list[dict]:
     return sorted(tasks, key=lambda x: (-x["uses"], -x["max_parents"], x["task_id"]))
 
 
+def _reference_audit(core: list[dict]) -> dict:
+    """Keep adverse search evidence visible even for apparently complete materials.
+
+    The same query may yield several different compounds. Flag the search for
+    inspection without subtracting from completeness or selecting a winner.
+    """
+    comparisons = Counter()
+    differences = Counter()
+    checked, questions = [], []
+    seen = set()
+    for group in core:
+        refs = group["references"]
+        if not refs:
+            continue
+        checked.append(group)
+        sid = group["substance_id"]
+        for ref in refs:
+            key = reference_key(ref), ref["source"], ref["record_id"]
+            if key not in seen:
+                comparisons[ref["comparison"]] += 1
+                if difference := ref.get("graph_difference"):
+                    differences[difference["kind"]] += 1
+                seen.add(key)
+        if not group["gap"] and any(
+            r["comparison"] != "agrees" or r.get("graph_id") != sid for r in refs
+        ):
+            questions.append(group)
+    return {
+        "groups": len(checked),
+        "uses": sum(g["uses"] for g in checked),
+        "distinct_results": dict(sorted(comparisons.items())),
+        "graph_differences": dict(sorted(differences.items())),
+        "complete_groups_to_check": len(questions),
+        "complete_uses_to_check": sum(g["uses"] for g in questions),
+        "checks": sorted(questions, key=lambda g: (-g["uses"], g["group_id"])),
+    }
+
+
 def _previous(previous: dict | None) -> dict[str, str]:
     if previous is None:
         return {}
@@ -195,12 +291,43 @@ def _previous(previous: dict | None) -> dict[str, str]:
             or task["task_id"] in hashes
             or not isinstance(task.get("groups"), list)
             or not task["groups"]
-            or not all(isinstance(g, dict) for g in task["groups"])
+            or not all(_valid_group(g, task["task_id"]) for g in task["groups"])
+            or len({g["group_id"] for g in task["groups"]}) != len(task["groups"])
             or task.get("fingerprint") != _fingerprint(task["groups"])
         ):
             raise ValueError("Invalid or repeated previous task")
         hashes[task["task_id"]] = task["fingerprint"]
     return hashes
+
+
+def _valid_group(group: object, key: str) -> bool:
+    """Validate a saved group before fingerprinting, even on an in-place refresh."""
+    if not isinstance(group, dict):
+        return False
+    fields = ("scope", "corpus", "field")
+    if (
+        not all(isinstance(group.get(k), str) for k in fields)
+        or not isinstance(group.get("substance_id"), str)
+        or not isinstance(group.get("identifiers"), list) or not group["identifiers"]
+        or not isinstance(group.get("references"), list)
+        or not isinstance(group.get("reported_form", {}), dict)
+        or not isinstance(group.get("bound_examples", []), list)
+        or not isinstance(group.get("shared_graph", []), list)
+        or not all(
+            isinstance(r, dict) and isinstance(r.get("references"), list)
+            and all(isinstance(ref, dict) for ref in r["references"])
+            for r in group.get("shared_graph", [])
+        )
+        or not all(isinstance(e, dict) for e in group.get("bound_examples", []))
+        or not all(isinstance(r, dict) for r in group["references"])
+        or not all(
+            isinstance(c, dict) and isinstance(c.get("identifier_type"), str)
+            and isinstance(c.get("value"), str) for c in group["identifiers"]
+        )
+    ):
+        return False
+    expected = digest([tuple(group[k] for k in fields), _claims(group)])
+    return group.get("group_id") == expected and (group["substance_id"] or expected) == key
 
 
 def build_breadth(
@@ -209,6 +336,8 @@ def build_breadth(
     references: Path | None = None,
     previous: dict | None = None,
     policy_path: Path = POLICY,
+    record_data: Path | None = None,
+    roles: bool = False,
 ) -> dict:
     """Return all open tasks, field totals and evidence changes without writing decisions."""
     policy = BreadthPolicy.load(policy_path)
@@ -249,19 +378,34 @@ def build_breadth(
         changes[change].append(key)
         by_gap[task["gap"]] += 1
     changes["left_queue"] = sorted(old)
-    return {
+    rules = {**asdict(policy), "excluded_fields": list(policy.excluded_fields)}
+    eligible = [g for entries in fields.values() for g in entries]
+    audit = _reference_audit(selected)
+    report = {
         "schema_version": SCHEMA, "catalog_revision": board.revision,
         "demand_sha256": board.snapshot["demand_sha256"],
         "registry_version": board.library.registry_version,
         "rdkit_version": rdBase.rdkitVersion,
-        "policy": asdict(policy), "policy_sha256": digest(asdict(policy)),
+        "policy": rules, "policy_sha256": digest(rules),
         "reference_sha256": digest(refs),
         "sources": board.snapshot["sources"],
         "excluded_uses": dict(sorted(excluded.items())),
-        "all": _counts(g for entries in fields.values() for g in entries),
+        "all": _counts(eligible),
         "core": _counts(selected), "fields": summaries,
         "task_counts": dict(sorted(by_gap.items())),
         "candidate_groups": sum("candidate_only" in g for g in selected),
         "with_reference": sum(bool(g["references"]) for g in selected if g["gap"]),
+        "reference_audit": audit,
         "changes": changes, "tasks": tasks,
     }
+    role_status = None
+    if roles:
+        coverage = build_role_coverage(eligible)
+        report["role_coverage"] = coverage
+        role_status = {d["group_id"]: d["status"] for d in coverage["decisions"]}
+    if record_data is not None:
+        report["record_coverage"] = replay_records(
+            board.snapshot, eligible, tasks, audit["checks"], record_data,
+            role_status=role_status,
+        )
+    return report

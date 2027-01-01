@@ -61,6 +61,7 @@ def validate_registry(
             "identifier_accepted_rows": 0,
             "identifier_issue_rows": 0,
             "identifier_issues": [],
+            "definition_issues": [],
             "duplicate_cas": 0,
             "duplicate_normalized_names": 0,
             "issue_counts": {"INVALID_JSONL": 1},
@@ -151,11 +152,30 @@ def validate_registry(
                     "issues": ["UNDECLARED_AMBIGUOUS_IDENTIFIER"],
                 }
             )
+    # Packaged cross-references belong to the packaged registry. Do not apply
+    # them to a custom subset or mask more specific errors in its source rows.
+    definition_issues: List[str] = []
+    if (
+        Path(substances_path).resolve() == SUBSTANCES_PATH.resolve()
+        and not issues and not identifier_issues
+    ):
+        from .identity import IdentityResolver, load_paired_names
+        from .material_forms import load_material_forms
+
+        try:
+            load_material_forms()
+        except (OSError, ValueError) as error:
+            definition_issues.append(f"INVALID_MATERIAL_FORMS:{error}")
+        try:
+            IdentityResolver(paired_names=load_paired_names())
+        except (OSError, ValueError) as error:
+            definition_issues.append(f"INVALID_PAIRED_NAMES:{error}")
     issue_counts = Counter(
         issue.split(":", 1)[0]
         for row in (*issues, *identifier_issues)
         for issue in row["issues"]
     )
+    issue_counts.update(issue.split(":", 1)[0] for issue in definition_issues)
     return {
         "schema_version": "2.0",
         "total_rows": total_rows,
@@ -167,6 +187,7 @@ def validate_registry(
         "identifier_issue_rows": len(identifier_issues),
         "identifier_issues": identifier_issues,
         "role_capability_rows": len(capability_ids),
+        "definition_issues": definition_issues,
         "duplicate_cas": sum(
             count - 1 for count in cas_counts.values() if count > 1
         ),
@@ -174,7 +195,7 @@ def validate_registry(
             count - 1 for count in name_counts.values() if count > 1
         ),
         "issue_counts": dict(sorted(issue_counts.items())),
-        "has_errors": bool(issues or identifier_issues),
+        "has_errors": bool(issues or identifier_issues or definition_issues),
     }
 
 

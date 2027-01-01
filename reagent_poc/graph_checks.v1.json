@@ -1,6 +1,207 @@
 {
   "version": "graph_checks.1",
+  "missing_graphs": [
+    {
+      "sid": "cas:15244-10-7",
+      "reason": "The supplier specifies ferric sulfate with variable hydration. Neither the old water-free graph nor a single arbitrarily fixed water establishes this material.",
+      "source": "https://www.sigmaaldrich.com/US/en/product/sigma/f0638"
+    },
+    {
+      "sid": "cas:12067-99-1",
+      "reason": "This is hydrated phosphotungstic acid with an unspecified water count. One water, phosphoric acid and twelve tungsten trioxides do not define its polyoxometalate structure.",
+      "source": "https://www.thermofisher.com/order/catalog/product/040116.14"
+    },
+    {
+      "sid": "cas:1028206-60-1",
+      "reason": "Historical supplier listings for RuPhos Pd G1 use this number for an MTBE adduct but also quote the solvent-free formula. The current supplier lists the 1:1 solvate separately. Keep the catalyst identity and require a product-specific solvation check.",
+      "source": "https://resources.strem.com/buchwaldligprecat.pdf#page=34"
+    },
+    {
+      "sid": "cas:68478-92-2",
+      "reason": "Karstedt catalyst is reported as a solution. The concentration, solvent and platinum complex stoichiometry are not fixed by this claim. A 1:1 drawing of the divinyldisiloxane and Pt would imply unsupported composition.",
+      "source": "https://www.sigmaaldrich.com/US/en/product/aldrich/479527"
+    },
+    {
+      "sid": "cas:1336-21-6",
+      "reason": "The supplier represents ammonium hydroxide as ammonia in water. The stoichiometric ammonium hydroxide ion pair does not specify a solution. Retain the possible base role and require separate concentration evidence.",
+      "source": "https://www.sigmaaldrich.com/deepweb/assets/sigmaaldrich/product/documents/262/340/221228pis.pdf#page=1"
+    },
+    {
+      "sid": "cas:125700-73-4",
+      "reason": "The norbornene drawing cannot confirm the endo designation. Check the stereochemistry before assigning a graph.",
+      "source": "https://www.tcichemicals.com/US/en/p/N0634"
+    },
+    {
+      "sid": "cas:38932-80-8",
+      "reason": "The old phenyltrimethylammonium cation described a different salt. The tribromide graph in the public record fails valence validation. Verify an intact representation before linking a structure.",
+      "source": "https://onlinelibrary.wiley.com/doi/10.1002/047084289X.rt020.pub2"
+    },
+    {
+      "sid": "cas:9050-97-9",
+      "reason": "Public indexing leads to the same tetramethylammonium chloride graph as CAS 75-57-0. Review the duplicate identifier before matching a structure.",
+      "source": "https://pubchem.ncbi.nlm.nih.gov/compound/9050-97-9"
+    },
+    {
+      "sid": "cas:807329-97-1",
+      "reason": "Reconcile the lithium chloride complex with CAS 745038-86-2. The former isolated propyl anion omits both metals and both chlorides.",
+      "source": "https://pubchem.ncbi.nlm.nih.gov/compound/11275082"
+    },
+    {
+      "sid": "cas:362524-23-0",
+      "reason": "The (S)-P-Phos identity requires an axial configuration. The plain bipyridyl drawing does not distinguish it from the opposite enantiomer.",
+      "source": "https://matthey.com/products-and-markets/pgms-and-circularity/pgm-chemicals-and-catalysts/catalysts/c4-020"
+    },
+    {
+      "sid": "cas:528814-26-8",
+      "reason": "DuanPhos requires configurations at carbon and phosphorus. The CAS drawing omits the P configurations. Reconcile all four centers before matching a structure.",
+      "source": "https://www.sigmaaldrich.com/US/en/product/aldrich/657697"
+    },
+    {
+      "sid": "cas:133545-16-1",
+      "reason": "Require an explicit R axis for this MeO-BIPHEP ligand. The shared two-dimensional graph cannot identify the atropisomer.",
+      "source": "https://www.tcichemicals.com/US/en/p/M3596"
+    },
+    {
+      "sid": "cas:133545-17-2",
+      "reason": "Require an explicit S axis for this MeO-BIPHEP ligand. The shared two-dimensional graph cannot identify the atropisomer.",
+      "source": "https://www.strem.com/product/15-0179-500MG"
+    },
+    {
+      "sid": "cas:2489525-81-5",
+      "reason": "The supplier structure string disagrees with the GPhos donor and with the reported formula of GPhos Pd G6 TES. Verify the complete complex before using a graph.",
+      "source": "https://www.sigmaaldrich.com/US/en/product/aldrich/922900"
+    },
+    {
+      "sid": "cas:1702311-34-9",
+      "reason": "The discarded Josiphos Pd G3 drawing was charged and omitted the specified central and planar stereochemistry. A complete stereochemical representation is still needed.",
+      "source": "https://www.sigmaaldrich.com/US/en/product/aldrich/747130"
+    },
+    {
+      "sid": "cas:158923-11-6",
+      "reason": "This Josiphos ligand requires both central and planar stereochemistry. Disconnected ferrocene fragments lose that information.",
+      "source": "https://www.sigmaaldrich.com/US/en/product/aldrich/88733"
+    },
+    {
+      "sid": "cas:67579-81-1",
+      "reason": "The trans relationship alone does not determine the absolute configuration of this diamine.",
+      "source": "https://www.sigmaaldrich.com/US/en/product/aldrich/633089"
+    },
+    {
+      "sid": "material:me3-ome-tbuxphos",
+      "reason": "The supplier describes a mixture of two regioisomers. A single methoxy position cannot be assigned.",
+      "source": "https://www.sigmaaldrich.com/US/en/product/aldrich/792470"
+    },
+    {
+      "sid": "material:me3-ome-tbuxphos-pd-g3",
+      "reason": "The supplier's drawing leaves the substituent positions variable. The G3 label alone does not establish a single positional isomer.",
+      "source": "https://www.sigmaaldrich.com/US/en/product/aldrich/804193"
+    },
+    {
+      "sid": "material:cbridp-pd-allyl-cl",
+      "reason": "Check the cyclopropyl methyl substituent against the original catalyst record. The study label alone does not resolve the drawing discrepancy.",
+      "source": "https://doi.org/10.1021/acscentsci.5c02031.s003"
+    }
+  ],
   "source_reviews": [
+    {
+      "smiles": "CC(C)(C)P(C(C)(C)C)C(C)(C)C.CC(C)(C)P(C(C)(C)C)C(C)(C)C.I.I.[Pd].[Pd]",
+      "title": "Di-MU-iodobis(tri-t-butylphosphino)dipalladium(I) drawing requires review",
+      "reason": "The iodide-bridged Pd(I) dimer contains two iodides and two tri-tert-butylphosphines. Neutral I tokens in the imported disconnected drawing added two hydrogens. The formula unit does not encode the bridging geometry.",
+      "sources": [
+        "https://www.fishersci.com/shop/products/ptbu3-pdi-2-98-1g/502016776/us/en"
+      ]
+    },
+    {
+      "smiles": "O.O.O.O.[Cu].[Mo]",
+      "title": "Copper(II) molybdate drawing requires review",
+      "reason": "The reference lists copper molybdate as CuMoO4. A copper atom, molybdenum atom and four waters did not represent the salt. The formula unit makes no crystal-structure claim.",
+      "sources": [
+        "https://webbook.nist.gov/cgi/formula?ID=C13767345"
+      ]
+    },
+    {
+      "smiles": "[NH4+].[OH-]",
+      "title": "Ammonium hydroxide drawing in a patent record",
+      "single_claim_scopes": [
+        "expanded-conditions/uspto_condition_reactions_cleaned",
+        "patent-routes"
+      ],
+      "reason": "The ammonium hydroxide ion pair does not establish a discrete reagent or the concentration of aqueous ammonia. Check the original report for the material and concentration.",
+      "sources": [
+        "https://www.sigmaaldrich.com/deepweb/assets/sigmaaldrich/product/documents/262/340/221228pis.pdf#page=1"
+      ]
+    },
+    {
+      "smiles": "CCOC(=O)C(C#N)=NOC(N(C)C)=[N+](C)C.F[B-](F)(F)F",
+      "title": "Unspecified TOTU geometry",
+      "reason": "The oxime drawing lacks the double bond geometry specified by the reference for TOTU. Verify the isomer.",
+      "sources": [
+        "https://pubchem.ncbi.nlm.nih.gov/compound/6508711"
+      ]
+    },
+    {
+      "smiles": "CN(C)C(ON1C(=O)C2C3C=CC(C3)C2C1=O)=[N+](C)C.F[B-](F)(F)F",
+      "title": "Unspecified TNTU configuration",
+      "reason": "This norbornene drawing cannot verify the endo configuration. Check the original product.",
+      "sources": [
+        "https://www.tcichemicals.com/US/en/p/N0634"
+      ]
+    },
+    {
+      "smiles": "CCOC(=O)C(C#N)=NO[P+](N1CCCC1)(N1CCCC1)N1CCCC1.F[P-](F)(F)(F)(F)F",
+      "title": "Unspecified PyOxim geometry",
+      "reason": "The oxime drawing has no double bond geometry. Check the isomer before assigning the PyOxim structure.",
+      "sources": [
+        "https://pubchem.ncbi.nlm.nih.gov/compound/46910530"
+      ]
+    },
+    {
+      "smiles": "CN(C)C(On1nnc2ccccc21)=[N+](C)C.F[B-](F)(F)F",
+      "title": "O-linked TBTU drawing",
+      "reason": "The supplied O-linked graph differs from the N-linked benzotriazole N-oxide reference for TBTU. Verify the original material before linking this isomer.",
+      "sources": [
+        "https://shop.bachem.com/product/4013268/",
+        "https://www.sigmaaldrich.com/US/en/product/sial/12806"
+      ]
+    },
+    {
+      "smiles": "CN(C)C(On1nnc2ccc(Cl)cc21)=[N+](C)C.F[B-](F)(F)F",
+      "title": "O-linked TCTU drawing",
+      "reason": "The supplied O-linked graph differs from the N-linked benzotriazole N-oxide reference for TCTU. Verify the original material before linking this isomer.",
+      "sources": [
+        "https://www.luxembourg-bio.com/wp-content/uploads/2017/02/Assessment-of-new-6-CI-HOBt-based-coupling-reagents-for-peptide.pdf#page=2"
+      ]
+    },
+    {
+      "smiles": "CN(C)C(On1nnc2ccc(Cl)cc21)=[N+](C)C.F[P-](F)(F)(F)(F)F",
+      "title": "O-linked HCTU drawing",
+      "reason": "The supplied O-linked graph differs from the N-linked benzotriazole N-oxide reference for HCTU. Verify the original material before linking this isomer.",
+      "sources": [
+        "https://www.luxembourg-bio.com/wp-content/uploads/2017/02/Assessment-of-new-6-CI-HOBt-based-coupling-reagents-for-peptide.pdf#page=2",
+        "https://pubchem.ncbi.nlm.nih.gov/compound/24179320"
+      ]
+    },
+    {
+      "smiles": "F[P-](F)(F)(F)(F)F.c1ccc2c(c1)nnn2OC(N1CCCC1)=[N+]1CCCC1",
+      "title": "O-linked HBPyU drawing",
+      "reason": "The supplied O-linked graph differs from the N-linked benzotriazole N-oxide reference for HBPyU. Verify the original material before linking this isomer.",
+      "sources": [
+        "https://doi.org/10.1021/cr100048w"
+      ]
+    },
+    {
+      "smiles": "C",
+      "single_claim_scopes": ["expanded-conditions/uspto_condition_reactions_cleaned", "patent-routes"],
+      "title": "Isolated carbon drawing in a patent record",
+      "reason": "The SMILES C encodes methane with implicit hydrogens. This drawing alone cannot distinguish intended methane from an abbreviated carbon material or a placeholder in these records. Check the original patent.",
+      "sources": ["https://pubchem.ncbi.nlm.nih.gov/compound/297", "https://www.sigmaaldrich.com/specification-sheets/142/546/282863-BULK_______ALDRICH__.pdf#page=1"]
+    },
+    {
+      "smiles": "O.Cl[Ir](Cl)Cl",
+      "title": "Iridium(III) chloride with water",
+      "reason": "The supplier uses a single water in its drawing for a hydrate with variable water content. This drawing cannot establish a monohydrate or an anhydrous product.",
+      "sources": ["https://www.sigmaaldrich.com/US/en/product/aldrich/206245"]
+    },
     {
       "smiles": "CN(C)C(On1nnc2cccnc21)=[N+](C)C.F[P-](F)(F)(F)(F)F",
       "title": "O-linked HATU drawing",
@@ -69,12 +270,6 @@
     }
   ],
   "checks": [
-    {
-      "sid": "cas:52364-71-3",
-      "held_smiles": "CCCCCOc1ccc(-c2ccc(C#N)cc2)cc1",
-      "reason": "The MeO-BIPHEP label conflicts with this CAS and graph. Both describe a pentyloxybiphenyl carbonitrile with no phosphorus. Verify the ligand and stereochemistry in the source.",
-      "source": "https://echa.europa.eu/substance-information/-/substanceinfo/100.052.597"
-    },
     {
       "sid": "cas:109-05-7",
       "held_smiles": "C(CC(=O)O)CC(=O)O",

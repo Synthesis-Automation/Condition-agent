@@ -15,7 +15,22 @@ The [v0.12 coverage audit](COMPLETE_AUDIT.md) measures all 49,720 identifier
 groups, separates identity from structure coverage, and gives the number of
 references with alternatives and matched evidence in each new role.
 
+The [organic synthesis coverage study](BREADTH.md) compares Roche and the
+four role-labelled precedent datasets after the latest registry expansion.
+It explains how to rebuild a local review queue, inspect conflicting drawings
+and check which tasks changed. In **Review**, compare identity, whole graph and
+possible role coverage by field. In **Identify**, check the material form and
+any bound ligand before treating components as separate additions.
+Use [the role check](BREADTH.md#check-role-choices) to see which reported
+uses still have competing functions or disagree with a source field.
+
 ## Check reported uses for a material
+
+The [reactant audit](BREADTH.md#check-contributing-reactants) finds a
+material that contributes an atom to a newly formed bond even when the
+condition fields omit its ID. It separates source maps from inferred
+correspondence and shows the original observations. It leaves recipes
+and reported condition coverage unchanged.
 
 In **Identify**, open **Reported uses in Precedent Lab**. Optionally enter
 one exact reactant SMILES. The same check is available under **Compare details**

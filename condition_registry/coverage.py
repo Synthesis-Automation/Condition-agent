@@ -11,14 +11,9 @@ from pathlib import Path
 from typing import Any, Dict, List, Mapping, Tuple
 
 from .api import resolve_substance
+from .contextual_roles import load_role_resolution_rules
 
 _SPLIT_RE = re.compile(r"[,;|]")
-_EXPECTED_ROLES = {
-    "catalyst_cas": {"metal_catalyst", "ligand", "organo_catalyst", "enzyme", "additive"},
-    "solvent_cas": {"solvent"},
-    # Reagent columns are deliberately broad; reaction context resolves these later.
-    "reagent_cas": {"base", "acid", "condensation_agent", "oxidant", "reductant", "additive", "ligand", "metal_catalyst", "solvent"},
-}
 
 DEFAULT_DATASETS = {
     "suzuki_miyaura": "examples/reaction_dataset_300/suzuki_miyaura.csv",
@@ -69,7 +64,7 @@ def _classify(identifier: str, source_field: str) -> Dict[str, Any]:
         "canonical_name": substance.canonical_name,
         "role_ids": "|".join(sorted(roles)),
     })
-    expected = _EXPECTED_ROLES[source_field]
+    expected = load_role_resolution_rules()["source_role_preferences"][source_field]
     flags = []
     if not roles:
         category = "unassigned_role"
@@ -91,8 +86,10 @@ def analyze_coverage(
     output_dir: str | Path,
 ) -> Dict[str, Any]:
     """Resolve condition identifiers and write mutually exclusive review queues."""
-    output_dir = Path(output_dir); output_dir.mkdir(parents=True, exist_ok=True)
+    output_dir = Path(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
     observed: Dict[Tuple[str, str], _ObservedIdentity] = {}
+    source_fields = load_role_resolution_rules()["source_role_preferences"]
     source_rows = 0
     for dataset_id, raw_path in datasets.items():
         path = Path(raw_path)
@@ -101,12 +98,15 @@ def analyze_coverage(
         source_rows += len(rows)
         for row in rows:
             reaction_id = str(row.get("reaction_id") or "")
-            for source_field in _EXPECTED_ROLES:
+            for source_field in source_fields:
                 for identifier in _identifiers(row.get(source_field)):
                     key = (identifier, source_field)
                     entry = observed.setdefault(key, _ObservedIdentity(identifier, source_field))
-                    entry.occurrences += 1; entry.datasets.add(dataset_id); entry.dataset_occurrences[dataset_id] += 1
-                    if reaction_id: entry.reaction_ids.add(reaction_id)
+                    entry.occurrences += 1
+                    entry.datasets.add(dataset_id)
+                    entry.dataset_occurrences[dataset_id] += 1
+                    if reaction_id:
+                        entry.reaction_ids.add(reaction_id)
     records: List[Dict[str, Any]] = []
     for entry in observed.values():
         record = _classify(entry.identifier, entry.source_field)
@@ -132,7 +132,9 @@ def analyze_coverage(
     by_category = {category: [row for row in records if row["coverage_category"] == category] for category in files}
     for category, filename in files.items():
         with (output_dir / filename).open("w", encoding="utf-8-sig", newline="") as handle:
-            writer = csv.DictWriter(handle, fieldnames=fieldnames); writer.writeheader(); writer.writerows(by_category[category])
+            writer = csv.DictWriter(handle, fieldnames=fieldnames)
+            writer.writeheader()
+            writer.writerows(by_category[category])
     occurrence_counts = Counter()
     dataset_counts: Dict[str, Counter[str]] = defaultdict(Counter)
     source_field_counts: Dict[str, Counter[str]] = defaultdict(Counter)
